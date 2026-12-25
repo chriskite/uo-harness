@@ -21554,7 +21554,7 @@ def test_winterlands_mechanical_charge():
 
 
 def test_winterlands_black_ice_far_cone():
-    print("== Winterlands: 'All Kill' at a black ice from 12 off leaves Logan 7-11 behind the pets in its cone (18 long): "
+    print("== Winterlands: 'All Kill' at a black ice from 12 off leaves Logan 7-11 behind the pets in its cone (22 long): "
           "no clear tile within the stand-off's 6 steps, so it stayed and the shards found him wave after wave; now he "
           "walks up to STANDOFF_CONE_MOVES to its flank, under the live animation lag's longest ==")
     import nav
@@ -21586,7 +21586,7 @@ def test_winterlands_black_ice_far_cone():
             store.close()
             simclock.uninstall(patched)
         on_us = [(round(t, 1), n) for t, v, k, n in hurts if k == "spray" and v is w.player]
-        return on_us, [(t, nav.in_cone(m.d, x - m.x, y - m.y, 18)) for t, (x, y) in waves]
+        return on_us, [(t, nav.in_cone(m.d, x - m.x, y - m.y, 22)) for t, (x, y) in waves]
 
     now = [run(*lay) for lay in layouts]
     check("the shards' waves on the pets, none on Logan (out of the cone at each)",
@@ -21637,7 +21637,7 @@ def _ice_moment(logan, ice, pets, seconds=0.0, awake=False, first=1.1, ask=None)
                 if m.spray is not None:
                     x, y = w.player.pos[:2]
                     waves.setdefault(round(m.spray["t0"], 1),
-                                     ((x, y), (x - m.x, y - m.y) in nav.cone_tiles(m.spray["d"], 18, 1, 6)))
+                                     ((x, y), (x - m.x, y - m.y) in nav.cone_tiles(m.spray["d"], 22, 1, 6)))
     finally:
         store.close()
         simclock.uninstall(patched)
@@ -21666,7 +21666,8 @@ def test_winterlands_black_ice_order():
     hits, waves, log, _ = _ice_moment(*start, seconds=13)
     check("01:07:21: out of its cone before its first wave and at the second, no shard on him",
           not hits and len(waves) >= 2 and not any(inside for _, inside in waves), f"{hits} {waves}")
-    hits, waves, log, _ = _ice_moment(*awake, seconds=5, awake=True, first=0.5)
+    # (the wave 4 s after the 'All Kill', as live: one a second after it can't be outrun from 11 off, its ice 22 long)
+    hits, waves, log, _ = _ice_moment(*awake, seconds=6, awake=True, first=4.0)
     check("14:44:40: the pets sent at it, no step toward it, no shard on him",
           not hits and 'said "All Kill"' in log and "toward a target" not in log, f"{hits} {waves}")
     at, why = _ice_moment((6806, 278), (6809, 274), (6808, 274), ask=loot)[3]
@@ -21691,6 +21692,59 @@ def test_winterlands_black_ice_order():
         tamer.SPRAY_PAD, tamer.SPRAY_ORDER = was
     check("...as the runner played it: still in its cone at a wave, hit", hits and any(i for _, i in waves),
           f"{hits} {waves}")
+
+
+def test_winterlands_black_ice_second_wave():
+    print("== live 2026-12-24 22:22:29 (Winterlands): the step out of a black ice's first wave ended 19 off it, still in "
+          "its ice (22 long) and out of our view; webbed there, the second wave took 75 ==")
+    # hunt-20261224-215418-906b, capture 20261224_105200: it on (6788, 278) awake on the pets coming, Logan on (6782, 264)
+    # 14 off, the pets on (6779, 266) and (6774, 266); its wave at 22:22:29.7, -61; "stepping out of its cone to
+    # (6781, 259)"; rooted there 22:22:31.6 to 37.6; the next wave 8.2 s after the first, 100 -> 25
+    import loop_hunt
+    ice, start, pets = (6788, 278), (6782, 264), (6779, 266)
+
+    def run(reach, cycle):
+        w, m = wl_fight("black ice", start, at=(*ice, 40), pets=pets)
+        hurts, waves = _log_hurts(w), []
+        w.player.hits_max = 100
+        m.cd["ice_shards"] = w.t + 0.4
+        m.spec["specials"] = [{**sp, "every_s": [8.2, 8.2]} for sp in m.spec["specials"]]
+        was = tamer.SPRAY_R["black ice"], tamer.SPRAY_CYCLE_S
+        tamer.SPRAY_R["black ice"], tamer.SPRAY_CYCLE_S = reach, cycle
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=(pets, (6774, 266)))
+        loop.args.winterlands, loop.args.pull_range = "normal", 12
+        out, kept = io.StringIO(), None
+        try:
+            with contextlib.redirect_stdout(out):
+                t0 = tamer.time.monotonic()
+                while tamer.time.monotonic() - t0 < 11 and w.player.alive:
+                    loop.spot = loop.fight_spot = tuple(w.player.pos[:2])
+                    if not loop.team.stand_off(loop.state()):
+                        clock.advance(0.2)
+                    if m.spray is not None and (not waves or waves[-1][0] != m.spray["t0"]):
+                        waves.append((m.spray["t0"], w.player.pos[:2], sim_cheb(w.player.pos, m.pos)))
+                        if len(waves) == 1:
+                            clock.advance(1.2)                    # it lands
+                # the same ice, us 19 off it, out of our view: its cone still kept
+                w._teleport(w.player, (6781, 259, w.stand_z(6781, 259, 40)))
+                clock.advance(0.3)
+                loop.team.spray_watch(loop.state())
+                kept = (6781, 259) in loop.team.spray_tiles(loop.state())
+        except loop_hunt.WinterlandsDeath:
+            kept = (6781, 259) in loop.team.spray_tiles(loop.link.last)
+        finally:
+            tamer.SPRAY_R["black ice"], tamer.SPRAY_CYCLE_S = was
+            store.close()
+            simclock.uninstall(patched)
+        return [(round(t, 1), n) for t, v, k, n in hurts if k == "spray" and v is w.player], waves, kept, out.getvalue()
+
+    hits, waves, kept, log = run(22, tamer.SPRAY_CYCLE_S)
+    check("the second wave doesn't reach him", len(waves) >= 2 and not [h for h in hits if h[0] >= waves[1][0]],
+          f"{hits} {waves} {log[-600:]}")
+    check("...its cone kept on the live tile, 19 off it and out of our view", kept, str(kept))
+    hits, waves, kept, log = run(18, {})
+    check("...before: he steps out to a tile its second wave reaches", len(waves) >= 2 and hits[-1:]
+          and hits[-1][0] >= waves[1][0] and not kept, f"{hits} {waves} {kept} {log[-600:]}")
 
 
 def test_winterlands_duck_kill():
@@ -22460,6 +22514,7 @@ def main():
               test_winterlands_hunt, test_winterlands_ghost, test_winterlands_crystal, test_winterlands_black_ice,
               test_winterlands_mechanical_charge,
               test_winterlands_black_ice_far_cone, test_winterlands_black_ice_order, test_winterlands_crystal_rejoin,
+              test_winterlands_black_ice_second_wave,
               test_winterlands_black_ice_pulled, test_winterlands_pets_unseen_no_spin, test_winterlands_duck_kill,
               test_winterlands_on_us_first,
               test_winterlands_melee_no_wiki,

@@ -133,21 +133,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   Tidal Tomb 3; "too far" lines a run, value/h, runs with a Logan death. Not kept if damage on Logan rises with no value.
 - **Evidence so far**: 2026-12-24: 14 of 309.
 
-### black-ice-second-wave: FIX: the black ice's second wave reaches the tile he stepped out to
-
-- **Added**: 2026-12-25, the user's word (see astral-volley-keep). Run review hunt-20261224-215418-906b finding 3.
-- **Where**: winterlands; black ice.
-- **Question**: how far does its ice run: the farthest of us hit, over every wave captured?
-- **Until then**: `specials."black ice"` in harness/data/sim/winterlands.json has radius 18, while its own note says the ice
-  runs 19-22 tiles. Live 22:22:29 -61 at 14 off; he stepped to 19 off, was webbed there, and the next wave 8.2 s later took
-  75 (100 to 25), the black ice out of view by then.
-- **Look**: every wave (animation action 5) in the Winterlands captures: its tile, the farthest ice tile, the farthest of
-  us hit.
-- **Decide**: already settled: the radius to what the look measures (22 by the note), the step out to a tile out of its
-  sight first, and an awake one remembered for one cycle (8.1-10.5 s) after it leaves the view. Test: the 22:22:29 scene: the
-  second wave doesn't reach him. Batch: Winterlands, the new radius in both arms.
-- **Evidence so far**: 2026-12-24: 1 second wave (75), 136 damage in all.
-
 ### greater-voidfin-strike-on-logan: what does a greater voidfin's strike take off Logan?
 
 - **Added**: 2026-12-19, the death fix of hunt-20261219-203304-a3c8 (docs/NOTES.md "Tidal Tomb: dead on level 2 with
@@ -513,6 +498,29 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   of 5 days: no evidence for `cpu_budget.SMT = False`).
 
 ## Done
+
+### black-ice-second-wave: FIX: the black ice's second wave reaches the tile he stepped out to (done 2026-12-25)
+
+- **Added**: 2026-12-25, the user's word (see astral-volley-keep). Run review hunt-20261224-215418-906b finding 3.
+- **Where**: winterlands; black ice.
+- **Question**: how far does its ice run: the farthest of us hit, over every wave captured?
+- **Until then**: `specials."black ice"` in harness/data/sim/winterlands.json has radius 18, while its own note says the ice
+  runs 19-22 tiles. Live 22:22:29 -61 at 14 off; he stepped to 19 off, was webbed there, and the next wave 8.2 s later took
+  75 (100 to 25), the black ice out of view by then.
+- **Look**: every wave (animation action 5) in the Winterlands captures: its tile, the farthest ice tile, the farthest of
+  us hit.
+- **Decide**: already settled: the radius to what the look measures (22 by the note), the step out to a tile out of its
+  sight first, and an awake one remembered for one cycle (8.1-10.5 s) after it leaves the view. Test: the 22:22:29 scene: the
+  second wave doesn't reach him. Batch: Winterlands, the new radius in both arms.
+- **Evidence so far**: 2026-12-24: 1 second wave (75), 136 damage in all.
+- **Answer (nightly 2026-12-25)**: 87 cues in the nine captures (none in 20261223_211309), 75 waves whose ice was in view
+  and alone: the farthest ice tile 22 off (17 waves), 21 (19), 20 (8), less 31. The farthest of us hit 19: Logan 2026-12-24
+  22:22:37, his -75, the ice out of view for 7.4 s and the wave's own ice starting beside its last tile; else 16 (a pet), 15.
+  Built as decided: radius 22 in `winterlands.json` and `tamer.SPRAY_R`, `SPRAY_CYCLE_S` 10.5 s (`Team.spray_gone`),
+  `SPRAY_SIGHT_STEPS` 2, and the pets not called off one we stepped out of view of (`Team.stepped_off`). test_sim
+  `test_winterlands_black_ice_second_wave`. Winterlands, 48 runs seed 17, radius 22 in both arms: runs with a Logan death
+  7 -> 6, its shards on him 74 -> 56 an hour, all damage 1,703 -> 1,638, value 20,991 -> 20,771 an hour (docs/SIM.md
+  "Winterlands: the black ice's second wave").
 
 ### rejoin-into-crystal: FIX: the walk back to the pets goes into a crystal he just stepped out of (done 2026-12-25)
 

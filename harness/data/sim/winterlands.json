@@ -1945,7 +1945,8 @@
           10.5
         ],
         "telegraph_s": 0.6,
-        "radius": 18,
+        "radius": 22,
+        "radius_note": "nightly 2026-12-25 (nine captures 20261219_115610 to 20261224_105200, 87 cues): the farthest ice tile of the 75 waves with their ice in view and no second black ice's art among it 22 off (17 waves), 21 (19), 20 (8), 11-19 (31, some of it past our view); the farthest of us hit 19 (Logan 2026-12-24 22:22:37, it out of view on the tile it was last seen on, that wave's own ice 22), 16 (a pet), 15. Was 18",
         "pad": 1,
         "pad_r": 6,
         "pad_note": "nightly 2026-12-24 (six captures 20261219_115610 to 20261223_174557, 67 waves with a clear axis by their art): Logan in the 90-degree cone hit 24 of 30; a tile past its edge 10 of 11 within 6 off it, 0 of 6 farther; two past it 0 of 4, the rest 0 of 16",

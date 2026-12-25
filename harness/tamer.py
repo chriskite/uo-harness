@@ -1109,9 +1109,10 @@ SWING_FRESH_S = 10.0          # a swing this recent names its target (world.swin
 # The black ice's reach 15, not 12: run review hunt-20261221-223719-7293 finding 2, 23:21:27 'Ice shards pierce your
 # armor!' -71 (100 -> 29) with it 14 off (P2: the farthest it hit one of us plus a tile). 18 since 2026-12-22: live
 # hunt-20261222-164001-8c07 16:55:39 -69 with it 17 off, on the tile the step out of its cone (15) chose, and a second
-# -69 at 17:04:48; the session's death followed at 17:05:15
+# -69 at 17:04:48; the session's death followed at 17:05:15. 22 since 2026-12-25 (docs/SIM.md "Winterlands: the black
+# ice's second wave"): its ice in 75 waves of nine captures ran up to 22 tiles from it, past the client's view (18)
 SPRAY_R = {"ocean bedrock": 8, "white wyrm": 6, "white wyrmling": 6, "crag daemon": 13, "walking avalanche": 13,
-           "greater headless": 4, "greater earth elemental": 12, "black ice": 18}
+           "greater headless": 4, "greater earth elemental": 12, "black ice": 22}
 SPRAY_PAD = {"black ice": (1, 7)}  # its hit reaches (this many) tiles past its cone's edge up to (this) off it: live 10 of 11
 #                               of Logan there within 6 (+ 1, P2), 0 of 6 farther (nav.cone_tiles; the scenario's `pad`)
 # ...and the kinds kept off from our 'All Kill' at one on, before it wakes: its cone toward where the pets will stand by
@@ -1123,6 +1124,14 @@ SPRAY_PAD = {"black ice": (1, 7)}  # its hit reaches (this many) tiles past its 
 SPRAY_ORDER = frozenset(("black ice",))
 SPRAY_ORDER_S = 2.5           # ...the pets on their way that long after the order; then its facing and where they stand
 SPRAY_VIEW_S = 10.0           # ...and the order stands this long with it out of view because we stepped back past its cone
+# ...and an awake one that left our view (we past 18 off it) is still there for the longest gap between its waves: its
+# cone kept from where we last saw it (Team.spray_seen), not once its tile is in our view without it. Live 2026-12-24
+# 22:22:37 (hunt-20261224-215418-906b) the second wave 8.2 s after the first took 75 on the tile he had stepped out to,
+# 19 off it, no cone kept there any more
+SPRAY_CYCLE_S = {"black ice": 10.5}
+# ...and the step out of its cone takes a tile out of its sight before one in it up to this many steps nearer (on a wave
+# already wound up: of two as near only). A tile in the cone out of its sight is no shelter here: no capture shows one spared there
+SPRAY_SIGHT_STEPS = 2
 SPRAY_ACTION = {"ocean bedrock": 18, "white wyrm": 4, "white wyrmling": 5, "crag daemon": 13,
                 "walking avalanche": 6, "greater headless": (5, 12),
                 "greater earth elemental": (6, 10), "black ice": (5, 10)}   # its wind-up's animation (action, or (action, frames))
@@ -2515,6 +2524,7 @@ class Team:
         self.shock_pet_t = -1e9          # monotonic time of the last one over a pet
         self.windup_stuck = None         # (serial, emote, time) of the wind-up last logged with no tile out of its reach
         self.mark_held = None            # rejoin's wait for a hit about to land: (its tile, tiles to keep), logged once
+        self.spray_seen = {}             # SPRAY_CYCLE_S sprayer awake -> (monotonic, its x, y, z and direction, kind)
         self.spray_t = {}                # sprayer serial -> monotonic time its wave is past (its wind-up + SPRAY_WARN_S)
         self.spray_cue = {}              # knockback sprayer serial -> monotonic time of its cue (SLAM_WAKE: the soonest)
         self.slam_woke = set()           # SLAM_WAKE sprayers seen in war mode, till out of it or out of view
@@ -6699,7 +6709,46 @@ class Team:
                 pets = [p for p in self.pets(st) if not p["dead"]]
             if cone := self.spray_cone(st, s, mob, kind, pets, reach):
                 out.append((s, mob, kind, cone))
+        for s, (_t, mob, kind) in self.spray_gone(st).items():
+            if pets is None:
+                pets = [p for p in self.pets(st) if not p["dead"]]
+            if cone := self.spray_cone(st, s, mob, kind, pets):
+                out.append((s, mob, kind, cone))
         return out
+
+    def spray_gone(self, st) -> dict:
+        """{serial: (monotonic, mob, kind)} of each SPRAY_CYCLE_S sprayer last seen awake within its cycle and out of our
+        view since (spray_seen): `mob` its x, y, z and direction then. Forgotten once dead or its tile is in our view."""
+        if not self.spray_seen:
+            return {}
+        now, mobs, pos, out = time.monotonic(), st["world"]["mobiles"], self.h.pos(st), {}
+        for s, (t, mob, kind) in list(self.spray_seen.items()):
+            if (mobs.get(f"0x{s:08X}") or {}).get("x") is not None:
+                continue
+            if s in self.h.dead or now - t > SPRAY_CYCLE_S[kind] or cheb(pos, (mob["x"], mob["y"])) < combat.VIEW_RANGE:
+                del self.spray_seen[s]
+            else:
+                out[s] = (t, mob, kind)
+        return out
+
+    def stepped_off(self, st, s: int) -> bool:
+        """The pets' 'All Kill' target `s` left our view because we stepped back past its cone (spray_gone): they fight on,
+        'All Guard Me' only once kill_order_over says so. Called back they would bring it and its cone along."""
+        return s == self.kill_order and s in self.spray_gone(st)
+
+    def spray_seen_watch(self, st, now: float):
+        """spray_watch's part: where each SPRAY_CYCLE_S sprayer in view stands awake (spray_seen), none out of war mode."""
+        import threats
+        world = st["world"]
+        labels = world.get("labels") or {}
+        for key, mob in world["mobiles"].items():
+            kind = type_key(labels.get(key) or mob.get("name"))
+            if kind not in SPRAY_CYCLE_S or mob.get("x") is None:
+                continue
+            if (mob.get("flags") or 0) & threats.FLAG_WARMODE:
+                self.spray_seen[serial_of(key)] = (now, {k: mob.get(k) for k in ("x", "y", "z", "direction")}, kind)
+            else:
+                self.spray_seen.pop(serial_of(key), None)
 
     def spray_tiles(self, st, ahead: int = 0) -> dict:
         """{(x, y): sprayer kind} over every awake sprayer's cone (sprayers); `ahead` tiles longer each (a step of
@@ -6803,6 +6852,7 @@ class Team:
         if self.digs:
             self.dig_watch(st)
         self.spray_wake_watch(st, now)
+        self.spray_seen_watch(st, now)
         if DEFAULT_GROUND:
             self.ground_judge(st, now)
         for name, tiles in fresh.items():
@@ -7047,10 +7097,11 @@ class Team:
         world, pets = st["world"], [p for p in self.pets(st) if not p["dead"]]
         x, y = pos[:2]
         tiles = {(x + dx, y + dy) for dx in range(-near, near + 1) for dy in range(-near, near + 1)}
+        gone = self.spray_gone(st)
         for s in self.spray_t:
-            mob = world["mobiles"].get(f"0x{s:08X}")
+            _t, mob, kind = gone.get(s) or (0, world["mobiles"].get(f"0x{s:08X}"), None)
             if mob is not None and mob.get("x") is not None:
-                kind = type_key((world.get("labels") or {}).get(f"0x{s:08X}") or mob.get("name"))
+                kind = kind or type_key((world.get("labels") or {}).get(f"0x{s:08X}") or mob.get("name"))
                 if kind in SPRAY_R and tiles & self.spray_cone(st, s, mob, kind, pets):
                     return kind
         return None
@@ -7486,8 +7537,11 @@ class Team:
         try:
             with self.around_fights(st, zone if shallow else None):
                 if to is not None:
-                    h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=2 * standoff_moves(scorched),
-                                    max_route=2 * standoff_moves(scorched), mobile_wait=0, stop=stop)
+                    # a tile out of a sprayer's cone may be STANDOFF_CONE_MOVES off, its route bent round the pets
+                    far = 2 * max(standoff_moves(scorched),
+                                  STANDOFF_CONE_MOVES if tuple(pos[:2]) in self.spray_tiles(st) else 0)
+                    h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=far, max_route=far, mobile_wait=0,
+                                    stop=stop)
                 else:
                     h.mover.walk_to(None, 0, label, goal_fn=ClearOf(goal), urgent=True,
                                     max_moves=standoff_moves(scorched), max_route=standoff_moves(scorched),
@@ -8042,6 +8096,11 @@ class Team:
         # the route, those tiles last
         moves = standoff_moves(scorch)
         shot_tiles = self.shot_on(v)[1]       # tiles we were just shot on: only with no other left
+        ices = [({"pos": (mob["x"], mob["y"], mob.get("z") or 0)}, SPRAY_R[kind]) for _s, mob, kind, _c
+                in self.sprayers(st) if kind in SPRAY_ORDER] if SPRAY_SIGHT_STEPS else []
+
+        def in_sight(t):                      # of an awake black ice (SPRAY_SIGHT_STEPS)
+            return any(v.sees(m, t, r) for m, r in ices)
 
         def candidates(landing: bool, moves: int) -> tuple[list, bool]:
             cands, melee_cut = [], False
@@ -8067,8 +8126,10 @@ class Team:
         # (a kind whose cone is kept only from its cue, SPRAY_CUE_ONLY, has its own rules between cues: not this)
         # ...and out of a SPRAY_ORDER one's cone by the fewest steps whatever tile nearer the pets there is: every step in
         # it may be the one its wave finds us on (live 2026-12-23 01:07:23: 5 steps across it before 3 out of it)
+        # ...and with its wave wound up and no clear tile within the fewer steps: on out of it, not standing there for this
+        # wave and the next (22 long: 14 off on its axis the flank is more than 6 steps)
         in_cone = False
-        if STANDOFF_CONE_MOVES > moves and not (spray or scorch) \
+        if STANDOFF_CONE_MOVES > moves and not scorch and not (spray and cands) \
                 and (cone := self.spray_tiles(st).get(tuple(v.pos[:2]))) is not None and cone not in SPRAY_CUE_ONLY \
                 and (not cands or cone in SPRAY_ORDER):
             cands, in_cone = candidates(True, STANDOFF_CONE_MOVES)[0], True
@@ -8090,7 +8151,9 @@ class Team:
             # by the eyes on the tile and where a slam's hit would leave us no worse than here's; out of every slam in
             # time first, then off the heavy ones' wider eyes, then the fewest steps
             pool = [c for c in cands if (c[0], c[9], c[1]) <= (here[0], here_hit[2], here[1])] or cands
-            pick = min(pool, key=lambda c: (c[8], c[10] is not None, c[9], c[3], c[0], c[4], c[2], c[1]))
+            far = 0 if spray or scorch else SPRAY_SIGHT_STEPS
+            pick = min(pool, key=lambda c: (c[8], c[10] is not None, c[9], c[3] + far * (hid := in_sight(c[5])), hid,
+                                            c[0], c[4], c[2], c[1]))
         else:
             def best(cs):
                 # tiles alike: the lowest (x, y, z), as before 2026-10-28 (tiles_within's walk order, north first, cost

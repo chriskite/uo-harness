@@ -10382,3 +10382,36 @@ burst and then back now. 48 runs, Winterlands normal, seed 17 (the black ice's r
 
 The hold came 0.3 times an hour (7 in 23.6 h), so the batch shows only that it costs nothing; the bleed's difference is not
 its doing as far as 7 holds can say.
+
+### Winterlands: the black ice's second wave (nightly 2026-12-25)
+
+Live 2026-12-24 22:22:29 (hunt-20261224-215418-906b, run review finding 3; docs/NIGHTLY_TODO.md `black-ice-second-wave`):
+its first wave took 61 from Logan 14 off it, he stepped out to 19 off, was webbed there, and the next wave 8.2 s later took
+75 (100 -> 25), the black ice out of view by then. The scenario and the runner had its ice 18 long.
+
+**The measure**: every cue (action 5, 10 frames) of a black ice in nine captures (20261219_115610 to 20261224_105200), a
+WorldRuntime replay: 87 cues, 75 waves with their ice in view and no second black ice's art among it. The farthest ice tile
+of a wave: 22 off it in 17, 21 in 19, 20 in 8, 11-19 in 31 (some of it past our view). The farthest of us hit: Logan 19 off
+at 22:22:37 (56 pieces from beside the tile it was last seen on 7.4 s before, up to 22 off), then a pet at 16 and Logan at
+15. Every one of ours in a cone was in its sight by our map, so the captures don't say whether a wall shelters from it: a
+tile out of its sight inside the cone is not taken for clear.
+
+**Changed**: radius 22 in `winterlands.json` and `tamer.SPRAY_R`. 22 is past the view of 18, so the runner remembers an awake
+one that left it for 10.5 s, its longest gap between waves (`SPRAY_CYCLE_S`, `Team.spray_gone`), forgets it once its tile is
+in view without it, and does not call the pets off it as "left the client's world" (`Team.stepped_off`: they brought it and
+its cone back). The step out takes a tile out of its sight before one up to 2 steps nearer (`SPRAY_SIGHT_STEPS`), and with
+the wave wound up and no tile out of the cone within 6 steps goes on to one within 12 (it stood still before). test_sim
+`test_winterlands_black_ice_second_wave` (the 22:22:29 tiles; its second wave hits him with the reach of 18 and no memory).
+`test_winterlands_black_ice_order`'s 14:44:40 scene has its wave 4 s after the 'All Kill' now, as live: one a second after
+it can't be outrun from 11 off. 48 runs, Winterlands normal, seed 17, the scenario's radius 22 in both arms:
+
+| | the runner's 18 | 22, remembered |
+|---|---|---|
+| runs with a Logan death | 7 | 6 |
+| value banked an hour | 20,991 | 20,771 (-222, standard error 566) |
+| damage on Logan an hour | 1,703 | 1,638 (-65, standard error 48) |
+| the shards on him an hour | 74 | 56 |
+| pet deaths an hour | 0.30 | 0.34 |
+
+Fewer hits by it and nothing else beyond the noise of 48 runs. One run of the second arm ended aborted: his ghost found no
+way to the wandering healer after a death to an enforcer's bleeds.

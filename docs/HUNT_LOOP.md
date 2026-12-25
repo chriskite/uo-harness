@@ -1136,7 +1136,7 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    other finished) is gone (user 2026-12-19: "splitting our dps doesn't help"). The
    packed snow's '*packs snow*' (`harness/data/sim/winterlands.json`, read like a dungeon's specials) can land on
    Logan: his own tile is kept 2 off in its window as the pets' are (`TARGET_SELF`), the packed snow out of view
-   (it rolls) included. The black ice's ice shards are a sprayer's cone (`SPRAY_R` 18 since 2026-12-22: -69 with it
+   (it rolls) included. The black ice's ice shards are a sprayer's cone (`SPRAY_R` 22 since 2026-12-25, 18 since 2026-12-22: -69 with it
    17 off, live hunt-20261222-164001-8c07 16:55:39 and 17:04:48; 12 until 2026-12-21, then 15), the shardling's crystal shard
    and the kobold engineer's ticking device ground marks from the item (`ITEM_MARKS`), both below. A monster
    another player fights is ours unless an ally fights it (`Team.fight` drops its pass-over; `ally_fight` stays).
@@ -1841,6 +1841,14 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
   its cone and the pets by him gets the 'All Kill' first (`Team.sprayer_kill`), and he never walks up to one within
   `WL_KILL_R` ("toward a target"). docs/NOTES.md "Winterlands: the black ice's cone is a tile wider than 90 degrees";
   test_sim `test_winterlands_black_ice_order`.
+  **Since nightly 2026-12-25** its cone is 22 long, past our view (18), so an awake one that left it stays where it was
+  last seen for the longest gap between its waves (`SPRAY_CYCLE_S` 10.5 s, `Team.spray_gone`), its cone kept, forgotten
+  once that tile is in view without it; the pets sent at it fight on, no 'All Guard Me' for it "left the client's world"
+  (`Team.stepped_off`). The step out of its cone takes a tile out of its sight before one in it up to
+  `SPRAY_SIGHT_STEPS` (2) steps nearer; with its wave wound up and no tile out of it within 6 steps it goes on to the
+  nearest within 12. Live 2026-12-24 22:22:29 (hunt-20261224-215418-906b) the step out of the first wave ended 19 off it,
+  the second 8.2 s later took 75 there. test_sim `test_winterlands_black_ice_second_wave`; docs/SIM.md "Winterlands: the
+  black ice's second wave".
   **Time Dungeon's slams, gusts and traps** (since 2026-12-18; docs/NOTES.md "Time Dungeon: level 1 by hand
   (2026-12-17)", docs/SIM.md "Time Dungeon"): the greater headless's '*slams the ground*' (action 5, 12 frames) is the
   same rule with a 4-tile 90-degree cone (`SPRAY_R` 4), kept before it wakes as a band sprayer's (`SPRAY_WAKE`); the

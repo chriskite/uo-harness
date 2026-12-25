@@ -2788,7 +2788,7 @@ class HuntLoop:
                     log(f"target 0x{self.engaged:08X} left the client's world ({why}); not a kill")
                     if why == "delete":
                         self.lost_alive[self.engaged] = (self.engaged_mob or {}, time.monotonic())
-                        if self.team is not None:
+                        if self.team is not None and not self.team.stepped_off(st, self.engaged):
                             self.team.guard_needed = True   # its aggro cleared: the pets back on guard
                     self.disengage("lost")
             elif kind == "speech_heard" and (ev.get("text") or "").startswith(aspects.REVERT_TEXT):
