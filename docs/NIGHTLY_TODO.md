@@ -96,6 +96,19 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   points level.
 - **Evidence so far**: 2026-12-25: 13 hits in 21 orders over 101 sessions, about one in eight sessions.
 
+### gift-recheck-price: can Logan open more of the gifts the look again refuses, as safely?
+
+- **Added**: 2026-12-25, the main session, on the day's seven low Winterlands sessions (33,913 points against 39,378).
+- **Where**: winterlands; `loop_hunt.WL_GIFT_RECHECK`, `gift_unclear`.
+- **Question**: which of its tests refuses the gifts that would have been safe: the 5 s after a fight, our song's calm (up
+  to 48 s), the idle monster near it, the other player?
+- **Until then**: on. Live 22 of 36 gifts refused at first were never opened (2026-12-24: 41 of 96), about 2,250 points a
+  session; simulated the rule costs 485 and takes runs with a Logan death from 23 to 16 of 384.
+- **Look**: each "mysterious gift at ...: not now" and "walk to the mysterious gift ... stopped" of the window's task logs,
+  what stood there, whether it was gone or taken when it was clear.
+- **Decide**: a test that refused 10 or more with nothing hitting Logan there in the next 10 s: narrower (the calm one only
+  within the monster's own reach of the gift, say), kept if 384 pairs show no more runs with a Logan death.
+
 ### tt1-noughtilus-ooze: FIX: the oozing noughtilus's ooze on Tidal Tomb level 1's walk in
 
 - **Added**: 2026-12-25, left open by the nightly review of that day (its report, "Mechanics").

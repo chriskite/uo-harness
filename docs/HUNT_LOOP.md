@@ -1113,7 +1113,10 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    (`lately_awake`: Peacemaking takes the flag off one the pets go on fighting); and none with another player within
    `WL_GIFT_PLAYER_R` 2 of it, whose trap bleeds us too. Run reviews hunt-20261222-123859-64b5 finding 1 (3/100 and
    21/100), 20261224-124544-11ae 2, -143106-ff17 2 (104 and 114 from another's gifts), -150253-9531 3, -175004-a7d8 3;
-   test_sim `test_winterlands_gift_recheck`. Fast (user 2026-12-19: "we gotta go fast"; `winterlands_args`): no hold for a
+   test_sim `test_winterlands_gift_recheck`. Its price: live 2026-12-25, 7 sessions, 2.6 gifts opened a session against
+   4.8 in the 40 before (4 of 40 at once against 60 of 156 on 2026-12-24), gift points 3,000 against 5,250; simulator, 384
+   paired sessions, off -> on: runs with a Logan death 23 -> 16, points -485 (95 % interval ±482): kept. Fast (user
+   2026-12-19: "we gotta go fast"; `winterlands_args`): no hold for a
    monster to come on (`--no-hold-first-sight`), targets from `WL_PULL_RANGE` 12, `--pull-budget` 6, gold looted
    only in time the fight leaves us (`HuntLoop.wl_loot_ok`: a corpse within `WL_LOOT_R` 6 while a pet is on our target
    at `WL_LOOT_FRAC` 30 % of its hits or more, one in reach at any calm moment, one 14 behind or 120 s old left; gold
