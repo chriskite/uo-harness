@@ -35,6 +35,108 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 ## Open
 
+### astral-volley-keep: FIX: the giant astral zoa's volley is not in the data, so Logan stands 2 tiles too close
+
+- **Added**: 2026-12-25, the user's word: "have the nightly agent fix those issues" (the six FIX items here, in this
+  order; each is a job to do on the first night, its evidence already in). Run review hunt-20261224-202436-f8d4 finding 1.
+- **Where**: tidal_tomb, levels 2-3; giant astral zoa (and the giant toxic zoa, if the captures show it).
+- **Question**: none on the astral: it has the volley. Does the giant toxic zoa have one too?
+- **Until then**: `specials."giant astral zoa"` in harness/data/sim/tidal_tomb.json has no "volley" (the giant combustive
+  zoa's has: radius 6, every 20 s), so `tamer.TARGET_AREA_FAR["giant astral zoa"]` is (12, 5), not (12, 7), and
+  `Team.dip_zone` is empty at --vet-range 5: he stays 4-5 off the pets instead of dipping in for the finish.
+- **Look**: a 0x36D4 effect from the zoa at two or more of us in one instant, in session_20261224_105200 and the captures
+  docs/NOTES.md "The zoas' volley" names; the interval, the farthest of us hit from the target, the numbers on Logan and
+  on the pets. The three on Logan: 21:37:51.35 (-31), 21:48:12.38 (-33), 21:48:15.72 (-31), each 4-5 off the pets. The
+  same scan for the giant toxic zoa.
+- **Decide**: already settled for the astral: add the volley with the measured numbers. For the toxic: add it on 3 or more
+  volleys, else write "not seen, n fights" in its note. Test: `TARGET_AREA_FAR["giant astral zoa"]` is (12, 7) and a hurt
+  pet beside one gets a dip, not a stay. Batch: Tidal Tomb 3, the volley in both arms, the old keep against the new. Keep
+  by AGENTS.md's rule (runs with a Logan death, value/h, damage on Logan). `know add` with entity "giant astral zoa".
+- **Evidence so far**: 2026-12-24: 3 on Logan, 95 of the run's 211 damage; the 2026-10-31 scan had 20 volleys in 454 s.
+
+### ranged-elsewhere: FIX: a monster another player fights from range is taken for ours
+
+- **Added**: 2026-12-25, the user's word (see astral-volley-keep). Run review hunt-20261224-192936-0025 finding 2.
+- **Where**: tidal_tomb, levels 2-3; any scenario with other players.
+- **Question**: none; the rule misses every ranged player.
+- **Until then**: `Team.elsewhere_at` (harness/tamer.py) has a monster fight someone else only with that player or pet
+  within `ELSEWHERE_R` 2. Live 19:35 an archer 9-12 off shot the giant astral zoa; it stayed "ours", and Logan died to it at
+  19:35:55, the evening's one death. `HuntLoop.ally_fight` already reads an ally shooting it from any distance (its
+  `serial` argument, `state.shots`); there is no such reading for strangers.
+- **Look**: the 0xC0 effects and swings between the zoa and others at 19:34:30-19:35:55 in session_20261224_105200; then
+  over the window's Tidal Tomb captures, how often a monster in our view trades shots with a player or pet not ours beyond 2.
+- **Decide**: already settled: a player or pet not ours who shot, cast at or swung at the monster, or was shot by it, in
+  the last ~8 s is its opponent at any distance; our own pets' real fight keeps today's rule. A monster hitting Logan
+  still counts as on us. One reading for allies and strangers, not two. Test: an archer 10 off shooting an awake giant
+  zoa: no 'All Patrol', no target, 5+ tiles kept from the archer; without him all three as before. Batch: Tidal Tomb 3
+  with `--others`, and check that the simulator's other players do shoot from range (else add it first, or it shows nothing).
+- **Evidence so far**: 2026-12-24: 1 death (all 145 damage of it).
+
+### idle-pets-chased: FIX: a melee monster chases and hits Logan while both pets stand idle beside him
+
+- **Added**: 2026-12-25, the user's word (see astral-volley-keep), and his report of the same evening: "Logan stood there
+  getting attacked by an arboreal outrider and did not 'All Guard Me' he just kept taking damage standing still". Run
+  review hunt-20261224-215418-906b finding 1. a6a74152 fixed the shooter's case; this is the melee one.
+- **Where**: winterlands; any scenario with pets.
+- **Question**: does a6a74152 (`Team.kill_idle`) already answer the enforcer's case, and which part is left?
+- **Until then**: live 22:57:55-22:58:18: 'All Kill' at a winterlands enforcer didn't take, the pets stood 1 off Logan, it hit
+  him at 22:57:59, 22:58:02 and 22:58:06 with a bleed each, 100 to 17, while the log said "no 'All Kill' ...: bleeding ...; the
+  pets on guard". `Team.kill_idle` wants every pet more than `KILL_IDLE_R` 2 off the target, and the enforcer stood within 2
+  of them; `HuntLoop.attackers` drops a melee monster once he steps off it; `Team.approach_unsafe` holds an 'All Kill' at a
+  target already on him; `Team.free_threats` takes a pet glued to Logan as holding it.
+- **Look**: replay that moment first, on a6a74152's code, as `test_sim.test_shot_at_us_guard` does for the outrider: an
+  enforcer chasing Logan, the pets idle at his side after an 'All Kill' that didn't take, a bleed running. Also why the
+  order didn't take, here and at 22:09:11 (both in session_20261224_105200): open since that evening.
+- **Decide**: already settled: whatever hits Logan while no pet has traded a blow with it gets 'All Guard Me' or 'All Kill'
+  within ~1.5 s, bleeding or not. The smallest change that does it in the replay; a pet holds a monster only when one has hit
+  the other. Batches: Winterlands and Tidal Tomb 3. Mind: counting every shooter as on us raised deaths 3 -> 5 in 192
+  (docs/HUNT_LOOP.md "Shot from afar with the pets idle beside us"); don't widen that again.
+- **Evidence so far**: 2026-12-24: 2 (22:09:14 the outrider, 100 to 11; 22:57:55 the enforcer, 100 to 17).
+
+### vet-channel-out-of-reach: FIX: a vet channel ends with the pets a tile or two out of reach
+
+- **Added**: 2026-12-25, the user's word (see astral-volley-keep). Run review hunt-20261224-202436-f8d4 finding 2.
+- **Where**: tidal_tomb; any scenario with pets and --vet-range.
+- **Question**: none.
+- **Until then**: `Team.dip` alone steps in for a finish, and only for pets inside an area hit wider than the vet range
+  (`Team.wide`); `Team.to_pet` returns while a channel runs. 14 of 309 channels ended "too far from every pet at the finish",
+  5 of them for a pet at 20-57 %; two of the run's three pet deaths came 6-9 s after one.
+- **Look**: the "too far from every pet" lines in hunt-20261224-202436-f8d4, e.g. 20:26:13 (pet 20 %, 6 off, Logan still),
+  20:34:23, 20:42:16 (gone to loot mid-channel), 21:21:49.
+- **Decide**: already settled: the dip serves any channel begun for a pet under its heal threshold that is beyond
+  --vet-range as the finish nears, with the same tile choice, timing and refusals; no corpse walk out of that pet's reach
+  while such a channel runs. Test: a pet drifting from 4 to 6 off in mid-channel: a step in, the channel heals. Batch:
+  Tidal Tomb 3; "too far" lines a run, value/h, runs with a Logan death. Not kept if damage on Logan rises with no value.
+- **Evidence so far**: 2026-12-24: 14 of 309.
+
+### rejoin-into-crystal: FIX: the walk back to the pets goes into a crystal he just stepped out of
+
+- **Added**: 2026-12-25, the user's word (see astral-volley-keep). Run review hunt-20261224-215418-906b finding 2.
+- **Where**: winterlands (shardling); any ground mark that lands later.
+- **Question**: none.
+- **Until then**: `Team.rejoin` (harness/tamer.py) asks no ground mark: 22:48:01 "back to ScarletUOhansson at (6749,180)"
+  went past the crystal on (6747,177) he had left a second before; it burst at 22:48:02.27, 130 damage by its bleed, lowest 23.
+- **Look**: that moment in session_20261224_105200.
+- **Decide**: already settled: rejoin waits while a mark about to land (`landing_zone`, `mark_tiles`) covers the pet's tile
+  or the way to it, as `rejoin_spray` does for a sprayer's line, and the walk stops for a new one. Test: a crystal between
+  Logan and the pets: no step into its reach till it has burst, then he goes back. Batch: Winterlands.
+- **Evidence so far**: 2026-12-24: 1.
+
+### black-ice-second-wave: FIX: the black ice's second wave reaches the tile he stepped out to
+
+- **Added**: 2026-12-25, the user's word (see astral-volley-keep). Run review hunt-20261224-215418-906b finding 3.
+- **Where**: winterlands; black ice.
+- **Question**: how far does its ice run: the farthest of us hit, over every wave captured?
+- **Until then**: `specials."black ice"` in harness/data/sim/winterlands.json has radius 18, while its own note says the ice
+  runs 19-22 tiles. Live 22:22:29 -61 at 14 off; he stepped to 19 off, was webbed there, and the next wave 8.2 s later took
+  75 (100 to 25), the black ice out of view by then.
+- **Look**: every wave (animation action 5) in the Winterlands captures: its tile, the farthest ice tile, the farthest of
+  us hit.
+- **Decide**: already settled: the radius to what the look measures (22 by the note), the step out to a tile out of its
+  sight first, and an awake one remembered for one cycle (8.1-10.5 s) after it leaves the view. Test: the 22:22:29 scene: the
+  second wave doesn't reach him. Batch: Winterlands, the new radius in both arms.
+- **Evidence so far**: 2026-12-24: 1 second wave (75), 136 damage in all.
+
 ### loot-pets-clear-live: the loot walk off hurt fighting pets, and a patrol refusal that holds (built, off)
 
 - **Added**: 2026-12-19, run review hunt-20261219-203304-a3c8 finding 2 (the 21:14:10 loot walk 15 steps off while
