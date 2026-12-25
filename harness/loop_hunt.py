@@ -531,6 +531,22 @@ WL_PREFER_UNTOUCHED = True
 # deaths on 2026-12-22 to a trap's hit and bleed on top of a fight, overruling the user's "go for gifts during fights up
 # to 16 tiles" of 2026-12-21 on Logan's deaths: AGENTS.md "Logan's deaths and the gold decide")
 WL_GIFT_CALM_R = 14
+# ...awake counting one seen in war mode, hurt by us or our song's within WL_GIFT_WAR_S (HuntLoop.lately_awake): Peacemaking
+# takes the war flag off a monster the pets go on fighting. Live 2026-12-24 12:49:11 (hunt-20261224-124544-11ae finding 2)
+# and 15:12:45, 15:06:06 (hunt-20261224-150253-9531 finding 3) "to the mysterious gift" 1-4 off such a storm or serpent:
+# 100 -> 35 in 1.2 s, 47, 102. Asked again on the walk and before the double-click (open_gift; hunt-20261224-175004-a7d8
+# finding 3: 3 of 9 traps opened with a monster woken on the way), a gift held then up to WL_GIFT_WALKS walks
+WL_GIFT_WAR_S = 5.0
+WL_GIFT_WALKS = 3
+WL_GIFT_RECHECK = True        # a switch for the simulator (both)
+# ...and none with another player within this of it: his to open, his trap's bleed on us (live 2026-12-24 14:43:57 and
+# 14:46:06, hunt-20261224-143106-ff17 finding 2: 104 and 114, "That gift has already been resolved")
+WL_GIFT_PLAYER_R = 2
+# --winterlands: no patrol sets off or goes on while no fight may be opened (Team.approach_unsafe: bleeding out, or hurt with
+# the heal potion on its cooldown): by the pets, with the vet supplies, till it is over. Live 2026-12-24 15:07:58
+# (hunt-20261224-150253-9531 finding 1) a crystal's bleed on him, 66 steps of patrol past two awake engineers, 100 -> 23, the
+# first vet supplies 16 s later; the potion went down 0.4 s before the last tick
+WL_PATROL_UNSAFE = True       # a switch for the simulator
 # The tile we loot from (Team.loot_tile) is looked at again on the way there (Team.loot_reached): the fight moves meanwhile.
 # Live 2026-12-24 17:17:27 (hunt-20261224-162139-9c0d finding 3) 17 steps to (6854, 2054), "out of the area hits' reach",
 # the pets by then on a combustive zoa 3 from it: -32, a scorch 4 s later; 00:09:45 (hunt-20261223-232703-2cd5 finding 4) 9
@@ -1102,6 +1118,7 @@ class HuntLoop:
         self.pen_empty = False       # --winterlands: the reindeer pen found with none to ride this session (pen_step)
         self.reindeer_held = None    # --winterlands: why the last reindeer in reach wasn't walked to (reindeer_near), logged once
         self.gift_held = None        # --winterlands: why the nearest gift wasn't walked to (gift_near), logged once
+        self.gift_walks = collections.Counter()    # gift serial key -> its walks broken off (WL_GIFT_WALKS)
         self.walk_fails = []         # monotonic times of the failed walks the hunt carried on from (walk_failed)
         self.walk_trouble = None     # why the hunt goes home: walks kept failing (walk_failed)
         self.engaged = None          # serial we last sent 0x05 for
@@ -1516,6 +1533,8 @@ class HuntLoop:
             # no leave there for a pet's death: no patrol till the vet supplies raise it (Team.to_pet, vet; pick_target
             # pulls nothing meanwhile)
             return f"{ghost['name']}'s ghost to raise ({ghost['dist']} off)"
+        if WL_PATROL_UNSAFE and self.args.winterlands and (why := self.team.approach_unsafe(st)) is not None:
+            return "bleeding out" if why.startswith("bleeding") else "hurt with no heal potion ready"
         return self.pets_busy(st) or self.pets_lagging(st) or self.team.order_out(st)
 
     def lag_watch(self, st) -> bool:
@@ -4025,7 +4044,7 @@ class HuntLoop:
         got = winterlands.gifts(world, self.pos(st), self.gift_tried)
         held = None
         for _, k, it in got:
-            if (why := self.gift_fight(st, (it["x"], it["y"])) or self.walk_unclear(st, (it["x"], it["y"]))) is None:
+            if (why := self.gift_unclear(st, (it["x"], it["y"]))) is None:
                 self.gift_held = None
                 return k, it
             held = held or f"mysterious gift at ({it['x']}, {it['y']}): not now, {why}"
@@ -4033,6 +4052,31 @@ class HuntLoop:
             log(held)
         self.gift_held = held
         return None
+
+    def gift_unclear(self, st, spot) -> str | None:
+        """Why no gift at `spot` now: a fight on (gift_fight), a monster there (walk_unclear) or another player at it."""
+        return self.gift_fight(st, spot) or self.walk_unclear(st, spot) or self.gift_player(st, spot)
+
+    def gift_player(self, st, spot) -> str | None:
+        """Another player within WL_GIFT_PLAYER_R of a gift at `spot` opens it, and its trap's bleed is on us too."""
+        if not WL_GIFT_RECHECK:
+            return None
+        me, labels = self.me(st), st["world"].get("labels") or {}
+        for k, m in st["world"]["mobiles"].items():
+            if serial_of(k) != me and m.get("x") is not None and not m.get("dead") \
+                    and cheb((m["x"], m["y"]), spot) <= WL_GIFT_PLAYER_R and threats.identify(m, labels.get(k))[1]:
+                return f"another player within {WL_GIFT_PLAYER_R} of it"
+        return None
+
+    def lately_awake(self, s: int, m: dict) -> bool:
+        """The monster `m` (serial `s`) in war mode, or in the fight still without its flag (WL_GIFT_WAR_S)."""
+        if (m.get("flags") or 0) & threats.FLAG_WARMODE:
+            return True
+        if not WL_GIFT_RECHECK or self.team is None:
+            return False
+        now = time.monotonic()
+        return max(self.hurt_t.get(s, -1e9), self.team.war_seen.get(s, -1e9)) > now - WL_GIFT_WAR_S \
+            or (self.team.effects.get(s) or {}).get("calm", 0) > now
 
     def gift_fight(self, st, spot) -> str | None:
         """Why a gift at `spot` waits for the fight to end (WL_GIFT_CALM_R): an awake monster (war mode, attackable, not
@@ -4045,7 +4089,7 @@ class HuntLoop:
         for k, m in world["mobiles"].items():
             s = serial_of(k)
             if s == me or s in roster or s in self.dead or m.get("x") is None or m.get("pet") \
-                    or not (m.get("flags") or 0) & threats.FLAG_WARMODE or not combat.attackable(world, k)[0]:
+                    or not self.lately_awake(s, m) or not combat.attackable(world, k)[0]:
                 continue
             d = min(cheb((m["x"], m["y"]), spot), cheb((m["x"], m["y"]), pos))
             if d <= WL_GIFT_CALM_R:
@@ -4274,23 +4318,38 @@ class HuntLoop:
                               **self._where(self.state()))
 
     def open_gift(self, k: str, it: dict) -> None:
-        """Walk beside the gift `k` (stopped when it goes or a leave rule fires), double-click it and log what the
-        server says in the next 2 s; one try per gift (gift_tried). A `gift` job event."""
+        """Walk beside the gift `k` (stopped when it goes, a leave rule fires, a ground mark is due on the way or it is no
+        gift to open now: gift_unclear, asked again before the double-click), double-click it and log what the server says
+        in the next 2 s; one try per gift (gift_tried), WL_GIFT_WALKS walks. A `gift` job event."""
         spot = (it["x"], it["y"])
         self.gift_tried.add(k)
+
+        def unclear(s):
+            why = (self.gift_unclear(s, spot) or (self.team.spray_stop(s) if self.team is not None else None)) \
+                if WL_GIFT_RECHECK else None
+            if why:                                    # held again (gift_near) till it is clear
+                self.gift_walks[k] += 1
+                if self.gift_walks[k] < WL_GIFT_WALKS:
+                    self.gift_tried.discard(k)
+            return why
         self.doing("gift", f"Opening a mysterious gift at {spot[0]},{spot[1]}", spot, serial_of(k))
         st = self.state()
         if cheb(self.pos(st), spot) > 1:
             def stop(s):
                 if k not in s["world"]["items"]:
                     return "the gift is gone"
-                return "a leave rule" if self.leave_reason(s) else None
+                if self.leave_reason(s):
+                    return "a leave rule"
+                return unclear(s)
             why = self.mover.walk_to(lambda: spot, 1, "to the mysterious gift", stop=stop,
                                      max_route=2 * cheb(self.pos(st), spot) + LOOT_DETOUR_STEPS)
             if why:
                 log(f"walk to the mysterious gift at {spot} stopped: {why}")
                 return
         self.human.wait("use")
+        if why := unclear(self.state()):
+            log(f"mysterious gift at {spot}: not opened, {why}")
+            return
         mark = len(self.link.events)
         self.link.act(actions.dclick(serial_of(k)))
         me = self.me(self.state())

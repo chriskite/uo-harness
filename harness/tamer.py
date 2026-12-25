@@ -204,6 +204,16 @@ HIT_ON_US_S = 5.0             # a hit on us this recent: something is on us (fre
 # 100 -> 50 from 22:24:16, and 'All Kill' went at it only at 22:24:22 (user: "standing there getting killed by a mob
 # and not having the pets attack it")
 WL_INCOMING_R = 4
+# ...and one this close that comes on by its own steps (WL_CLOSING_BY tiles nearer us within WL_CLOSING_S, Team.closing) with
+# no pet nearer it than we are: the order takes ~1 s from the click to the first bite and they walk 2 tiles a second, so
+# at 4 off it came with the bite. Live 2026-12-24 12:52:37-48 (hunt-20261224-124544-11ae finding 1) a mechanical minion
+# walked up from 13 off in 5 s while the pets fought 4 off him, 'All Kill' at 4 off with its bite: dead; the same with a
+# slush (100 -> 24) and a black ice (-> 30) in hunt-20261224-110650-07a4 finding 3. An order at one that is only coming
+# doesn't take the pets off another such one they were sent at within WL_KILL_RETRY_S (hunt-20261224-124544-11ae finding
+# 3: six orders in 10 s to and fro between an overseer and a worker, neither coming)
+WL_CLOSING_R = 8              # 0: off (a switch for the simulator, the to and fro's too)
+WL_CLOSING_BY = 2
+WL_CLOSING_S = 1.5
 WL_KILL_RETRY_S = 3.0         # --winterlands: an 'All Kill' no pet took, again this soon (Team.wl_kill_due) ...
 WL_KILL_TRIES = 3             # ... at most this many within KILL_REPEAT_S
 WL_KILL_RETRY_TILE_S = 0.4    # ... plus this a tile the nearest pet still has to go to it
@@ -237,6 +247,12 @@ WL_ON_US_GUARD = True         # ...and in Winterlands for one hitting us from it
 WL_KILL_R = 12                # --winterlands: a target this close gets 'All Kill' at once (Team.fight): the whole pull
 #                               range (loop_hunt.WL_PULL_RANGE); at 10 one at 11 went through front's step-in, 5 s
 #                               (live 2026-12-19 16:47:03-08); front, front_stop and step_back are off there
+# ...and a shy caster (aggro.shy: the wintergrip) our 'All Kill' went at: Logan stays where the cover puts him while the
+# pets run at it, no step toward it and no pass-over (Team.kill_wait, up to SPRAY_VIEW_S). Our order wakes it, and an
+# awake one was walked up to: the approach left the cover, stopped for "an awake wintergrip would see us" (the target
+# itself), passed it over for 60 s and called the pets back. Live 2026-12-23 22:51 to 2026-12-25 00:05, eight Winterlands
+# runs: 39 of its 49 pulls, its bolt (22-27) on Logan after most (hunt-20261224-175004-a7d8 finding 1: 8 of 8, 204)
+WL_KILL_WAIT = True           # a switch for the simulator
 # approach_unsafe: no walk up to a target while a bleed's ticks left (DOT_BUFF_ICONS' end, one every 3 s, this much each:
 # the Winterlands shardling's ice shards 26-32, the enforcer's 8-12) would leave us under APPROACH_FLOOR hits
 DOT_BUFF_ICONS = frozenset((21,))      # 'Damage Every 3 Seconds' (winterlands.DOT_ICONS, damage_review.DOT_ICONS)
@@ -2602,6 +2618,7 @@ class Team:
         self.chargers = set(CHARGERS) | set(CHARGE_R)   # creature types with an area Charge (known + seen this run)
         self.hold_until = {}             # serial -> until when we hold for it to come (pull_check)
         self.coming_t = {}               # serial -> (its nearest to us awake, monotonic time it got that near): coming
+        self.closing_at = {}             # serial -> [(monotonic time, its tile)] within WL_CLOSING_S: closing
         self.never_last = None           # (serials, nearest) of the --never-aggro monsters in sight at the last pull_check
         self.spot_for = frozenset()      # the monsters the last pull spot was chosen for
         self.standoff_t = -1e9
@@ -3347,13 +3364,14 @@ class Team:
         mob = st["world"]["mobiles"].get(f"0x{s:08X}")
         if mob is not None and mob.get("x") is not None and s not in self.h.dead \
                 and self.h.skip.get(s, 0) <= time.monotonic():
-            if type_key(mob.get("name")) in SPRAY_ORDER:
+            if type_key(mob.get("name")) in SPRAY_ORDER or self.kill_wait(s, mob):
                 self.kill_seen = (s, (mob["x"], mob["y"]), time.monotonic())
             return False
         if (mob is None or mob.get("x") is None) and self.kill_seen is not None and self.kill_seen[0] == s \
                 and s not in self.h.dead and time.monotonic() - self.kill_seen[2] <= SPRAY_VIEW_S \
                 and cheb(self.kill_seen[1], self.h.pos(st)) >= combat.VIEW_RANGE:
-            return False                  # we stepped out of its 18-long cone and so out of its view: the pets fight on
+            return False                  # we stepped out of its 18-long cone (or its shot) and so out of its view: the
+            #                               pets fight on
         why = "dropped" if mob is not None and mob.get("x") is not None and s not in self.h.dead else "gone"
         log(f"'All Kill' target 0x{s:08X} {why}: the pets off guard since; 'All Guard Me' due")
         self.kill_order = None
@@ -3367,7 +3385,15 @@ class Team:
         if s is None or seen is None or seen[0] != s or s in self.h.dead \
                 or time.monotonic() - self.kill_t.get(s, -1e9) > SPRAY_VIEW_S:
             return None
-        return "the pets are on their way to a monster whose cone we keep out of"
+        return "the pets are on their way to a monster we keep out of the reach of"
+
+    def kill_wait(self, serial: int, mob: dict) -> bool:
+        """WL_KILL_WAIT: --winterlands, our 'All Kill' went at this shy caster within SPRAY_VIEW_S and the pets took it: we
+        wait for them out of its shot (cover), never walk toward it (fight), and the order stands with it out of our view
+        (kill_order_over)."""
+        return WL_KILL_WAIT and bool(getattr(self.a, "winterlands", None)) and self.kill_order == serial \
+            and aggro.shy(type_key(mob.get("name"))) \
+            and time.monotonic() - self.kill_t.get(serial, -1e9) <= SPRAY_VIEW_S
 
     def arrived(self):
         """After a recall, a teleporter or a dungeon level: guarding stopped (wiki)."""
@@ -9500,6 +9526,12 @@ class Team:
                 h.doing("wait", f"The pets go for {name}; keeping out of its cone", (mob["x"], mob["y"]), serial)
                 time.sleep(0.4)
                 return
+            if not on_us and self.kill_wait(serial, mob):
+                if self.bard_others(st, serial, now):
+                    return
+                h.doing("wait", f"The pets go for {name}; keeping out of its shot", (mob["x"], mob["y"]), serial)
+                time.sleep(0.4)
+                return
             if not on_us and not shy_idle and cheb(h.pos(st), (mob["x"], mob["y"])) > APPROACH_R \
                     and not self.hold_reason(st) and not (not on_pets and self.coming(st, serial, mob)):
                 if PETS_BUSY_HOLD and (busy := h.pets_busy(st)) is not None:
@@ -10555,6 +10587,8 @@ class Team:
         h.wait_for(lambda s: any(e.get("ev") == "cliloc" for e in h.link.events[mark:]), KILL_ANSWER_S)
         if not self.kill_answer(serial, mark):
             self.kill_order, self.kill_mark = serial, None    # the pets on it, guarding no more (kill_order_over)
+            if mob.get("x") is not None and self.kill_wait(serial, mob):
+                self.kill_seen = (serial, (mob["x"], mob["y"]), time.monotonic())
 
     def on_pets(self, st, serial: int) -> bool:
         """`serial` fights the pets: in war mode with a live pet within PET_NEAR of it, that pet or it hurt within
@@ -10649,6 +10683,10 @@ class Team:
                 return True
             return False
         d, s, m, hitting = min(free, key=lambda f: (not f[3], f[0]))
+        if WL_CLOSING_R and not hitting and self.kill_order not in (None, s) \
+                and any(f[1] == self.kill_order for f in threats_) \
+                and now - self.kill_t.get(self.kill_order, -1e9) < WL_KILL_RETRY_S:
+            return False                  # the pets on their way to another one coming: that one first
         what = f"the {m.get('name') or 'monster'} 0x{s:08X} {'hitting us' if hitting else 'coming at us'} {d} off"
         if self.h.skip.pop(s, None) is not None:
             # on its way to us: its pass-over is void (pick_target's rule for attackers), else kill_order_over read the
@@ -10721,6 +10759,7 @@ class Team:
             return not any(cheb(p, (m["x"], m["y"])) <= r for p in pets)
         labels = st["world"].get("labels") or {}
         wl = getattr(self.a, "winterlands", None)
+        near_by = self.closing(st, now) if wl and WL_CLOSING_R else ()
         for a in h.attackers(st):
             s = serial_of(a["serial"])
             m = mobs.get(f"0x{s:08X}")
@@ -10736,7 +10775,8 @@ class Team:
             for vm in v.mobs:
                 s = vm["serial"]
                 if s in seen or not vm["war"] or vm["never"] or vm["kind"] in winterlands.NO_SCORE \
-                        or cheb(vm["pos"], pos) > WL_INCOMING_R or not v.we_see(vm, v.pos, combat.VIEW_RANGE):
+                        or (cheb(vm["pos"], pos) > WL_INCOMING_R and s not in near_by) \
+                        or not v.we_see(vm, v.pos, combat.VIEW_RANGE):
                     # one behind a wall isn't on its way to us yet, and 'All Kill' at it is "Target cannot be seen."
                     # (live 23:23:30, a workshop worker 4 off through the wall)
                     continue
@@ -10746,6 +10786,26 @@ class Team:
                 if s in getattr(h, "theirs", ()) or h.ally_fight(st, m, s) is not None:
                     continue              # an ally's or a hands-off player's fight, not on us yet: theirs
                 out.append((cheb(pos, (m["x"], m["y"])), s, m, False))
+        return out
+
+    def closing(self, st, now: float) -> set:
+        """The serials of the awake monsters within WL_CLOSING_R of us that came WL_CLOSING_BY or more tiles nearer by their
+        own steps (measured to where we stand now) within WL_CLOSING_S, no live pet as near to them as we are."""
+        pos, out, looks = self.h.pos(st)[:2], set(), {}
+        pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"]]
+        for key, m in st["world"]["mobiles"].items():
+            s = serial_of(key)
+            if s in self.roster or s in self.h.dead or m.get("x") is None or not (m.get("flags") or 0) & aggro.WAR \
+                    or not m.get("notoriety") in combat.ATTACKABLE_NOTORIETY:
+                continue
+            at = (m["x"], m["y"])
+            if (d := cheb(at, pos)) > 2 * WL_CLOSING_R:
+                continue
+            looks[s] = [x for x in self.closing_at.get(s, ()) if now - x[0] <= WL_CLOSING_S] + [(now, at)]
+            if d <= WL_CLOSING_R and max(cheb(t, pos) for _, t in looks[s]) - d >= WL_CLOSING_BY \
+                    and not any(cheb(p, at) <= d for p in pets):
+                out.add(s)
+        self.closing_at = looks
         return out
 
     def brood_maker(self, st, serial: int, kind: str) -> int | None:

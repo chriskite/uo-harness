@@ -22226,6 +22226,43 @@ def test_winterlands_pets_unseen_no_spin():
     check("...without the rule the same order is decided over and over", was[0] >= 10, str(was))
 
 
+def test_winterlands_kill_wait():
+    print("== Winterlands: 'All Kill' at a wintergrip 12 off: Logan stays on the tile the cover took him to while the pets "
+          "run at it (run review hunt-20261224-175004-a7d8 finding 1: 8 of 8 pulls walked back into its shot, passed it "
+          "over and called the pets back) ==")
+    # live 2026-12-24 18:23:43-48: Logan on (6687, 271), the pets on (6695, 275), the wintergrip idle on (6675, 262)
+
+    def run(rule):
+        w, m = wl_fight("wintergrip", (6687, 271), at=(6675, 262, 1), pets=(6695, 275))
+        m.target, m.threat = None, {}
+        w._warm(m, False)
+        loop, clock, store, patched = hurt_loop(w, 100, ("--winterlands", "normal"), pets_at=((6695, 275), (6695, 275)))
+        was, tamer.WL_KILL_WAIT = tamer.WL_KILL_WAIT, rule
+        out, seen = io.StringIO(), []
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.3)
+                loop.state()
+                loop.team.guard_needed = False
+                loop.team.fight(m.serial)                # the order at it idle; it wakes
+                w._warm(m, True)
+                t0 = tamer.time.monotonic()
+                while tamer.time.monotonic() - t0 < 6:
+                    loop.tick()
+                    v = loop.team.view(loop.state())
+                    seen.append(any(tamer.shot_sees(v, o, v.pos) for o in v.mobs if o["serial"] == m.serial))
+        finally:
+            tamer.WL_KILL_WAIT = was
+            store.close()
+            simclock.uninstall(patched)
+        log = out.getvalue()
+        return any(seen[1:]), "passing over a wintergrip" in log, "said \"All Guard Me\"" in log, 'said "All Kill"' in log
+
+    now, was = run(True), run(False)
+    check("out of its shot from the cover on, the order stands", now == (False, False, False, True), str(now))
+    check("...before: back into its shot, passed over, the pets called back", was == (True, True, True, True), str(was))
+
+
 def test_winterlands_mark_ahead():
     print("== Winterlands: no step into a shardling's crystal's reach before it bursts: the step to see a bard target goes "
           "round it, a walk from afar ends short of it (run reviews hunt-20261224-150253-9531 finding 2, "
@@ -22278,6 +22315,134 @@ def test_winterlands_mark_ahead():
     check("11:43:41: the patrol walks up to the crystal's reach and no farther", off == 7 and n and due, f"{off} {n} {due}")
     off, n, due = run(False, (6751, 206), (6743, 194), patrol, at=(6765, 215), pets=(6753, 207))
     check("...before: onto the first tile inside it", off <= 6, f"{off} {n}")
+
+
+def test_winterlands_gift_recheck():
+    print("== Winterlands: a gift waits while a monster beside it is in the fight without its war flag (Peacemaking) or "
+          "another player stands at it, and is looked at again on the walk (run reviews hunt-20261224-124544-11ae finding "
+          "2, -143106-ff17 finding 2, -150253-9531 finding 3, -175004-a7d8 finding 3) ==")
+    import loop_hunt
+
+    def run(scene, rule=True):
+        w, m = wl_fight("winter storm", (6686, 285), at=(6686, 267, 40), pets=(6686, 277))
+        w._warm(m, False)
+        m.target, m.threat, m.spec = None, {}, {**m.spec, "aggro_range": 0}
+        loop, clock, store, patched = hurt_loop(w, 100, ("--winterlands", "normal"), pets_at=((6686, 277), (6686, 277)))
+        was, loop_hunt.WL_GIFT_RECHECK = loop_hunt.WL_GIFT_RECHECK, rule
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.3)
+                loop.potion_count = lambda st: 5
+                w.event = load("winterlands")["event"]
+                g = w.gift(6686, 279, until=w.t + 60)
+                return scene(w, m, loop, g)
+        finally:
+            loop_hunt.WL_GIFT_RECHECK = was
+            store.close()
+            simclock.uninstall(patched)
+
+    def near(**kw):
+        def scene(w, m, loop, g):
+            now = tamer.time.monotonic()
+            if kw.get("calm"):
+                loop.team.effects[m.serial] = {"calm": now + 30}
+            if kw.get("hurt") is not None:
+                loop.hurt_t[m.serial] = now - kw["hurt"]
+            st = loop.state()
+            if kw.get("player"):
+                st["world"]["mobiles"]["0x00012345"] = {"x": 6687, "y": 280, "z": 0, "graphic": 400, "notoriety": 1,
+                                                        "flags": 0x20, "name": "Ann"}
+            return loop.gift_near(st) is not None
+        return scene
+    check("the storm asleep, nobody there: taken", run(near()))
+    check("...pacified by our song, or hurt by the pets 2 s ago: not now",
+          not run(near(calm=True)) and not run(near(hurt=2.0)) and run(near(hurt=6.0)))
+    check("...another player beside the gift: his", not run(near(player=True)))
+    check("...before: all three taken", run(near(calm=True), False) and run(near(hurt=2.0), False)
+          and run(near(player=True), False))
+
+    def woken(w, m, loop, g):
+        walk = w._walk
+        w._walk = lambda p: (walk(p), w._warm(m, True))[0]        # awake at his first step (18:56:00, a tree spirit)
+        loop.open_gift(*loop.gift_near(loop.state()))
+        return g in w.items, f"0x{g:08X}" in loop.gift_tried
+    check("a monster awake on the walk: not opened, the gift kept for later", run(woken) == (True, False), str(run(woken)))
+    check("...before: opened", run(woken, False)[0] is False)
+
+
+def test_winterlands_closing():
+    print("== Winterlands: a monster walking up to Logan with no pet nearer gets the pets while it is still 5+ off, not with "
+          "its first bite (run review hunt-20261224-124544-11ae finding 1: dead), and an order at one coming isn't taken "
+          "back a second later for another (finding 3) ==")
+    # live 2026-12-24 12:52:39-44: Logan on (6702, 231), the pets 4-5 north-west on another, a mechanical minion coming up
+    # from (6701, 244) 2 tiles a second
+
+    def run(r, move=True, more=()):
+        w, m = wl_fight("mechanical minion", (6702, 231), at=(6701, 244, 1), pets=(6698, 227), idle=more)
+        m.threat, m.target = {w.player.serial: 1e6}, w.player.serial
+        if move:
+            m.spec, m.next_step = {**m.spec, "step_s": 0.5}, 0.0
+        loop, clock, store, patched = hurt_loop(w, 100, ("--winterlands", "normal"), pets_at=((6698, 227), (6698, 227)))
+        for p in w.pets():
+            p.mode, p.rooted_until = "stay", 1e9
+            w._teleport(p, (6698, 227, w.stand_z(6698, 227, 40)))
+            w._moved(p)
+        was, tamer.WL_CLOSING_R = tamer.WL_CLOSING_R, r
+        out, sent = io.StringIO(), []
+        real = loop.team.say
+        loop.team.say = lambda text, *a, **k: (sent.append((round(tamer.time.monotonic() - t0, 1), text,
+                                                            sim_cheb(m.pos, w.player.pos))), real(text, *a, **k))[1]
+        try:
+            with contextlib.redirect_stdout(out):
+                t0 = tamer.time.monotonic()
+                while tamer.time.monotonic() - t0 < (8 if move else 2.5) and not (move and sent):
+                    clock.advance(0.2)
+                    for o in w.mobs.values():
+                        if o.kind == "monster" and o.key in dict(more):
+                            w._warm(o, True)
+                    st = loop.state()
+                    loop.team.update(st)
+                    loop.team.wl_on_us_kill(st)
+        finally:
+            tamer.WL_CLOSING_R = was
+            store.close()
+            simclock.uninstall(patched)
+        return [x for x in sent if x[1] == "all kill"], out.getvalue()
+
+    now, log = run(8)
+    check("'All Kill' at it 5-8 off", now and 5 <= now[0][2] <= 8, f"{now} {log[-300:]}")
+    was, log = run(0)
+    check("...before: at 4", was and was[0][2] <= 4, f"{was} {log[-300:]}")
+    two = (("winterlands worker", (6705, 233, 1)), ("winterlands overseer", (6702, 235, 1)))
+    now, log = run(8, False, two)
+    was, _ = run(0, False, two)
+    check("two awake 3 off, neither moving: one order in 2.5 s (before: one at each)", len(now) == 1 and len(was) == 2,
+          f"{now} {was} {log[-600:]}")
+
+
+def test_winterlands_patrol_unsafe():
+    print("== Winterlands: no patrol while a bleed would take Logan under 40 or he is hurt with the potion down (run review "
+          "hunt-20261224-150253-9531 finding 1: 66 steps of patrol on a crystal's bleed, 100 -> 23) ==")
+    import loop_hunt
+
+    def run(ticks_left, rule=True):
+        w, m = wl_fight("tree spirit", (6674, 253), at=(6720, 300, 1), pets=(6675, 254))
+        loop, clock, store, patched = hurt_loop(w, 100, ("--winterlands", "normal"), pets_at=((6675, 254), (6675, 254)))
+        was, loop_hunt.WL_PATROL_UNSAFE = loop_hunt.WL_PATROL_UNSAFE, rule
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.3)
+                st = loop.state()
+                st["world"]["buffs"] = {f"0x{w.player.serial:08X}": {"21": {
+                    "ends_t": tamer.time.time() + 3.0 * ticks_left - 0.5}}} if ticks_left else {}
+                return loop.patrol_hold(st)
+        finally:
+            loop_hunt.WL_PATROL_UNSAFE = was
+            store.close()
+            simclock.uninstall(patched)
+    check("five ticks of a shardling's bleed to come at 100 hits: held; two, or none: not",
+          run(5) == "bleeding out" and run(2) is None and run(0) is None, str((run(5), run(2), run(0))))
+    check("...before: on with it", run(5, False) is None, str(run(5, False)))
 
 
 def test_winterlands_burrow_item():
@@ -23012,8 +23177,10 @@ def main():
               test_winterlands_black_ice_second_wave,
               test_winterlands_black_ice_pulled, test_winterlands_pets_unseen_no_spin, test_winterlands_duck_kill,
               test_winterlands_on_us_first,
-              test_winterlands_mark_ahead,
-              test_winterlands_burrow_item, test_winterlands_hail_known, test_raised_mid_walk_guard,
+              test_winterlands_kill_wait, test_winterlands_mark_ahead, test_winterlands_gift_recheck,
+              test_winterlands_closing, test_winterlands_patrol_unsafe,
+              test_winterlands_burrow_item, test_winterlands_hail_known,
+              test_raised_mid_walk_guard,
               test_winterlands_melee_no_wiki,
               test_winterlands_storm_strike, test_winterlands_enforcer_carve, test_winterlands_throws_on_its_target,
               test_winterlands_snowballs_never_on_logan, test_winterlands_wolfrider_pets_first,

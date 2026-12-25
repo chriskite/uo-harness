@@ -1107,7 +1107,13 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    -> 215, points 33,553 -> 33,639, no death either way). Nor does the bard step walk into the shot of its own target when that is an awake shy caster, the
    wintergrip (`tamer.BARD_STEP_TARGET_SHY_WL`, refusal "in the wintergrip's own shot"; the same review: 4 of its 9
    casts on Logan came a second after "to see the bard target: arrived") (`gift_near`, `open_gift`, a
-   `gift` job event). Fast (user 2026-12-19: "we gotta go fast"; `winterlands_args`): no hold for a
+   `gift` job event). **Looked at again on the walk and before the double-click** (since 2026-12-25; `WL_GIFT_RECHECK`,
+   `gift_unclear`): the same tests, and a ground mark on the way; held then, not given up, up to `WL_GIFT_WALKS` 3 walks.
+   A monster counts as awake for 5 s after its war flag or a number of ours on it, and while our song calms it
+   (`lately_awake`: Peacemaking takes the flag off one the pets go on fighting); and none with another player within
+   `WL_GIFT_PLAYER_R` 2 of it, whose trap bleeds us too. Run reviews hunt-20261222-123859-64b5 finding 1 (3/100 and
+   21/100), 20261224-124544-11ae 2, -143106-ff17 2 (104 and 114 from another's gifts), -150253-9531 3, -175004-a7d8 3;
+   test_sim `test_winterlands_gift_recheck`. Fast (user 2026-12-19: "we gotta go fast"; `winterlands_args`): no hold for a
    monster to come on (`--no-hold-first-sight`), targets from `WL_PULL_RANGE` 12, `--pull-budget` 6, gold looted
    only in time the fight leaves us (`HuntLoop.wl_loot_ok`: a corpse within `WL_LOOT_R` 6 while a pet is on our target
    at `WL_LOOT_FRAC` 30 % of its hits or more, one in reach at any calm moment, one 14 behind or 120 s old left; gold
@@ -1194,8 +1200,23 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    a hands-off player fights it, with no call-off till it is off him (`THEIRS_ON_US`; hunt-20261223-132432-3976
    13:49:52, a carving enforcer, ~50). The user's rule of 2026-12-21 ("call off even if they come attack our mob")
    stands for every other one. test_sim `test_winterlands_duck_kill`, `test_winterlands_on_us_first`.
+   Since 2026-12-25, one coming at us from farther off too (`WL_CLOSING_R` 8, `Team.closing`): in war mode, `WL_CLOSING_BY`
+   2 tiles nearer by its own steps within `WL_CLOSING_S` 1.5 s, no pet as near to it as we are. At 4 off the order came with
+   the bite (hunt-20261224-124544-11ae 12:52:44, a mechanical minion that had walked up in view for 5 s: dead). An order at
+   one that is only coming doesn't call the pets off another such one they were sent at within `WL_KILL_RETRY_S`.
+   **A wintergrip our 'All Kill' went at is waited for out of its shot** (since 2026-12-25; `WL_KILL_WAIT`,
+   `Team.kill_wait`; P10, P8): for `SPRAY_VIEW_S` (10 s) no step toward it, no pass-over, no patrol (`order_out`), and the
+   order stands with it out of our view. Before, the approach left the cover toward it, stopped at "an awake wintergrip
+   would see us" (the target itself), passed it over for 60 s and said 'All Guard Me': 39 of 49 pulls in eight runs from
+   2026-12-23 22:51. **No patrol bleeding out or hurt with the potion down** (`WL_PATROL_UNSAFE`: "not patrolling yet:
+   bleeding out"; the pull's own `approach_unsafe`; P4): hunt-20261224-150253-9531 15:07:58, 66 steps on a crystal's bleed,
+   100 -> 23, the potion 0.4 s before the last tick. **No step into a ground mark's reach** (`MARK_AHEAD`): a walk's
+   `spray_stop` ends it one step short of the reach, not on the first tile inside it, and the step to see a bard target
+   goes by no tile inside it: five of the window's crystals burst on Logan walking back in (110650-07a4 three, 360 damage;
+   150253-9531 130). test_sim `test_winterlands_closing`, `test_winterlands_kill_wait`, `test_winterlands_patrol_unsafe`,
+   `test_winterlands_mark_ahead`.
    While the pets run at a black ice no patrol goes on past it (`Team.order_out`: "not patrolling yet: the pets are on
-   their way to a monster whose cone we keep out of"), at most `SPRAY_VIEW_S` after the 'All Kill'.
+   their way to a monster we keep out of the reach of"), at most `SPRAY_VIEW_S` after the 'All Kill'.
    Simulator, 32 runs seed 17, `DUCK_KILL_R` and `THEIRS_ON_US` off -> on: runs with a death 3 -> 2, points 196,379 ->
    197,708 an hour, damage on Logan 22,485 -> 22,263. The same for an awake black ice 5-12 off (the pets at it though he
    is hurt) went 2 -> 5 with a death and was not kept.

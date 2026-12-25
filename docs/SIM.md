@@ -10361,6 +10361,33 @@ nearest-monster reading of its carve's ticks; parity's SCAN_V 7 files them under
   2026-12-21 seed 62, tonight seeds 78 and 83). Now Logan takes the type's measured `melee` (live the slush water's
   5-7 on him, n=3). test_sim `test_winterlands_melee_no_wiki`.
 
+### Winterlands: the run reviews' open findings (nightly 2026-12-25)
+
+What the window's run reviews found that no commit had answered, heaviest first (the rules: docs/HUNT_LOOP.md
+"Winterlands"), each with a switch and a test that rebuilds the live moment:
+
+- `tamer.WL_KILL_WAIT` (`test_winterlands_kill_wait`, the 2026-12-24 18:23:43 layout): Logan waits out of the shot of the
+  wintergrip the pets were sent at. The simulator shows the live fault line for line ("toward a target", "holding here",
+  "passing over", 'All Guard Me', cover, "back to the spot", cover again).
+- `loop_hunt.WL_GIFT_RECHECK` (`test_winterlands_gift_recheck`): the gift looked at again on the walk and before the
+  double-click, a pacified monster awake, none with another player at it. The simulator puts no idle monster by its
+  gifts and no other player at them: it shows only part of this.
+- `tamer.WL_CLOSING_R` (`test_winterlands_closing`): 'All Kill' at one walking up to him at 8 off, not 4, and no to and fro
+  between two that are only coming.
+- `loop_hunt.WL_PATROL_UNSAFE` (`test_winterlands_patrol_unsafe`): no patrol bleeding out.
+- `tamer.MARK_AHEAD` (`test_winterlands_mark_ahead`): no step into a crystal's reach before it bursts.
+- The storm's hail (effects in hue 2497) is in `data/seen_cues.json`: 30 of the 31 "default (P1): unknown moving effects"
+  of 2026-12-23 to 25, each a step out of the vet supplies' reach, no number of it on Logan
+  (`test_winterlands_hail_known`; not in the batches below).
+- The snow serpent's '*submerges*', said by a snow item, was reported again (hunt-20261224-230239-3db4 finding 2): the
+  live runner predates `DIG_GONE` (nightly 2026-12-20, unmerged), which hears it (`test_winterlands_burrow_item`).
+
+Batch (Winterlands normal, 32 runs seed 17, restocked; these five and the three of "Tidal Tomb: the loot tile looked at
+again" off -> on): runs with a Logan death 4 -> 3, damage on Logan 1,622 -> 1,551 an hour (paired -35 +- 55 a run), event
+points 188.1k -> 187.7k an hour (-16 +- 1,254 a run), gold banked 20.3k -> 21.0k an hour, pet deaths 3 -> 3. By source, an
+hour: wintergrip 76 -> 59, gift traps with their bleeds 493 -> 415 (145 -> 120 sprung, score gifts 84 -> 86), mechanical
+minion 47 -> 31, the shardling's and the others' bleeds 439 -> 455, winter wolfrider 24 -> 67. Kept.
+
 ### Winterlands: whose number it was (nightly 2026-12-24)
 
 The parity gate's live side gave a number on Logan with no line and no known cue to the latest emote or animation near
