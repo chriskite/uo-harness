@@ -4829,7 +4829,10 @@ see the ones the monster had walked up to. `World._other` now sends an arrow (0x
   `IDLE_PETS_GUARD`: 32 paired seeds, 11 played differently: runs with a Logan death
   5 -> 4 (seeds 34 and 43 lived, 48 died to a greater frenzyfin), value an hour 224,441 -> 239,035 (paired difference
   +7,564, 95 % -15,829 to +33,629: no loss shown, a gain not proven), damage on Logan an hour 165 -> 174, pet deaths 24 ->
-  18, seconds spent waiting on another player's monster 34 -> 1. `idle_pets` never fired, so the difference is the reading's.
+  18, seconds spent waiting on another player's monster 34 -> 1. `idle_pets` never fired. Read it as level: seed 48 run
+  again alone on the same code lived (0 deaths, 214,397 banked) and parted from its batch run at the 45th fight, so a seed
+  doesn't repeat exactly and part of these differences is that [INFERENCE: the live store both read as prior, which moves].
+  Kept for the live moment it fixes, not for the value.
   The with arm ran 48 seeds; the before arm's 48 were cut off by a time limit and 32 of them run again.
 
 ### Tidal Tomb level 2: dead with both pets down (2026-12-19 21:15)

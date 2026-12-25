@@ -463,7 +463,8 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   19:35:49. Moving effects at monsters by players not ours: 943 of 1,329 from beyond 2 (session_20261224_105200, all
   dungeons), 165 of 196 (20261223_211309). The simulator's others did fight from up to 8 off but showed no shot: added.
   Batch, Tidal Tomb 3 with `--others`, 32 paired seeds: runs with a death 5 -> 4, value an hour 224,441 -> 239,035,
-  damage on Logan an hour 165 -> 174, pet deaths 24 -> 18 (docs/SIM.md "Tidal Tomb: other players shoot from range").
+  damage on Logan an hour 165 -> 174, pet deaths 24 -> 18: level, a seed run again on the same code came out otherwise
+  (docs/SIM.md "Tidal Tomb: other players shoot from range").
 
 ### idle-pets-chased: FIX: a melee monster chases and hits Logan while both pets stand idle beside him (done 2026-12-25)
 
