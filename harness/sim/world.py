@@ -2508,7 +2508,9 @@ class World:
         ranged = spec.get("ranged")
         d = cheb(m.pos, tgt.pos)
         if ranged and d <= ranged["range"] and self._shot_sees(m, tgt, ranged):
-            if t >= m.next_swing:
+            if ranged.get("first_s") and "shot" not in m.cd:
+                m.cd["shot"] = t + self.rng.uniform(*ranged["first_s"])     # its first shot a while into the fight
+            if t >= m.next_swing and t >= m.cd.get("shot", 0.0):
                 m.next_swing = self._due(m.next_swing, ranged["every_s"] * self.rng.uniform(0.85, 1.15))
                 self._cast(m, tgt, ranged)
                 if m.cast is not None:

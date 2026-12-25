@@ -22277,6 +22277,27 @@ def test_winterlands_treewalk():
           f"{gone / 6000:.2f} {held}")
 
 
+def test_tidal_zoa_first_single():
+    print("== the giant zoas' first single spell comes seconds into the fight (live 142 / 104 / 17 wakes: within 4 s in 0.16 "
+          "/ 0.23 / 0.18, within 10 s in 0.33 / 0.51 / 0.47), not at the wake at whom it woke on ==")
+    for key in ("giant astral zoa", "giant combustive zoa", "giant toxic zoa"):
+        first = []
+        w = tidal_world(TIDAL_L3, [{"key": key, "at": [TIDAL_L3[0], TIDAL_L3[1] - 6, -50]}])
+        m = next(m for m in w.mobs.values() if m.kind == "monster")
+        m.spec = {**m.spec, "specials": []}
+        m.hits, m.next_step = 10 ** 6, 1e9
+        w._release, shots = lambda m, ranged: (shots.append(w.t), setattr(m, "cast", None)), []
+        for _ in range(200):
+            m.cd, m.cast, m.next_swing, t0 = {}, None, w.t, w.t
+            shots.clear()
+            while not shots and w.t - t0 < 30.0:
+                w._attack(m, w.player, m.spec)
+                w.t += 0.1
+            first.append(shots[0] - t0)
+        in4, in10 = (sum(f <= s for f in first) / len(first) for s in (4.0, 10.0))
+        check(f"the {key}'s", min(first) >= 2.4 and in4 <= 0.25 and 0.2 <= in10 <= 0.65, f"{in4:.2f} {in10:.2f} {min(first):.1f}")
+
+
 def test_tidal_spawn_fill():
     print("== Tidal Tomb: half the spawns up (live 2026-12-18 to 12-25: the giant astral zoa by level 3's arrival up at 85 "
           "of 159 arrivals; 18.8 monsters seen on the walk in through level 2, n=173, respawns in its 213 s among them, "
@@ -22668,7 +22689,7 @@ def main():
               test_tidal_bedrock_spray, test_spray_stand_off,
               test_spray_windup_fewest_steps, test_spray_loot_wait, test_spray_hold_awake,
               test_tidal_bubbles, test_tidal_marinerbane, test_bubbles_step_off, test_tidal_level3_bursts,
-              test_tidal_spawn_fill,
+              test_tidal_spawn_fill, test_tidal_zoa_first_single,
               test_tidal_level3_reach, test_tidal_gcz_spell_on_logan,
               test_tidal_recall_rule, test_tidal_backlash, test_tidal_pressure, test_tidal_specials5, test_avoid_backlash,
               test_area_hitters, test_shy_by_ai, test_backspawn_on_arrival, test_retreat_by_the_pets, test_wail_far_reach,
