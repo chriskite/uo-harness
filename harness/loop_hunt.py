@@ -411,6 +411,7 @@ PET_OWNER_SHARE = 0.75
 # The pets called off a monster that is theirs (call_off): a live pet in war mode this close to it is on it; once per
 # CALL_OFF_REPEAT_S a monster; with no other monster to send them at, a walk of up to CALL_OFF_MOVES steps
 # CALL_OFF_AWAY_R off it on 'All Follow Me'
+WL_FINISH_OURS = True         # --winterlands: one we fought before the ally came is ours to finish (we_started)
 CALL_OFF_R = 2
 CALL_OFF_REPEAT_S = 8.0
 CALL_OFF_AWAY_R = 8
@@ -1082,6 +1083,7 @@ class HuntLoop:
         self.hands_off = frozenset(hands_off.load(memory))
         self.theirs = set()          # serials a hands-off player was seen fighting (ally_seen): not ours while not on us
         self.theirs_hit = {}         # ...serial -> monotonic of its last hit round itself on us (THEIRS_STRIKE_S)
+        self.ours_first = set()      # --winterlands: serials we fought before an ally came to them (we_started): ours
         self.pet_notes = {}          # creature serial -> deque of (monotonic, (player serial, name) | None): hands_off_pets
         self.pet_owners = {}         # ...the last reading: {pet serial: owner name}
         self.pet_owner_t = -1e9
@@ -2510,8 +2512,8 @@ class HuntLoop:
 
     def ally_fight(self, st, mob: dict, serial: int | None = None) -> str | None:
         """The name of an ally fighting `mob` (threats.ally: green to us, or our guild's tag; or an ally's pet; or a
-        hands-off player, `self.hands_off`, or his pet, `hands_off_pets`), by `fighters`. None when no ally is on it.
-        Our own pets never count."""
+        hands-off player, `self.hands_off`, or his pet, `hands_off_pets`), by `fighters`. None when no ally is on it, or
+        we were on it first under --winterlands (we_started). Our own pets never count."""
         world = st["world"]
         labels, me = world.get("labels") or {}, world["self"]
         owners = self.hands_off_pets(st) if self.hands_off else {}
@@ -2525,7 +2527,23 @@ class HuntLoop:
             if s in owners:
                 return f"{owners[s]}'s {name or 'pet'}"
             return (name or key) if threats.ally(o, me) and (player or o.get("pet")) else None
-        return next((who for key, o in self.fighters(st, mob, serial) if (who := whose(key, o)) is not None), None)
+        who = next((who for key, o in self.fighters(st, mob, serial) if (who := whose(key, o)) is not None), None)
+        return None if who is not None and self.we_started(serial, mob, who) else who
+
+    def we_started(self, serial: int | None, mob: dict, who: str) -> bool:
+        """--winterlands: `serial` was ours before the ally `who` was seen on it: our 'All Kill' went at it or the pets
+        fought it. We finish it, its corpse is ours; one an ally had first stays his (user 2026-12-25: "finish monsters he
+        started"; the points there go by damage). Not for a hands-off player (hands_off), nor in a dungeon."""
+        if not WL_FINISH_OURS or not self.args.winterlands or serial is None or self.team is None \
+                or hands_off.key(who.split("'s ", 1)[0]) in self.hands_off or serial in self.ally_fought:
+            return False
+        if serial not in self.ours_first:
+            if serial not in self.team.kill_t and serial not in self.team.fought:
+                return False
+            self.ours_first.add(serial)
+            self.count("finished_ours")
+            log(f"{who} joins our fight with {mob.get('name') or 'it'} 0x{serial:08X}: ours first, we finish it")
+        return True
 
     def hands_off_pets(self, st) -> dict:
         """{pet serial: owner name}: the tame, bonded or summoned creatures (not ours) that keep to one hands-off player.

@@ -127,6 +127,8 @@ other way round.
   monsters throw, though walking past or through another player's engaged monster is fine as long as it won't AOE
   Logan. [user 2026-12-15; the loot-rights rule covers the kills] Event zones scored by kills (Winterlands) are the
   exception: only allies' (green) fights are theirs, every other player's monster is fair game. [user 2026-12-18]
+  There an ally who joins a fight Logan started doesn't take it over: he finishes it, and never starts on one an ally
+  had first. [user 2026-12-25]
 
 ## E. Supplies and time
 

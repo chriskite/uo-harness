@@ -1424,6 +1424,12 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    a melee player more than 2 off his monster still isn't seen (the server sends nobody's swings but ours), nor a
    spell with no effect on the victim. The world-model part (`shots`, `casts`, `struck`) runs in the proxy: live only
    after a proxy restart.
+   **Under --winterlands one we fought first is ours to finish** (`HuntLoop.we_started`, `WL_FINISH_OURS`; user
+   2026-12-25: "finish monsters he started"; the points go by damage): our 'All Kill' went at it or the pets fought it
+   before the ally was seen on it: "<who> joins our fight with …: ours first, we finish it", no call-off, its corpse ours.
+   One an ally had first stays his, a hands-off player's his either way, and in a dungeon nothing changes. Why: over 100
+   sessions 10 or more monsters left to allies went with 32,162 points a session, fewer than 5 with 41,669. test_sim
+   `test_winterlands_finish_ours`; the simulator's Winterlands has no allies, so no batch shows it.
    **The pets called off** (since 2026-12-21; user: "for allies and named players let's call off even if they come
    attack our mob"): a monster seen in an ally's or a hands-off player's fight is `theirs` for the run and is never our
    target, even on us or the pets, and no rule sends 'All Kill' at it (`Team.all_kill` refuses: "no 'All Kill' at
