@@ -20641,6 +20641,18 @@ def test_time_scout_lone_kill():
     # live 2026-12-18 21:30:22-21:31:33 (hunt-20261218-212553-f4fb): 'All Patrol' woke the scout at (7390, 1197),
     # "Bussin is fighting the apostate scout 8 off", vet supplies on Bussin every 6-14 s (poisoned), no 'All Kill'; the
     # user: "It needs to 'All Kill' in this case as only 1 pet is fighting the mob" (and sent it by hand)
+    went, kills, lone = _scout_lone(theirs=False)
+    check("'All Kill' at the scout within 5 s: 'Bussin fights the apostate scout ... alone'",
+          went == 1 and kills == 1 and lone and "Bussin" in lone[0], f"went {went} kills {kills} {lone[:1]}")
+    # live 2026-12-25 12:20:38-12:21:25 (hunt-20261225-113638-d3eb, Winterlands): a pet alone on an overseer called off as
+    # Lord Lutabor's: lone_fight took every tick for an 'All Kill' all_kill refused, 1,884 times
+    went, kills, lone = _scout_lone(theirs=True)
+    check("an ally's monster: no 'All Kill', and the tick left to the walks and the next target", went == 0
+          and kills == 0 and not lone, f"ticks taken {went}, kills {kills}, {lone[:1]}")
+
+
+def _scout_lone(theirs):
+    """-> (the ticks lone_fight took, up to 25 over 5 s, stopping at an order sent; 'All Kill's; its lines)."""
     import threats
     w = time_world((7377, 1207), [{"key": "apostate scout", "at": [7388, 1199, -5]}], z=-30)
     m = next(o for o in w.mobs.values() if o.kind == "monster")
@@ -20657,7 +20669,10 @@ def test_time_scout_lone_kill():
     out = io.StringIO()
     try:
         with contextlib.redirect_stdout(out):
-            k0, went = w.metrics["kill_commands"], False
+            k0, went = w.metrics["kill_commands"], 0
+            if theirs:
+                loop.theirs.add(m.serial)
+                loop.ally_fought[m.serial] = "Lord Lutabor"
             for _ in range(25):                    # 5 s
                 clock.advance(0.2)
                 st = loop.state()
@@ -20666,16 +20681,14 @@ def test_time_scout_lone_kill():
                 now = tamer.time.monotonic()
                 loop.hurt_t[m.serial] = loop.hurt_t[bus.serial] = now   # the pets' hits on it, its shots on Bussin
                 loop.team.pet_hurt.add(m.serial)
-                if loop.team.lone_fight(st):
-                    went = True
+                went += loop.team.lone_fight(st)
+                if w.metrics["kill_commands"] > k0:
                     break
             kills = w.metrics["kill_commands"] - k0
     finally:
         store.close()
         simclock.uninstall(patched)
-    lone = [l for l in out.getvalue().splitlines() if "alone" in l]
-    check("'All Kill' at the scout within 5 s: 'Bussin fights the apostate scout ... alone'",
-          went and kills == 1 and lone and "Bussin" in lone[0], f"went {went} kills {kills} {lone[:1]}")
+    return went, kills, [l for l in out.getvalue().splitlines() if "alone" in l]
 
 
 def test_time_locked_cells_known():

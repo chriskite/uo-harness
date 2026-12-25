@@ -10695,15 +10695,19 @@ class Team:
             return not WL_PET_SIGHT_ONLY
         return True
 
+    def not_ours(self, serial: int) -> bool:
+        """An ally's or a hands-off player's monster (HuntLoop.call_off; user 2026-12-21: "call off even if they come
+        attack our mob"), not hitting Logan (THEIRS_ON_US): no 'All Kill' at it from any rule."""
+        h = self.h
+        return serial in getattr(h, "theirs", ()) and not (THEIRS_ON_US and serial in {
+            serial_of(a["serial"]) for a in h.attackers(h.link.last)})
+
     def all_kill(self, serial: int, player: bool = False, settle: bool = True):
         """'All Kill' and the target cursor answered with `serial` (a mob already on us; `player`: a player attacking
         us, HuntLoop.pets_on_attacker). `settle` False: no wait for a "cannot be seen" answer (area_kill: the walk off
         the pets goes at once); kill_order_over reads it in a later tick (kill_answer)."""
         h = self.h
-        if not player and serial in getattr(h, "theirs", ()) and not (THEIRS_ON_US and serial in {
-                serial_of(a["serial"]) for a in h.attackers(h.link.last)}):
-            # an ally's or a hands-off player's monster (HuntLoop.call_off; user 2026-12-21: "call off even if they come
-            # attack our mob"): no 'All Kill' at it from any rule
+        if not player and self.not_ours(serial):
             log(f"no 'All Kill' at 0x{serial:08X}: {getattr(h, 'ally_fought', {}).get(serial, 'another player')}'s fight")
             return
         if getattr(self.a, "winterlands", None) and not player:
@@ -10851,7 +10855,7 @@ class Team:
             return False
         now = time.monotonic()
         threats_ = self.free_threats(st)
-        free = [f for f in threats_ if self.wl_kill_due(st, f[1], f[2], now)]
+        free = [f for f in threats_ if self.wl_kill_due(st, f[1], f[2], now) and not self.not_ours(f[1])]
         if not free:
             # one hitting us that WL_KILL_TRIES 'All Kill's in a row didn't bring a pet to: 'All Guard Me', the guard's
             # own rule (a guarding pet takes on what hits us), and the next tick's rejoin walks us to them
@@ -11109,7 +11113,18 @@ class Team:
         and their 'All Guard Me' went within GUARD_REPEAT_S. The rules asking go on to something else then (the walk
         toward it, the wait, a bard skill). Live hunt-20261224-143106-ff17 14:44:14-33: "'All Kill' at a tree spirit"
         ~40 times a second with nothing sent, Logan standing 12 off it for 19 s till it was dropped; the same spin under
-        four rules' lines in most sessions since 2026-12-22."""
+        four rules' lines in most sessions since 2026-12-22. And one all_kill refuses as an ally's (not_ours), or a brood
+        with its maker out of sight: hunt-20261225-113638-d3eb 12:20:46-12:21:25, FlUOrencePugh alone on an overseer the
+        pets had been called off: lone_fight's "'All Kill' at it" and "Lord Lutabor's fight" ~40 times a second, for 39 s
+        no step and no other target, only vet channels."""
+        if self.not_ours(serial):
+            return True
+        if getattr(self.a, "winterlands", None):
+            key = f"0x{serial:08X}"
+            kind = type_key((st["world"].get("labels") or {}).get(key)
+                            or (st["world"]["mobiles"].get(key) or {}).get("name"))
+            if kind in winterlands.NO_SCORE and self.brood_maker(st, serial, kind) is None:
+                return True
         if self.pets_unseen(st, serial, now) or (getattr(self.a, "winterlands", None) and WL_PETS_FOE_GUARD
                                                  and now - self.guard_t < GUARD_REPEAT_S and self.on_pets(st, serial)):
             return True

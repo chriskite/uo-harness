@@ -2449,6 +2449,11 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
      "regroup over (…); a pet up" is what to look at. The echo by its arrival (next item), the hunt home's end on a
      patrol walk and the swashbuckler's rope from 9 (the last in both batches), the same 96 seeds: 9 to 8 runs with a
      Logan death, 104,740 to 106,245 banked, 65 to 64 pet deaths.
+   - **...nor at an ally's monster or a brood whose maker is out of sight** (`Team.not_ours`, `kill_unseen`, since
+     2026-12-25; the first in every dungeon). `all_kill` refuses both, and the rule asking (`lone_fight`) took the tick for
+     an order sent: live hunt-20261225-113638-d3eb 12:20:46-12:21:25, FlUOrencePugh alone on an overseer called off as Lord
+     Lutabor's, 1,884 such ticks, 39 s of no step and no other target. Now the tick goes on to the next rule. test_sim
+     `test_time_scout_lone_kill`.
    - **Winterlands: no 'All Kill' rule repeats while the order wouldn't go** (`Team.kill_unseen`, since 2026-12-24).
      `all_kill` sends nothing at a monster no pet saw within `WL_PET_UNSEEN_S`, nor at one already on the pets after
      their 'All Guard Me'; the rules asked again every tick and nothing else had its turn. Live
