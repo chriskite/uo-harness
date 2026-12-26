@@ -35,46 +35,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 ## Open
 
-### tt2-two-deaths: FIX: the two deaths of 2026-12-25 on Tidal Tomb level 2 (a shuttle in the mariner's shot, a long way round to a dying pet)
-
-- **Added**: 2026-12-25, the main session, on the user's standing word (AGENTS.md: Logan's deaths decide). The first two
-  things to try were measured that night and not kept (below): this wants the cause, not a constant.
-- **Where**: tidal_tomb, level 2; any scenario with --crawl.
-- **Question**: (a) 02:49:58-50:12 (hunt-20261225-023259-8ea5): stand-off to (6875, 2020), cover back to (6871, 2017), three
-  rounds, the drowned mariner's cast 28, 36 and 34 on (6873, 2016) half way each time, then a combustive zoa's bolt at 11.
-  Why does `Team.cover_shot` (`STANDOFF_UNSHOT`) pass (6875, 2020) when the cover leaves it at once ("not held by the
-  pets")? [INFERENCE] the mariner counted as the pets' till it hit Logan: 'All Guard Me' had called them off it at
-  02:49:54, and they fought the soulcatcher 17 off it. (b) 02:30:49-58 (hunt-20261225-012423-c37b): 21 steps round the
-  fight for FlUOrencePugh at 13 %, past the mariner and the razorfin, both pets dead on the way, Logan 100 -> 50, then
-  dead 3 s after ("out of its reach", 12 steps through the frenzyfin's and razorfin's reach).
-- **Until then**: `STANDOFF_COVER_REPEAT` 3; `Team.to_pet` walks a route up to 2 x the distance + `TO_PET_DETOUR_STEPS`.
-- **Look**: `python harness/play_review.py --task <id> --moment 02:50:06` and `--moment 02:30:52`; both scenes rebuilt as
-  test_sim tests (the mobs' and pets' places are in that output). In (a) also the 'All Guard Me' at 02:49:54-57 that
-  left the awake mariner to Logan.
-- **Decide**: already settled that both are wrong play. (a) a stand-off tile, and the way to it, out of the shot of every
-  awake shooter no pet of ours fights now, the state of the fight read at that moment; none: stay in cover. (b) no walk
-  whose steps and channel outlast the pet by the rate it is losing hits. Keep by AGENTS.md's rule, 384 pairs each on
-  levels 2 and 3.
-- **Evidence so far**: 2026-12-25: 2 deaths. Not kept, paired seeds, runs with a Logan death: `STANDOFF_COVER_REPEAT` 1:
-  level 2 1 -> 1, level 3 11 -> 15 (384 pairs each), value level; a route to a live pet in a fight capped at its distance
-  + 5: level 2 1 -> 2, level 3 5 -> 7 (192 pairs each), value -1 %.
-  2026-12-25 (nightly): the cause of (a): every stand-off tile and the cover's own lay in some shot, a soulcatcher's
-  (at us 3 of 100) counted like the mariner's no pet fought; `tamer.STANDOFF_LOOSE` counts the latter alone, tile and
-  way. 'All Guard Me' left the mariner because `Team.patrol_watch` reads a pet in war mode within 12 as on it (they
-  fought the voidfin 10 off) and the next guard waited out `GUARD_REPEAT_S`; not changed. (b) `tamer.TO_PET_LASTS`.
-  Both live scenes repeat on the merged code and are gone with the switches (test_sim `test_standoff_loose_shooter`,
-  `test_to_pet_too_late`). Tidal Tomb 3 (it fights through level 2), normal week, 24 paired seeds from 17, both rules
-  in one arm: runs with a Logan death 3 -> 3 (the same three, unchanged), value 342,874 -> 339,714 an hour, damage on
-  Logan on level 3 188 -> 157 an hour, pet deaths 32 -> 30; on level 2 on the way
-  6,493 -> 6,472 points in 5.9 -> 5.6 h (level); 18 walks refused; 12 of the 24 runs the same to the point.
-  Level 2 has only its before (48 runs: 3 with a death, 208,998 an hour, 521 damage an hour): its
-  after was stopped for level 3's, not run. Both on (docs/SIM.md "Tidal Tomb: the two deaths on level 2").
-  2026-12-25 (main session, before merging nightly/20261225): the whole branch's runner against main's (a9602931), the
-  branch's simulator and data in both arms, 384 paired seeds each: level 2 runs with a Logan death 10 -> 5, value -3 %;
-  level 3 2 -> 3, damage on Logan 25 -> 17 a run, value +20 %. The 384 pairs are done. Left: the live check, whether
-  either comes back in the next Tidal Tomb runs (their run reviews, "stand-off" and "to a hurt pet" lines); close it
-  after 10 trips without.
-
 ### black-ice-order-from-the-edge: FIX: 'All Kill' at an idle black ice from inside the cone it is about to fire down
 
 - **Added**: 2026-12-25, the main session, from the Seer's report of hunt-20261225-113638-d3eb 11:59:28 (-72, 100 -> 28).
@@ -131,6 +91,12 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   what stood there, whether it was gone or taken when it was clear.
 - **Decide**: a test that refused 10 or more with nothing hitting Logan there in the next 10 s: narrower (the calm one only
   within the monster's own reach of the gift, say), kept if 384 pairs show no more runs with a Logan death.
+- **Evidence so far**: 2026-12-26 (nightly, the six logs of 2026-12-25 with capture 20261224_105200 replayed for war flags
+  and numbers): 120 gifts named, 55 opened, 99 refused at first, 64 never opened. The last refusal of those: 54 a fight on,
+  5 another player, 3 gone on the walk, 1 a dig, 1 an idle monster. A monster in war mode stood within 14 at 53 of the 54;
+  none was refused by the song's calm or the 5 s alone, so those two tests cost nothing. In 49 of the 53 no number fell on
+  Logan in the 10 s after (he was not at the gift). `WL_GIFT_CALM_R` 14 -> 8, 96 paired sessions seed 17: runs with a Logan
+  death 13 -> 7, points +1,957 +- 922 a session, damage level. Short of the 384 pairs: left at 14.
 
 ### tt1-noughtilus-ooze: FIX: the oozing noughtilus's ooze on Tidal Tomb level 1's walk in
 
@@ -168,6 +134,14 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Look**: each key's live numbers in the night's window; why the outrider's bleed stops early live.
 - **Decide**: a source with 10 or more live numbers still off by more than 1.5 x: fix its rate or damage in the
   scenario. Fewer: only the count goes here.
+- **Evidence so far**: 2026-12-26 (nightly, 2026-12-25's runner time, parity.py live / simulated share, the runner as it
+  was that day). Tidal Tomb 3, 1.06 h, 3 numbers on Logan (a giant astral zoa 36 and 39, a giant combustive zoa 31):
+  giant astral zoa 0.71 / 0.19, giant combustive zoa 0.29 / 0.11, every other source 0 / 0.03-0.18. No number of the
+  frenzyfin, the razorfin, the pincer crab or the scourgeon. Winterlands, 3.95 h: bleed 0.08 / 0.24 (an hour on him: the
+  enforcer's carve 94 in 36 ticks / 198, the boreal outrider's harpoon 0 ticks / 113, the shardling's 0 / 46); of 23
+  outriders met 2 harpoons went at him; winter storm 0.18 / 0.07 (58 strikes: 54 of them 11:37-13:26, 13 of those the
+  death of 12:29:12 by two storms an ally had fought, 4 in the 2.1 h of the afternoon and evening); wintergrip 0.11 /
+  0.04 (18 numbers).
 
 ### tt3-crowd: FIX: the simulator's Tidal Tomb levels 2 and 3 are nearly empty of other players
 
@@ -526,7 +500,50 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   purpose), `test_patrol_purger_cluster` (broken by 37f2e81c, the songs in a new order: sung before the fight as the
   runner has them; 12 of 12 seeds then, 10 of 12 without), `test_essence_sim` (two of its five wolves stood behind a wall).
 
+### tt2-two-deaths: FIX: the two deaths of 2026-12-25 on Tidal Tomb level 2 (a shuttle in the mariner's shot, a long way round to a dying pet) (done 2026-12-26)
 
+- **Added**: 2026-12-25, the main session, on the user's standing word (AGENTS.md: Logan's deaths decide). The first two
+  things to try were measured that night and not kept (below): this wants the cause, not a constant.
+- **Where**: tidal_tomb, level 2; any scenario with --crawl.
+- **Question**: (a) 02:49:58-50:12 (hunt-20261225-023259-8ea5): stand-off to (6875, 2020), cover back to (6871, 2017), three
+  rounds, the drowned mariner's cast 28, 36 and 34 on (6873, 2016) half way each time, then a combustive zoa's bolt at 11.
+  Why does `Team.cover_shot` (`STANDOFF_UNSHOT`) pass (6875, 2020) when the cover leaves it at once ("not held by the
+  pets")? [INFERENCE] the mariner counted as the pets' till it hit Logan: 'All Guard Me' had called them off it at
+  02:49:54, and they fought the soulcatcher 17 off it. (b) 02:30:49-58 (hunt-20261225-012423-c37b): 21 steps round the
+  fight for FlUOrencePugh at 13 %, past the mariner and the razorfin, both pets dead on the way, Logan 100 -> 50, then
+  dead 3 s after ("out of its reach", 12 steps through the frenzyfin's and razorfin's reach).
+- **Until then**: `STANDOFF_COVER_REPEAT` 3; `Team.to_pet` walks a route up to 2 x the distance + `TO_PET_DETOUR_STEPS`.
+- **Look**: `python harness/play_review.py --task <id> --moment 02:50:06` and `--moment 02:30:52`; both scenes rebuilt as
+  test_sim tests (the mobs' and pets' places are in that output). In (a) also the 'All Guard Me' at 02:49:54-57 that
+  left the awake mariner to Logan.
+- **Decide**: already settled that both are wrong play. (a) a stand-off tile, and the way to it, out of the shot of every
+  awake shooter no pet of ours fights now, the state of the fight read at that moment; none: stay in cover. (b) no walk
+  whose steps and channel outlast the pet by the rate it is losing hits. Keep by AGENTS.md's rule, 384 pairs each on
+  levels 2 and 3.
+- **Evidence so far**: 2026-12-25: 2 deaths. Not kept, paired seeds, runs with a Logan death: `STANDOFF_COVER_REPEAT` 1:
+  level 2 1 -> 1, level 3 11 -> 15 (384 pairs each), value level; a route to a live pet in a fight capped at its distance
+  + 5: level 2 1 -> 2, level 3 5 -> 7 (192 pairs each), value -1 %.
+  2026-12-25 (nightly): the cause of (a): every stand-off tile and the cover's own lay in some shot, a soulcatcher's
+  (at us 3 of 100) counted like the mariner's no pet fought; `tamer.STANDOFF_LOOSE` counts the latter alone, tile and
+  way. 'All Guard Me' left the mariner because `Team.patrol_watch` reads a pet in war mode within 12 as on it (they
+  fought the voidfin 10 off) and the next guard waited out `GUARD_REPEAT_S`; not changed. (b) `tamer.TO_PET_LASTS`.
+  Both live scenes repeat on the merged code and are gone with the switches (test_sim `test_standoff_loose_shooter`,
+  `test_to_pet_too_late`). Tidal Tomb 3 (it fights through level 2), normal week, 24 paired seeds from 17, both rules
+  in one arm: runs with a Logan death 3 -> 3 (the same three, unchanged), value 342,874 -> 339,714 an hour, damage on
+  Logan on level 3 188 -> 157 an hour, pet deaths 32 -> 30; on level 2 on the way
+  6,493 -> 6,472 points in 5.9 -> 5.6 h (level); 18 walks refused; 12 of the 24 runs the same to the point.
+  Level 2 has only its before (48 runs: 3 with a death, 208,998 an hour, 521 damage an hour): its
+  after was stopped for level 3's, not run. Both on (docs/SIM.md "Tidal Tomb: the two deaths on level 2").
+  2026-12-25 (main session, before merging nightly/20261225): the whole branch's runner against main's (a9602931), the
+  branch's simulator and data in both arms, 384 paired seeds each: level 2 runs with a Logan death 10 -> 5, value -3 %;
+  level 3 2 -> 3, damage on Logan 25 -> 17 a run, value +20 %. The 384 pairs are done. Left: the live check, whether
+  either comes back in the next Tidal Tomb runs (their run reviews, "stand-off" and "to a hurt pet" lines); close it
+  after 10 trips without.
+  2026-12-26 (nightly): 15 trips through level 2 on the merged code (hunt-20261225-151014-e2c3, -153133-56f1, -160834-3511,
+  -180559-ba32), no death of Logan. (a) 182 stand-offs, 9 covers within 3 s of one, none twice from the same tile, none
+  with a hit on the way; the one at a mariner (15:11:43) was a bard step's doing (`tamer.BARD_STEP_SAFE` since). (b) 11
+  walks refused as too late; 7 walks of 14 steps or more to a hurt pet, no death and no fall under half on one.
+- **Answer** (2026-12-26, nightly): neither came back in 15 trips (10 wanted): `STANDOFF_LOOSE` and `TO_PET_LASTS` stay on.
 ### time-air-volley-logan: does a greater air elemental's volley hurt Logan? (done 2026-12-26)
 
 - **Added**: 2026-12-18, the Time Dungeon build (docs/SIM.md "Time Dungeon"): the two volleys aimed at Logan on
