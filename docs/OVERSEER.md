@@ -573,6 +573,9 @@ Paste this (or point the session at this section) to start an overseer.
 > task log every 2–3 min (`ctl wait --timeout 150`). A run ends at home in the house (the safe
 > place). When one ends elsewhere (failed, stopped), recall home with the escape book first
 > (`act recall <book>`; it falls back to the spell), then think about what went wrong.
+> **A user pause (lumber and mining):** "agent gate closed (agent paused); waiting" is normal: the run waits and
+> carries on once the user unpauses (user 2026-12-26: "They can carry on and wait until I unpause"; a hunt run ends on
+> a pause instead). Leave it running, no `ctl stop`, also when the user moves Dan by hand meanwhile.
 > **Finishing a trip by hand.** A run that stopped with logs in the pack (aborted, stopped, a
 > convert that failed) leaves them in the trapped pouch. Once home in the house (walk to the landing tile
 > when farther), `act convert --store`: the runner's own convert (it sets the pouch off itself: one
