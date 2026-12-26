@@ -415,7 +415,7 @@ def test_feed_on_a_pet_and_dig():
         seen += [(101.0, "emote", "*digs*", (10, 10), (2, "dungeon-nest crab")),
                  (101.4, "emote", "*emerges*", (10, 10), (3, "pincer crab"))]
         return dr._incident(t, 6, me, st, ("tidal_tomb", "Tidal Tomb", "1"), [r for r in seen if r[0] <= t], [],
-                            hostile, {2: "a dungeon-nest crab"})
+                            hostile, lambda s, o: dr.key(o.name or {2: "a dungeon-nest crab"}[s]))
     pinch = at(100.78)
     pinch["lines"] = ["Claws pinch you in place, piercing your armor and applying pressure buildup!"]
     alone = at(100.78, pet_hits=False)
@@ -508,6 +508,243 @@ def test_monster_without_article():
               not any(mod.creature(n) for n in ("Sho Nuff", "S H A D Y", "Logan Wolf", "", None)))
 
 
+# ---------------------------------------------------------------- the packets of a live moment through scan
+ME, MOB, MOB2, OTHER, SERVER = 0x104A60, 0x45AC54, 0x45AA33, 0x35A43, 0xFFFFFFFF
+T0 = 1_000_000.0
+CLOCK = 5_000_000       # the server's millisecond clock at T0
+
+
+def packet(pid, **fields):
+    """A server packet of the fixed-layout kind `pid` (world/layouts.py), the fields not given 0."""
+    from world.parsers import LAYOUTS_S2C
+    size = {"u8": 1, "i8": 1, "u16be": 2, "u32be": 4, "i32be": 4}
+    out = bytearray([pid])
+    for name, kind, off in LAYOUTS_S2C[pid]:
+        n = int(kind[5:]) if kind.startswith("skip:") else size[kind]
+        out[off:off + n] = (0 if kind.startswith("skip:") else fields.get(name, 0)).to_bytes(n, "big", signed=kind[0] == "i")
+    return bytes(out)
+
+
+def seen(serial, name, at, body=0x300, noto=3, flags=0x40):
+    """A mobile coming into view and, with `name`, its name: [packets]."""
+    out = [packet(0x20, serial=serial, graphic=body, notoriety=noto, flags=flags, x=at[0], y=at[1])]
+    return out + ([named(serial, name)] if name else [])
+
+
+def named(serial, name):
+    return b"\x98\x00\x25" + serial.to_bytes(4, "big") + name.encode().ljust(30, b"\0")
+
+
+def says(serial, text):
+    body = serial.to_bytes(4, "big") + bytes(37) + text.encode() + b"\0"
+    return b"\x1c" + (len(body) + 3).to_bytes(2, "big") + body
+
+
+def acts(serial, action, frames=6):
+    return packet(0x6E, serial=serial, action=action, frames=frames)
+
+
+def effect(kind, graphic, hue, source=0, target=0, to=(0, 0)):
+    return packet(0xC0, type=kind, source=source, target=target, graphic=graphic, hue=hue, tx=to[0], ty=to[1], x=to[0],
+                  y=to[1])
+
+
+_ITEMS = iter(range(0x50000000, 0x5F000000))
+
+
+def art(graphic, hue, at):
+    return packet(0xF3, serial=next(_ITEMS), graphic=graphic, amount=1, x=at[0], y=at[1], hue=hue)
+
+
+def bleeding(value, ends, icon=21):
+    """The update of a 'Damage Every 3 Seconds' buff on Logan: a timer of `value` ending each of `ends` (s from T0)."""
+    import struct
+    body = struct.pack(">IIhHhHhh", 8, ME, icon, 0, 0, 0, 0, len(ends)) \
+        + b"".join(struct.pack(">fQ", value, CLOCK + round(e * 1000)) for e in ends) \
+        + struct.pack(">Q", CLOCK) + b" \0Damage Every 3 Seconds\0" + struct.pack(">hhf", 0, 0, 1.0)
+    return struct.pack(">BH", 0xFF, len(body) + 3) + body
+
+
+def replayed(rows, at, start=()):
+    """The incidents damage_review reads from server packets: `rows` [(seconds, packet)], Logan standing on `at`."""
+    import replay
+    from world.runtime import S2C
+    first = [b"\xc8\x12", packet(0x1B, serial=ME, graphic=400, x=at[0], y=at[1]),
+             packet(0xA1, serial=ME, max=100, current=100), *start]
+    packets = [(T0 - 1.0, S2C, "server", p) for p in first] \
+        + [(T0, S2C, "server", b"\xff\x00\x0f\x00\x00\x00\x03" + CLOCK.to_bytes(8, "big"))] \
+        + [(T0 + t, S2C, "server", p) for t, p in rows]
+    was, replay.timed_packets = replay.timed_packets, lambda _base: packets
+    try:
+        incs, _ = dr.scan("a live moment", T0 - 4.0, T0 + 3600.0)
+    finally:
+        replay.timed_packets = was
+    return dr.classify(incs)
+
+
+def reads(incs):
+    return [(i["n"], i["sig"], i["cls"]) for i in incs]
+
+
+def test_last_tick():
+    print("== a bleed's last tick, whose timer runs out with no update, is the bleed's; its stale timer is not the next "
+          "bleed's first hit ==")
+    # live 2026-12-25 17:21:42.61-57.68 (hunt-20261225-164730-17c5): an enforcer's carve, then 10 every 3 s, the update
+    # after each of the first four; the fifth, 60 ms after the last timer's end, read as an overseer's '*readies gifts*'.
+    # 17:26:08.85, 266 s later: a gift trap's -16 read as the enforcer's tick
+    carve, shards = "The creature carves into you, causing you to bleed!", dr.GIFT_BLEED
+    at = (6701, 238)
+    rows = [(0.0, acts(MOB, 4, 4)), (0.003, says(ME, "-9")), (0.003, effect(3, 0x5683, 0, ME, ME)), (0.003, says(SERVER, carve)),
+            (0.005, bleeding(12, [3, 6, 9, 12, 15]))]
+    for k in range(1, 6):
+        rows.append((3 * k + 0.06, says(ME, "-10")))
+        if k < 5:
+            rows.append((3 * k + 0.062, bleeding(12, [3 * j for j in range(k + 1, 6)])))
+    rows.insert(-1, (13.3, says(MOB2, "*readies gifts*")))
+    rows += [(200.0, says(ME, "-14")), (266.2, says(ME, dr.GIFT_TRAP)), (266.2, says(SERVER, shards)), (266.2, says(ME, "-16")),
+             (266.202, bleeding(16, [269.2]))]
+    incs = replayed(rows, at, seen(MOB, "a winterlands enforcer", (6701, 237))
+                    + seen(MOB2, "a winterlands overseer", (6701, 245)))
+    got = reads(incs)
+    check("the carve, five ticks of its bleed", got[0][1] == "winterlands enforcer: melee"
+          and [(g[1], g[2]) for g in got[1:6]] == [("winterlands enforcer: bleed bleed tick", "tick")] * 5, str(got))
+    check("a number long after the last timer's end is no tick of it", "bleed" not in got[6][1], str(got[6]))
+    check("the gift trap's hit 266 s later: the trap's, no tick", got[7] == (16, "mysterious gift: trap", "gift"), str(got[7]))
+    # his death takes the buff off with its timers still to run: no tick
+    dead = replayed([(0.0, bleeding(12, [3, 6, 9])), (3.05, says(ME, "-10")), (3.06, bleeding(12, [6, 9])),
+                     (4.0, says(ME, "-40")), (4.01, b"\xff\x00\x0d\x00\x00\x00\x09" + ME.to_bytes(4, "big") + b"\x00\x15")],
+                    at, seen(MOB, "a winterlands enforcer", (6701, 237)))
+    check("a buff taken off before its timers end: the hit is no tick", dead[0]["cls"] == "tick" and dead[1]["cls"] != "tick",
+          str(reads(dead)))
+
+
+def test_mechanical_charge():
+    print("== a mechanical minion's charge: the four numbers 0.58 s apart from its emote over Logan are one signature ==")
+    # live 2026-12-25 12:47:50.45-52.10 (hunt-20261225-123925-8a79): -20 its swing, then -16, -17, -18, -18 read as its
+    # melee, a miscreant's cast and a worker's '*readies gifts*'
+    rows = [(0.0, acts(MOB, 4)), (0.001, says(ME, "-20")), (0.001, says(ME, "*mechanical charge*")), (0.018, says(ME, "-16")),
+            (0.585, says(ME, "-17")), (0.95, acts(MOB2, 27)), (1.03, says(MOB2, "*readies gifts*")), (1.172, says(ME, "-18")),
+            (1.653, says(ME, "-18")), (2.4, says(ME, "-9"))]
+    incs = replayed(rows, (6704, 233), seen(MOB, "a mechanical minion", (6702, 231))
+                    + seen(MOB2, "a winterlands worker", (6710, 233)))
+    got = reads(incs)
+    check("the swing, then the charge's hit and three ticks", got[0][1:] == ("mechanical minion: melee", "melee")
+          and [g[1] for g in got[1:5]] == ["mechanical minion: shock"] * 4 and [g[2] for g in got[2:5]] == ["tick"] * 3, str(got))
+    check("a number off its beat is not the charge's", got[5][1] != "mechanical minion: shock", str(got[5]))
+
+
+def test_anothers_gift():
+    print("== a gift trap another player set off names the number by its art, plain or bleed; a gift lying there and a corpse "
+          "are no ground marks ==")
+    # live 2026-12-25 12:45:51.65 (hunt-20261225-123925-8a79): -55 with art 0xAC09 hue 2929 one tile south-east of him, no
+    # line; 13:05:04.70 (hunt-20261225-125526-0afa): -11 with the bleed's; 12:57:33 the gift 0x46A2 on his own tile
+    at = (6766, 248)
+    incs = replayed([(0.0, art(0xAC09, 2929, (6767, 248))), (0.0, art(0xAC09, 2929, (6767, 249))), (0.0, says(ME, "-55")),
+                     (20.0, says(SERVER, dr.GIFT_BLEED)), (20.0, art(0x54F7, 2227, (6767, 249))), (20.0, says(ME, "-11")),
+                     (40.0, art(0x46A2, 2174, at)), (40.0, art(0x2006, 1579, at)), (42.3, says(ME, "-26"))], at)
+    check("both the other player's trap", reads(incs[:2]) == [(55, "mysterious gift: another player's trap", "gift"),
+                                                              (11, "mysterious gift: another player's trap", "gift")], str(reads(incs)))
+    check("a gift and a corpse on his tile: no ground art", incs[2]["ground"] is None, str(incs[2]["ground"]))
+
+
+def test_player_masked():
+    print("== a player's explosion on Logan is the player's, and no player's name is written; a pet's hostile copy keeps "
+          "its name ==")
+    # live 2026-12-25 15:19:16.23 (hunt-20261225-151014-e2c3): 0x36BD hue 0 on him and -28, an ocean bedrock 1 off, a
+    # criminal player 4 off: read 'ocean bedrock: melee', and the player listed by name
+    at = (6887, 1938)
+    start = seen(MOB, "ocean bedrock", (6886, 1939), 179, 4) + seen(OTHER, "Zed Example", (6885, 1935), 400, 4, 0x20)
+    incs = replayed([(0.0, acts(MOB, 5)), (0.5, effect(3, 0x36BD, 0, ME, ME)), (0.503, says(ME, "-28")),
+                     (9.0, acts(OTHER, 11)), (9.2, says(ME, "-7"))], at, start)
+    check("the explosion: a player's", reads(incs)[0][1] == "a player: explosion" and incs[0]["owner"] == "a player",
+          str(reads(incs)))
+    check("no name anywhere", "zed" not in str(incs).lower(), str(incs))
+    pet = seen(MOB2, "FlUOrencePugh", (6888, 1938), 0x300, 2, 0) + [says(MOB2, "(bonded)")]
+    copy = replayed([(0.0, acts(MOB, 5)), (0.01, says(ME, "-9"))], at, pet + seen(MOB, "FlUOrencePugh", (6886, 1938)))
+    check("a mirror ice's copy of the pet", copy[0]["owner"] == "fluorencepugh", str(reads(copy)))
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        os.mkdir(os.path.join(d, "tasks"))
+        with open(os.path.join(d, "tasks", "t.log"), "w", encoding="utf-8") as f:
+            f.write("10:00:00 LEAVING by the moongate: red player Zed Example in view at 18 tiles\n")
+        got = dr.task_log(d, "t", T0)
+    check("...nor in the runner's log lines", got[0][1] == "LEAVING by the moongate: red player in view at 18 tiles", str(got))
+
+
+def test_dive_told_and_spin():
+    print("== a voidfin's dive strike is told by its going under; its spin by its splash; one up with no name yet gets it "
+          "from its label ==")
+    # live 2026-12-25 16:40:23.93-27.20 (hunt-20261225-160834-3511): the spin's -28 (splash 0xB23F hue 1063) read as melee;
+    # the voidfin off the map 0.2 s later, up 3.06 s after that with animation 5 and -28: 'cue to number 0 s'. 18:51:47.79
+    # (hunt-20261225-180559-ba32): one new in view, its name 0.04 s after the -29: ': melee'
+    at = (6907, 2054)
+    rows = [(0.0, art(0x8B16, 1063, (6908, 2057))), (0.0, art(0xB23F, 1063, (6908, 2055))), (0.0, says(ME, "-28")),
+            (0.2, packet(0x1D, serial=MOB)), *((3.26, p) for p in seen(MOB, "a voidfin", (6907, 2056), noto=4)),
+            (3.27, acts(MOB, 5)), (3.27, says(ME, "-28")),
+            *((20.0, p) for p in seen(MOB2, None, (6907, 2052), noto=4)), (20.0, acts(MOB2, 5)), (20.003, says(ME, "-29")),
+            (20.04, named(MOB2, "a voidfin")), (20.04, says(MOB2, "a voidfin"))]
+    incs = replayed(rows, at, seen(MOB, "a voidfin", (6907, 2056), noto=4))
+    got = reads(incs)
+    check("the spin by its splash", got[0][1] == "voidfin: spin", str(got))
+    check("the dive's strike, told 3.07 s before by its going under", got[1][1] == "voidfin: dive (action 5)"
+          and incs[1]["lead"] == 3.07 and incs[1]["strike"], f"{got[1]} {incs[1]['lead']}")
+    check("...telegraphed", "telegraphed" in row(dr.summarize(incs[1:2], {("tidal_tomb", "2"): 60}),
+                                                 "voidfin: dive (action 5)")["flags"])
+    check("the nameless one: a voidfin's dive", got[2][1] == "voidfin: dive (action 5)" and "#" not in str(incs[2]), str(got[2]))
+
+
+def test_lines_name_the_special():
+    print("== the server's line names the special that struck him, whoever is nearer; a timer of our song is no cue ==")
+    # live 2026-12-25 18:21:53.12 (hunt-20261225-180559-ba32): the biolumen shellpod's barrage read as the combustive zoa's
+    pod = replayed([(0.0, acts(MOB, 4)), (0.6, says(SERVER, "Searing light burns your skin! (penalty to healing)")),
+                    (0.6, says(ME, "-22"))], (6854, 2049),
+                   seen(MOB, "a biolumen shellpod", (6852, 2041), noto=4) + seen(MOB2, "a combustive zoa", (6848, 2053), noto=4))
+    check("the shellpod's barrage, 8 off", reads(pod) == [(22, "biolumen shellpod: barrage", "line")] and pod[0]["dist"] == 8,
+          str(reads(pod)))
+    # 17:39:02.97 (hunt-20261225-164730-17c5): the vines' -14 and -22 as the tree spirit came up beside him, 0.19 s after a
+    # wolfrider's '*fires volley*'
+    vines = replayed([(0.0, says(MOB, "*fires volley*")), (0.19, acts(MOB2, 5)), (0.191, says(ME, "-14")),
+                      (0.192, says(SERVER, "You are caught in wintervines!")), (0.192, says(ME, "-22"))], (6773, 265),
+                     seen(MOB, "a winter wolfrider", (6775, 271)) + seen(MOB2, "a tree spirit", (6773, 264)))
+    check("both the tree spirit's vines", [r[1] for r in reads(vines)] == ["tree spirit: wintervines"] * 2, str(reads(vines)))
+
+
+def test_told_spells():
+    print("== spells read by their own signs: the wintergrip's animation 6, the soulcatcher's flying mark, a lightning of a "
+          "zoa just out of view, a greater air elemental's volley ==")
+    # live 2026-12-25 12:53:09.46 and 12:41:43.38 (hunt-20261225-123925-8a79): the wintergrip's action 6 1.76 s before the
+    # number with its effect, 1.45 s before one with none, which read as a storm's '*discord 48s*'
+    at = (6688, 270)
+    grip = replayed([(0.0, acts(MOB, 6)), (1.26, effect(3, 0x3709, 2233, ME, ME)), (1.76, says(ME, "-26")),
+                     (30.0, says(MOB2, "*discord 48s*")), (33.0, acts(MOB, 6)), (34.45, says(ME, "-23")),
+                     (60.0, acts(MOB, 6)), (61.45, says(ME, "-9"))], at,
+                    seen(MOB, "a wintergrip", (6688, 284)) + seen(MOB2, "a winter storm", (6688, 283)))
+    check("the grip's spell, told 1.76 and 1.45 s before", [(i["owner"], i["cls"], i["lead"]) for i in grip[:2]]
+          == [("wintergrip", "cue", 1.76), ("wintergrip", "cue", 1.45)], str([(i["sig"], i["lead"]) for i in grip]))
+    check("...not a number it doesn't put on him", grip[2]["cls"] != "cue", str(reads(grip)[2]))
+    # 15:43:23.86 (hunt-20261225-153133-56f1): -34, the mark flown to the tile beside his 1.89 s before, a shellpod 2 off
+    at = (6849, 2084)
+    start = seen(MOB, "a soulcatcher", (6848, 2087), noto=4) + seen(MOB2, "a biolumen shellpod", (6851, 2083), noto=4)
+    soul = [replayed([(0.0, effect(0, 0x23E, 2073, to=to)), (1.85, acts(MOB2, 5)), (1.89, says(ME, "-34"))], at, start)[0]
+            for to in ((6848, 2084), (6845, 2084))]
+    check("the soulcatcher's mark, told 1.89 s before", (soul[0]["owner"], soul[0]["lead"]) == ("soulcatcher", 1.89),
+          soul[0]["sig"])
+    check("...not one 4 off him", soul[1]["owner"] == "biolumen shellpod", soul[1]["sig"])
+    # 16:26:03.04 (hunt-20261225-160834-3511): the giant astral zoa cast, went out of view, its lightning on him: 'unknown'
+    zoa = replayed([(0.0, acts(MOB, 4)), (0.1, packet(0x77, serial=MOB, x=7162, y=2190)), (0.1, b"\xff\x00\x07\x00\x00\x00\x05"),
+                    (1.2, effect(1, 0, 0, ME, ME)), (1.45, says(ME, "-39"))], (7162, 2214),
+                   seen(MOB, "a giant astral zoa", (7162, 2197), noto=4))
+    check("the zoa's, though out of view", reads(zoa) == [(39, "giant astral zoa: spell", "shot")], str(reads(zoa)))
+    # 22:38:08.53-11.28, by hand in Time Dungeon: read as the greater earth elemental's 3 off
+    at = (7396, 1249)
+    air = replayed([(0.0, acts(MOB, 18)), (0.37, effect(0, 0x5476, 2498, to=at)), (0.8, acts(MOB2, 10)),
+                    (0.83, effect(3, 0x3779, 2823, ME, ME)), (0.834, says(ME, "-21")), (0.94, effect(3, 0x3779, 2823, ME, ME)),
+                    (0.945, says(ME, "-22")), (1.28, acts(MOB, 6)), (2.49, effect(1, 0, 0, ME, ME)), (2.74, says(ME, "-25"))],
+                   at, seen(MOB, "a greater air elemental", (7390, 1239)) + seen(MOB2, "a greater earth elemental", (7395, 1253)))
+    check("the air elemental's volley and its lightning", [r[1] for r in reads(air)] == [
+        "greater air elemental: volley"] * 2 + ["greater air elemental: lightning"], str(reads(air)))
+
+
 def main():
     test_cue_and_ticks()
     test_new_and_ground()
@@ -526,6 +763,13 @@ def main():
     test_monster_without_article()
     test_hit_marks()
     test_zoa_spell_from_afar()
+    test_last_tick()
+    test_mechanical_charge()
+    test_anothers_gift()
+    test_player_masked()
+    test_dive_told_and_spin()
+    test_lines_name_the_special()
+    test_told_spells()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0
 

@@ -121,7 +121,6 @@ CHANNEL_END = ("You finish using veterinary supplies", "You finish applying")
 LEAVE_LINE = re.compile(r"\bLEAVING\b|\bred\b")       # the runner's answer to a red in its log
 KILL_LINE = re.compile(r"^killed (.+?) 0x[0-9A-Fa-f]+")
 LOOT_LINE = re.compile(r"^(looted |leaving \d+ item)")
-PLAYER_LINE = re.compile(r"\b(player) (?!0x)(.+?)( \(| in view| at \d)")   # a name in the runner's leave lines
 PET_SAY = re.compile(r"^all (kill|follow|guard|patrol|stay|stop|come)", re.I)   # his speech that is safe to print
 SKILLS = {9: "Peacemaking", 15: "Discordance", 22: "Provocation", 21: "Hiding", 35: "Animal Taming", 39: "Veterinary",
           46: "Meditation"}                   # the skills his 0x12 packets name by number
@@ -1072,11 +1071,6 @@ def by_hand(logs: str, db: str, since: float, days: int, places: set, letters: d
                   f"stretch(es))")
 
 
-def task_lines(logs: str, task_id: str, start: float) -> list[tuple[float, str]]:
-    """The run's log (damage_review.task_log) with the name gone from its 'red player <name> in view' lines."""
-    return [(t, PLAYER_LINE.sub(r"\1\3", ln)) for t, ln in dr.task_log(logs, task_id, start)]
-
-
 def scrub(text: str, names) -> str:
     """`text` with every player's name of `names` replaced by 'a player': no player but the user's characters is
     ever named."""
@@ -1324,7 +1318,7 @@ def main(argv=None) -> int:
         since = dungeon_day.task_start(a.task)
         if since is None:
             ap.error(f"{a.task!r} is no task id")
-        log = task_lines(a.logs, a.task, since)
+        log = dr.task_log(a.logs, a.task, since)
         if not log:
             ap.error(f"no log for {a.task} under {os.path.join(a.logs, 'tasks')}")
         until = log[-1][0] + 2.0

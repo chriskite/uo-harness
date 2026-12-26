@@ -4945,6 +4945,15 @@ death and no user report needed:
 **First run of it** (hunt-20261215-113523-b1c8, 417 s in the Ossuary, 446 on Logan, 3,850 an hour, 340 of it
 telegraphed): docs/NOTES.md "The damage review: its first run".
 
+**Whose number it was, once more (nightly 2026-12-26).** The run reviews of 2026-12-25 named what the tool got wrong; each
+replayed from capture 20261224_105200, over whose 36 h the numbers left "unknown" are 111 of 17,660 damage now. The last tick
+of every bleed comes with no buff update: read by its timer's end now, and the stale timer is no longer the next bleed's
+first hit. A mechanical charge is one signature; a gift trap another player set off is named by its art (0xAC09 hue 2929,
+0x54F7 hue 2227); the fins' spins by their splash, a dive's strike told by the voidfin's going under (3 s), the
+soulcatcher's spell by the effect 0x023E it flies to the tile (1.9-2.5 s), the wintergrip's by its second action 6 (1.0-1.8
+s), a greater air elemental's volley by its effect 0x3779 hue 2823. The marks are data: a scenario's `hit_marks`. Tests:
+test_damage_review from `test_last_tick` on, on the packets of each moment.
+
 ## The run review (`harness/run_review.py`, the skill `run-review`; user 2026-12-15)
 
 User: "how do I get you to use your own judgement to figure out the best ways to improve the runner? E.g. a human

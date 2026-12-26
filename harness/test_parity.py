@@ -70,13 +70,16 @@ def test_gift_trap_and_bleed():
     copy = inc(2200.0, 9, "winterlands", hostiles=[(1, "fluorencepugh", True)],
                melee=[{"lead": 0.1, "kind": "fluorencepugh"}])
     logan = inc(2210.0, 7, "winterlands", hostiles=[(1, "logan wolf", True)], melee=[{"lead": 0.0, "kind": "logan wolf"}])
-    incs = [hit, *ticks, carve, bleed, copy, logan]
+    # another player's trap beside him (live 2026-12-25 12:45:51.65): no line over him, its art, an enforcer 4 off
+    other = inc(2300.0, 55, "winterlands", hostiles=[(4, enf, True)])
+    other["marks"] = [["art_se", 0xAC09, 2929]]
+    incs = [hit, *ticks, carve, bleed, copy, logan, other]
     dr.classify(incs, lambda _sc: {"texts": {}, "owners": set()})
     nums = [(put, 27, enf, True)] + [(i["t"], 20, enf, False) for i in ticks] + \
         [(2100.0, 30, enf, False), (2106.0, 8, "winter wolfrider", False), (2200.0, 9, None, False),
-         (2210.0, 7, None, False)]
+         (2210.0, 7, None, False), (2300.0, 55, enf, False)]
     got = parity.live_sources(nums, incs, OURS)
-    want = {"gift trap": 27, "gift bleed": 60, enf: 30, "bleed": 8, "transfixed copy": 16}
+    want = {"gift trap": 82, "gift bleed": 60, enf: 30, "bleed": 8, "transfixed copy": 16}
     check("the simulator's keys: gift trap, gift bleed, the enforcer's hit, bleed, transfixed copy", got == want,
           str(got))
 

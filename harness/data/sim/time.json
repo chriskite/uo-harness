@@ -851,6 +851,13 @@
       "swing_s": 1.28
     }
   },
+  "hit_marks": {
+    "note": "whose number it was, read by harness/damage_review.py alone (nightly 2026-12-26, live 2026-12-25 22:38:08-11, capture 20261224_105200): the greater air elemental's volley, its animation 18, then bolts 0x5476 hue 2498 at the tiles round its target 0.1 s apart from 0.37 s on; each that hit Logan with the effect 0x3779 hue 2823 on him and the number (-21, -22, -22) 0.46 s after it flew; its lightning 0.25 s before the number (-25), 1.46 s after its second action 6",
+    "greater air elemental": [
+      {"id": "volley", "fx_hue": 2823, "n": [12, 40], "action": 18, "lead_s": [0.6, 2.2]},
+      {"id": "lightning", "fx": [0, 0], "n": [12, 45], "action": 6, "lead_s": [1.0, 1.8]}
+    ]
+  },
   "ranged_observed": {
     "apostate scout": {
       "range": 8,
