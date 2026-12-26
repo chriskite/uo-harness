@@ -10890,3 +10890,55 @@ look at what stood by it. Each rule has its switch in `tamer`; the tests in test
   sprayer's cone only the length counts. `test_standoff_route` rebuilds the 22 steps. That moment in 20 seeded replays (ice and
   wolfrider both live): 78 -> 69 damage; staying in the cone still costs the wave (docs/NIGHTLY_TODO.md
   black-ice-order-from-the-edge). Out of it past the wolfrider's eyes: 71, not kept.
+
+### Winterlands: storms, the wintergrip's pull, other players' gifts (nightly 2026-12-26)
+
+Run reviews of 2026-12-25 (hunt-20261225-123925-8a79, -125526-0afa, -164730-17c5, -190814-f004): the winter storm's strikes
+cost Logan up to 199 an hour in a run, the wintergrip's bolt 107-331, one gift another player opened 55. Each rule goes by
+the scenario's data (`radius`, `while_calm`, `ranged_observed`) or a type's class, not by name, and has its own switch; each
+test in test_sim is built on the live moment's tiles.
+
+- **Struck while healing a pet that can wait** (`tamer.STAY_STRUCK`, `Team.struck_here`). A keep wider than --vet-range (the
+  storm's 6, the supplies' 5) made him stay to heal inside the hit, and mid-channel take no step at all: 13:20:21-27 four
+  strikes for a pet at 93 %. Inside the hit itself (its `radius`, not the keep) and the pet at 75 % or more he steps to a
+  tile in the supplies' reach out of it, the channel going on, else out of the zone. `test_winterlands_storm_stay`: 50 -> 0
+  damage in 5 s; for a pet at 40 % he stays, as before.
+- **A pacified storm strikes on** (`tamer.CALM_ZONE`, `CALM_HITS`: the types with a `while_calm` hit round themselves; the
+  winter storm, the rage daemon, the sanguine effigy). Its zone went with the war flag Peacemaking takes: the pets sent off
+  it, the loot walk 3 off it, 41 damage. The zone stays while our song holds it and 5 s past its last war flag, and the pets
+  stay on it. `test_winterlands_calm_zone`.
+- **Peacemaking at another monster on the pets first** (`tamer.CALM_HITS_LAST`): 18 of 32 tries had gone at storms. Alone on
+  the pets the storm still gets it (its swings [INFERENCE: the song stops those]). `test_winterlands_calm_song`.
+- **The patrol round an awake area hitter left to other players** (`crawl.HIT_KEEP`, `HuntLoop.left_alone`,
+  `Crawl.hit_near`): its keep is no-go and the walk stops as one comes within it. 13:06:07 and 13:10:29 the patrol walked to
+  2 and 1 off a storm that was no target of ours, and nothing told the patrol. `test_winterlands_hit_keep`. The simulator has
+  no such storm (its other players fight out of view).
+- **The wintergrip ordered from outside its shot** (`tamer.SHY_ORDER`, `Team.shy_back`, `kill_r`). 'All Kill' went from 12
+  off, inside its 13; the order wakes it, its spell begins within a second and lands up to 17 off. Now a shy target is taken
+  from 16 off, and from inside its shot he first steps back past its reach (up to 5 steps), or orders and steps out of its
+  sight (2 steps) at once. An 'All Kill' was taken at 13-18 tiles in 101 of 133 live tries, none of them in this event.
+  `test_winterlands_shy_order`, the tiles of 19:47:54: ordered from 14 off and no bolt, before from 12 and a bolt of 33.
+- **A gift another player is riding for** (`loop_hunt.WL_GIFT_RIVAL`, `gift_rival`, `gift_off`): left to him when he is there
+  no later than we could open it, and Logan 3 off it, since the trap takes everyone beside it; no pause before the click after
+  a walk. `test_winterlands_gift_rival`. The simulator shows no such rider, so no batch prices it.
+- **The patrol on a bleed** (`tamer.PATROL_BLEED`, `Team.bleed_tick`): with nothing awake within 14, by the ticks seen (16-18
+  for a gift's, 30 believed) and the potions to come; an 'All Kill' keeps the strict figure. `test_winterlands_patrol_bleed`.
+
+48 runs, Winterlands normal, seed 17, all seven off and on:
+
+| | off | on |
+|---|---|---|
+| runs with a Logan death | 6 | 4 |
+| event points a run | | +574 (standard error 1,790) |
+| damage on Logan an hour | 1,455 | 1,504 (+33 a run, standard error 52) |
+| the winter storm on him an hour | 83 | 54 |
+| the wintergrip on him an hour | 51 | 91 |
+| value banked an hour | 21,409 | 18,147 (-1,487 a run, standard error 677) |
+
+The wintergrip's order from 14-16 off was called back a second later by an 'All Guard Me' owed from the last kill, and the
+target passed over beside him (seed 47); fixed (`test_winterlands_shy_order`, its last check), and `SHY_ORDER` off till the
+fix is measured. What costs the gold isn't known: kills and points are level.
+
+Logan's death at 12:29:12 (hunt-20261225-113638-d3eb) was two storms an ally had fought, brought onto him by the pets called
+off them and put back on guard, 13 strikes in 10 s: 7e285558 (`THEIRS_STRIKE_S`) is the rule for it, and
+`test_winterlands_their_storms` replays it (249 -> 56 damage).
