@@ -5974,6 +5974,17 @@ not a miner. Everything below is wiki/community/client-file evidence until a dem
     mining leg ends as soon as Dan is over `AWAY_TILES` 150 from every stand (log "at (x, y), N tiles from the spot's
     nearest stand (teleported away); ending the leg", trip row `away`). Before, 90 stands "no route" took 110 s.
     test_mining.py test_teleported_away, test_gate_out.
+  - **A user pause isn't field time (2026-12-26).** Live 13:46:44 (mining-20261226-134322-b23b, forge_826_1068): the user
+    paused at 109 ore, 3 min into the digging, and took Dan home by hand. The runner waits a pause out (user: "They can
+    carry on and wait until I unpause"; only the hunt ends on one), but the wait ran on as field time, `--timeout` and the
+    trip row's harvest phase, so the planner's ore/h for the spot fell with the pause's length; and the first dig after it
+    answers for wherever the user left Dan ("nothing nearby" at home marked the old stand's blocks dug out). Now
+    `Link.act` and `Mover.step` tell `Link.on_gate_wait` the seconds held ("agent gate open again after N s; resuming"),
+    `LumberLoop.clock()` stands still for them (trip row `gate_wait_s`), and a stand whose tile we left during the pause
+    ends "moved" with nothing recorded ("moved during the pause; choosing the next stand from here"). Over `AWAY_TILES`
+    from every stand (lumber: every tree) the leg ends and the ore goes home. The gate's breaks count the same way. Same for
+    lumber (`tree unreachable` isn't recorded after a pause either). test_mining.py test_user_pause, test_mover.py
+    test_gate_pause, test_loop_lumber.py unit_moved_in_pause.
   - **Antlions dig across 12 tiles: reach 14.** Live 2026-11-03 16:41 (mining-20261103-160706-cc7d at forge_2551_665,
     capture session_20261103_134648): an antlion (body 787) came into view 13 tiles off at 16:41:35.7 while Dan walked
     to the stand (2537, 623); it stood ~10 tiles off at z 59-60 (Dan z 48) and went to war mode (0x20 flags 0x40) at

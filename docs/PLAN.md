@@ -2267,7 +2267,8 @@ schema v7. Offline-proven (`test_loop_mining.py`, `harness/test_mining.py`); run
 - *Teleported away: the leg ends; a place that refuses the recall is left by its moongate* (2026-11-03,
   mining-20261103-141742-4bc0: an unknown teleporter at forge_3537_1948 put Dan on a no-magic moongate at (7338, 1220);
   110 s of "no route" stands, six recalls read as "no arrival", the run stopped there). The mining leg ends once Dan
-  is over `AWAY_TILES` (150) from every stand. `LumberLoop.go_home` (lumber and mining) reads "Magical travel is not
+  is over `AWAY_TILES` (150) from every stand (after a pause a lumber leg too, from every tree; the pause itself isn't
+  the job's time: NOTES "A user pause isn't field time"). `LumberLoop.go_home` (lumber and mining) reads "Magical travel is not
   allowed in this location." as 'restricted' (no retry) and goes through the nearest moongate within `GATE_OUT_R` (12)
   to `GATE_OUT_DEST` (Cambria, guarded; the Seer's way out by hand), then recalls once more; no gate in view aborts
   there as before. Rejected: walking the teleporter back (the probe found none: the arrival is a gate tile, and a gate

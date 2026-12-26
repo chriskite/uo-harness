@@ -363,6 +363,12 @@ ESCAPE_ROUTE_MIN = 12        # ... or this many steps; none of the goals that sh
 # Thieves (docs/PLAN.md "Keep thieves off the logs"; docs/research/THREATS.md §7 T3): any player this
 # close while harvesting is a suspected thief (they look blue until the steal; the steal needs 1 tile)
 STEAL_GUARD = 2
+# Farther than this from every stand of the mining spot (an unplanned teleport with no way back, Mover.step_back) ends
+# the leg at once (live 2026-11-03 14:30:12, mining-20261103-141742-4bc0: a stand walk at forge_3537_1948 stepped onto
+# an unknown teleporter at (3523, 1914), out at (7338, 1220, -55); 90 stands "no route" for 110 s before the leg
+# ended); from every candidate tree after a pause, a lumber leg too (away). Beyond the farthest library landing from
+# its forge (61 tiles, 2026-11-03) and any escape run
+AWAY_TILES = 150
 KEEP_AWAY_TILES = 4           # the keep-away step ends at least this many tiles from every suspect
 KEEP_AWAY_MOVES = 30          # its step bound
 
@@ -543,14 +549,16 @@ class LumberLoop:
     HOME_DONE = "boards stored"     # what a finished trip did at home (run's log lines)
     cap_near = False                # the gate's daily budget is down to CAP_MARGIN_S (check_gate sets it)
     staff_wait = False              # all-clear given with gm_suspected still open: the trip ends at home (speech_hold)
+    gate_held_s = 0.0               # seconds a paused or break gate has held our actions this run (gate_waited)
 
     def __init__(self, link: Link, memory: Memory, know: dict, args, base: dict | None = None):
         self.link = link
+        link.on_gate_wait = self.gate_waited
         self.k = know
         self.know_base = base if base is not None else know   # loops/lumber.json before the spot: a hop's new spot
         self.args = args
         self.hops_done = 0           # library hops so far this trip (leg)
-        self.deadline = time.monotonic() + args.timeout
+        self.deadline = self.clock() + args.timeout
         self.start_hits = None
         self.human = Human(args.human, seed=args.seed, fast=args.human_fast, log=log, sleep=self.pause)
         self.mover = Mover(link, memory, self.human, max_blocked=args.max_blocked,
@@ -698,6 +706,37 @@ class LumberLoop:
         """This trip's logs by wood: frozen when converting starts (stats["woods"]), else the logs in the pack now."""
         return self.stats.get("woods") or self.ledger.summary(kind="log")
 
+    # ------------------------------------------------------------ the agent gate's waits
+    def gate_waited(self, waited: float):
+        """The agent gate (the user's pause, a break) held an action for `waited` s. The run carries on (user
+        2026-12-26: "They can carry on and wait until I unpause"), and the wait isn't the job's time: clock() stands
+        still for it (field time, the timeout, the trip row's phases, which the planners learn from). Live
+        2026-12-26 13:46:44 (mining-20261226-134322-b23b): a pause of over 27 min 3 min into the digging counted as
+        field time."""
+        self.gate_held_s += waited
+        self.stats["gate_wait_s"] = round(self.stats.get("gate_wait_s", 0.0) + waited, 1)
+
+    def clock(self) -> float:
+        """Monotonic seconds less the agent gate's waits: the job's own time."""
+        return time.monotonic() - self.gate_held_s
+
+    def held_s(self) -> float:
+        """This leg's seconds in speech holds and gate waits (chopped leaves them out)."""
+        return self.stats.get("speech_wait_s", 0.0) + self.stats.get("gate_wait_s", 0.0)
+
+    def moved_in_pause(self, held: float, at) -> bool:
+        """The gate held an action since gate_held_s was `held`, and we're no longer on tile `at`: the user moved us."""
+        return self.gate_held_s != held and tuple(self.link.pos(self.link.state())[:2]) != tuple(at)
+
+    def away(self, stands: list) -> str | None:
+        """Why we're no longer at the spot: farther than AWAY_TILES from every stand or tree (a teleport, the user's
+        own travel during a pause); else None."""
+        here = self.link.pos(self.link.state())
+        near = min((cheb(here, (s["x"], s["y"])) for s in stands), default=None)
+        if near is None or near <= AWAY_TILES:
+            return None
+        return f"at {tuple(here[:2])}, {near} tiles from the spot's nearest stand (teleported away)"
+
     # ------------------------------------------------------------ guards
     def check_guards(self, st: dict):
         relaxed = self.mode in ("salvage", "gap")
@@ -706,7 +745,7 @@ class LumberLoop:
         elif self.mode == "work" and self.care_ok(st) and self.flee_aid(st) \
                 and (hold := self.aid.ready_at() - time.monotonic()) > 0:
             time.sleep(hold)         # whatever we send next (a hatchet, a book, a lift) clears the action delay
-        if not relaxed and time.monotonic() > self.deadline:
+        if not relaxed and self.clock() > self.deadline:
             raise Abort(f"overall timeout ({self.args.timeout}s)")
         mv = st["movement"]
         if mv["stalled"]:
@@ -3556,8 +3595,15 @@ class LumberLoop:
             if not trees:
                 self.stats["dry"] = True
                 raise Abort("no harvestable tree available (all depleted, unreachable or ruled out)")
-            self.zone_drops, self.last_gain_t = [], time.monotonic()
+            self.zone_drops, self.last_gain_t = [], self.clock()
+            held = self.gate_held_s
             while trees and tally["gained"] < self.args.logs_per_trip and not self.ending:
+                if self.gate_held_s != held:
+                    held = self.gate_held_s
+                    if (why := self.away(trees)) is not None:
+                        self.stats["away"] = why
+                        log(f"{why}; ending the harvest at {tally['gained']} logs")
+                        break
                 if (why := self.zone_stalled()) is not None:
                     self.stats["creature_blocked"] = True
                     log(f"{why}; ending the harvest at {tally['gained']} logs")
@@ -3583,7 +3629,7 @@ class LumberLoop:
                 except KeepAway as e:
                     self.keep_away(e)
                 if tally["gained"] > gained:
-                    self.zone_drops, self.last_gain_t = [], time.monotonic()
+                    self.zone_drops, self.last_gain_t = [], self.clock()
             if self.ending:
                 log(f"{self.ending}: stopping the harvest at {tally['gained']} logs; going home to convert and store")
             elif not trees and tally["gained"] < self.args.logs_per_trip:
@@ -3598,7 +3644,7 @@ class LumberLoop:
     def zone_stalled(self, now: float | None = None) -> str | None:
         """Why roaming creatures have boxed the grove out (ZONE_STALL_S, ZONE_STALL_DROPS): no logs for that
         long while that many trees were dropped because a creature's zone came over them; else None."""
-        now = time.monotonic() if now is None else now
+        now = self.clock() if now is None else now
         idle = now - self.last_gain_t
         if idle >= ZONE_STALL_S and len(self.zone_drops) >= ZONE_STALL_DROPS:
             return (f"no logs for {idle:.0f} s while creature zones covered {len(self.zone_drops)} trees on the way: "
@@ -3894,7 +3940,7 @@ class LumberLoop:
         quota = f"{tally['gained']}/{self.args.logs_per_trip} logs"
         self.doing("to_tree", f"Heading to the trees at {spot[0]},{spot[1]} ({quota})", spot)
         z_ok = self.tree_z_ok(tree)
-        walk0 = time.monotonic()
+        walk0, held = self.clock(), self.gate_held_s
         here = tuple(self.link.pos(self.link.state())[:2])
         # live 2026-10-05 (witcher_58, near death): mobiles cut the way 28 tiles to a tree and the
         # planner sent us on a 255-step detour through the wilds into a fen daemon and a brackish water
@@ -3934,12 +3980,16 @@ class LumberLoop:
                 self.boxed_in(str(e).split(": ", 1)[-1])
             if "no route" not in str(e):
                 raise
+            if self.gate_held_s != held:         # paused on the way: from where the user left us, not the tree's fault
+                trees.append(tree)
+                log(f"{label}: no route after a pause; choosing the next stand from here")
+                return
             self.memory.harvest_record(self.facet, tree["x"], tree["y"], tree["z"], h(tree["graphic"]), "unreachable")
             log(f"{label}: unreachable; trying the next stand")
             return
         finally:
             if self.timing.get("walk_out_s") is not None:      # the first walk is the walk out
-                self.timing["tree_walk_s"] += time.monotonic() - walk0
+                self.timing["tree_walk_s"] += self.clock() - walk0
         x, y, z = self.link.pos(self.link.state())[:3]
         stand = (x, y)
         near = sorted((t for t in [tree, *trees] if cheb(stand, (t["x"], t["y"])) <= SURVEY_R),
@@ -3952,7 +4002,7 @@ class LumberLoop:
         where = f"stand {x},{y}"
         log(f"{where}: {len(reach)} candidate tree(s) within {SMART_RANGE}, "
             f"{len(near)} within {SURVEY_R}: {[tuple(t[:3]) for t in rec['trees']]}")
-        t_stand = time.monotonic()
+        t_stand, held = self.clock(), self.gate_held_s
         self.harvesting = True       # the keep-away is on while we stand and chop (a thief comes to us)
         try:
             while rec["attempts"] < self.args.max_attempts_per_stand and tally["gained"] < self.args.logs_per_trip \
@@ -3962,10 +4012,17 @@ class LumberLoop:
                     continue
                 self.doing("chop", f"Chopping by {x},{y} ({tally['gained']}/{self.args.logs_per_trip} logs)", stand)
                 if self.timing.get("walk_out_s") is None:
-                    self.timing["walk_out_s"] = time.time() - self.trip_t0
-                c0, w0 = time.monotonic(), self.stats.get("speech_wait_s", 0.0)
+                    self.timing["walk_out_s"] = time.time() - self.trip_t0 - self.stats.get("gate_wait_s", 0.0)
+                c0, w0 = time.monotonic(), self.held_s()
                 out, n = self.attempt()
                 self.chopped(c0, w0)
+                if self.moved_in_pause(held, stand):     # the reply is another place's, not this stand's
+                    rec["end"] = "moved"
+                    trees.append(tree)
+                    log(f"{where}: moved during the pause; choosing the next stand from here")
+                    self.stash_now()
+                    return
+                held = self.gate_held_s
                 if out != "none":
                     tally["unknown"] = 0                 # the abort counts unknowns in a row
                 if out in ("success", "fail"):
@@ -3982,7 +4039,7 @@ class LumberLoop:
                     log(f"{where}: {f'+{n} logs' if out == 'success' else 'fail'} "
                         f"({tally['gained']}/{self.args.logs_per_trip}); {self.faced_text(stand, faced, near)}")
                     if self._stash_due is not None:      # the reply beat the stash: drag them now
-                        c0, w0 = time.monotonic(), self.stats.get("speech_wait_s", 0.0)
+                        c0, w0 = time.monotonic(), self.held_s()
                         self.stash_now()
                         self.chopped(c0, w0)
                 elif out in ("nothing_near", "depleted", "no_harvest"):
@@ -4027,7 +4084,7 @@ class LumberLoop:
             raise
         finally:
             self.harvesting = False
-            rec["s"] = round(time.monotonic() - t_stand, 1)
+            rec["s"] = round(self.clock() - t_stand, 1)
             self.memory.job_event(self.JOB, "stand", rec, facet=self.facet, x=x, y=y)
 
     @staticmethod
@@ -4059,9 +4116,9 @@ class LumberLoop:
 
     def chopped(self, c0: float, wait0: float):
         """Count the time since c0 as chopping (attempts, captchas, the pause
-        between attempts), minus speech holds in it (they scale with time, not
-        with attempts; lumber_opt rescales chopping to the success chance)."""
-        held = self.stats.get("speech_wait_s", 0.0) - wait0
+        between attempts), minus the speech holds and gate waits in it (held_s; they scale
+        with time, not with attempts; lumber_opt rescales chopping to the success chance)."""
+        held = self.held_s() - wait0
         self.timing["chop_s"] += max(0.0, time.monotonic() - c0 - held)
 
     # ------------------------------------------------------------ escaping monsters
@@ -5105,11 +5162,11 @@ class LumberLoop:
         outcome, why, hop = "aborted", None, None
 
         def timed(name, fn, retry=True):
-            t = time.time()
+            t = self.clock()                    # a pause of the agent gate isn't the phase's time
             try:
                 return self.guarded(fn) if retry else fn()
             finally:
-                phases[name] = round(phases.get(name, 0.0) + time.time() - t, 1)
+                phases[name] = round(phases.get(name, 0.0) + self.clock() - t, 1)
 
         try:
             try:
@@ -5284,7 +5341,7 @@ class LumberLoop:
         self.facet = self.k["facet"]
         self.out_landing = None
         self.args.logs_per_trip = hop["logs_per_trip"]
-        self.deadline = max(self.deadline, time.monotonic() + hop["timeout_s"])
+        self.deadline = max(self.deadline, self.clock() + hop["timeout_s"])
         self.afield = False
         self.escaped, self.counted, self.sighted = set(), set(), {}
         self.faction_first, self.faction_watched, self.waypost_seen = {}, set(), False

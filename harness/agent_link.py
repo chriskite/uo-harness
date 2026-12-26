@@ -514,6 +514,7 @@ class Link:
         self.event_t = []            # each event's time (envelope t), parallel to events
         self.last = None
         self.end_on_pause = False    # the agent gate paused (the user took over): raise GatePaused, don't wait
+        self.on_gate_wait = None     # called with the seconds a paused or break gate held an action, once it's sent
         self.save_t0 = None          # monotonic start of the world save under way (its end line not seen yet)
 
     def _req(self, req: dict) -> bytes:
@@ -530,21 +531,28 @@ class Link:
     def act(self, pkt: bytes):
         """Send an action; wait out a paused/break gate (a pause raises GatePaused under end_on_pause), abort on any
         other refusal."""
-        waited = False
+        gated_t0 = None
         while True:
             resp = self.send(pkt)
             if resp == "OK":
-                if waited:
-                    log("agent gate open again; resuming")
+                if gated_t0 is not None:
+                    self.gate_reopened(gated_t0)
                 return
             self.check_pause(resp)
             if resp.startswith(GATE_WAIT):
-                if not waited:
+                if gated_t0 is None:
                     log(f"agent gate closed ({resp[4:]}); waiting")
-                    waited = True
+                    gated_t0 = time.monotonic()
                 time.sleep(GATE_POLL_S)
                 continue
             raise Abort(f"action 0x{pkt[0]:02X} refused: {resp}")
+
+    def gate_reopened(self, t0: float):
+        """The gate let through an action it had held since monotonic `t0`: on_gate_wait gets the seconds."""
+        waited = time.monotonic() - t0
+        log(f"agent gate open again after {waited:.0f} s; resuming")
+        if self.on_gate_wait is not None:
+            self.on_gate_wait(waited)
 
     def check_pause(self, resp: str):
         """end_on_pause and the gate refused us as paused: GatePaused."""
@@ -830,13 +838,13 @@ class Mover:
         pkt = actions.walk(d, run=run)
         self.step_mark = len(self.link.events)
         deadline = time.monotonic() + MOVE_GATE_WAIT_S
-        gated = False
+        gated_t0 = None
         while True:
             resp = self.link.send(pkt)
             if resp == "OK":
                 self.sent_at = time.monotonic()
-                if gated:
-                    log("agent gate open again; resuming")
+                if gated_t0 is not None:
+                    self.link.gate_reopened(gated_t0)
                 break
             if resp.startswith(MOVE_GATE) and "stalled" not in resp:
                 if time.monotonic() > deadline:
@@ -849,9 +857,9 @@ class Mover:
                 # paused or on a break: wait it out, as Link.act does (live 2026-10-17 17:26:28-17:29:48 the user
                 # took over mid-walk to fill a soul jar; the old 40-poll cap aborted the run in the Mausoleum). The
                 # hunt runner ends on a pause instead (Link.end_on_pause)
-                if not gated:
+                if gated_t0 is None:
                     log(f"agent gate closed ({resp[4:]}); waiting")
-                    gated = True
+                    gated_t0 = time.monotonic()
                 time.sleep(GATE_POLL_S)
                 deadline = time.monotonic() + MOVE_GATE_WAIT_S
                 continue

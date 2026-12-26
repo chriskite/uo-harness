@@ -4148,7 +4148,7 @@ def unit_local_trees_spin():
             @staticmethod
             def find_trees(x0, y0, x1, y1):
                 return [(x, y, 0, 0x0CD8) for x, y in covered]
-    fake = SimpleNamespace(
+    fake = loop_fake(
         ending=None, harvesting=True, stats={}, afield=False, facet=0, no_route=set(), switch_tree=None,
         # 1763,1070: dropped a moment ago when a zone covered it (live L2812), waiting its cooldown in the list
         dropped_trees={(1763, 1070): time.monotonic()}, avoided=set(), creature={"avoided_trees": 0}, far_passed=0,
@@ -4193,7 +4193,7 @@ def unit_zone_stall():
     print("\n== creatures boxing the grove out: the stall rule, far trees by a roaming creature ==")
     import types
     import loop_lumber
-    fake = SimpleNamespace(zone_drops=[], last_gain_t=1000.0)
+    fake = loop_fake(zone_drops=[], last_gain_t=1000.0)
     stalled = types.MethodType(loop_lumber.LumberLoop.zone_stalled, fake)
     fake.zone_drops = [1001.0] * 5
     check("89 s without logs, 5 zone drops: go on", stalled(1089.0) is None)
@@ -4233,7 +4233,7 @@ def unit_tree_walk_circles():
 
     def walk(goal, radius, label, **kw):
         raise agent_link.WalkFailed(f"{label}: going round in circles (stood on (1580, 692) 3 times in 30 steps)")
-    fake = SimpleNamespace(
+    fake = loop_fake(
         doing=lambda *a: None, tree_z_ok=lambda t: None, tree_route_max=lambda pos, t: 30,
         tree_rethink=lambda spot, trees, z_ok: None, walk_to_work=walk, no_route=set(), zone_drops=[],
         timing={}, link=SimpleNamespace(pos=lambda st: (1580, 696, 0), state=lambda: {}),
@@ -5191,8 +5191,75 @@ from world.runtime import WorldRuntime  # noqa: E402
 def loop_fake(**kw):
     """A SimpleNamespace standing in for a LumberLoop in the unit tests, with the class's job hooks (JOB,
     CARRIED, STASH, ...: loop_mining.MineLoop overrides them) that its methods read from self."""
-    hooks = ("JOB", "SKILL", "YIELD", "STASH", "POUCHED", "CARRIED", "HOME_DONE")
-    return SimpleNamespace(**{k: getattr(LumberLoop, k) for k in hooks}, **kw)
+    hooks = ("JOB", "SKILL", "YIELD", "STASH", "POUCHED", "CARRIED", "HOME_DONE", "gate_held_s")
+    fake = SimpleNamespace(**{k: getattr(LumberLoop, k) for k in hooks})
+    for name in ("clock", "held_s", "gate_waited", "moved_in_pause", "away"):
+        setattr(fake, name, getattr(LumberLoop, name).__get__(fake))
+    fake.__dict__.update(kw)
+    return fake
+
+
+def unit_moved_in_pause():
+    """User 2026-12-26: a lumber run waits out a pause and carries on. The first chop after it answers for wherever the
+    user left us: it marks no tree at the old stand, and far from the grove the harvest ends (home) with no tree
+    recorded unreachable."""
+    print("\n== moved by hand during a pause: no tree marked, the harvest ends when we're far from the grove ==")
+    import loop_lumber
+    here, marks, events = [10, 10, 0], [], []
+
+    def fake_loop(**kw):
+        fake = loop_fake(**{**dict(
+            doing=lambda *a: None, tree_z_ok=lambda t: None, tree_rethink=lambda *a: None,
+            walk_to_work=lambda *a, **k: None, link=SimpleNamespace(pos=lambda st: tuple(here), state=lambda: {}, last={}),
+            timing={"walk_out_s": 1.0, "tree_walk_s": 0.0, "chop_s": 0.0}, trip_n=1, k={"spot": {"id": "s"}},
+            harvesting=False, ending=None, break_due=False, finish_requested=False, no_route=set(),
+            args=SimpleNamespace(max_attempts_per_stand=60, logs_per_trip=500), track_ensure=lambda *a: None,
+            unstick=lambda stand: False, stats={}, stash_now=lambda: None, facet=0, state=lambda: {},
+            aspect_ensure=lambda w: None, ward_ensure=lambda w: None, guard_route_ready=lambda: None,
+            go_out=lambda: None, out_of_reach=lambda x, y: True, next_stand=lambda ts: ts.pop(0) if ts else None,
+            add_local_trees=lambda ts: False, tree_route_max=lambda pos, t: 30,
+            memory=SimpleNamespace(harvest_record=lambda f, x, y, z, g, out, n=0: marks.append(((x, y), out)),
+                                   job_event=lambda job, kind, rec, **k: events.append(rec))), **kw})
+        for name in ("harvest_trip", "work_stand", "chopped", "zone_stalled"):
+            setattr(fake, name, getattr(LumberLoop, name).__get__(fake))
+        return fake
+
+    def trees():
+        return [{"x": 11, "y": 10, "z": 0, "graphic": "0x0CE0"}, {"x": 12, "y": 12, "z": 0, "graphic": "0x0CE0"}]
+
+    def moved_chop():
+        here[:] = [3575, 3251, 6]
+        fake.gate_waited(600.0)
+        return ("nothing_near", 0)
+    fake = fake_loop(attempt=moved_chop, candidate_trees=lambda st: trees())
+    fake.harvest_trip()
+    check("moved home in the pause: no tree marked, the stand ends 'moved', the harvest ends as away, not dry",
+          marks == [] and [e["end"] for e in events] == ["moved"] and "tiles from the spot" in fake.stats.get("away", "")
+          and not fake.stats.get("dry"), f"{marks} {events} {fake.stats}")
+
+    here[:] = [10, 10, 0]
+
+    def lost_walk(*a, **k):
+        here[:] = [3575, 3251, 6]
+        fake.gate_waited(600.0)
+        raise loop_lumber.Abort("to tree 11,10: no route")
+    fake = fake_loop(walk_to_work=lost_walk, candidate_trees=lambda st: trees())
+    fake.harvest_trip()
+    check("moved home in a pause on the way to a tree: 'no route' isn't recorded against the tree, the harvest ends",
+          marks == [] and "tiles from the spot" in fake.stats.get("away", ""), f"{marks} {fake.stats}")
+
+    here[:] = [10, 10, 0]
+    events.clear()
+
+    def paused_chop():
+        if not fake.gate_held_s:
+            fake.gate_waited(600.0)
+        return ("nothing_near", 0)
+    fake = fake_loop(attempt=paused_chop, candidate_trees=lambda st: trees())
+    fake.harvest_trip()
+    check("a pause without moving: the reply counts, the trees within reach are marked, the area is dry",
+          sorted(marks) == [((11, 10), "nothing_near"), ((12, 12), "nothing_near")] and fake.stats.get("dry"),
+          f"{marks} {fake.stats}")
 
 
 CAP_ME = 0x0020F127
@@ -5596,7 +5663,7 @@ if __name__ == "__main__":
             unit_hop_salvage, unit_hop_hatchets_out, unit_named_attacker, unit_no_harvest,
             unit_thief_out, unit_boxed_in,
             unit_death_cause, unit_local_trees_spin, unit_zone_stall, unit_tree_walk_circles,
-            unit_zone_view_edge, unit_home_on_abort,
+            unit_zone_view_edge, unit_home_on_abort, unit_moved_in_pause,
             unit_capture_spell_witcher, unit_capture_juncture_222,
             unit_capture_hatchet, unit_capture_buffs, unit_capture_named_players, unit_capture_smart_harvest,
             unit_hatchet_from_pack]

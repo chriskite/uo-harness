@@ -896,6 +896,23 @@ RENOUNCE_LAYOUT = ("{ resizepic 28 23 11571 401 501 }{ button 22 24 2094 2095 1 
                    "{ button 300 460 241 242 1 0 3 }")
 
 
+def test_gate_pause():
+    print("== a step held by a paused agent gate: waited out, its seconds told to the link ==")
+    link = FakeLink((0, 0), facing=2)
+    held, sent, refusals = [], link.send, [0]
+
+    def send(pkt):
+        if tuple(link.here) == (2, 0) and refusals[0] < 6:
+            refusals[0] += 1
+            return "ERR agent paused"
+        return sent(pkt)
+    link.send = send
+    link.gate_reopened = lambda t0: held.append(time.monotonic() - t0)
+    msg = walk_msg(map_mover(link, HALLWAY), (6, 0))
+    check("the walk arrives", msg == "arrived" and tuple(link.here) == (6, 0), msg)
+    check("one wait of 6 polls told", len(held) == 1 and abs(held[0] - 6 * agent_link.GATE_POLL_S) < 1, f"{held}")
+
+
 def test_moongate_gumps():
     print("== moongates on the route: close the gump of a gate we only pass over, keep the one we go to ==")
     import actions
@@ -1235,6 +1252,7 @@ def main():
     test_step_tiles_steered()
     test_step_back_lands_home()
     test_moongate_gumps()
+    test_gate_pause()
     print(f"\nmover: {'ALL PASS' if not FAILURES else f'{len(FAILURES)} FAILURES'}")
     return 0 if not FAILURES else 1
 

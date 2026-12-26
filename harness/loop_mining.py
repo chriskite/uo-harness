@@ -86,11 +86,6 @@ STALL_STANDS = 5
 # mining-20261104-230056-1ee0, user: "The runner is stuck in a loop": with the way on cut after a skeleton escape
 # (a flee-radius wall since reverted), 3327 stands failed "no route" in 65 s before the leg ended)
 STALL_STANDS_MAX = 30
-# Farther than this from every stand of the spot (an unplanned teleport with no way back, Mover.step_back) ends the
-# leg at once (live 2026-11-03 14:30:12, mining-20261103-141742-4bc0: a stand walk at forge_3537_1948 stepped onto
-# an unknown teleporter at (3523, 1914), out at (7338, 1220, -55); 90 stands "no route" for 110 s before the leg ended).
-# Beyond the farthest library landing from its forge (61 tiles, 2026-11-03) and any escape run
-AWAY_TILES = 150
 # A walk to a stand on the map may take at most STAND_ROUTE_MIN + STAND_DETOUR x its walking steps (walk_steps):
 # a longer detour round creatures' zones is given up at once, not after a 30000-expansion search (~3 s)
 STAND_ROUTE_MIN, STAND_DETOUR = 10, 2
@@ -929,7 +924,7 @@ class MineLoop(loop_lumber.LumberLoop):
         return None if best is None else best[1]
 
     def field_used_s(self) -> float:
-        return self.trip_field_s + (time.monotonic() - self.leg_t0 if self.leg_t0 else 0.0)
+        return self.trip_field_s + (self.clock() - self.leg_t0 if self.leg_t0 else 0.0)
 
     def time_up(self) -> bool:
         return self.field_used_s() >= self.args.field_min * 60
@@ -939,19 +934,11 @@ class MineLoop(loop_lumber.LumberLoop):
         given up for want of a route, or STALL_STANDS_MAX given up since the last ore however quickly; else None."""
         if self.last_ore_t is None:
             return None
-        idle = (time.monotonic() if now is None else now) - self.last_ore_t
+        idle = (self.clock() if now is None else now) - self.last_ore_t
         if (idle >= STALL_S and self.stall_stands >= STALL_STANDS) or self.stall_stands >= STALL_STANDS_MAX:
             return (f"no ore for {idle:.0f} s while {self.stall_stands} stands had no route: the creatures here "
                     f"keep the stands out of reach")
         return None
-
-    def away(self, stands: list) -> str | None:
-        """Why we're no longer at the spot: farther than AWAY_TILES from every stand (a teleport); else None."""
-        here = self.link.pos(self.link.state())
-        near = min((cheb(here, (s["x"], s["y"])) for s in stands), default=None)
-        if near is None or near <= AWAY_TILES:
-            return None
-        return f"at {tuple(here[:2])}, {near} tiles from the spot's nearest stand (teleported away)"
 
     def harvest_trip(self) -> int:
         """Dig at stands until --field-min (across the trip's hops), the stands run dry, or every stand
@@ -972,8 +959,8 @@ class MineLoop(loop_lumber.LumberLoop):
             self.go_out()
             self.afield = True
             self.track_ensure("at the spot")
-            self.leg_t0 = self.leg_t0 or time.monotonic()
-            self.last_ore_t = self.last_ore_t or time.monotonic()
+            self.leg_t0 = self.leg_t0 or self.clock()
+            self.last_ore_t = self.last_ore_t or self.clock()
             stands = self.candidate_stands(self.state())
             if not stands:
                 self.stats["dry"] = True
@@ -1046,7 +1033,7 @@ class MineLoop(loop_lumber.LumberLoop):
             for k in ("attempts", "successes", "ore", "doubles"):
                 self.stats[k] = self.stats.get(k, 0) + tally[k]
             if self.leg_t0:
-                self.trip_field_s += time.monotonic() - self.leg_t0
+                self.trip_field_s += self.clock() - self.leg_t0
                 self.leg_t0 = None
             if stands:
                 # what the leg left (the planner's "dug out": mining_opt.DUG_OUT_FRAC). Live 2026-11-16 00:39-00:44:
@@ -1092,11 +1079,11 @@ class MineLoop(loop_lumber.LumberLoop):
             self.fruitless += 1
             log(f"ore stand {x},{y}: {why}; trying the next one")
             return
-        z = self.link.pos(self.link.state())[2]
+        *at, z = self.link.pos(self.link.state())[:3]
         rec = {"trip": self.trip_n, "spot": self.k["spot"]["id"], "stand": [x, y, z],
                "blocks": [list(b) for b in stand["blocks"]], "attempts": 0, "successes": 0, "ore": 0, "end": None}
         where = f"stand {x},{y}"
-        t_stand = time.monotonic()
+        t_stand, held = self.clock(), self.gate_held_s
         self.harvesting = True       # the keep-away is on while we stand and dig
         stationary_n = 0
         digs = []                    # this stand's mine_attempts rows, written when it ends (Memory.mine_records)
@@ -1110,10 +1097,15 @@ class MineLoop(loop_lumber.LumberLoop):
                     return
                 self.doing("dig", f"Mining by {x},{y} ({tally['ore']} ore)", (x, y))
                 if self.timing.get("walk_out_s") is None:
-                    self.timing["walk_out_s"] = time.time() - self.trip_t0
-                c0, w0 = time.monotonic(), self.stats.get("speech_wait_s", 0.0)
+                    self.timing["walk_out_s"] = time.time() - self.trip_t0 - self.stats.get("gate_wait_s", 0.0)
+                c0, w0 = time.monotonic(), self.held_s()
                 out, n = self.attempt()
                 self.chopped(c0, w0)
+                if self.moved_in_pause(held, at):    # the reply is another place's, not this stand's
+                    rec["end"] = "moved"
+                    log(f"{where}: moved during the pause; choosing the next stand from here")
+                    return
+                held = self.gate_held_s
                 if out != "none":
                     tally["unknown"] = 0
                 if out in ("success", "fail"):
@@ -1126,7 +1118,7 @@ class MineLoop(loop_lumber.LumberLoop):
                         tally["successes"] += 1
                         tally["ore"] += n
                         tally["doubles"] += n >= 2
-                        self.last_ore_t, self.stall_stands = time.monotonic(), 0
+                        self.last_ore_t, self.stall_stands = self.clock(), 0
                     digs.append((time.time(), self.facet, x, y, z, out, n))
                     log(f"{where}: {f'+{n} ore' if out == 'success' else 'fail'} ({tally['ore']} this leg)")
                 elif out in ("nothing_near", "no_harvest"):
@@ -1169,7 +1161,7 @@ class MineLoop(loop_lumber.LumberLoop):
             raise
         finally:
             self.harvesting = False
-            rec["s"] = round(time.monotonic() - t_stand, 1)
+            rec["s"] = round(self.clock() - t_stand, 1)
             self.memory.mine_records(digs)
             self.memory.job_event(self.JOB, "stand", rec, facet=self.facet, x=x, y=y)
 

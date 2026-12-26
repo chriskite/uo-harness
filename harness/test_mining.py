@@ -855,12 +855,83 @@ def test_teleported_away():
         far.next_stand = lambda stands: stands[0]
         far.dig_stand = lambda stand, tally: dug.append(stand)
         got = far.harvest_trip()
-        edge = field_loop(here=(1 + loop_mining.AWAY_TILES, 1, 0)).away([{"x": 1, "y": 1}])
+        edge = field_loop(here=(1 + loop_mining.loop_lumber.AWAY_TILES, 1, 0)).away([{"x": 1, "y": 1}])
     finally:
         loop_mining.log = saved
     check("the leg ends with nothing dug, why in the trip row", got == 0 and dug == []
           and "teleported away" in far.stats.get("away", ""), (got, dug, far.stats))
     check("AWAY_TILES from the nearest stand is still at the spot", edge is None, edge)
+
+
+def test_user_pause():
+    print("a pause of the agent gate: the job's clock stands still, a dig answered elsewhere marks nothing")
+    # live 2026-12-26 13:46:44 (mining-20261226-134322-b23b): the user paused 3 min into the digging and went home by
+    # hand; the runner counted the wait as field time (user: "They can carry on and wait until I unpause")
+    import agent_link
+    import loop_mining
+    saved = loop_mining.log, loop_mining.time.monotonic, loop_mining.time.sleep, agent_link.log
+    clock, here = [1000.0], [1, 1, 0]
+    loop_mining.log = agent_link.log = lambda s: None
+    loop_mining.time.monotonic = lambda: clock[0]
+    loop_mining.time.sleep = lambda s: clock.__setitem__(0, clock[0] + s)
+    try:
+        def run(outcomes, home):
+            """A leg whose third dig is held 40 min by a pause; `home`: the user takes us home meanwhile."""
+            here[:] = [1, 1, 0]
+            loop, marks, events, replies = field_loop(), [], [], iter(outcomes)
+            del loop.time_up                              # the real one
+            loop.args = SimpleNamespace(regrow_min=60, field_min=30.0, max_attempts_per_stand=120)
+            loop.timing = {"walk_out_s": 1.0, "chop_s": 0.0, "lockout_s": 0.0}
+            loop.k, loop.trip_n, loop.facet, loop.staff_wait = {"spot": {"id": "s"}}, 1, 0, False
+            loop._steps = loop._clear_route = None
+            loop.no_route_stands, loop._blocked_only = set(), False
+            loop.doing = lambda *a: None
+            loop.unstick = lambda at: False
+            loop.walk_to_work = lambda *a, **kw: None
+            loop.next_stand = lambda stands: next((s for s in stands if loop.avail(s)), None)
+            loop.memory = SimpleNamespace(
+                mine_blocks_mark=lambda f, blocks, how: marks.append(how), mine_records=lambda digs: None,
+                job_event=lambda job, kind, rec, **kw: events.append(rec))
+            link = object.__new__(agent_link.Link)       # the real act: the gate's refusals, then OK
+            link.end_on_pause, link.on_gate_wait = False, loop.gate_waited
+            link.state, link.pos = lambda: {}, lambda st: tuple(here)
+            loop.link, digs, refused = link, [], [0]
+
+            def send(pkt):
+                if len(digs) == 3 and refused[0] < 480:   # 480 x GATE_POLL_S = 40 min
+                    refused[0] += 1
+                    if home:
+                        here[:] = [3575, 3251, 6]
+                    return "ERR agent paused"
+                return "OK"
+            link.send = send
+
+            def attempt():
+                digs.append(1)
+                link.act(b"\x06")
+                clock[0] += 1.0
+                return next(replies)
+            loop.attempt = attempt
+            loop.deadline = loop.clock() + 1800.0
+            got = loop.harvest_trip()
+            loop.left_s = loop.deadline - loop.clock()
+            return loop, got, marks, events
+
+        dig = ("success", 1)
+        away, got, marks, events = run([dig, dig, ("nothing_near", 0)], home=True)
+        stay, got2, marks2, events2 = run([dig, dig, dig, dig, ("nothing_near", 0)], home=False)
+    finally:
+        loop_mining.log, loop_mining.time.monotonic, loop_mining.time.sleep, agent_link.log = saved
+    check("moved home: nothing marked at the old stand, the stand ends 'moved', the leg ends as away",
+          got == 2 and marks == [] and [e["end"] for e in events] == ["moved"] and "tiles from the spot" in
+          away.stats.get("away", ""), (got, marks, events, away.stats))
+    check("... the 40 min aren't field time, nor the stand's or the digs' seconds; the trip row has them",
+          away.trip_field_s == 3.0 and events[0]["s"] == 3.0 and away.timing["chop_s"] == 3.0
+          and away.stats["gate_wait_s"] == 2400.0, (away.trip_field_s, events, away.timing, away.stats))
+    check("not moved: digging goes on at the stand past --field-min on the wall clock, its reply marks the block",
+          got2 == 4 and marks2 == ["depleted"] and stay.stats.get("dry") and not stay.stats.get("time_up"),
+          (got2, marks2, events2, stay.stats))
+    check("... and of --timeout 1800 s only the 5 digs' seconds are used", stay.left_s == 1795.0, stay.left_s)
 
 
 def test_gate_out():
@@ -1279,7 +1350,7 @@ def main():
               test_teleported_away, test_gate_out, test_lawless_notices, test_lawless_recall, test_lawless_stand,
               test_far_stand_route_cap, test_field_forge_route_cap,
               test_last_pickaxe_worn_out, test_stash_lift_refused, test_far_stand_scored_by_steps,
-              test_daily_cap_near, test_stands_left):
+              test_daily_cap_near, test_stands_left, test_user_pause):
         t()
     print()
     if FAILURES:
