@@ -499,7 +499,9 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Evidence so far**: none.
 
 ## Done
+
 ### test-sim-old-failures: FIX: the 13 test_sim tests that fail on main (done 2026-12-26)
+
 - **Added**: 2026-12-25, the main session, on the user's word ("yes put them on the list").
 - **Where**: harness/test_sim.py.
 - **Question**: for each, is the test out of date, or is the runner or the simulator wrong?
@@ -508,7 +510,7 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   purpose: the number, or the check deleted. Never a check loosened till it passes.
 - **Evidence so far**: 2026-12-25: all 13 fail on a9602931 (before that day's merge) too, each run there by name.
   2026-12-26 (nightly): 13 of 13 pass, none left.
-- **Answer**: one cause for eight. Since 2026-12-19 (e02321e1, `crawl.CHAIN`) a patrol runs on from waypoint to waypoint
+- **Answer**: one cause for seven. Since 2026-12-19 (e02321e1, `crawl.CHAIN`) a patrol runs on from waypoint to waypoint
   inside one tick, and the tests counted ticks: `test_walk_past_purger_on_another`, `test_pets_stuck_off_fight`,
   `test_pets_locked_off_floor`, `test_lag_guard`, `test_cavernam_theirs_silicite` and `test_cavernam_patrol_pace` run for a
   time now (`ticks_for`). The runner was wrong there too: with nothing in view it looked at neither the run's time, a stop,
