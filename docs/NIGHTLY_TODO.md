@@ -571,6 +571,26 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   `--crawl-depleted-s` stood out with nothing in view), and hunt-20261226-075135-c3cb finding 2 (`target_zone` keeps us off
   our own pets for a zoa that fights another player; a corpse put out of reach by our own stand-off is dropped for good).
 
+### soulcatcher-mark: FIX: the soulcatcher marks the tile its spell lands on ~2 s ahead, and nothing reads it
+
+- **Added**: 2026-12-26, the main session, from the run review hunt-20261226-084514-34cc finding 1 (09:07:18-20, -33:
+  "to a better tile" and a stand-off led Logan 1 off the mark).
+- **Where**: tidal_tomb 2 and 3; soulcatcher.
+- **Question**: does a ground mark for it lower its damage on Logan without costing vet channels (its marks lie by the pets,
+  one every ~5.7 s)?
+- **Until then**: `ranged_observed.soulcatcher` in harness/data/sim/tidal_tomb.json says "no projectile", `effect` null, and
+  lands it on its target; docs/NOTES.md "The soulcatcher: a spell every 5.7 s" the same. `tamer.TARGET_AREA` keeps Logan 2
+  off the pets only. Knowledge store: `ctl know search soulcatcher`.
+- **Look**: the review's count, 5 captures (20261219_115610, 20261220_113238, 20261223_211309, 20261224_105200,
+  20261226_071252), 471 marks: the moving effect 0x023E hue 2073 names the tile, the burst 1.93 s later (p5 1.09, p95 2.60),
+  Logan hit 7 of 7 within 1 of it, 0 of 134 at 2-4. Confirm the effect is type 0 with no source nor target, offset 0
+  (`Team.spray_watch` reads only those).
+- **Decide**: first the simulator: the effect sent at the cast, the hit on the marked tile. Then `GROUND_MARKS["soul"] =
+  (0x023E, 2073, 0, 1, 2.7, ...)`, behind a switch; 96 paired seeds of Tidal Tomb 3 and of 2: kept by AGENTS.md's rule.
+  Findings 2-4 of the same review (reposition from zoas that don't aim at him, the biolumen shellpod's barrage waited for in
+  its sight, `to_pet`'s step limit one short) after it, each alone.
+- **Evidence so far**: 2026-12-26: the counts above.
+
 ## Done
 
 ### sim-governor-live: does a 16-worker simulator batch beside a live hunt keep the game's lag down? (done 2026-12-25)
