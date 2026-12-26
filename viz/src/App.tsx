@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Panel } from "./components/common.tsx";
 import { CensusPanel } from "./components/CensusPanel.tsx";
 import { ContainerTree } from "./components/ContainerTree.tsx";
@@ -43,6 +43,18 @@ const NYSTUL_OPEN_KEY = "uo-viz-nystul-open";
 const LEFT_HIDDEN_KEY = "uo-viz-left-hidden";
 const RIGHT_HIDDEN_KEY = "uo-viz-right-hidden";
 const JOB_KEY = "uo-viz-job";
+const RIGHT_TAB_KEY = "uo-viz-right-tab";
+
+const RIGHT_TABS = ["Avatar", "Seer", "Nystul"] as const;
+type RightTab = (typeof RIGHT_TABS)[number];
+
+/** Wide enough for the desktop grid but too short to stack the right column's panels (an unfolded
+ *  phone, a landscape tablet): the column shows one panel at a time. App.css has the same query. */
+const shortScreen = window.matchMedia("(min-width: 901px) and (max-height: 780px)");
+function subscribeShort(l: () => void): () => void {
+  shortScreen.addEventListener("change", l);
+  return () => shortScreen.removeEventListener("change", l);
+}
 
 /** The Jobs tab last shown (lumber when none): the job the Jobs page opens on from another page. */
 function storedJob(): JobKind {
@@ -98,6 +110,8 @@ export function App() {
   const [nyOpen, setNyOpen] = useState(() => localStorage.getItem(NYSTUL_OPEN_KEY) === "1");
   const [leftHidden, setLeftHidden] = useState(() => localStorage.getItem(LEFT_HIDDEN_KEY) === "1");
   const [rightHidden, setRightHidden] = useState(() => localStorage.getItem(RIGHT_HIDDEN_KEY) === "1");
+  const tabbed = useSyncExternalStore(subscribeShort, () => shortScreen.matches);
+  const [rightTab, setRightTab] = useState<RightTab>(() => RIGHT_TABS.find((t) => t === localStorage.getItem(RIGHT_TAB_KEY)) ?? "Avatar");
   const toggleLeft = () => {
     localStorage.setItem(LEFT_HIDDEN_KEY, leftHidden ? "0" : "1");
     setLeftHidden(!leftHidden);
@@ -238,33 +252,56 @@ export function App() {
       )}
       <SideRail side="right" hidden={rightHidden} label="Avatar · Seer · Nystul" onToggle={toggleRight} />
       {!rightHidden && (
-        <aside className="right">
+        <aside className={tabbed ? `right tabbed show-${rightTab.toLowerCase()}` : "right"}>
+          {tabbed && (
+            <nav className="page-switch right-tabs">
+              {RIGHT_TABS.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  className={t === rightTab ? "active" : ""}
+                  aria-pressed={t === rightTab}
+                  onClick={() => {
+                    localStorage.setItem(RIGHT_TAB_KEY, t);
+                    setRightTab(t);
+                  }}
+                >
+                  {t}
+                  {t === "Seer" && overseer.state.openIds.length > 0 && <span className="ov-open">{overseer.state.openIds.length}</span>}
+                </button>
+              ))}
+            </nav>
+          )}
           <IntentPanel viz={viz} />
           <div className="panel right-overseer">
             <OverseerPanel feed={overseer} />
           </div>
           {/* A section, not <details>: details content sits in a slot box outside the flex
               layout, so the chat grew past the panel and couldn't scroll. */}
-          <section className={`panel right-nystul${nyOpen ? " open" : ""}`}>
+          <section className={`panel right-nystul${nyOpen || tabbed ? " open" : ""}`}>
             <div className="panel-head">
               <h2>
-                <button
-                  type="button"
-                  className="ny-toggle"
-                  aria-expanded={nyOpen}
-                  onClick={() => {
-                    localStorage.setItem(NYSTUL_OPEN_KEY, nyOpen ? "0" : "1");
-                    setNyOpen(!nyOpen);
-                  }}
-                >
-                  <span className="ny-caret">{nyOpen ? "▾" : "▸"}</span> Nystul the Wizard
-                </button>
+                {tabbed ? (
+                  "Nystul the Wizard"
+                ) : (
+                  <button
+                    type="button"
+                    className="ny-toggle"
+                    aria-expanded={nyOpen}
+                    onClick={() => {
+                      localStorage.setItem(NYSTUL_OPEN_KEY, nyOpen ? "0" : "1");
+                      setNyOpen(!nyOpen);
+                    }}
+                  >
+                    <span className="ny-caret">{nyOpen ? "▾" : "▸"}</span> Nystul the Wizard
+                  </button>
+                )}
               </h2>
               <a href="#nystul" className="ny-full">
                 full page
               </a>
             </div>
-            {nyOpen && <NystulChat feed={nystul} compact />}
+            {(nyOpen || tabbed) && <NystulChat feed={nystul} compact />}
           </section>
         </aside>
       )}

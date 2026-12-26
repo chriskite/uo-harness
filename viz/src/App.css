@@ -193,6 +193,7 @@ h4 {
 .app {
   display: grid;
   height: 100vh;
+  height: 100dvh; /* what the browser's bars leave (iOS: 100vh runs under them) */
   --left-w: 340px;
   --right-w: 460px;
   grid-template-columns: var(--left-w) 20px minmax(0, 1fr) 20px var(--right-w);
@@ -1797,6 +1798,7 @@ ol.lines {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
   padding: 0 6px 6px;
 }
 .app-nystul > .header {
@@ -2939,6 +2941,69 @@ tr.spot-out td {
   }
   .jobs .panel-body {
     overflow-x: auto;
+  }
+}
+
+/* ---------------------------------------------------------------- wide but short windows
+   An unfolded phone or a landscape tablet: the desktop grid, but stacked the right column's panels
+   would leave the chats no room. App.tsx (shortScreen, the same query) adds the tabs. */
+
+@media (min-width: 901px) and (max-height: 780px) {
+  /* the open details drawer scrolls the page instead of squeezing the panels away */
+  .app {
+    grid-template-rows: auto minmax(340px, 1fr) auto;
+  }
+  /* All three panels lie in one cell and only the chosen one shows. visibility, not display: the
+     chats keep their scroll position (pinned to the newest message) and half-typed text. */
+  .right.tabbed {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .right.tabbed > .right-tabs {
+    display: flex;
+  }
+  .right-tabs > button {
+    flex: 1;
+  }
+  .right.tabbed > .panel {
+    grid-area: 2 / 1;
+    visibility: hidden;
+  }
+  .right.show-avatar > .intent,
+  .right.show-seer > .right-overseer,
+  .right.show-nystul > .right-nystul {
+    visibility: visible;
+  }
+  .right.tabbed > .intent {
+    overflow-y: auto;
+  }
+  .right.tabbed .intent-history {
+    max-height: none;
+  }
+  /* compose box: the text and its button on one row; hints and errors on their own above */
+  .ov-compose {
+    flex-flow: row wrap;
+    align-items: center;
+  }
+  .ov-compose > .ov-hint,
+  .ov-send > .error {
+    flex: 1 0 100%;
+    order: -1;
+  }
+  .ov-compose textarea {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+  }
+  .ov-send {
+    display: contents;
+  }
+  .ov-send > .mono:not(.bad),
+  .ov-send > .spacer,
+  .ny-title > h1,
+  .ny-title > h1 + .dim {
+    display: none;
   }
 }
 

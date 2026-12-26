@@ -1852,6 +1852,14 @@ choices persist in `localStorage["uo-viz-left-hidden"]` / `["uo-viz-right-hidden
     (`MapGrid.zoomAt`, same code as the wheel), a tap selects. Checked in headless Chromium at
     390×844 with touch emulation: no horizontal overflow on Live, Jobs (lumber, hunt); a CDP
     two-finger spread took the map from 16 to 59 px/tile. Not tried on a real phone.
+  - **Wide but short (2026-12-25, user: "on my iPhone Duo the seer and Nystul panels are unusable").**
+    Unfolded, the Duo's page is about 968×557 CSS px (measured off the user's screenshot): over the 900px
+    breakpoint, so it got the desktop grid, where the Avatar panel's fixed 282px left the Seer 84px (16px of
+    messages, the compose box clipped). At ≥901px wide and ≤780px high the right column now shows one panel at a
+    time under Avatar / Seer / Nystul tabs (`shortScreen` in `App.tsx`, the same query in `App.css`; the tab is kept
+    in localStorage, the Seer tab carries the open-juncture count), the compose box is one row, and the open
+    details drawer scrolls the page instead of squeezing the panels. The Live and Nystul pages are `100dvh` high:
+    iOS's `100vh` runs under Safari's bars.
 
 **Files:** `harness/viz_feed.py` (Feed base: 2000-envelope ring, per-connection SSE mailboxes, ≤4 Hz pump;
 `StatePortPoller`; `ReplayDriver`), `harness/viz_server.py`, `harness/test_viz.py`, and `viz/`
