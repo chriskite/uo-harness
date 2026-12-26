@@ -2766,8 +2766,8 @@ class World:
             return
         if ranged.get("hit_chance") is not None and self.rng.random() >= ranged["hit_chance"]:
             return                                   # a miss: no number on anyone (the drowned mariner's 0x7D1 shots)
-        if victim.kind == "player" and ranged.get("spare_player"):
-            return                                   # no number on Logan (the greater air elemental's volley: 0 of 2)
+        if victim.kind == "player" and (hp := ranged.get("hit_chance_player")) is not None and self.rng.random() >= hp:
+            return                                   # none on Logan (the greater air elemental's volley: 2 of 5 live)
         self.hurt(victim, self._shot_damage(ranged, victim), m, "spell", ref=ranged.get("ref"))
         pd = ranged.get("pool")
         if pd and self.rng.random() < pd.get("chance", 1.0):

@@ -21369,6 +21369,29 @@ def test_time_storm_cadence():
           2 <= len(on_us) <= 3, f"{on_us}")
 
 
+def test_time_air_volley_on_logan():
+    print("== Time Dungeon: a greater air elemental on Logan numbers him with its volley, as live ==")
+    # live, volleys aimed at Logan alone: 3 of 5 numbered him, 14-22 each (2026-12-25 22:38:09.4, capture
+    # 20261224_105200: -21 -22 -22 at (7392, 1244), the elemental 9 off, both pets 3-4 off him); none on him before
+    w = time_world((7391, 1207), [{"key": "greater air elemental", "at": [7386, 1207, -18]}], z=-12)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    volley = m.spec["ranged"]
+    _hold_on(w, m, w.player)
+    m.spec = {**m.spec, "step_s": 1e9, "specials": [], "ranged": volley}
+    m.next_step = 1e9
+    for p in w.pets():
+        p.mode = "stay"
+        p.rooted_until = 1e9
+        w._teleport(p, (7380, 1207, -14))
+    w._warm(m, True)
+    w.player.hits = w.player.hits_max = 100000
+    hurts = _log_hurts(w)
+    w.run_until(w.t + 60.0)
+    on_us = [n for _, v, k, n in hurts if k == "spell" and v is w.player]
+    check("10-30 numbers on Logan in 60 s (a cast every 1.76 s, 0.6 of them)", 10 <= len(on_us) <= 30, f"{len(on_us)}")
+    check("each 13-23 under his song or 17-28 without it", all(13 <= abs(n) <= 28 for n in on_us), f"{on_us}")
+
+
 def test_time_live_spawns_in_view():
     print("== Time Dungeon: the scenario's spawns put the monsters live had there in view: two greater headless at box 2's "
           "north end, a greater water elemental at box 1's east end ==")
@@ -24912,7 +24935,7 @@ def main():
               test_time_blood_trap, test_time_earth_slam_reach, test_time_earth_slam_front,
               test_time_headless_slam_round, test_time_headless_slam_beside, test_time_headless_slam_apart,
               test_time_earth_never_pulled,
-              test_time_storm_keep, test_time_storm_cadence, test_time_live_spawns_in_view, test_time_rare_spawns,
+              test_time_storm_keep, test_time_storm_cadence, test_time_air_volley_on_logan, test_time_live_spawns_in_view, test_time_rare_spawns,
               test_time_corpser_fumes, test_time_scout_uphill_fight, test_time_scout_lone_kill,
               test_time_locked_cells_known,
               test_time_leave_gate_switch,

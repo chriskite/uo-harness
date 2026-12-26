@@ -9618,8 +9618,8 @@ docs/NOTES.md "Time Dungeon: level 1 by hand (2026-12-17)"). The skill `time-shi
   - A spray's `alt` (the headless's cleave), `frames`, `text`, `near_r` (the earth elemental's own ring); the spray
     cooldown keyed by its `id` (before, two sprays of one type shared one cooldown by kind: a bug for every scenario
     with an `id`'d spray).
-  - `ranged.spare_player`: the air elemental's volley puts no number on Logan (0 of 2 aimed at him live, none of its
-    80 numbers his [INFERENCE: n=2]). With it on him its volleys were the first cause of his deaths (13 of 22 runs).
+  - `ranged.hit_chance_player`: the share of the air elemental's volleys at Logan that number him, 0.6 (3 of 5 live;
+    `spare_player`, none on him, until "The air elemental's volley on Logan (nightly 2026-12-26)" below).
 - **Runner** (docs/HUNT_LOOP.md "Pets", "Time Dungeon's slams, gusts and traps"): the headless's cone (`SPRAY_R` 4,
   kept as Cavernam's crag daemon's band before it wakes, `SPRAY_WAKE`) and the earth elemental's (`SPRAY_R` 12,
   `SPRAY_CUE_ONLY`: its whole cone only from its cue until its wave is past, else its first 7 tiles,
@@ -10081,6 +10081,22 @@ batches' spread; the lost value decided it. So a way to run from it exists (8 se
 with), its price in the crawl is the open part. Never pulling it (P25) costs two thirds of
 the value and four times the runs with a Logan death: it is 39 of the crawl's 68 kills an hour, and the rest of the boxes
 hurts him more.
+
+### Time Dungeon: the air elemental's volley on Logan (nightly 2026-12-26)
+
+32 minutes by hand with the widows on 2026-12-25 (22:20-22:53, capture 20261224_105200, now in `calibration.tags`), 1,382
+on Logan (3,330 an hour): the greater earth elemental 814 of it (its slam 724), the scout's bolts 149, spike traps and
+their bleeds 321. The death 22:23:05: a spike trap's bleed (45, 20, 20, 20 from 22:22:57) and then the earth elemental's
+slam from 11 off (-71) with the pets down to it. Every part of it is in the scenario; the runner never pulls that elemental
+(`aggro.NEVER_AGGRO`).
+
+NIGHTLY_TODO `time-air-volley-logan`: the volley (animation 18, bolts 0x5476 hue 2498) had put no number on Logan
+(`spare_player`, n=2). With 22:38:09 (-21 -22 -22 on him alone, the pets 3-4 off the volley's centre) five were aimed at
+him, and three numbered him three times each. Now `hit_chance_player` 0.6 (`World._impact`) and his own `damage_player`.
+Test `test_time_air_volley_on_logan` (none in 60 s before). The recalibration moved the scout's swing 2.04 -> 1.54 s and the
+air elemental's 1.80 -> 1.50 s, neither used (both shoot). Both together, 96 runs seed 17, the widows, `--heal-in-place
+--vet-range 5 --until-amulet`: runs with a Logan death 15 -> 15, on Logan 419 -> 416 an hour, value 161,187 -> 161,086:
+it seldom goes for him while the pets hold it.
 
 ### Time Dungeon: a locked cell's door is no tile to step onto (nightly 2026-12-25)
 

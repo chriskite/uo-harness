@@ -460,33 +460,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   again"). The haunter's haunt on Logan 5 of 5 within 10 (22-27, 0.9-1.4 s after its cue by his distance); the
   bonechiller's chill 0 of 3 on him 4 off it with the pets beside it hit (radius 2 holds).
 
-### time-air-volley-logan: does a greater air elemental's volley hurt Logan?
-
-- **Added**: 2026-12-18, the Time Dungeon build (docs/SIM.md "Time Dungeon"): the two volleys aimed at Logan on
-  2026-12-17 put no number on him; with them on him the simulator's air elementals were the first cause of his deaths.
-- **Where**: time, level 1; greater air elemental.
-- **Question**: does its volley (action 18, ten bolts 0x5476 hue 2498 round its target, three numbers on the target)
-  number Logan when he is its target, as it does the pets?
-- **Until then**: `time.json` `ranged_observed."greater air elemental".spare_player` true: no number on him.
-- **Look**: on a night with Time Dungeon time, replay its captures (`replay.timed_packets` -> `WorldRuntime`); each
-  air elemental animation action 18 whose bolts (0x5476 hue 2498) land round Logan's tile, and the '-N' over him
-  within 1.5 s after it. `python harness/damage_review.py --window <the Time stretch>` for the rest of its numbers.
-- **Decide**: 5 volleys aimed at Logan. Any with a number on him: drop `spare_player` (its `damage_player` from those
-  numbers, song-corrected), batch `--scenario time` 48 runs seed 17 before/after and report the runs with a death;
-  none of 5: keep it and record the count in the entry's note.
-- **Evidence so far**: 2026-12-17: 0 of 2 (capture 20261217_130323).
-  2026-12-19 (nightly, tags 20261217_130323, 20261218_103034, 20261218_190918; a scratch replay of every 0xC0 0x5476
-  hue 2498, source 0, grouped per 0.5 s and given to the nearest air elemental; the volley's centre the bolts' mean
-  tile): 10 volleys centred within 1 of Logan and nearer him than either pet, 4 with numbers on him within 1.5 s; the
-  two with both pets 2+ off its centre both numbered him three times, as the volley numbers a pet: 2026-12-18 11:08:25
-  (Logan (7403, 1221) on its centre, the pets 4 off; -19 -17 -18) and 23:16:15.9 (Logan (7398, 1218) 1 off it, the pets
-  2 off; -20 -19 -14, the "three ticks" of the time-rift death in docs/NOTES.md). The 8 with a pet 1 off its centre:
-  10:59:14 -20 -22, 12-17 21:33:47 -21, the other six none. Aimed at Logan alone: 2 more (4 with 2026-12-17's, both
-  0) of the 5; both with numbers.
-  2026-12-24 (nightly, tag 20261223_211309, by hand 22:02-22:39; the same replay over the six Time captures): 61
-  volleys there, 4 centred within 1 of Logan, each at a pet on or 1 off its centre (22:35:45.7 followed AlaFlambe onto
-  his tile), none with a number on him; none aimed at him alone. Still 4 of the 5.
-
 ### time-east-deaths: the simulator's death rate in Time Dungeon's east part against live
 
 - **Added**: 2026-12-18, the Time Dungeon build: 14 of 48 simulated 30-minute runs with a Logan death (0.63 an hour,
@@ -538,6 +511,39 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Evidence so far**: none.
 
 ## Done
+### time-air-volley-logan: does a greater air elemental's volley hurt Logan? (done 2026-12-26)
+
+- **Added**: 2026-12-18, the Time Dungeon build (docs/SIM.md "Time Dungeon"): the two volleys aimed at Logan on
+  2026-12-17 put no number on him; with them on him the simulator's air elementals were the first cause of his deaths.
+- **Where**: time, level 1; greater air elemental.
+- **Question**: does its volley (action 18, ten bolts 0x5476 hue 2498 round its target, three numbers on the target)
+  number Logan when he is its target, as it does the pets?
+- **Until then**: `time.json` `ranged_observed."greater air elemental".spare_player` true: no number on him.
+- **Look**: on a night with Time Dungeon time, replay its captures (`replay.timed_packets` -> `WorldRuntime`); each
+  air elemental animation action 18 whose bolts (0x5476 hue 2498) land round Logan's tile, and the '-N' over him
+  within 1.5 s after it. `python harness/damage_review.py --window <the Time stretch>` for the rest of its numbers.
+- **Decide**: 5 volleys aimed at Logan. Any with a number on him: drop `spare_player` (its `damage_player` from those
+  numbers, song-corrected), batch `--scenario time` 48 runs seed 17 before/after and report the runs with a death;
+  none of 5: keep it and record the count in the entry's note.
+- **Evidence so far**: 2026-12-17: 0 of 2 (capture 20261217_130323).
+  2026-12-19 (nightly, tags 20261217_130323, 20261218_103034, 20261218_190918; a scratch replay of every 0xC0 0x5476
+  hue 2498, source 0, grouped per 0.5 s and given to the nearest air elemental; the volley's centre the bolts' mean
+  tile): 10 volleys centred within 1 of Logan and nearer him than either pet, 4 with numbers on him within 1.5 s; the
+  two with both pets 2+ off its centre both numbered him three times, as the volley numbers a pet: 2026-12-18 11:08:25
+  (Logan (7403, 1221) on its centre, the pets 4 off; -19 -17 -18) and 23:16:15.9 (Logan (7398, 1218) 1 off it, the pets
+  2 off; -20 -19 -14, the "three ticks" of the time-rift death in docs/NOTES.md). The 8 with a pet 1 off its centre:
+  10:59:14 -20 -22, 12-17 21:33:47 -21, the other six none. Aimed at Logan alone: 2 more (4 with 2026-12-17's, both
+  0) of the 5; both with numbers.
+  2026-12-24 (nightly, tag 20261223_211309, by hand 22:02-22:39; the same replay over the six Time captures): 61
+  volleys there, 4 centred within 1 of Logan, each at a pet on or 1 off its centre (22:35:45.7 followed AlaFlambe onto
+  his tile), none with a number on him; none aimed at him alone. Still 4 of the 5.
+  2026-12-26 (nightly, tag 20261224_105200, by hand 2026-12-25 22:20-22:53): 73 volleys, one at Logan alone, 22:38:09
+  (he on (7392, 1244), its bolts' centre 1 off, the pets 3-4 off): -21 -22 -22, his 0x3779 hue 2823 with each. 5 of 5.
+- **Answer** (2026-12-26, nightly): yes, 3 of the 5 numbered him, three times each (14-22 as seen). `spare_player` is
+  gone; `hit_chance_player` 0.6 and `damage_player` [17.3, 27.2, 23.5] (song-corrected) instead. Time Dungeon 1, 96 runs
+  seed 17, before -> after: runs with a Logan death 15 -> 15, damage on him 419 -> 416 an hour (docs/SIM.md "Time
+  Dungeon: the air elemental's volley on Logan").
+
 
 ### sim-governor-live: does a 16-worker simulator batch beside a live hunt keep the game's lag down? (done 2026-12-25)
 
