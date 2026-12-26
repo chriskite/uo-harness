@@ -10197,8 +10197,8 @@ class Team:
         return False
 
     def pet_look(self, st):
-        """Each live pet's last step and its last one nearer us, both by where we stand now (PET_LAG_LOOK); one just come
-        into view counts as coming. Called at every look of a patrol (HuntLoop.pets_lagging)."""
+        """Each live pet's last step and its last one nearer us, both by where we stand now (PET_LAG_LOOK); one not seen
+        stepping yet isn't coming. Called at every look of a patrol (HuntLoop.pets_lagging)."""
         now, pos, was = time.monotonic(), tuple(self.h.pos(st)[:2]), self.pet_moves
         self.pet_moves = {}
         for p in self.pets(st):
@@ -10206,7 +10206,7 @@ class Team:
                 continue
             at, old = (p["x"], p["y"]), was.get(p["serial"])
             if old is None:
-                old = (at, now, now)
+                old = (at, now, -1e9)
             elif old[0] != at:
                 old = (at, now, now if cheb(at, pos) < cheb(old[0], pos) else old[2])
             self.pet_moves[p["serial"]] = old

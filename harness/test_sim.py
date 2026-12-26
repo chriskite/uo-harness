@@ -1193,7 +1193,7 @@ def test_standoff_sight():
     gb = next(p for p in w.pets() if p.name == "GraveRobber")
     ns.target, ns.threat = gb.serial, {gb.serial: 1e9}
     w._warm(ns, True)
-    knight = {"kind": "reanimated knight", "pos": kn.pos, "weight": 1.2}
+    knight = {"serial": kn.serial, "kind": "reanimated knight", "pos": kn.pos, "weight": 1.2}
     score, first = aggro.View.stand_score, aggro.View.first_on_us
     aggro.View.stand_score = lambda self, t, ignore=(): 12.0
     aggro.View.first_on_us = lambda self, t, margin=1: [knight]
