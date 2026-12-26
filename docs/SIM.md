@@ -4654,6 +4654,23 @@ corpses "too far to loot" 29 -> 10, "no corpse seen" 83 -> 36, channels ended ou
 6,947; value banked 179,425 -> 180,909 an hour (paired +3,235 +- 4,936), runs with a Logan death 2 -> 0, damage on Logan
 116 -> 81 an hour, pet deaths 11 -> 9. On. Test `test_loot_channel_hold`.
 
+### Tidal Tomb and Winterlands: the night's rules together (nightly 2026-12-26)
+
+Every rule of the night at once against none of them (`--set` of each switch), the same tree, data and seeds in both arms,
+96 runs an arm, normal week, the widows, the live restock (and the pack weight on Tidal Tomb 3):
+
+| batch | runs with a Logan death | value banked an hour (Winterlands: points) | damage on Logan an hour | pet deaths |
+|---|---|---|---|---|
+| Winterlands normal, seed 17 | 9 -> 3 | 189,564 -> 188,734 (-405 +- 813 a run) | 1,417 -> 1,288 (-63 +- 32 a run) | 9 -> 12 |
+| Tidal Tomb 3, no other players, seed 17 | 2 -> 7 | 192,919 -> 195,903 (-3,376 +- 4,099 a run) | 137 -> 146 | 39 -> 18 |
+| Tidal Tomb 3, `--others` (the crowd as live), seed 17 | 6 -> 3 | 176,137 -> 180,362 (+5,259 +- 3,256 a run) | 156 -> 143 | 24 -> 11 |
+
+The 2 -> 7 was looked into: without the five rules on stuck pets and long ways round (`SIGHT_COMING`, `PET_LAG_LOOK`,
+`STANDOFF_ROUTE`, `DUCK_STEP_FIRST`, `APPROACH_DETOUR_STEPS`) 5, without the three on shots and marks (`BARD_STEP_SAFE`,
+`CAST_MARK`, `LOOT_FAR`) 6, before the night 4; the seeds that die differ from arm to arm, and five of the seven lived
+when run again alone. One fault came out of it: `STANDOFF_ROUTE` kept him in an awake hitter's reach where every way
+out was long, corrected in 51385cc4 (after these batches).
+
 ### Tidal Tomb: other players on every level (nightly 2026-12-26)
 
 `docs/NIGHTLY_TODO.md` tt3-crowd: the scenario's other players were level 1's of October, put on the hunted level alone.
