@@ -975,8 +975,11 @@ AT_PETS = _at_pets()
 # 118 of the run's 380): 18:51:39 "holding here: lighthouse shellpod in sight at 10 tiles: letting it come", awake 8 off
 # at :43, 20 + 20 with both pets at 100 %; 18:49:43 17 + 17; 18:21:52 to a hurt pet on a tile "8 off the awake biolumen
 # shellpod", 22 + 22. Playbook P2, P5: not held for (hold_reason); one awake that no pet fights: the pets sent at it, then
-# out of its reach or sight (Team.far_out); the vet tile and the stand-off's out of it where one is (far_at)
-FAR_HIT_KEEP = True           # a switch for the simulator
+# out of its reach or sight (Team.far_out); the vet tile and the stand-off's out of it where one is (far_at). Off: in the
+# arena of its live tiles it halves the barrages on Logan, but over whole runs (Tidal Tomb level 3 with level 2 on the way,
+# 48 paired seeds) the shellpods' damage on him doubled, +44 a run (95 % +22 to +66): docs/SIM.md "Tidal Tomb: four
+# run-review rules (nightly 2026-12-26)"
+FAR_HIT_KEEP = False          # a switch for the simulator
 FAR_HIT_REACH = 5             # from this reach on
 FAR_OUT_REPEAT = 2            # far_out's walks from one with no kill between
 

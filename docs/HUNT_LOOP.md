@@ -3153,8 +3153,8 @@ changed (user 2026-10-22: "the overseer did not use the --patrol-flag").
   it come"), the fight waits for it rather than approaching ("Pets on guard; waiting for X to come on"), and an
   approach under way stops as it wakes ("X woke and comes on: the pets first"). One that stops coming is approached
   as before; `PIN_S` drops one that never fights. test_sim `test_cavernam_awake_held`. **Not for a shellpod**
-  (`tamer.FAR_HIT_KEEP`, `FAR_HITS`, since the nightly 2026-12-26; P2, P5; docs/SIM.md "Tidal Tomb: four run-review rules
-  (nightly 2026-12-26)"): a melee monster whose scenario burst hits its target alone from 5 tiles or more with nothing
+  (`tamer.FAR_HIT_KEEP`, `FAR_HITS`, built in the nightly 2026-12-26, **off**: over whole runs the shellpods' damage on Logan
+  doubled with it; P2, P5; docs/SIM.md "Tidal Tomb: four run-review rules (nightly 2026-12-26)"): a melee monster whose scenario burst hits its target alone from 5 tiles or more with nothing
   ahead of the number isn't held for, idle or awake: the pets go first (`front`, 'All Patrol') or the walk goes on. One
   awake that no pet fights, with us in its sight within its reach + 1 (`Team.far_out`, after the cover): 'All Kill' at it at
   once when nothing else is awake ("the awake lighthouse shellpod 0x... 8 off hits from 8, no pet on it: 'All Kill' at it"),

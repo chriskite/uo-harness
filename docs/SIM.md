@@ -4971,14 +4971,21 @@ plays as live with the switch off.
 | switch | live | the test, off -> on |
 |---|---|---|
 | `BARD_STEP_SAFE` | 15:11:45 a drowned mariner -32, 15:34:04 a combustive zoa's volley -35 | the step back into the shot the cover left -> none; to 6 off the pets -> sung from 7 |
-| `FAR_HIT_KEEP` | shellpods' barrages 18:21:52 -44, 18:49:43 -34, 18:51:44 -40 | awake 8 off, 14 s, 30 seeds: 39 on Logan a fight -> 24 |
+| `FAR_HIT_KEEP`, **off** | shellpods' barrages 18:21:52 -44, 18:49:43 -34, 18:51:44 -40 | awake 8 off, 14 s, 30 seeds: 39 on Logan a fight -> 24; whole runs: worse (below) |
 | `CAST_MARK` | 15:43:23 a soulcatcher -34 | beside the mark as it lands, hit in 3 seeds of 3 -> 2 off it, in none |
 | `LOOT_FAR` | 16:38:22 an astral zoa's volley -27 | looted 5-6 off the pet it fights -> the corpse waits till it is dead |
 
+- **All four together, off -> on**: Tidal Tomb 3 with level 2 on the way, 48 paired seeds from 17. Shellpods' damage on Logan
+  +44 a run (95 % +22 to +66; an hour off level 3: 71 -> 152, their barrages 1,327 -> 2,917 in all), all damage on him +70
+  (+5 to +136), runs with a death 3 -> 4 (one of the 4 to a shellpod), pet deaths 11 -> 24, gold banked level (-2,310 a run,
+  -16,088 to +11,047). So `FAR_HIT_KEEP` ships off: what the arena halves, the whole run doubles. Which part does it (no
+  hold any more, 383 early 'All Kill's, 274 steps out) isn't separated. The other three stay on: without the shellpods the
+  damage is level (+26 a run, -34 to +87), the soulcatchers' is down 7 a run (-13 to -2; 19 -> 6 an hour), no corpse was left
+  as held too long, kills are level. They have no batch of their own without `FAR_HIT_KEEP`.
 - **The zoa of 15:34 was 14 off Logan**, past its reach of 12: its volley goes at the pets and at each of ours within 6 of
   them, so a rule by the distance to the zoa would not have caught it; the one by the pets does. The scourgeon was at about
   59 % (3,255 of its 8,000 hits dealt), not nearly down.
-- **Shellpods.** The kill order does the work. The step out of the 8 tiles, for when the pets can't be sent (something else
+- **Shellpods, in the arena.** The kill order does the work. The step out of the 8 tiles, for when the pets can't be sent (something else
   awake), alone, 50 seeds, on Logan a fight (95 %): with the pets behind him 36 +-14 -> 19 +-8, beside him 37 +-10 -> 40
   +-8, at the live tiles 30 +-8 -> 35 +-11: a gain only where it draws the shellpod past the pets. For the vet tile of
   18:21:52 the room has no other: every tile in reach within 5 of the pet lies in the shellpod's 8. 18:49:43 (four

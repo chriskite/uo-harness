@@ -12758,7 +12758,8 @@ def test_soulcatcher_mark():
 
 def test_shellpod_reach():
     print("== a shellpod hits its target from 8 off (live 2026-12-25 18:51:39-44, Tidal Tomb level 2, 20 + 20 on Logan with "
-          "both pets at 100 %): not let come like a crab, the pets sent at it as it wakes (tamer.FAR_HIT_KEEP) ==")
+          "both pets at 100 %): not let come like a crab, the pets sent at it as it wakes (tamer.FAR_HIT_KEEP, off: worse "
+          "over whole runs) ==")
     # run review hunt-20261225-180559-ba32 finding 2: "holding here: lighthouse shellpod in sight at 10 tiles: letting it
     # come", then "an awake lighthouse shellpod coming on at 9 tiles: letting it come", awake 8 off, its barrage
     check("FAR_HITS: the two shellpods, 8 tiles, nothing with a cue, no caster or shooter",
