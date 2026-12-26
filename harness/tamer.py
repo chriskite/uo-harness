@@ -443,6 +443,17 @@ NO_PET_LEGS = 3               # ...this many walks off it with no pet raised bet
 NO_PET_EXIT_STEPS = 12        # a --leave-gate moongate or the walk in's next teleporter this near and nearer: by it
 NO_PET_REPEAT_S = 1.0         # ...a walk no sooner than this after the last
 NO_PET_PEACE = True           # ...Peacemaking on the nearest first (P26), once a walk
+# ...and the pack that killed them is counted whatever its war flag says now (Team.no_pet_near; P6, P7, P12): every monster
+# seen in war mode this lately is awake to the walk, and no step of it goes nearer a monster in the reach it would come at
+# us or shoot us from than we stand now, nor into an idle one's sight; no tile NO_PET_R off on this side of them: the
+# farthest there is; a pet raised ends the walk. Live 2026-12-25 18:48:59 (hunt-20261225-180559-ba32, Tidal Tomb level 2):
+# the drowned mariner and the soulcatcher had just gone idle, "out of its reach to (6854, 2079), 12+ off, out of every
+# awake monster's reach" was 27 steps past both and a biolumen shellpod with the just-raised pets behind him: 140 on Logan
+# and two more pet deaths in 30 s. 0: only those in war mode now, the melee ones' reach alone kept (as before)
+NO_PET_FOUGHT_S = 30.0
+NO_PET_GAIN = 2               # ...the farthest tile on this side is walked to only this much farther off them than here
+NO_PET_SLACK = 2              # ...no such way: one of NO_PET_R steps at most that comes this much nearer them on it, beside none
+#                               (18:48:59: the way back to the landing went round a wall end 2 off the frenzyfin, 4 off then)
 FLEE_STEPS = 16              # Team.flee: a tile out of an awake pontiff's sight within this many steps
 FLEE_REPEAT_S = 2.0          # ...looked for again this often while it sees one of us
 POISON_S = 10.0               # "*looks violently ill*" over a pet: poisoned for this long (vet supplies cure)
@@ -506,6 +517,40 @@ def _area_r() -> dict:
     return out
 
 
+def _divers() -> dict:
+    """{creature type: tiles from where it went under that it comes up and strikes within} (the scenarios' `dive`
+    specials, the voidfins': it swims up to `travel_r` and strikes from `strike_r`)."""
+    out = {}
+    for sc in aggro.scenarios():
+        for kind, sps in (sc.get("specials") or {}).items():
+            for sp in sps if isinstance(sps, list) else ():
+                if sp["kind"] == "dive":
+                    out[kind] = max(out.get(kind, 0), sp.get("travel_r", 7) + sp.get("strike_r", 2))
+    return out
+
+
+# A diver that put a number on Logan is under: it comes up at him again in ~3 s (playbook P1, P3). For DIVER_UNDER_S from
+# its dive no step in for a channel's finish (dip) and no walk to a pet that ends within its swim and strike (DIVERS: 9) of
+# the tile it went under on, and a walk off it over ground no nearer any monster's reach or sight (Team.diver_off). Live
+# 2026-12-25 16:40:22-27 (hunt-20261225-160834-3511, Tidal Tomb level 2): a voidfin came up 2 off him, -50, its spin -28,
+# under at (6907, 2056); 1.8 s later "dip: (6908, 2055)" at 57 hits for a pet at 81 %, 1 off that tile; up again, -28: 29
+# left. Only on its own strike on Logan (two wider tries did worse: docs/NOTES.md "Tidal Tomb level 2: dead to an unseen
+# voidfin")
+DIVER_STRUCK = True           # a switch for the simulator
+DIVERS = _divers()
+DIVER_HIT = 16                # a number this big on Logan with one this near is its strike or spin (17-50, 19-41)
+DIVER_HIT_R = 3               # ...2, and a step of ours
+DIVER_HIT_S = 8.0             # ...it dives at most this long after it (its spin comes 3-6 s after its strike, the dive with it)
+DIVER_UNDER_S = 5.0           # under 2.7-3.1 s, a third of the times up to 5
+DIVER_STEPS = 12              # the walk off it: at most this far
+# Peacemaking before Discordance at the target when we stand in the reach of its hit round itself and the stand-off has no
+# way out of it (stand_off's "staying"; Team.bard_target; playbook P1, P12). Live 2026-12-25 15:11:08-13
+# (hunt-20261225-151014-e2c3, and -35 on the same tile in hunt-20261218-234847-ee7b): Tidal Tomb level 2's arrival, eight
+# tiles all within 2 of a razorfin at (6835, 2081) in the pocket's mouth: Discordance at :10, its spin at :13.4, 62 with
+# the bleed. A pacified fin doesn't spin: 0 spins in 639 s of 110 Peacemakings (capture 20261224_105200; one each 7.7 s
+# else); its Barding Break came after 0.1-19 s (n=41, median 2.7), the next spin 0.4-9 s after that (median 1.6)
+PINNED_PEACE = True           # a switch for the simulator
+PINNED_S = 2.0                # ...the stand-off's "staying" this recent
 AREA_R = _area_r()
 
 
@@ -2310,6 +2355,16 @@ LOOT_PAST_AWAKE = True        # no loot walk while a monster in war mode no pet 
 # Built, off: simulator, 2 x 16 runs on level 3 and 4 x 16 on level 2 with PATROL_HOLD (docs/SIM.md "Tidal Tomb: no
 # loot walk off the hurt pets, a patrol refusal holds"), level 3 runs with a death 9 -> 8, level 2 2 -> 4.
 LOOT_PETS_CLEAR = False
+# ...and the narrow case, on: no walk to a corpse with a monster awake within PETS_LOST_R of us and every live pet one that
+# won't hold it (loot_pets_lost: pet_too_late just gave up on it, or under PETS_LOST_AT and losing hits), and a loot stopped
+# between items by a pet's death with a monster awake (pet_died_since; loop_hunt.loot). Playbook P3, P9. Live 2026-12-25
+# 18:49:24 (hunt-20261225-180559-ba32, Tidal Tomb level 2): "ScarletUOhansson (3%) ... it lasts 1 s; no walk" and "to the
+# corpse: looting from (6853, 2083)" in one second, both pets at 3 %, 4 off a biolumen shellpod and 8 off a drowned
+# mariner; both dead by :29, Logan still at the corpse: 88 on him, 44 left
+LOOT_PETS_LOST = True         # a switch for the simulator
+PETS_LOST_R = 12
+PETS_LOST_AT = 0.20
+PETS_LOST_S = 3.0
 # A number on us with no monster nearer than FAR_SHOT_R and no caster or ranged monster whose shot our model has
 # reaching us (shot_sees), with one such monster awake in view FAR_SHOT_R or more off: that one's shot reaches us here
 # (Team.far_watch; playbook P2, P24): our tile and its count as in its shot from here on (shot_seen), as a bolt of its
@@ -2938,6 +2993,11 @@ class Team:
         self.no_dip = None               # pets wiped twice at a group (wiped): {"group", "what", "t0"}; no dip meanwhile
         self.no_pet = None               # no live pet with a monster coming on (no_pet_flee): {"t0", "t", "legs"}
         self.no_pet_stuck = None         # ...and why it can't be got clear of: the leave (leave_reason)
+        self.no_pet_cut = set()          # the tiles the way to no_pet_tile's tile refused (no_pet_near; no_pet_route)
+        self.pinned_t = -1e9             # when stand_off last stayed in an area hit's reach for want of a tile
+        self.divers = {}                 # serial of a diver that struck Logan -> {"kind", "hit", "at", "under"} (diver_watch)
+        self.diver_said = None           # the dive the last "under" line was logged for: (serial, when)
+        self.late_t = {}                 # pet serial -> when pet_too_late last gave up on it (loot_pets_lost)
         self.trail = collections.deque(maxlen=TRAIL_N)  # our tiles walked, the latest last (_pos_snap; no_pet_tile)
         self.backspawn = {}              # (x, y) -> stealther type: its spawn spot (seed_backspawn, sightings)
         self.backspawn_pending = []      # [(spot, kind, facet)] collected, not yet within BACKSPAWN_SEED_R
@@ -3083,6 +3143,8 @@ class Team:
                     self.h.shot_from[serial_of(e["source"])] = now - heard_age(ets[i])
                 self.shot_watch(st, serial_of(e["source"]), ets[i])
             elif kind == "speech_heard" and s == self.h.me(st) and text.startswith("-") and text[1:].isdigit():
+                if DIVER_STRUCK and int(text[1:]) >= DIVER_HIT:
+                    self.diver_hit(st, now - heard_age(ets[i]))
                 if 0 <= now - heard_age(ets[i]) - self.shock_pet_t <= SHOCK_NEAR_S:
                     self.shock = (self.shock_pet_t, tuple(self.h.pos(st)[:2]))
                 if self.cues:
@@ -3141,6 +3203,8 @@ class Team:
                 if (seen := self.stealth_at.pop(s, None)) is not None:
                     self.stealth_dead(seen[0], seen[1], now)
         self.ev_upto = len(evs)
+        if self.divers:
+            self.diver_watch(st, now)
         self.spray_watch(st)
         self.hurt_watch(st, now)
         self.free_pets(st, now)
@@ -4654,21 +4718,28 @@ class Team:
             self.count("no_pet_leaves")
             return False
         np["legs"], np["t"] = np["legs"] + 1, now
-        log(f"no live pet: {what}; out of its reach to {to[:2]}, {NO_PET_R}+ off{note}; the ghosts raised there")
+        off = min(cheb(to, t["pos"]) for t in threats)
+        log(f"no live pet: {what}; out of its reach to {to[:2]}, {f'{NO_PET_R}+' if off >= NO_PET_R else off} off{note}; "
+            f"the ghosts raised there")
         self.count("no_pet_walks")
         if not self.on_follow:
             self.say("all follow me")     # the ghosts come along to the channel
         h.doing("retreat", f"Getting out of the {m['kind']}'s reach, no pet alive", to[:2])
         label = "out of its reach"
+
+        def raised(s):
+            up = next((p for p in self.pets(s) if not p["dead"]), None) if NO_PET_FOUGHT_S > 0 else None
+            return f"{up['name']} raised" if up is not None else None
         mv, keys = h.mover, []
         for t in threats:                 # the route leaves them the far way, not past them (as around_fights)
             k = f"no-pet:{t['pos'][0]},{t['pos'][1]}"
             mv.danger[k] = (t["pos"][:2], self.no_pet_reach(t["kind"]))
             keys.append(k)
         try:
-            with self.around_melee(st):
-                h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=3 * NO_PET_R,
-                                max_route=3 * NO_PET_R, mobile_wait=0)
+            with self.around_melee(st), self.no_pet_route():
+                if why := h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=3 * NO_PET_R,
+                                          max_route=3 * NO_PET_R, mobile_wait=0, stop=raised):
+                    log(f"{label}: stopped ({why})")
         except Abort as e:
             if not str(e).startswith(label):
                 raise
@@ -4733,7 +4804,7 @@ class Team:
                 mv.danger[k] = (m["pos"][:2], max(self.no_pet_reach(m["kind"]), 1))
                 keys.append(k)
             try:
-                with self.around_melee(st):
+                with self.around_melee(st), self.no_pet_route():
                     h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=3 * NO_PET_R,
                                     max_route=3 * NO_PET_R, mobile_wait=0)
             except Abort as e:
@@ -4800,10 +4871,14 @@ class Team:
         trail (the ground we cleared, P12) before off it; the walk there never nearer to an awake melee monster within its
         reach (no_pet_reach: a voidfin's spin 3) than we stand now, so it leaves them the far way. The trail before the
         steps and a walk keeping only their swing walked Logan back past the voidfin that had followed him up our trail
-        in the simulator (test_sim test_no_pet_flee), 23-25 steps round it, dead."""
+        in the simulator (test_sim test_no_pet_flee), 23-25 steps round it, dead. With NO_PET_FOUGHT_S the tile and the
+        way there keep to this side of the pack (no_pet_near) where that gets us off it at all."""
         v = self.view(st)
+        self.no_pet_cut = set()
         if v.walk is None:
             return None, ""
+        if NO_PET_FOUGHT_S > 0 and (near := self.no_pet_near(st, v, threats)) is not None:
+            return near
         zone, fire = self.area_zone(st), self.fire_tiles(st)
         trail = {(x + dx, y + dy) for x, y in self.trail
                  for dx in range(-TRAIL_NEAR, TRAIL_NEAR + 1) for dy in range(-TRAIL_NEAR, TRAIL_NEAR + 1)}
@@ -4827,6 +4902,85 @@ class Team:
         near = self.awake_reach(v, awake, best_c[4])
         return best_c[4], ((", in the reach of the awake " + ", ".join(sorted(set(near)))) if near
                            else ", out of every awake monster's reach") + (", on our trail" if best_c[3] == 0 else "")
+
+    def no_pet_near(self, st, v, threats: list) -> tuple | None:
+        """no_pet_tile's tile on this side of the pack (NO_PET_FOUGHT_S) -> as no_pet_tile's, or None: none that gets us
+        off it (no_pet_tile's own then). The pack: the monsters in war mode now or within NO_PET_FOUGHT_S (war_seen). No
+        tile of the way is nearer one of them than here within its aggro range (a shooter's or caster's: in its shot), nor
+        nearer an idle one that would see us there; into such a reach or sight from out of it neither. NO_PET_R off each
+        of `threats`, ranked as no_pet_tile's; none there: the farthest from them, NO_PET_GAIN farther than here at least.
+        The refused tiles met: no_pet_cut, for the walk's route (no_pet_route)."""
+        now, here = time.monotonic(), v.pos
+        fought = [m for m in v.mobs if m["war"] or now - self.war_seen.get(m["serial"], -1e9) < NO_PET_FOUGHT_S]
+        zone, fire = self.area_zone(st), self.fire_tiles(st)
+        trail = {(x + dx, y + dy) for x, y in self.trail
+                 for dx in range(-TRAIL_NEAR, TRAIL_NEAR + 1) for dy in range(-TRAIL_NEAR, TRAIL_NEAR + 1)}
+        group = [m["pos"] for m in threats]
+        pack = [m["pos"] for m in fought] or group
+        gain = min(cheb(here, a) for a in group) + NO_PET_GAIN
+        for slack in (0, NO_PET_SLACK):
+            cut = set()
+            cands = [(min(cheb(t, a) for a in group), min(cheb(t, a) for a in pack), k, t) for t, k in self.tiles_within(
+                v, NO_PET_R if slack else 3 * NO_PET_R, through=self.side_way(v, fought, cut, slack)).items()
+                if k and t[:2] not in fire]
+            far = [c for c in cands if c[0] >= gain]
+            if far:
+                break
+        else:
+            return None
+        off = [c for c in cands if c[0] >= NO_PET_R]
+        if off:
+            ranked = [((len(self.awake_reach(v, fought, t)), self.zone_depth(zone, t)), k, t) for _, _, k, t in off]
+            top = min(r[0] for r in ranked)
+            tile = min((r for r in ranked if r[0] == top),
+                       key=lambda r: (round(v.stand_score(r[2])), r[1], r[2][:2] not in trail, r[2]))[2]
+            note = ""
+        else:
+            tile = min(far, key=lambda c: (-c[0], -c[1], c[2], c[3]))[3]
+            note = " (no farther tile this side of the pack)"
+        self.no_pet_cut = cut
+        reach = self.awake_reach(v, fought, tile)
+        return tile, (note + (", in the reach of " + ", ".join(sorted(set(reach))) if reach
+                              else ", out of the whole pack's reach")
+                      + (", on our trail" if tile[:2] in trail else ""))
+
+    @staticmethod
+    def side_way(v, awake: list, cut: set, slack: int = 0):
+        """A tile predicate for tiles_within: no nearer than here to an `awake` monster (aggro.View mobs) within its aggro
+        range (a shooter's or caster's: in its shot), nor to another that would see us there; nor into such a reach or sight
+        from out of it. `slack`: that much nearer than here is let pass, sight or not, but not beside one. The tiles it
+        refuses go into `cut`."""
+        up = {m["serial"] for m in awake}
+
+        def takes(m, t) -> bool:
+            if m["serial"] not in up:
+                return v.sees(m, t, m["r"])
+            return shot_sees(v, m, t) if m["shy"] or m["caster"] or m["ranged"] else cheb(m["pos"], t) <= m["r"]
+        keep = [(m, cheb(m["pos"], v.pos), takes(m, v.pos)) for m in v.mobs]
+
+        def way(t) -> bool:
+            for m, d, held in keep:
+                c = cheb(m["pos"], t)
+                if slack:
+                    bad = c < d - slack or c <= 1 and c < d
+                else:
+                    bad = not held or c < d
+                if bad and takes(m, t):
+                    cut.add(t[:2])
+                    return False
+            return True
+        return way
+
+    @contextlib.contextmanager
+    def no_pet_route(self, cut: set | None = None):
+        """For the walk to no_pet_tile's tile: the tiles its way refused (no_pet_cut, or `cut`) among the Mover's `avoid`
+        ones, so the route keeps to this side of the pack too; taken out again after."""
+        if cut := self.no_pet_cut if cut is None else cut:
+            self.h.mover.avoid["no-pet"] = set(cut)
+        try:
+            yield
+        finally:
+            self.h.mover.avoid.pop("no-pet", None)
 
     # ------------------------------------------------------------ aggro (aggro.py)
     def view(self, st) -> aggro.View:
@@ -7978,6 +8132,8 @@ class Team:
         pos = h.pos(st)
         sprayed, scorched = self.spray_due(st, pos), self.mark_due(pos)
         landing = self.landing(st, pos, sprayed, scorched)
+        if self.divers and not landing and self.diver_off(st):
+            return True                   # a diver that just struck us is under within its reach of here: off it first
         if DIP and not landing and self.dip(st):
             return True                   # a channel running for a pet in a reach wider than the supplies': in for its finish
         if not landing and self.area_kill(st, pos):
@@ -8118,6 +8274,7 @@ class Team:
                 log(f"stand-off: no clear tile out of the idle monsters' eyes; to {to[:2]}, "
                     f"{self.zone_depth(zone, to)} into an area hit's reach (here {self.zone_depth(zone, pos)})")
         if stay and not shallow:
+            self.pinned_t = now           # in an area hit's reach with no way out of it (bard_target: PINNED_PEACE)
             if stay != self.standoff_stay:
                 log(f"stand-off: {stay}")
             self.standoff_stay = stay
@@ -8615,6 +8772,86 @@ class Team:
         now = time.monotonic()
         return now - c.setdefault("channel_t", now) < VET_CORPSE_HOLD_S
 
+    def diver_hit(self, st, t: float):
+        """update's part at a number of DIVER_HIT or more over Logan at `t`: each diver (DIVERS) within DIVER_HIT_R of him
+        is taken as the one that struck (its war flag may lag the strike)."""
+        pos, labels = self.h.pos(st), st["world"].get("labels") or {}
+        for key, m in st["world"]["mobiles"].items():
+            if m.get("x") is None or cheb((m["x"], m["y"]), pos) > DIVER_HIT_R:
+                continue
+            s, kind = serial_of(key), type_key(labels.get(key) or m.get("name"))
+            if kind in DIVERS and s not in self.roster and s not in self.h.dead:
+                self.divers[s] = {"kind": kind, "hit": t, "at": (m["x"], m["y"]), "under": None}
+
+    def diver_watch(self, st, now: float):
+        """The divers that struck Logan (diver_hit) since: where each is, and once it is out of the client's world, that it
+        is under there since then; forgotten when it died, comes up again, or DIVER_HIT_S / DIVER_UNDER_S are up."""
+        for s, d in list(self.divers.items()):
+            m = st["world"]["mobiles"].get(f"0x{s:08X}")
+            up = m is not None and m.get("x") is not None
+            if s in self.h.dead or (up and d["under"] is not None) \
+                    or now - (d["hit"] if d["under"] is None else d["under"]) > \
+                    (DIVER_HIT_S if d["under"] is None else DIVER_UNDER_S):
+                del self.divers[s]
+            elif up:
+                d["at"] = (m["x"], m["y"])
+            elif d["under"] is None:
+                d["under"] = now
+
+    def diver_under(self, tile) -> dict | None:
+        """The diver that struck Logan and went under within its swim and strike (DIVERS) of `tile` (diver_watch), else
+        None."""
+        now = time.monotonic()
+        return next((d for d in self.divers.values() if d["under"] is not None and now - d["under"] <= DIVER_UNDER_S
+                     and cheb(tile, d["at"]) <= DIVERS[d["kind"]]), None)
+
+    def diver_off(self, st) -> bool:
+        """DIVER_STRUCK: a diver that just struck Logan under within its reach of here (diver_under): out of it, the fewest
+        idle eyes on the tile, then the fewest steps; else as far as DIVER_STEPS steps get us; over ground no nearer a
+        monster's reach or sight than here (side_way). True when it walked."""
+        h = self.h
+        pos = tuple(h.pos(st)[:2])
+        d = self.diver_under(pos)
+        if d is None:
+            return False
+        v = self.view(st)
+        if v.walk is None:
+            return False
+        fire, here, r = self.fire_tiles(st), cheb(pos, d["at"]), DIVERS[d["kind"]]
+        cut = set()
+        way = self.side_way(v, [m for m in v.mobs if m["war"]], cut)
+        tiles = [(min(cheb(t, d["at"]), r + 1), k, t) for t, k in self.tiles_within(
+                     v, DIVER_STEPS, through=lambda t: cheb(t, d["at"]) >= min(here, r) and way(t)).items()
+                 if k and t[:2] not in fire and cheb(t, d["at"]) > here]
+        key = (d["kind"], d["under"])
+        if not tiles:
+            if self.diver_said != key:
+                self.diver_said = key
+                log(f"the {d['kind']} that struck us is under at {d['at']}, {here} off: no way farther off it; staying")
+            return False
+        far, k, to = min(tiles, key=lambda c: (-c[0], round(v.stand_score(c[2])), c[1], c[2]))
+        self.diver_said = key
+        self.count("diver_walks")
+        log(f"the {d['kind']} that struck us is under at {d['at']}, {here} off: off it to {to[:2]}, {k} step(s), "
+            f"{cheb(to, d['at'])} off")
+        h.doing("standoff", f"Getting away from the {d['kind']} under at {d['at'][0]},{d['at'][1]}", to[:2])
+        label = "off the diver"
+
+        def up(s):
+            self.diver_watch(s, time.monotonic())
+            return None if self.diver_under(d["at"]) is not None else "it is up again"
+        try:
+            with self.around_melee(st), self.no_pet_route(cut):
+                if why := h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=2 * DIVER_STEPS,
+                                          max_route=2 * DIVER_STEPS, mobile_wait=0, stop=up):
+                    log(f"{label}: stopped ({why})")
+        except Abort as e:
+            if not str(e).startswith(label):
+                raise
+            log(f"{label}: {e}")
+            return False
+        return True
+
     def dip(self, st) -> bool:
         """A vet channel of ours running with a hurt pet in an area hit's reach wider than --vet-range (area_zone: the
         zoas' volley 7 round the pet it targets): on the dip's tile DIP_LEAD_S before the channel's shortest finish
@@ -8634,6 +8871,8 @@ class Team:
             return False                  # no channel of ours running, or pets wiped twice: no step into the group's reach
         if self.clock_hold(st, self.vet_t) is not None:
             return False                  # begun off a clock hitter's beat: its finish taken out of its reach
+        if self.diver_under(h.pos(st)) is not None:
+            return False                  # a diver that just struck us is under by us: no hold here for the finish
         dz = self.dip_zone(st)
         # those the channel is for: dead, poisoned, or below their threshold (heal_at) with DIP_OVER to spare for what
         # healed them meanwhile (a channel for us, or for a pet out of the reach, takes no step in; nor one begun for a
@@ -8661,7 +8900,7 @@ class Team:
         if v.walk is None:
             return False
         often, fire = self.area_zone(st, far=True), self.fire_tiles(st)
-        tiles = self.tiles_within(v, DIP_STEPS)
+        tiles = {t: k for t, k in self.tiles_within(v, DIP_STEPS).items() if self.diver_under(t) is None}
         hurt = min(wide, key=lambda p: p["frac"])
         mz = self.melee_zone(st)
         off = ClearOf(mz)                 # out of every awake melee monster's keep (MELEE_KEEP)
@@ -8999,9 +9238,36 @@ class Team:
         t, why = self._loot_tile(st, spot)
         if LOOT_PETS_CLEAR and why is None and (held := self.loot_pets_held(st, self.view(st), t, spot)):
             t, why = None, held
+        if LOOT_PETS_LOST and why is None and (t is not None or cheb(self.h.pos(st), spot) > combat.LOOT_RANGE) \
+                and (lost := self.loot_pets_lost(st)):
+            t, why = None, lost
         if LOOT_PAST_AWAKE and (past := self.loot_past(st, self.view(st), t, spot, walk=why is None)):
             return None, why or past
         return t, why
+
+    def loot_pets_lost(self, st) -> str | None:
+        """Why no walk to a corpse now (LOOT_PETS_LOST), else None: a monster awake within PETS_LOST_R of us and no live
+        pet that will hold it: each one pet_too_late gave up on within PETS_LOST_S, or under PETS_LOST_AT and hit twice
+        within PET_RATE_S (pet_lasts)."""
+        m = min((m for m in self.view(st).mobs if m["war"]), key=lambda m: cheb(m["pos"], self.h.pos(st)), default=None)
+        live = [p for p in self.pets(st) if not p["dead"]]
+        if m is None or not live or cheb(m["pos"], self.h.pos(st)) > PETS_LOST_R:
+            return None
+        now = time.monotonic()
+        if any(now - self.late_t.get(p["serial"], -1e9) > PETS_LOST_S
+               and not (p["frac"] < PETS_LOST_AT and self.pet_lasts(p["serial"], p["frac"]) < float("inf")) for p in live):
+            return None
+        return (f"the {m['kind']} is awake and no pet will hold it (" + ", ".join(
+            f"{p['name']} {p['frac']:.0%}" for p in live) + "); the corpse waits till the pets are clear")
+
+    def pet_died_since(self, st, t0: float) -> str | None:
+        """LOOT_PETS_LOST, between a corpse's items: a pet of ours dead since `t0` with a monster awake within
+        PETS_LOST_R of us -> why the rest waits, else None."""
+        dead = next((s for s, t in self.dead_since.items() if t >= t0), None) if LOOT_PETS_LOST else None
+        if dead is None:
+            return None
+        m = next((m for m in self.view(st).mobs if m["war"] and cheb(m["pos"], self.h.pos(st)) <= PETS_LOST_R), None)
+        return None if m is None else f"{self.roster.get(dead, 'a pet')} died with the {m['kind']} awake"
 
     def loot_reached(self, st, tile) -> str | None:
         """What reaches `tile` now, for the loot walk there (loop_hunt.LOOT_REJUDGE): an area hit (area_zone) or an awake
@@ -9614,8 +9880,10 @@ class Team:
             return None
         steps = len(path) - 1
         need = steps * DIP_TILE_S + VET_CHANNEL_S
-        return None if lasts >= need else (f"{steps} steps and the channel take {need:.0f} s, it lasts {lasts:.0f} s at "
-                                           f"the rate it loses hits")
+        if lasts >= need:
+            return None
+        self.late_t[p["serial"]] = time.monotonic()
+        return f"{steps} steps and the channel take {need:.0f} s, it lasts {lasts:.0f} s at the rate it loses hits"
 
     def to_pet(self, st, calm: bool = False) -> bool:
         """A pet below --pet-heal-at (CALM_HEAL_AT with no fight on: `calm`) beyond --vet-range: walk into the vet
@@ -9672,6 +9940,10 @@ class Team:
             steps = min(combat.VIEW_RANGE, p["dist"] + SPACING_R)
             to = self.vet_tile(st, [(p["x"], p["y"])], steps) if wb else None
             v = self.view(st)
+            if (d := self.diver_under(to or (p["x"], p["y"]))) is not None:
+                log(f"{label}: {p['name']} ({p['frac']:.0%}): the {d['kind']} that struck us is under at {d['at']}, "
+                    f"{cheb(to or (p['x'], p['y']), d['at'])} off there; staying off it")
+                return False
             if wb and to is None and self.melee_zone(st):
                 # no tile in the supplies' reach of it out of an awake melee monster's keep (MELEE_KEEP): no walk to the
                 # pet's side instead. Live 2026-12-12 16:25:12 "to a hurt pet: (7157, 2142), 5 from LayMore", 3 off the
@@ -10621,6 +10893,11 @@ class Team:
             # Tomb's level 2 (2026-10-26): "In that area I'm generally able to keep the mobs provo'd onto each other",
             # in the captures always the bedrock and the grouper beside it (6 successes)
             return self.use(SKILL_PROVO, *pair)
+        if PINNED_PEACE and self.a.peace and now - self.pinned_t <= PINNED_S and d <= AREA_HIT_R.get(kind, 0) \
+                and kind not in CALM_HITS and now >= self.calm_ready and fx.get("calm", 0) <= now \
+                and fx.get("immune", 0) <= now and (SKILL_PEACE, kind) not in self.beyond:
+            self.count("pinned_peace")
+            return self.use(SKILL_PEACE, serial)
         if self.a.discord and fx.get("discord", 0) <= now and (SKILL_DISCORD, kind) not in self.beyond:
             return self.use(SKILL_DISCORD, serial)
         if DISCORD_OTHERS_FIRST and self.a.discord and self.bard_others(st, serial, now, discord_only=True):

@@ -3614,7 +3614,7 @@ class HuntLoop:
             items = [(k, it) for k, it in items if combat.worth_looting(it, self.loot_keep)]
             if skipped:
                 log(f"leaving {len(skipped)} item(s) of no value to us: {', '.join(sorted(set(skipped))[:6])}")
-        stop, unsafe, first = False, None, True
+        stop, unsafe, first, loot_t0 = False, None, True, time.monotonic()
         for k, it in items[: self.args.loot_max]:
             if stop:
                 break
@@ -3626,6 +3626,8 @@ class HuntLoop:
                 log("a leave rule fired while looting: leaving the rest")
                 break
             if LOOT_AWAKE_STOP and (unsafe := self.loot_unsafe(st, spot)) is not None:
+                break
+            if self.team is not None and (unsafe := self.team.pet_died_since(st, loot_t0)) is not None:
                 break
             if self.team is not None:
                 # a ground mark due with us in its reach: off it now, the rest after (live 2026-12-21 13:53:06-08,

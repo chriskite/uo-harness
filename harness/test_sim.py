@@ -10429,6 +10429,7 @@ def test_wipe_regroup_followed():
     finally:
         store.close()
         simclock.uninstall(patched)
+    log_at_up = min(log_at_up, max(text.find("is alive again"), 0))      # the raise, its 'All Guard Me' in the same tick
     after = text[log_at_up:].splitlines()
     fell = sum("pets wiped twice: falling back to" in ln for ln in text.splitlines())
     bad = [ln for ln in after if "falling back to" in ln or "LEAVING" in ln or "leaving a losing fight" in ln]
@@ -10768,6 +10769,211 @@ def test_no_pet_flee():
           all(r[0] is None for r in after) and share[1] <= 0.2 and dmg[1] < dmg[0] and walks,
           f"share {share[1]:.2f} damage {dmg[1]:.0f} (off: {share[0]:.2f}, {dmg[0]:.0f}) "
           f"{[(r[0], round(r[1], 2), r[2], r[3]) for r in after]} {walks[:1]}")
+
+
+def test_no_pet_near_side():
+    print("== both pets just dead at a frenzyfin, a drowned mariner and a soulcatcher gone idle (live 2026-12-25 18:48:59, "
+          "Tidal Tomb level 2): back round the wall to the landing's side, not 27 steps past them; a pet raised ends it ==")
+    from agent_link import cheb
+    from sim import packets as P
+    start = (6837, 2085)
+
+    def scene(fought_s, raise_after=None):
+        w = tidal_world(start, [{"key": "frenzyfin", "at": [6841, 2087, -48]}, {"key": "drowned mariner", "at": [6847, 2089, -68]},
+                                {"key": "soulcatcher", "at": [6839, 2096, -28]}, {"key": "biolumen shellpod", "at": [6850, 2091, -108]}],
+                        z=-28, team="FlUOrencePugh, ScarletUOhansson")
+        mobs = {o.key: o for o in w.mobs.values() if o.kind == "monster"}
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace",), pets_at=((6838, 2085), (6838, 2086)))
+        was, out, tiles = tamer.NO_PET_FOUGHT_S, io.StringIO(), []
+        tamer.NO_PET_FOUGHT_S = fought_s
+        try:
+            with contextlib.redirect_stdout(out):
+                for p in w.pets():
+                    w.die(p, mobs["frenzyfin"])
+                for k, o in mobs.items():
+                    o.hits = o.hits_max = 10 ** 6
+                    o.next_step, o.spec = 1e9, {**o.spec, "step_s": 999.0, "specials": [{"kind": "hold"}], "melee": None}
+                    if k != "frenzyfin":
+                        o.calm_until, o.target, o.threat = 1e9, None, {}       # just idle
+                fin = mobs["frenzyfin"]
+                fin.target, fin.threat = w.player.serial, {w.player.serial: 1e9}
+                w._warm(fin, True)
+                clock.advance(0.3)
+                loop.team.update(loop.state())
+                for k in ("drowned mariner", "soulcatcher"):
+                    loop.team.war_seen[mobs[k].serial] = tamer.time.monotonic() - 3.0
+                tick, t0 = clock.on_advance, w.t
+
+                def watch(now):
+                    tick(now)
+                    tiles.append(tuple(w.player.pos[:2]))
+                    if raise_after is not None and w.t - t0 >= raise_after and w.pets()[0].ghost:
+                        p = w.pets()[0]
+                        p.ghost, p.mode, p.hits = False, "follow", p.hits_max * 0.33
+                        w.send(P.pet_dead(p.serial, False), P.hits(p.serial, p.pct(), 100))
+                clock.on_advance = watch
+                loop.team.no_pet_flee(loop.state())
+        finally:
+            tamer.NO_PET_FOUGHT_S = was
+            store.close()
+            simclock.uninstall(patched)
+        near = {k: min([cheb(o.pos, start)] + [cheb(o.pos, t) for t in tiles]) for k, o in mobs.items()}
+        return near, tuple(w.player.pos[:2]), cheb(fin.pos, w.player.pos), [x for x in out.getvalue().splitlines() if "reach" in x]
+    near, at, off, log = scene(30.0)
+    check("never nearer than 8 to the mariner, 9 to the soulcatcher, 11 to the shellpod; twice as far off the frenzyfin at "
+          "the end, on the landing's side", near["drowned mariner"] >= 8 and near["soulcatcher"] >= 9
+          and near["biolumen shellpod"] >= 11 and off >= 8 and at[0] <= 6836, f"{near} {at} {off} {log}")
+    near, at, off, log = scene(0)
+    check("...the rule off: past them, as live", near["drowned mariner"] <= 4 and at[0] >= 6850, f"{near} {at} {log}")
+    near, at, off, log = scene(30.0, raise_after=1.0)
+    check("a pet raised a second in: the walk ends there", any("stopped (" in x and "raised" in x for x in log)
+          and not any("arrived" in x for x in log), f"{at} {log}")
+
+
+def test_diver_struck():
+    print("== a voidfin that just struck Logan under 3 off him, a channel running for a pet at 81 % (live 2026-12-25 "
+          "16:40:24-27, Tidal Tomb level 2): off its dive tile, no step back in, no walk to the pet by it ==")
+    from agent_link import cheb
+    z, dive = -100, (6907, 2056)
+
+    def scene(on, seed):
+        w = tidal_world((6910, 2055), [{"key": "voidfin", "at": [*dive, z]}, {"key": "scourgeon", "at": [6901, 2048, z]}],
+                        z=z, seed=seed, team="FlUOrencePugh, ScarletUOhansson")
+        fin, sco = (next(o for o in w.mobs.values() if o.key == k) for k in ("voidfin", "scourgeon"))
+        loop, clock, store, patched = hurt_loop(w, 85, ("--no-peace", "--no-discord"))
+        was, out, hits, hurt = tamer.DIVER_STRUCK, io.StringIO(), [], w.hurt
+        tamer.DIVER_STRUCK = on
+
+        def counted(victim, n, by=None, *a, **k):
+            if victim is w.player and by is fin:
+                hits.append(n)
+            return hurt(victim, n, by, *a, **k)
+        try:
+            for p, at in zip(w.pets(), ((6904, 2051), (6903, 2051))):
+                w._place(p, (*at, z), d=0)
+            pugh = w.pets()[0]
+            pugh.hits = int(pugh.hits_max * 0.81)
+            sco.hits = sco.hits_max = fin.hits = fin.hits_max = 10 ** 6
+            sco.target, sco.threat = pugh.serial, {pugh.serial: 1e9}
+            fin.target, fin.threat = w.player.serial, {w.player.serial: 1e9}
+            for o in (sco, fin):
+                w._warm(o, True)
+            with contextlib.redirect_stdout(out):
+                w.hurt(w.player, 28, fin)                      # its spin, then under
+                clock.advance(0.05)
+                loop.team.update(loop.state())
+                w.hurt = counted
+                fin.dive_at = (w.t, next(s for s in fin.spec["specials"] if s["kind"] == "dive"))
+                clock.advance(0.1)
+                t0, near = w.t, []
+                while w.t < t0 + 2.6:                          # before it can be up again (2.8 s)
+                    st = loop.state()
+                    if not loop.combat_step(st, loop.attackers(st), False):
+                        clock.advance(0.1)
+                    near.append((round(w.t - t0, 1), cheb(w.player.pos, dive)))
+        finally:
+            tamer.DIVER_STRUCK = was
+            store.close()
+            simclock.uninstall(patched)
+        return near[-1][1], [x for x in out.getvalue().splitlines() if "under at" in x or "hurt pet" in x or "dip:" in x]
+    on, off = [scene(True, s) for s in range(1, 5)], [scene(False, s) for s in range(1, 5)]
+    check("10 off the dive tile before it can be up again, 'the voidfin that struck us is under'",
+          all(r[0] >= 10 and any("that struck us is under at" in x for x in r[1]) for r in on), str(on))
+    check("...the rule off: within its swim and strike in every one", all(r[0] <= 9 for r in off), str(off))
+
+
+def test_loot_pets_lost():
+    print("== no walk to a corpse with a monster awake and both pets at 3 % (live 2026-12-25 18:49:24, Tidal Tomb level 2), "
+          "nor on with its items once a pet died ==")
+    from sim import packets as P
+    spot = (6855, 2084)
+
+    def scene(on, fracs):
+        w = tidal_world((6851, 2077), [{"key": "biolumen shellpod", "at": [6849, 2084, -87]},
+                                       {"key": "drowned mariner", "at": [6845, 2088, -68]}], z=-108,
+                        team="FlUOrencePugh, ScarletUOhansson")
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace", "--no-discord"))
+        was = tamer.LOOT_PETS_LOST
+        tamer.LOOT_PETS_LOST = on
+        try:
+            pets = w.pets()
+            for p, at in zip(pets, ((6848, 2084), (6848, 2085))):
+                p.mode, p.next_step = "stay", 1e9
+                w._place(p, (*at, w.stand_z(*at, -87)), d=0)
+            for o in [o for o in w.mobs.values() if o.kind == "monster"]:
+                o.spec = {**o.spec, "specials": [{"kind": "hold"}], "ranged": None, "melee": None, "step_s": 1e9}
+                o.hits, o.next_step = 10 ** 6, 1e9
+                o.target, o.threat = pets[0].serial, {pets[0].serial: 1e9}
+                w._warm(o, True)
+            with contextlib.redirect_stdout(io.StringIO()):
+                for f in fracs:
+                    clock.advance(1.0)
+                    for p in pets:
+                        p.hits = max(1, int(p.hits_max * f))
+                        w.send(P.hits(p.serial, p.pct(), 100))
+                    clock.advance(0.05)
+                    loop.team.update(loop.state())
+                lost = loop.team.loot_pets_lost(loop.state())
+                tile, why = loop.team.loot_tile(loop.state(), spot)
+                t0 = tamer.time.monotonic()
+                w.die(pets[0], None)
+                clock.advance(0.2)
+                loop.team.update(loop.state())
+                died = loop.team.pet_died_since(loop.state(), t0)
+        finally:
+            tamer.LOOT_PETS_LOST = was
+            store.close()
+            simclock.uninstall(patched)
+        return lost, tile, why, died
+    dying = (0.35, 0.2, 0.12, 0.03)
+    lost, tile, why, died = scene(True, dying)
+    check("both at 3 %: no walk, 'no pet will hold it'; a pet dead between items stops the loot",
+          lost is not None and tile is None and why is not None and "no pet will hold it" in why and died is not None
+          and "died with the" in died, f"{lost} {tile} {why} {died}")
+    _, tile, why, died = scene(False, dying)
+    check("...the rule off: the walk, as live, and no stop", tile is not None and why is None and died is None,
+          f"{tile} {why} {died}")
+    lost, tile, why, _ = scene(True, (0.7, 0.68, 0.66, 0.65))
+    check("...at 65 %: the walk", lost is None and tile is not None, f"{tile} {why}")
+
+
+def test_pinned_peace():
+    print("== Tidal Tomb level 2's arrival, a razorfin awake in the pocket's mouth 2 off (live 2026-12-25 15:11:08-13): "
+          "Peacemaking before Discordance, fewer spins on Logan ==")
+
+    def scene(on, seed):
+        w = tidal_world((6834, 2079), [{"key": "razorfin", "at": [6835, 2081, -10]}], z=-10, seed=seed,
+                        team="FlUOrencePugh, ScarletUOhansson")
+        fin = next(o for o in w.mobs.values() if o.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100, (), pets_at=((6834, 2080), (6833, 2080)))
+        was, out, taken, hurt = tamer.PINNED_PEACE, io.StringIO(), [], w.hurt
+        tamer.PINNED_PEACE = on
+
+        def counted(victim, n, *a, **k):
+            if victim is w.player:
+                taken.append(n)
+            return hurt(victim, n, *a, **k)
+        w.hurt = counted
+        try:
+            pet = w.pets()[0].serial
+            fin.target, fin.threat = pet, {pet: 50}
+            w._warm(fin, True)
+            with contextlib.redirect_stdout(out):
+                t0 = w.t
+                while w.t < t0 + 15 and fin.alive and w.player.alive:
+                    st = loop.state()
+                    if not loop.combat_step(st, loop.attackers(st), False):
+                        clock.advance(0.1)
+        finally:
+            tamer.PINNED_PEACE = was
+            store.close()
+            simclock.uninstall(patched)
+        first = next((x.split()[1] for x in out.getvalue().splitlines() if " on a razorfin: " in x), None)
+        return sum(taken), first
+    on, off = [scene(True, s) for s in range(1, 9)], [scene(False, s) for s in range(1, 9)]
+    check("Peacemaking first in each, less damage on him over the seeds than with Discordance first",
+          all(r[1] == "Peacemaking" for r in on) and all(r[1] == "Discordance" for r in off)
+          and sum(r[0] for r in on) < sum(r[0] for r in off), f"on {on} off {off}")
 
 
 ZOA_3522 = (7152, 2144)
@@ -24615,6 +24821,7 @@ def main():
               test_leave_short_of_air,
               test_tidal_voidfin_dive,
               test_no_pet_flee,
+              test_no_pet_near_side, test_diver_struck, test_loot_pets_lost, test_pinned_peace,
               test_tidal_large_swing,
               test_tidal_scorch, test_scorch_telegraph, test_scorch_stand_off, test_standoff_war_sight,
               test_scorch_mid_dip,

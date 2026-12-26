@@ -4916,6 +4916,38 @@ docs/HUNT_LOOP.md "No live pet and a melee monster coming on").
   default**: level 2 the same run for run, level 3 one run fewer with a death (seed 63: dead without it, 152,478 banked
   with it), value +0.3 %, damage the same.
 
+### Tidal Tomb: the pets down, a diver under, no way off a fin (nightly 2026-12-26)
+
+Four run-review findings of 2026-12-25 on level 2, each a switch in tamer.py and a replay of the live tiles in
+test_sim.py:
+
+- **The walk with no live pet stays on this side of the pack** (`NO_PET_FOUGHT_S` 30; 0: as before). Live 18:48:59
+  (hunt-20261225-180559-ba32 finding 1): the mariner and the soulcatcher had just gone idle, so `no_pet_tile` saw only the
+  frenzyfin and walked 27 steps past both and a shellpod, the raised pets behind him: 140 on Logan and two more pet
+  deaths. Now every monster seen in war mode within 30 s counts, and no step goes nearer one in its reach or an idle one
+  in its sight (`no_pet_near`, `side_way`); with no such way, one of at most 12 steps that comes up to 2 nearer, never
+  beside one; the farthest tile when none is 12 off; the old choice when neither gets us 2 farther off. A pet raised ends
+  the walk. `test_no_pet_near_side`: nearest to the mariner 1 -> 8, the soulcatcher 4 -> 9, the shellpod 3 -> 11, 27 steps
+  -> 12. The landing's side can only be reached round a wall end 2 off the frenzyfin.
+- **Off a diver that just struck Logan** (`DIVER_STRUCK`). Live 16:40:22-27 (hunt-20261225-160834-3511 finding 1): a
+  voidfin's strike and spin, its dive, and `dip` back to 1 off the dive tile: -28 more, 29 left. A number of 16 or more on
+  Logan with a diver within 3 marks it; from its dive, for 5 s, no dip and no walk to a pet that ends within its swim and
+  strike (7 + 2) of the dive tile, and a walk of up to 12 steps out of that (`diver_off`). `test_diver_struck`: 11 off the
+  tile when it can be up again, 4 without. `sim/fight1210.py` seeds 25-120, off -> on: runs with a death 49 -> 39, the
+  voidfin's damage on Logan 18,681 -> 16,245 (seeds 1-24: 10 -> 13 and 5,025 -> 3,845). The refusals without the walk
+  (`DIVER_STEPS=0`): 51 deaths, 18,851: the walk is the gain. `dip` got no check of Logan's own hits: with the dive tile
+  kept off, the live step in wasn't taken.
+- **No loot walk with no pet to hold the fight** (`LOOT_PETS_LOST`). Live 18:49:24 (hunt-20261225-180559-ba32 finding 4):
+  "lasts 1 s; no walk" for a pet at 3 % and "to the corpse" in the same second, 88 on Logan. Held while a monster is awake
+  within 12 and every live pet was just given up on by `pet_too_late` or is under 20 % and losing hits; a pet's death with
+  a monster awake stops the loot between items. `test_loot_pets_lost`.
+- **Peacemaking first where Logan can't leave a fin's reach** (`PINNED_PEACE`). Live 15:11:08-13
+  (hunt-20261225-151014-e2c3 finding 4): a razorfin in the mouth of the arrival's pocket, Discordance, its spin and bleed
+  62. Capture 20261224_105200: 0 spins in the 639 s that 110 Peacemakings held a fin (one every 7.7 s else); 41 ended in a
+  Barding Break, after 0.1-19 s (median 2.7), the next spin a median 1.6 s after that. `test_pinned_peace`, 24 seeds of
+  20 s: 1,458 -> 1,110 on Logan; with breaks as quick as live's (`break_x` peace 12), 48 seeds: 4,492 -> 4,175. So it
+  mostly delays the spin; the simulator's breaks are too rare for fins the pets are hitting.
+
 ### The ghost run home (2026-11-29)
 
 User 2026-11-29: after a death the runner takes the ghost out by the nearest moongate to Totem, has the healer there
