@@ -715,6 +715,18 @@ class LumberLoop:
         field time."""
         self.gate_held_s += waited
         self.stats["gate_wait_s"] = round(self.stats.get("gate_wait_s", 0.0) + waited, 1)
+        self.forget_baselines()
+
+    def forget_baselines(self):
+        """What changed on us while the gate was closed was the user's play: the pack, the pouches and the hits are
+        compared from the next state read on. Live 2026-12-26 14:48:14 (mining-20261226-134322-b23b): the reagents
+        the user spent during a pause were posted as suspected theft; a pack he emptied would have read as our death
+        (ledger's mass vanish), a pouch he popped as a thief's."""
+        self.ledger.forget()
+        self.pops.live, self._pop_since = None, time.time()
+        self.watch.acknowledge()
+        self.watch.hits = []
+        self.start_hits = None
 
     def clock(self) -> float:
         """Monotonic seconds less the agent gate's waits: the job's own time."""

@@ -281,6 +281,10 @@ class Ledger:
         self.pending: list[dict] = []                 # open expectations
         self.settling: dict[int, float] = {}          # serial -> first view without it (still in the baseline)
 
+    def forget(self):
+        """Take the next view as a first one: what left or joined the pack since the last isn't ours to explain."""
+        self.items, self.settling = None, {}
+
     # ------------------------------------------------------------ expectations
     def expect(self, *entries, now: float | None = None):
         now = time.time() if now is None else now

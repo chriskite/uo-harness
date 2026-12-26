@@ -5985,6 +5985,11 @@ not a miner. Everything below is wiki/community/client-file evidence until a dem
     from every stand (lumber: every tree) the leg ends and the ore goes home. The gate's breaks count the same way. Same for
     lumber (`tree unreachable` isn't recorded after a pause either). test_mining.py test_user_pause, test_mover.py
     test_gate_pause, test_loop_lumber.py unit_moved_in_pause.
+    The same run at 14:48:14, on the unpause: "pack lost 3 item(s) without a cause (0x0F7A, 0x0F7B, 0x0F86); suspected
+    theft" (juncture 4427), the recall reagents gone during the pause. The pack, pouch and hits baselines are now taken anew after a
+    gate wait (`LumberLoop.forget_baselines`, `Ledger.forget`): a pack the user empties during one would have read as our
+    death ("mass vanish"), a pouch he pops as a thief's, hits he loses as "hit points dropped". A theft during a pause or
+    break therefore goes unreported. test_mining.py test_pause_baselines.
   - **Antlions dig across 12 tiles: reach 14.** Live 2026-11-03 16:41 (mining-20261103-160706-cc7d at forge_2551_665,
     capture session_20261103_134648): an antlion (body 787) came into view 13 tiles off at 16:41:35.7 while Dan walked
     to the stand (2537, 623); it stood ~10 tiles off at z 59-60 (Dan z 48) and went to war mode (0x20 flags 0x40) at

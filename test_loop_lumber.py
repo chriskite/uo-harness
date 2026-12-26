@@ -5217,7 +5217,7 @@ def unit_moved_in_pause():
             unstick=lambda stand: False, stats={}, stash_now=lambda: None, facet=0, state=lambda: {},
             aspect_ensure=lambda w: None, ward_ensure=lambda w: None, guard_route_ready=lambda: None,
             go_out=lambda: None, out_of_reach=lambda x, y: True, next_stand=lambda ts: ts.pop(0) if ts else None,
-            add_local_trees=lambda ts: False, tree_route_max=lambda pos, t: 30,
+            add_local_trees=lambda ts: False, tree_route_max=lambda pos, t: 30, forget_baselines=lambda: None,
             memory=SimpleNamespace(harvest_record=lambda f, x, y, z, g, out, n=0: marks.append(((x, y), out)),
                                    job_event=lambda job, kind, rec, **k: events.append(rec))), **kw})
         for name in ("harvest_trip", "work_stand", "chopped", "zone_stalled"):

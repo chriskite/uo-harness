@@ -885,6 +885,7 @@ def test_user_pause():
             loop.k, loop.trip_n, loop.facet, loop.staff_wait = {"spot": {"id": "s"}}, 1, 0, False
             loop._steps = loop._clear_route = None
             loop.no_route_stands, loop._blocked_only = set(), False
+            loop.forget_baselines = lambda: None          # test_pause_baselines
             loop.doing = lambda *a: None
             loop.unstick = lambda at: False
             loop.walk_to_work = lambda *a, **kw: None
@@ -932,6 +933,72 @@ def test_user_pause():
           got2 == 4 and marks2 == ["depleted"] and stay.stats.get("dry") and not stay.stats.get("time_up"),
           (got2, marks2, events2, stay.stats))
     check("... and of --timeout 1800 s only the 5 digs' seconds are used", stay.left_s == 1795.0, stay.left_s)
+
+
+def test_pause_baselines():
+    print("what the user did to the pack, the pouches and the hits during a pause is no theft, no death, no attack")
+    # live 2026-12-26 14:48:14 (mining-20261226-134322-b23b): "pack lost 3 item(s) without a cause (0x0F7A, 0x0F7B,
+    # 0x0F86); suspected theft" for the reagents the user's own recall spent while the agent was paused
+    import ledger
+    import loop_lumber
+    import pouch
+    import threats
+    me, pack = 0x1001, 0x40000001
+    kit = {0x40000010: (0x0F7A, 0, 10), 0x40000011: (0x0F7B, 0, 10), 0x40000012: (0x0F86, 0, 10),
+           0x40000013: (0x0E79, pouch.TRAPPED_HUE, 1), 0x40000014: (0x19B9, 0, 109)}
+
+    def state(items, hits=100):
+        rows = {f"0x{s:08X}": {"graphic": g, "hue": hue, "amount": n, "container": f"0x{pack:08X}"}
+                for s, (g, hue, n) in items.items()}
+        rows[f"0x{pack:08X}"] = {"graphic": 0x0E75, "hue": 0, "amount": 1, "container": f"0x{me:08X}", "layer": 0x15}
+        return {"movement": {"pos": [1, 1, 0, 0], "self_serial": me},
+                "world": {"items": rows, "mobiles": {}, "self": {"serial": f"0x{me:08X}", "hits": hits, "hits_max": 100}}}
+
+    def play(after, hits, pause):
+        """The guards' own checks over `kit`, then (a pause and) `after`: [what they raised or posted]."""
+        loop, got = object.__new__(MineLoop), []
+        loop.stats, loop.ledger, loop.pops = {}, ledger.Ledger(settle_s=0.0), pouch.PopWatch()
+        loop.watch, loop.start_hits = threats.Watch(), None
+        loop._pop_scan, loop._pop_since, loop._own_pop_until, loop.pouches_used = 0, 0.0, 0.0, 0
+        loop._guard_run, loop.mode, loop.deadline = False, "work", loop.clock() + 60
+        loop.link = SimpleNamespace(events=[], event_t=[])
+        loop.args = SimpleNamespace(timeout=60)
+        loop.memory = SimpleNamespace(juncture=lambda job, kind, *a: got.append(kind), job_event=lambda *a, **kw: None)
+        loop.backpack = lambda st: pack
+        loop.died = lambda st, why: got.append(f"died: {why}")
+        loop.pouch_alarm = lambda st, pops: got.append("pouch_alarm")
+        loop.care_ok = lambda st: False
+        loop.check_gate = loop.check_threats = loop.check_staff = lambda st: None
+        loop.staff_in_view, loop.pending_staff = lambda st: [], []
+        for st in (state(kit), None, state(after, hits)):
+            if st is None:
+                if pause:
+                    loop.gate_waited(600.0)
+                continue
+            st["movement"].update(stalled=False, rejects_in_row=0)
+            try:
+                loop.check_guards(st)
+            except loop_lumber.Abort as e:
+                got.append(str(e))
+        return got, loop
+
+    saved, loop_lumber.log = loop_lumber.log, lambda s: None
+    try:
+        spent = {**kit, **{s: (*kit[s][:2], 9) for s in (0x40000010, 0x40000011, 0x40000012)}}
+        popped = {**kit, 0x40000013: (0x0E79, 0, 1)}
+        cases = {"reagents spent": (spent, 100), "the pack emptied": ({}, 100), "a pouch popped": (popped, 100),
+                 "hits lost": (kit, 60)}
+        paused = {k: play(*v, pause=True)[0] for k, v in cases.items()}
+        played = {k: play(*v, pause=False)[0] for k, v in cases.items()}
+        _, loop = play(spent, 100, pause=True)
+        later = []
+        loop.memory.juncture = lambda job, kind, *a: later.append(kind)
+        loop.check_ledger(state({**spent, 0x40000014: (0x19B9, 0, 50)}))
+    finally:
+        loop_lumber.log = saved
+    check("during a pause: nothing raised for any of them", all(v == [] for v in paused.values()), paused)
+    check("without a pause each still is", all(played.values()), played)
+    check("ore gone after the pause is a theft again", later == ["theft_suspected"], later)
 
 
 def test_gate_out():
@@ -1350,7 +1417,7 @@ def main():
               test_teleported_away, test_gate_out, test_lawless_notices, test_lawless_recall, test_lawless_stand,
               test_far_stand_route_cap, test_field_forge_route_cap,
               test_last_pickaxe_worn_out, test_stash_lift_refused, test_far_stand_scored_by_steps,
-              test_daily_cap_near, test_stands_left, test_user_pause):
+              test_daily_cap_near, test_stands_left, test_user_pause, test_pause_baselines):
         t()
     print()
     if FAILURES:
