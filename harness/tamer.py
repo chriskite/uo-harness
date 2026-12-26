@@ -1984,7 +1984,8 @@ BARD_STEP_HURT_UNSHOT = True
 #   of the stand-off 7 off the pets to 6 for a Peacemaking on a scourgeon they had down in 4 s; the volley of a combustive
 #   zoa 14 off him, 8 off them, went at all three: -35;
 # - within the reach + 1 of another awake caster or ranged monster that no pet is on, whatever our map's sight says.
-BARD_STEP_SAFE = True         # a switch for the simulator
+# Off: no batch on Tidal Tomb 3 met the rule for keeping it (docs/SIM.md "... the night's rules together")
+BARD_STEP_SAFE = False        # a switch for the simulator
 BARD_LEFT_S = 10.0
 BARD_LEFT_PET = 0.5
 BARD_DOWN_AT = 1 / 3
@@ -2359,7 +2360,8 @@ LOOT_SHOT_NEAR = 5            # ...within this of one whatever our map's sight s
 # not the frequent ones alone (4 off them); no such tile: the corpse waits till the zoa is dead (playbook P2, P3). Live
 # 2026-12-25 16:38:20 (hunt-20261225-160834-3511 finding 3) "to the corpse: looting from (6839, 2081), 1 from it, out of the
 # area hits' reach", 6 off the awake astral zoa and 5 off the pet it fought: its volley at all three, -27, 1.4 s later
-LOOT_FAR = True               # a switch for the simulator
+# Off: as BARD_STEP_SAFE
+LOOT_FAR = False              # a switch for the simulator
 LOOT_PAST_AWAKE = True        # no loot walk while a monster in war mode no pet fights stands within SPACING_R of us or
 #                              of the route (loot_past): 'All Kill' at it when it's on nobody, the walk after
 # The loot walk away from a fight (run review hunt-20261219-203304-a3c8 finding 2; playbook P3 "loot once clear", P8, P9).
@@ -8407,7 +8409,7 @@ class Team:
             shallow = True
             log(f"stand-off: no clear tile within {STANDOFF_MOVES} steps; to {to[:2]}, {self.zone_depth(zone, to)} into an "
                 f"area hit's reach (here {self.zone_depth(zone, pos)})")
-        if STANDOFF_ROUTE and to is not None and not landing and not shallow and not self.dipping:
+        if STANDOFF_ROUTE and self.on_event() and to is not None and not landing and not shallow and not self.dipping:
             to, why = self.standoff_routed(st, zone, to, said)
             if to is None:
                 if why != self.standoff_stay:
@@ -8433,7 +8435,8 @@ class Team:
                     # a tile out of a sprayer's cone may be STANDOFF_CONE_MOVES off, its route bent round the pets
                     far = 2 * max(standoff_moves(scorched),
                                   STANDOFF_CONE_MOVES if tuple(pos[:2]) in self.spray_tiles(st) else 0)
-                    if STANDOFF_ROUTE and not landing and not shallow and not self.dipping and self.standoff_stays(st):
+                    if STANDOFF_ROUTE and self.on_event() and not landing and not shallow and not self.dipping \
+                            and self.standoff_stays(st):
                         # judged so above (standoff_way); a zone new since then bends the way: refused too, judged again
                         far = min(far, int(STANDOFF_ROUTE_X * cheb(pos, to) + STANDOFF_ROUTE_STEPS))
                     h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=far, max_route=far, mobile_wait=0,
@@ -9082,6 +9085,12 @@ class Team:
             said[:] = line
             return want, None
         return None, f"no way to a clear tile to take, not {first}; staying"
+
+    def on_event(self) -> bool:
+        """The Winterlands (--winterlands), the only place where PET_LAG_LOOK, STANDOFF_ROUTE and APPROACH_DETOUR_STEPS act:
+        with every rule of 2026-12-26 their batches there gave 9 -> 3 runs of 96 with a Logan death, on Tidal Tomb 3 no gain
+        and 16 -> 22 of 384 (docs/SIM.md "Tidal Tomb and Winterlands: the night's rules together")."""
+        return bool(getattr(self.a, "winterlands", None))
 
     def standoff_stays(self, st) -> bool:
         """STANDOFF_ROUTE may keep us where we stand: in the cone of a SPRAY_ORDER sprayer (the black ice), where the long way
@@ -10420,7 +10429,7 @@ class Team:
             self.follow_until, self.follow_called = now + STUCK_FOLLOW_S, True
             return True
         stands = False
-        if PET_LAG_LOOK and only is None and stop is None and serial in seen:
+        if PET_LAG_LOOK and self.on_event() and only is None and stop is None and serial in seen:
             waited = self.pet_waiting()
             self.pet_look(st)
             if self.pet_coming(st, serial, dist):
@@ -10872,7 +10881,7 @@ class Team:
         """Why the way to a target (approach) is too long to walk: none within twice its distance + APPROACH_DETOUR_STEPS,
         whatever mobiles stand on it; None: short enough, or no map to say."""
         st = self.h.link.last
-        if not APPROACH_DETOUR_STEPS or st is None:
+        if not APPROACH_DETOUR_STEPS or not self.on_event() or st is None:
             return None
         m = st["world"]["mobiles"].get(f"0x{serial:08X}") or mob
         if m.get("x") is None:

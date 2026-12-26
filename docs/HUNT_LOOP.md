@@ -1550,7 +1550,7 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    the pets at 88/83 %, its spells -36 and -35 on him after. Off: the simulator has no turn of a held zoa onto Logan
    after a Discordance and sees only the lost songs (docs/SIM.md "Tidal Tomb level 3: the bard step and the cover at a
    held giant zoa (2026-12-19)"; docs/NIGHTLY_TODO.md `giant-zoa-discord-aggro`). test_sim `test_bard_step_held_zoa`.
-   **No step that isn't worth the shot** (`tamer.BARD_STEP_SAFE`, since the nightly 2026-12-26; P10, P20; the narrow form of
+   **No step that isn't worth the shot** (`tamer.BARD_STEP_SAFE`, nightly 2026-12-26, built and off; P10, P20; the narrow form of
    the rule above): no step or peek onto a tile (1) in the shot of a monster the cover or the reposition walked us out of
    within `BARD_LEFT_S` 10 s ("in the shot of the drowned mariner we just stepped out of"), unless a pet is under
    `BARD_LEFT_PET` 50 %; (2) within the reach + 1 of another awake caster or shooter that no pet is on, whatever our map's
@@ -3182,7 +3182,7 @@ changed (user 2026-10-22: "the overseer did not use the --patrol-flag").
   for 10 s (`STUCK_FOLLOW_S`), so the crawl waits for them. "All Guard Me" comes once they're within 3, after the 10 s,
   or at once if something attacks us ("after 'All Follow Me': the pets with us; 'All Guard Me' due"). Live
   21:40:56-21:41:30 the patrol, the reposition out of the daemon's reach and the walk back went round seven times in 45 s.
-  Since 2026-12-26 the pets' own steps decide first (`tamer.PET_LAG_LOOK`, `Team.pet_look`; docs/SIM.md "Winterlands: pets
+  In the Winterlands since 2026-12-26 the pets' own steps decide first (`tamer.PET_LAG_LOOK`, `Team.pet_look`; docs/SIM.md "Winterlands: pets
   behind, waits and ways round"): one coming nearer, with nothing awake within 8, is waited for where Logan stands till it
   is within 8 or has come no nearer for 1.5 s; one beyond `COMMAND_R` that hasn't moved for a second is walked back to
   once, called with "All Follow Me" on arrival, and the patrol waits until it moves (`Team.stuck_wait`, up to 10 s).
@@ -4845,7 +4845,7 @@ counted the corpse's gold as xp. Now (`loop_hunt.loot`):
   hunt-20261225-001254-9dd0 00:41:59, -48; `test_loot_idle_near`), and the tile is looked at again on the way
   (`LOOT_REJUDGE`, `Team.loot_reached`): an area hit's reach or an awake melee monster's come over it ends the walk, the
   corpse kept (hunt-20261224-162139-9c0d 17:17:27 -32, hunt-20261223-232703-2cd5 00:09:45 -38; `test_loot_rejudge`).
-  **Out of the rare wide hits round the pets too** (`LOOT_FAR`, since the nightly 2026-12-26; P2, P3): the area hits' reach
+  **Out of the rare wide hits round the pets too** (`LOOT_FAR`, nightly 2026-12-26, built and off; P2, P3): the area hits' reach
   the tile and the walk are judged by is `area_zone`'s `far` one, a zoa's volley 7 off each pet in its reach, not only the
   4 of its frequent spells; none clear: the corpse waits for the zoa's death. Live 2026-12-25 16:38:20
   (hunt-20261225-160834-3511 finding 3) "looting from (6839, 2081), 1 from it, out of the area hits' reach", 5 off the pet

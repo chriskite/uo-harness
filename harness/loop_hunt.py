@@ -8863,7 +8863,7 @@ class HuntLoop:
         if self.team is None:
             return None
         pets = {p["serial"]: p for p in self.team.pets(st)}
-        if tamer.PET_LAG_LOOK:
+        if tamer.PET_LAG_LOOK and self.args.winterlands:
             self.team.pet_look(st)
         r = WL_PET_LAG_R if self.args.winterlands and self.visit is not None and not self.team.pet_waiting() \
             else WALK_IN_LAG_R            # waiting for one on its way (Team.pet_coming): till it is near again

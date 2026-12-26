@@ -4664,6 +4664,8 @@ Every rule of the night at once against none of them (`--set` of each switch), t
 | Winterlands normal, seed 17 | 9 -> 3 | 189,564 -> 188,734 (-405 +- 813 a run) | 1,417 -> 1,288 (-63 +- 32 a run) | 9 -> 12 |
 | Tidal Tomb 3, no other players, seed 17 | 2 -> 7 | 192,919 -> 195,903 (-3,376 +- 4,099 a run) | 137 -> 146 | 39 -> 18 |
 | Tidal Tomb 3, `--others` (the crowd as live), seed 17 | 6 -> 3 | 176,137 -> 180,362 (+5,259 +- 3,256 a run) | 156 -> 143 | 24 -> 11 |
+| the same, seed 113, with 51385cc4 | 4 -> 4 | 177,065 -> 179,803 (+2,050 +- 2,122 a run) | 128 -> 168 | 20 -> 17 |
+| the same, seed 113, with aad7e37d too | 4 -> 8 | 177,065 -> 181,082 (-2,844 +- 3,279 a run) | 128 -> 180 | 20 -> 45 |
 
 The 2 -> 7 was looked into: without the five rules on stuck pets and long ways round (`SIGHT_COMING`, `PET_LAG_LOOK`,
 `STANDOFF_ROUTE`, `DUCK_STEP_FIRST`, `APPROACH_DETOUR_STEPS`) 5, without the three on shots and marks (`BARD_STEP_SAFE`,
@@ -4672,6 +4674,13 @@ when run again alone. Two faults came out of the look, both corrected after thes
 awake hitter's reach where every way out was long (51385cc4), and `SIGHT_COMING` cut the wait for an 'All Kill''s answer
 short in the dungeons too, where no live moment asks for it and an executioner's wind-up got no step
 (`test_ossuary_execution_step`): in the Winterlands alone now.
+
+**What ships.** On Tidal Tomb 3 the four `on` arms have a Logan death in 22 of 384 runs, the arms without the rules (the
+night's start among them) in 16 of 384, the value level: not the gain AGENTS.md asks for. So a rule with no batch of its own that meets it
+is off there: `PET_LAG_LOOK`, `STANDOFF_ROUTE` and `APPROACH_DETOUR_STEPS` act in the Winterlands alone (`Team.on_event`),
+`BARD_STEP_SAFE` and `LOOT_FAR` are off. On stay those whose own pair met it (the walks to a hurt pet and the zoa's
+channel, the four with the pets down, `VET_CORPSE_AT`), the soulcatcher's mark (its damage on Logan -7 a run, 95 % -13
+to -2) and `PATROL_DUE`, a bug's fix (level).
 
 ### Tidal Tomb: other players on every level (nightly 2026-12-26)
 
