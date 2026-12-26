@@ -782,6 +782,11 @@ DIP_OVER = 0.1                # the dip steps in for a pet this far above its ve
 # 20261224-202436-f8d4) 14 of 309 channels ended "too far from every pet at the finish", 5 for a pet at 20-57 %. And no
 # walk to a corpse beyond their reach while it runs (Team.vet_corpse). A switch for the simulator
 DIP_FAR = True
+# ...but with no fight on and the pets this near on guard they come along to it, and the channel heals them on the way (live
+# 2026-12-26 07:59:34-39, hunt-20261226-075135-c3cb: it finished on the patrol 8 tiles on, both pets 2 off him, 100 %);
+# the ones still on their way to us: no patrol nor pull meanwhile (HuntLoop.combat_step). Before, he stood out the channel
+# (07:57:04-13) or patrolled off and lost the corpse (07:59:32, a giant combustive zoa's ~2,800 gold). 0: off
+VET_CORPSE_COME = 3
 DIP_MARGIN = False            # the dip's tile within --vet-range - 1 of the pets first, then the least deep (as vet_tile's
 #                               margin: a step of a pet's before the finish keeps it in reach). Live 2026-12-19 13:44:41-43
 #                               (hunt-20261219-133617-976d, run review finding 3) "dip: (7155, 2137), ..., 5 from
@@ -8197,8 +8202,15 @@ class Team:
         looting tile is within LOOT_RANGE of it on any side. One already in reach is no walk."""
         if c["x"] is None or cheb(self.h.pos(st), (c["x"], c["y"])) <= combat.LOOT_RANGE:
             return False
-        return any(cheb((p["x"], p["y"]), (c["x"], c["y"])) + combat.LOOT_RANGE > self.a.vet_range
-                   for p in self.vet_waiting(st, self.dip_zone(st)))
+        far = [p for p in self.vet_waiting(st, self.dip_zone(st))
+               if cheb((p["x"], p["y"]), (c["x"], c["y"])) + combat.LOOT_RANGE > self.a.vet_range]
+        return bool(far) and not (self.vet_calm(st) and not self.guard_needed
+                                  and all(not p["dead"] and p["dist"] <= VET_CORPSE_COME for p in far))
+
+    def vet_calm(self, st) -> bool:
+        """VET_CORPSE_COME: nothing on us or the pets and none sent at anything: on guard they come along with us."""
+        return bool(VET_CORPSE_COME) and self.kill_order is None and self.patrol is None \
+            and not self.h.attackers(st) and self.h.pets_busy(st) is None
 
     def dip(self, st) -> bool:
         """A vet channel of ours running with a hurt pet in an area hit's reach wider than --vet-range (area_zone: the

@@ -4089,6 +4089,12 @@ moongate, and never near a red one).
       (`Team.vet_corpse`); one already in loot range is taken. Live 2026-12-18 to 12-25, 886 of 12,832 channels ended
       "too far from every pet at the finish" (6.9 %). `vet_too_far` counts them a visit. docs/SIM.md "Tidal Tomb: the
       vet channels that ended out of reach"; test_sim `test_vet_channel_drift`.
+    - **No fight on: the pets come along to the corpse** (`tamer.VET_CORPSE_COME` 3, `Team.vet_calm`, since 2026-12-26; run
+      review hunt-20261226-075135-c3cb finding 1): with nothing on us or them, no order out and the channel's live pets
+      within 3 of us on guard, the walk goes at once and the channel heals on the way (it reached them 2 off on the run at
+      07:59:38). Pets still on their way to us: he waits here ("Healing the pets before looting <mob>"), no pull nor
+      patrol. Before, he stood the channel out, or patrolled off at 80 % and lost the corpse. docs/SIM.md "Tidal Tomb:
+      the corpse during a vet channel"; test_sim `test_vet_corpse_company`.
     - Log: "dip: (x, y), K step(s), a walk of W s, N from <pet> (T s before the channel's finish)".
     - **Within `--vet-range` - 1 of the pets first** (`DIP_MARGIN`, built 2026-12-19, **off**; run review
       hunt-20261219-133617-976d finding 3, P3): the dip's tile ranked by its margin before its depth, so a step of a

@@ -19675,6 +19675,54 @@ def test_vet_channel_drift():
           was["lost"] == 1 and not was["dips"] and was["held"] == [False, False], str(was))
 
 
+def test_vet_corpse_company():
+    print("== a corpse 8 off with a vet channel running, no fight on, the pets on guard beside Logan: looted at once, they "
+          "come along and the channel heals (run review hunt-20261226-075135-c3cb finding 1; tamer.VET_CORPSE_COME) ==")
+    from sim import packets as P
+
+    def scene(come, off, busy=False):
+        w = tidal_world((6899, 2019), [], seed=3, z=-90, team="phoenix_incubus")
+        loop, clock, store, patched = hurt_loop(w, 100)
+        ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+        for p in w.pets():
+            w._teleport(p, (6899 + off, 2019, w.stand_z(6899 + off, 2019, -90)))
+            w._moved(p)
+            p.mode, p.next_step = "stay", 1e9
+        ala.hits = int(ala.hits_max * 0.5)
+        w.send(P.hits(ala.serial, ala.pct(), 100))
+        was, tamer.VET_CORPSE_COME = tamer.VET_CORPSE_COME, come
+        looted = []
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.3)
+                team, corpse = loop.team, {"x": 6891, "y": 2019, "name": "a zoa", "mob": 1, "t": tamer.time.monotonic()}
+                begun = team.vet(loop.state())
+                team.guard_needed, team.guard_t, team.kill_order = False, tamer.time.monotonic(), None
+                loop.corpses.append(corpse)
+                loop.loot = lambda c: looted.append(c)
+                if busy:
+                    loop.pets_busy = lambda st: "the pets are fighting"
+                held = team.vet_corpse(loop.state(), corpse)
+                for _ in range(6):            # a tick may go to the pets' care first
+                    acted = loop.combat_step(loop.state(), [], False)
+                    if looted or not acted:
+                        break
+        finally:
+            tamer.VET_CORPSE_COME = was
+            store.close()
+            simclock.uninstall(patched)
+        return begun, held, bool(looted), acted
+    on = tamer.VET_CORPSE_COME
+    got = scene(on, 1)
+    check("beside him: to the corpse at once", got == (True, False, True, True), str(got))
+    got = scene(on, 4)
+    check("4 off, on their way: held here, no patrol", got == (True, True, False, True), str(got))
+    got = scene(on, 1, busy=True)
+    check("...in a fight: the corpse waits as before", got[:3] == (True, True, False), str(got))
+    got = scene(0, 1)
+    check("before: held, and the tick goes on to the patrol", got == (True, True, False, False), str(got))
+
+
 def test_escape_gate_fight():
     print("== the escape home from beside Inferno level 1's gold moongate, a flamehound coming at Logan already angry "
           "(live 02:25:38): the pets take it before the recall; the walk ends in the recall's reach (2 off the gate) ==")
@@ -23616,7 +23664,7 @@ def main():
               test_inferno_charge_keep,
               test_inferno_ash_tree_volley, test_inferno_ash_tree_cover, test_inferno_boiler_cast,
               test_inferno_boiler_keep_off, test_inferno_boiler_loot, test_far_shot, test_inferno_area_casts,
-              test_vet_channel_drift,
+              test_vet_channel_drift, test_vet_corpse_company,
               test_loot_awake_stop, test_loot_rejudge, test_loot_idle_near,
               test_tele_dash_idle_gripper, test_bard_step_shot, test_bard_step_held_zoa, test_rejoin_shot_zoa,
               test_dip_margin_zoa, test_giant_zoa_volley_keep,

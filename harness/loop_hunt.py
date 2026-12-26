@@ -10543,11 +10543,16 @@ class HuntLoop:
             self.open_gift(*gift)          # mid-fight too: other players take a gift left 3 s
             return True
         if not attackers and not (self.team is not None and self.team.dipping) and (c := self.loot_next(st)) is not None \
-                and not (self.team is not None and self.team.vet_corpse(st, c)) \
                 and not self.chase_hold(st) and not (self.lag.on and (c["x"] is None or cheb(
                     self.pos(st), (c["x"], c["y"])) > combat.LOOT_RANGE)):
-            self.loot(c)                  # lagged: only a corpse in reach, no walk to one (lag_watch)
-            return True
+            if self.team is None or not self.team.vet_corpse(st, c):
+                self.loot(c)              # lagged: only a corpse in reach, no walk to one (lag_watch)
+                return True
+            if self.team.vet_calm(st) and self.pick_target(st, pull=False) is None:
+                # the channel's pets on their way to us, nothing about: not off on the patrol without the loot
+                self.doing("vet", f"Healing the pets before looting {c['name']}")
+                time.sleep(POLL_S)
+                return True
         if self.team is not None and self.team.patrol_watch(st):
             return True                   # the pets on "All Patrol" at a purger: we stand, then 'All Guard Me'
         if self.team is not None and self.team.step_in_watch(st):

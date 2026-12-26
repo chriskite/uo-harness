@@ -10818,3 +10818,18 @@ The same day, after the run reviews: the walk back waits while he is hurt with n
 and that rule counts a bleed's own ticks (`tamer.dot_left`: a timer a tick, its value) instead of 30 each. The same 288
 seeds: 2 runs differ, points +17 +- 28, runs with a death 14 -> 15 (seed 85, a black ice and a slush, no bleed in it). The
 simulator sends no timers, so the ticks' values are proven by `test_winterlands.py` `test_approach_unsafe` alone.
+
+## Tidal Tomb: the corpse during a vet channel (2026-12-26)
+
+`tamer.VET_CORPSE_COME` 0 against 3 (docs/HUNT_LOOP.md, the dip for a pet out of reach): `run.py --scenario tidal_tomb
+--level 3 --week normal --runs 96 --seed 17 --others`, 85 game hours an arm, intervals by a bootstrap over the pairs:
+
+| | 0 (before) | 3 |
+|---|---|---|
+| value banked an hour | 209,415 | 236,867 (+5,717 to +48,975) |
+| value looted an hour | 250,665 | 254,942 (-3,922 to +12,689) |
+| runs with a Logan death | 19 | 12 |
+| damage on Logan an hour | 192 | 195 |
+| pet deaths an hour | 2.22 | 2.25 |
+
+Most of the gain is the loot of the runs that no longer end in a death; the looted value alone is within the noise.
