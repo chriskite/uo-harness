@@ -9255,8 +9255,9 @@ sight". Throwaway replays of session_20261026_183552 and a scan of the Mausoleum
   nearby followers do not require healing." 105 times of 108, 79 of them at 6-8 off, with a whole pet in reach or not (the
   3 it began were at 6 off with the pet coming in); with a hurt pet within 5 "You begin" 2,039 of 2,046; with
   Logan himself hurt "You begin" 319 of 319, 28 of them with every pet beyond 5, him 6 or more hits short. So a channel for
-  a pet out of reach can only be begun while he is hurt himself (`tamer.DIP_BEGIN_OUT`). The simulator still lets one begin
-  with a hurt pet within range + 3 (`World._vet`): 3 too far.
+  a pet out of reach can only be begun while he is hurt himself (`tamer.DIP_BEGIN_OUT`), or a second hurt pet is in reach
+  (the hoary wyrm's channel at its beat: `tamer.CLOCK_CAN_BEGIN`). The simulator begins one by the same rule since
+  (`World._vet`; until then with a hurt pet within range + 3).
 - **Built 2026-10-26** (the user's choice of five): the casters that stand and cast made shy (`aggro.SHY`: master
   reanimator, shadowguard, banshee, shadow minion, insane reanimator: back off from their first sight, "All Patrol"
   the pets at them, cover from their shots, the to_pet caster rule kept); `tamer.AREA_R` corpse purger 3 and master

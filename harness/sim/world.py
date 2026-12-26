@@ -5379,9 +5379,11 @@ class World:
             # live 2026-10-18 21:14:30.9 and 33.9, a channel running: this line, not 500119
             self._sys(tamer.TEXT_ITEM_WAIT)
             return
-        rng = v["range"]
+        # somebody to heal within the supplies' reach at the click, us or a hurt pet: live 2026-10-22 to 12-23 (15 captures;
+        # docs/NOTES.md "Vet channels and steps") with Logan whole and every hurt pet 6+ off refused 105 of 108 times, with
+        # him hurt begun 319 of 319 whatever the pets' distance. Until 2026-12-26 a hurt pet 3 beyond it did
         need = [m for m in self.pets() if (m.ghost or (m.alive and (m.hits < m.hits_max or m.poison_until > self.t)))
-                and cheb(m.pos, pl.pos) <= rng + 3]
+                and cheb(m.pos, pl.pos) <= v["range"]]
         if not need and pl.hits >= pl.hits_max and pl.poison_until <= self.t:
             self._sys(tamer.TEXT_VET_NEEDLESS)
             return

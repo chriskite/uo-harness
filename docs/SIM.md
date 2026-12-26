@@ -1083,6 +1083,12 @@ What was off, and the changes:
   it [INFERENCE then]; live, 126 of 128 channels with steps of ours in them finished and healed, 44 of them with the
   nearest pet 2-8 tiles off. The simulator's runner had "too far from every pet at the finish" 30 times an hour
   (live 0.6). Removed (`test_bard_and_vet`).
+- **Where a vet channel begins** (`World._vet`, nightly 2026-12-26): with Logan whole only for a hurt pet within the
+  supplies' reach at the click, else "You or your nearby followers do not require healing." and no supplies used (live 105
+  of 108 clicks with every hurt pet 6+ off); with him hurt himself at any distance (319 of 319: docs/NOTES.md "Vet channels
+  and steps"). Until then a hurt pet up to 3 tiles beyond the reach did. The runner no longer presses for a pet in a
+  hoary wyrm's reach where that is refused (`tamer.CLOCK_CAN_BEGIN`): Logan whole and out of reach, such a pet waits
+  until he is hurt or another hurt pet is in reach (`test_vet_begin_reach`, `test_clock_can_begin`). Not batched apart.
 - **The phoenix's shot** (`World._step_to_shot`): blind to its target, the simulated phoenix stepped only straight at
   it and stood 25 % of its targeting time behind a pillar or the gravebug in a gap, 2 tiles off, without an attack
   (527 s an hour; one bound soul fight lasted 100 s on the gravebug alone). Live it went 10+ s without an attack in

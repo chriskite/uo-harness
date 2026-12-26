@@ -677,6 +677,11 @@ CLOCK_BEGIN_S = 0.5
 # too close to the hoary wyrm's storm ability"). Its channel window opens when the storm is over (a special's
 # `clock_after_s`), not at the cue.
 CLOCK_KEEP_KINDS = frozenset({"hoary wyrm"})
+# ...the channel from out of its reach only where the server begins one (Team.can_begin): with us DIP_BEGIN_SHORT hits short
+# or a hurt pet in the supplies' reach. With Logan whole and every hurt pet farther it answers "You or your nearby followers
+# do not require healing." (docs/NOTES.md "Vet channels and steps": 105 of 108), and the window went by with the supplies
+# not tried again for VET_IDLE_S
+CLOCK_CAN_BEGIN = True        # a switch for the simulator
 
 
 def _clock_area() -> dict:
@@ -8772,8 +8777,9 @@ class Team:
 
     def clock_ready(self, st, p: dict) -> bool:
         """Pet `p` is in an awake CLOCK_AREA monster's reach that screamed within CLOCK_BEGIN_S, near enough for the dip's
-        step in (--vet-range + DIP_STEPS): a vet channel for it may begin now, from out of its reach (vet_needed)."""
-        if p.get("x") is None or p["dist"] > self.a.vet_range + DIP_STEPS:
+        step in (--vet-range + DIP_STEPS): a vet channel for it may begin now, from out of its reach (vet_needed), where the
+        server begins one (CLOCK_CAN_BEGIN)."""
+        if p.get("x") is None or p["dist"] > self.a.vet_range + DIP_STEPS or (CLOCK_CAN_BEGIN and not self.can_begin(st)):
             return False
         now = time.monotonic()
         return any(cheb((p["x"], p["y"]), c) < r and self.clock_window(s, kind, now)
@@ -9802,13 +9808,21 @@ class Team:
         return [p for p in pets if (p["dead"] or p["frac"] < self.heal_at(p, zone, calm, dz) or p["poisoned"])
                 and (p["dist"] <= self.a.vet_range or self.clock_ready(st, p) or self.begin_out(st, p, dz))]
 
+    def short_of_hits(self, st) -> bool:
+        """We are DIP_BEGIN_SHORT hits short or more: the server begins a vet channel for us, whatever the pets' distance."""
+        me = st["world"]["self"]
+        return me.get("hits") is not None and (me.get("hits_max") or 0) - me["hits"] >= DIP_BEGIN_SHORT
+
+    def can_begin(self, st) -> bool:
+        """The server would begin a vet channel here now: for us (short_of_hits) or a hurt pet in the supplies' reach."""
+        return self.short_of_hits(st) or any(p["dist"] <= self.a.vet_range and (p["dead"] or p["frac"] < 1 or p["poisoned"])
+                                             for p in self.pets(st))
+
     def begin_out(self, st, p: dict, dz: dict) -> bool:
         """DIP_BEGIN_OUT: hurt pet `p`, beyond the supplies' reach and deep in a dip's zone (`dz`: wide), near enough by its
         route for the dip's step in, us short of hits ourselves: the channel begins for us here, the dip takes it to her."""
-        me = st["world"]["self"]
         if not DIP_BEGIN_OUT or not dz or self.no_dip is not None or p["dist"] > self.a.vet_range + DIP_STEPS \
-                or me.get("hits") is None or (me.get("hits_max") or 0) - me["hits"] < DIP_BEGIN_SHORT \
-                or not self.wide((p["x"], p["y"]), dz):
+                or not self.short_of_hits(st) or not self.wide((p["x"], p["y"]), dz):
             return False
         steps = self.pet_steps(st, p)
         return steps is not None and steps <= DIP_STEPS

@@ -447,9 +447,21 @@ def test_bard_and_vet():
     clock.advance(1.0)
     mark = len(link.events)
     link.send(actions.dclick(vet))
+    clock.advance(1.0)
+    said = [e.get("text") for e in link.events[mark:]]
+    check("a hurt pet 2 tiles beyond the supplies' reach at the click, Logan whole: no channel, '... do not require "
+          "healing.'", tamer.TEXT_VET_NEEDLESS in said and tamer.TEXT_VET_BEGIN not in said and w.vet_end is None, str(said))
+    for p in w.pets():
+        p.x = w.player.x + w.sc["vet"]["range"]
+    mark = len(link.events)
+    link.send(actions.dclick(vet))
+    clock.advance(1.0)
+    begun = w.vet_end is not None
+    for p in w.pets():
+        p.x += 2
     until((tamer.TEXT_VET_FINISH, tamer.TEXT_VET_FAR))
-    check("a pet 2 tiles beyond the supplies' reach at the finish: 'You are too far away ...'",
-          any(e.get("text") == tamer.TEXT_VET_FAR for e in link.events[mark:]))
+    check("in reach at the click, 2 tiles beyond it at the finish: 'You are too far away ...'",
+          begun and any(e.get("text") == tamer.TEXT_VET_FAR for e in link.events[mark:]))
     mark = len(w.metrics["violations"])
     link.send(actions.say_unicode("GraveRobber release"))
     check("a release phrase reaches the sim only as a recorded violation (nothing released)",
@@ -11731,6 +11743,85 @@ def test_dip_begin_out():
     check("...before: begun 5 off her, longer in it, healed no sooner", was["begun"] == 5
           and was["inside"] > now["inside"] and was["healed"] >= now["healed"], str(was))
     check("...at full hits begun in reach of her", full["begun"] == 5 and full["healed"], str(full))
+
+
+def test_vet_begin_reach():
+    print("== the server's begin of a vet channel (World._vet): with Logan whole a hurt pet within the supplies' 5 at the "
+          "click, else 'You or your nearby followers do not require healing.'; with him hurt at any distance ==")
+    # live, 15 captures of 2026-10-22 to 12-23: docs/NOTES.md "Vet channels and steps"
+    def click(off, hits, frac=0.5):
+        w = tidal_world((6899, 2019), [], seed=3, z=-90, team="phoenix_incubus")
+        w.player.hits = hits
+        said, sys_ = [], w._sys
+        w._sys = lambda text: (said.append(text), sys_(text))
+        for p in w.pets():
+            p.hits = int(p.hits_max * frac)
+            w._teleport(p, (6899 + off, 2019, w.stand_z(6899 + off, 2019, -90)))
+        vet = next(s for s, it in w.items.items() if it.get("kind") == "vet")
+        n = w.items[vet]["amount"]
+        w._vet(vet)
+        return said[-1:], w.vet_end is not None, n - w.items[vet]["amount"]
+    begun, refused = ([tamer.TEXT_VET_BEGIN], True, 1), ([tamer.TEXT_VET_NEEDLESS], False, 0)
+    whole = tidal_world((6899, 2019), [], seed=3, z=-90, team="phoenix_incubus").player.hits_max
+    got = {d: click(d, whole) for d in (5, 6, 8)}
+    check("Logan whole: begun with the hurt pets 5 off, refused at 6 and 8, no supplies used (before: begun at 8)",
+          got == {5: begun, 6: refused, 8: refused}, str(got))
+    check("...88 hits: begun with them 8 off", click(8, 88) == begun, str(click(8, 88)))
+    check("...everybody whole: refused", click(2, whole, 1.0) == refused, str(click(2, whole, 1.0)))
+
+
+def test_clock_can_begin():
+    print("== a hoary wyrm's winter storm just over, the pets in its reach at 50 %, Logan 12+ off it out of the supplies' "
+          "reach: whole he presses nothing the server refuses (tamer.CLOCK_CAN_BEGIN); at 80 hits the channel begins ==")
+    import json
+    from sim import packets as P
+    from sim import scenario as simsc
+
+    def run(on, hits):
+        sc = load("winterlands")
+        sc.pop("event", None)
+        kb = json.load(open(os.path.join(simsc.DATA, sc["evidence"]["kb"]), encoding="utf-8"))
+        sc["creatures"]["hoary wyrm"] = simsc.creature_spec("hoary wyrm", kb["creatures"]["hoary wyrm"], None, sc)
+        sc["spawns"] = [{"key": "hoary wyrm", "at": list(WL_ICE), "respawn_s": [9999, 9999]}]
+        sc["defaults"]["spawn_spread"] = sc["defaults"]["wander_per_s"] = 0
+        sc["others"] = {**sc["others"], "enabled": False}
+        logan = (WL_ICE[0] - 12, WL_ICE[1] - 4)
+        sc["player"]["start"] = [*logan, 40]
+        w = World(sc, seed=1)
+        m = next(o for o in w.mobs.values() if o.key == "hoary wyrm")
+        w._teleport(w.player, (*logan, w.stand_z(*logan, 40)))
+        loop, clock, store, patched = hurt_loop(w, hits, ("--winterlands", "normal"))
+        was, tamer.CLOCK_CAN_BEGIN = tamer.CLOCK_CAN_BEGIN, on
+        said, sys_ = [], w._sys
+        w._sys = lambda text: (said.append(text), sys_(text))
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                team = loop.team
+                _hold_on(w, m, w.pets()[0])
+                m.spec = {**m.spec, "step_s": 1e9, "specials": []}
+                m.next_step = 1e9
+                team.roster = {p.serial: p.name for p in w.pets()}
+                for p in w.pets():
+                    p.mode, p.rooted_until = "stay", 1e9
+                    w._teleport(p, (*WL_ICE_PETS, w.stand_z(*WL_ICE_PETS, WL_ICE[2])))
+                    w._moved(p)
+                    p.hits_max, p.hits = 1000, 500
+                    w.send(P.hits(p.serial, p.pct(), 100))
+                w._warm(m, True)
+                clock.advance(0.3)
+                team.clock_t[m.serial] = tamer.time.monotonic() - tamer.CLOCK_AREA["hoary wyrm"][3] - 0.1
+                st = loop.state()
+                dist = min(p["dist"] for p in team.pets(st))
+                pressed = team.vet(st)
+        finally:
+            tamer.CLOCK_CAN_BEGIN = was
+            store.close()
+            simclock.uninstall(patched)
+        return dist, pressed, w.vet_end is not None, tamer.TEXT_VET_NEEDLESS in said
+    whole, before, hurt = run(True, 100), run(False, 100), run(True, 80)
+    check("whole: nothing pressed", 5 < whole[0] <= 13 and whole[1:] == (False, False, False), str(whole))
+    check("...before: pressed and refused", before[1:] == (True, False, True), str(before))
+    check("80 hits: the channel begins from there", hurt[1:] == (True, True, False), str(hurt))
 
 
 def test_dip_out_volley():
@@ -24855,7 +24946,7 @@ def main():
               test_caster_at_12, test_blightmare_reach, test_cover, test_cover_route_clear, test_cover_not_onto_monster,
               test_cover_by_pets, test_cover_disease_not_held, test_to_pet_not_into_shot, test_to_pet_into_caster_shot,
               test_to_pet_guessed, test_to_pet_ahead, test_to_pet_walk_at, test_to_pet_no_nearer,
-              test_dip_out_volley, test_dip_begin_out,
+              test_dip_out_volley, test_dip_begin_out, test_vet_begin_reach, test_clock_can_begin,
               test_to_pet_not_into_caster_reach, test_blightmare_first_sight,
               test_blightmare_awake_patrol, test_seek_by_kill_value, test_guard_after_dropped_kill,
               test_purger_back_off, test_purger_no_ping_pong, test_caster_room_pets_first, test_patrol_pull, test_patrol_after_back_off,
