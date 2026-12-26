@@ -62,8 +62,8 @@ candidate spot unseen on `ctl map`, fighting): ask the user before dispatch.
    - Read it: `./ctl.cmd --char "Outland Dan" act recall <book> --check`. Needs `ok`, `remembered: true`,
      `can_cast`, `charges`, and two runes: **"DTF Loot Chest"** landing near (4134, 1429) (the way into the guild
      house for every DTF-library landing, homes.json `library_rune`) and **"Logan's House"** landing at (3575,
-     3251) (the way home and the red escape: the default, entry 8 since 2026-10-23; LUMBER_LOOP §6 "home"). Note
-     each one's `i`.
+     3251) (the way home and the red escape: the default, else by name; entry 7 and no default as read 2026-12-25;
+     LUMBER_LOOP §6 "home"). Note each one's `i`.
    - Then when the user moved runes: prove it live from home. `act recall <book> --rune "DTF Loot Chest"` must
      return `to` ≈ [4134, 1429]; wait ~4 s; `act recall <book>` (the default) must return `to` = [3575, 3251], or
      `act recall <book> --rune "Logan's House"` when the default is something else. Each costs a charge. The guild
