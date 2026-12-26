@@ -4689,6 +4689,24 @@ The simulator loses 2.0 % of its channels without the rule, live 6.9 %, so it un
 was run. Test: `test_vet_channel_drift` (a pet at 50 % from 4 to 6 off in mid-channel: one step in, healed; a corpse 8 off
 her waits; both fail with the switch off).
 
+### Tidal Tomb: the walk to a hurt pet and the channel at a giant zoa (nightly 2026-12-26)
+
+Four run reviews of 2026-12-25 (hunt-20261225-151014-e2c3 findings 1 and 3, -160834-3511 findings 2 and 4, -180559-ba32
+finding 3, -164730-17c5 finding 2). Each live moment rebuilt in test_sim, with the rule and without it:
+
+| live | rule (`tamer.`) | before -> after in the replay |
+|---|---|---|
+| 15:17:53, 16:32:19: channels stood out 5 off the pet in a giant zoa's volley, the clear tile 6 and 5 steps off: -31, -36 | `DIP_OUT_STEPS` 4 -> 6 | in the volley's reach 5.5 of the channel's 5.5 s -> 2.9 and 2.3 s, the pet healed in both |
+| the same zoa with Logan short of hits himself (at the live moments he was whole) | `DIP_BEGIN_OUT` | begun 5 off the pet, 5.1 s in reach, healed after 7.3 s -> begun 11 off, 3.0 s, 5.3 s |
+| 18:48:37-47: one spell on Logan, 100/100 again within the second, no walk to pets at 78 -> 38 % for 10 s | `TO_PET_GUESSED` | no walk -> the walk |
+| 15:15:14-24: pets at 72 %, then "it lasts 8 s ...; no walk" at 55 %, the walk 5 s later; vetted at 10 % | `TO_PET_AHEAD`, `PET_RATE_S` 5 -> 10 | no walk at 72 % nor at 54 % -> the walk at both |
+| 17:09:48 (Winterlands): from 13 off a wintergrip to 5 off for a pet at 94 %: -38 | `TO_PET_NO_NEARER` | the walk -> none; at 60 % the walk |
+| 16:40:20: from out of a scourgeon's sight for a pet at 94 % | `TO_PET_WALK_AT` 0.80 | the walk -> none; at 78 % the walk |
+
+What the reviews asked first for the zoas, a channel begun out of the volley's reach with Logan whole, the server refuses:
+105 of 108 clicks (docs/NOTES.md "Vet channels and steps"). The 16:32:25 volley came 0.05 s after the finish, so a step in
+for the finish would have met it too.
+
 ### Tidal Tomb: the nest crab's dig read after it went under (nightly 2026-12-20)
 
 The damage review's `tidal_tomb 1: dungeon-nest crab: *digs*` row (355 an hour on Logan over the window's runner time on

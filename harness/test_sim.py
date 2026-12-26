@@ -11627,8 +11627,8 @@ def test_to_pet_no_nearer():
 
 
 def test_dip_begin_out():
-    print("== the live 15:17:50 layout (Tidal Tomb level 3): Logan 88/100, 11 off the pet at 60 % the giant combustive zoa "
-          "targets, out of its volley's reach: the channel begins there and he steps in for the finish "
+    print("== the live 15:17:50 layout (Tidal Tomb level 3) with Logan at 88/100 (live 100), 11 off the pet at 60 % the giant "
+          "combustive zoa targets, out of its volley's reach: the channel begins there and he steps in for the finish "
           "(tamer.DIP_BEGIN_OUT); at 100/100, which the server refuses, the walk first as before ==")
     # run review hunt-20261225-151014-e2c3 finding 1: 14 s of channels 5 off her, -31. The server's answers: docs/NOTES.md
     # "Vet channels and steps" (the simulator's own takes a hurt pet to 8 off; she is 11 off)

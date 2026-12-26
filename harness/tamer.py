@@ -892,8 +892,8 @@ DIP_OUT_MARGIN_S = 0.6        # ...and the steps out and back leave this long be
 # not after a walk in: the server begins one for us or for a hurt pet within the supplies' reach, whoever is there at the
 # finish is healed (docs/NOTES.md "Vet channels and steps": with him whole and every hurt pet 6+ off it answered "You or
 # your nearby followers do not require healing." 105 times of 108, with him hurt and every pet 6+ off "You begin" 28 of
-# 28). For the walks in to a zoa's target, live 2026-12-25 15:17:50, 16:28:23 and 16:32:18: -31, -33, -36 there (playbook
-# P2, P3, P8)
+# 28). Not for the walks in of 2026-12-25 15:17:50, 16:28:23 and 16:32:18 (-31, -33, -36): he was at 100/100 at each, and
+# DIP_OUT_STEPS is their rule (playbook P2, P3, P8)
 DIP_BEGIN_OUT = True          # a switch for the simulator
 DIP_BEGIN_SHORT = 6           # ...this many hits short at least, as all of the 28 (one whole again by the click is refused)
 # The dip's clock, from the first live run (docs/NOTES.md "Tidal Tomb level 2: the pets-first rules' first live run",
