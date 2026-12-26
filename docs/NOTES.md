@@ -6372,7 +6372,9 @@ not a miner. Everything below is wiki/community/client-file evidence until a dem
     (1329, 1190), an escape from a zombie at (1289, 1152), then replans of 112-200 steps round the far side to "going
     round in circles (stood on (1256, 1246) 3 times in 311 steps)" at 133 ore, 52 s. In mining-20261226-005419-7124
     (01:00:52) an escaped shadowguard and zombie by the same approach had cut this forge off, without circling. The ore
-    was smelted at home both times. Not changed.
+    was smelted at home both times. A sixth the same night, 02:54:19-02:54:49 (mining-20261226-024744-01ae,
+    forge_1396_1206): a 200-step route from (1233, 1127), replans of 172-276 steps, "stood on (1240, 1191) 3 times in
+    234 steps" at 289 ore, 30 s. So 2 circled forge walks in the 8 runs of that shift. Not changed.
   - **A forge cut off by creatures set no cooldown (live 2026-11-10, mining-20261110-175224-31a4 →
     mining-20261110-180344-c370, forge_2426_413).** Leg 3 of the first run: a weight smelt's walk to the forge met an air
     elemental (escape 2/8) after a cougar earlier; at 18:03:20 "the forge can't be reached (to the forge: every way
