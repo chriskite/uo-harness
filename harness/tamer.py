@@ -11831,12 +11831,14 @@ class Team:
 
     def wait_cut(self, serial: int):
         """SIGHT_COMING: a fn(state) -> why a wait of an 'All Kill' at `serial` ends now, else None: a number on us or a
-        mechanical charge since this call, or the target awake within SIGHT_NEAR_R."""
+        mechanical charge since this call, or the target awake within SIGHT_NEAR_R. In the Winterlands alone: in the
+        dungeons no live moment asks for it, and it cost a step out of an executioner's wind-up (nightly 2026-12-26,
+        test_ossuary_execution_step)."""
         st0 = self.h.link.last
         least = [st0["world"]["self"].get("hits") if st0 is not None else None]
 
         def cut(st):
-            if not SIGHT_COMING:
+            if not SIGHT_COMING or not getattr(self.a, "winterlands", None):
                 return None
             self.update(st)
             if self.shock is not None:

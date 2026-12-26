@@ -15538,12 +15538,13 @@ def test_target_tile():
     x, y = OSS_L3
     check("the table: the idols' volley, the earth dragon's breath; not the hierarch's channel (radius 2: TARGET_AREA's, "
           "reach 12, 3+ off), not a melee one (the jackal spirit's ritual strike, the executioner's execution: reach 1), "
-          "not one with no number on Logan (the lighthouse shellpod's barrage, the lichenid's vines), none of "
-          "TARGET_AREA's",
+          "the lighthouse shellpod's barrage (its numbers on Logan since 2026-12-26) as the biolumen one's, not one with "
+          "no number on him (the lichenid's vines), none of TARGET_AREA's",
           "hierarch" not in tamer.TARGET_TILE and tamer.TARGET_AREA.get("hierarch") == (12, 3)
           and tamer.TARGET_TILE.get("watcher idol") == 12
           and tamer.TARGET_TILE.get("earth dragon") == 12
-          and not {"jackal spirit", "ossuarian executioner", "lighthouse shellpod", "lichenid"} & set(tamer.TARGET_TILE)
+          and tamer.TARGET_TILE.get("lighthouse shellpod") == tamer.TARGET_TILE.get("biolumen shellpod") == 8
+          and not {"jackal spirit", "ossuarian executioner", "lichenid"} & set(tamer.TARGET_TILE)
           and not set(tamer.TARGET_TILE) & set(tamer.TARGET_AREA), str(tamer.TARGET_TILE))
 
     def scene(on, hits):

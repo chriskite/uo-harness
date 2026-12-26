@@ -4668,8 +4668,10 @@ Every rule of the night at once against none of them (`--set` of each switch), t
 The 2 -> 7 was looked into: without the five rules on stuck pets and long ways round (`SIGHT_COMING`, `PET_LAG_LOOK`,
 `STANDOFF_ROUTE`, `DUCK_STEP_FIRST`, `APPROACH_DETOUR_STEPS`) 5, without the three on shots and marks (`BARD_STEP_SAFE`,
 `CAST_MARK`, `LOOT_FAR`) 6, before the night 4; the seeds that die differ from arm to arm, and five of the seven lived
-when run again alone. One fault came out of it: `STANDOFF_ROUTE` kept him in an awake hitter's reach where every way
-out was long, corrected in 51385cc4 (after these batches).
+when run again alone. Two faults came out of the look, both corrected after these batches: `STANDOFF_ROUTE` kept him in an
+awake hitter's reach where every way out was long (51385cc4), and `SIGHT_COMING` cut the wait for an 'All Kill''s answer
+short in the dungeons too, where no live moment asks for it and an executioner's wind-up got no step
+(`test_ossuary_execution_step`): in the Winterlands alone now.
 
 ### Tidal Tomb: other players on every level (nightly 2026-12-26)
 
