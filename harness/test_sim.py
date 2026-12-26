@@ -14943,6 +14943,9 @@ def test_cover_leg_shuttle():
     lost = simworld.LOST_S
     simworld.LOST_S = 1e9
     rounds = {}
+    # the cover and the walk's stop alone, each round from the same tile: in a tick the stand-off is off the spell's mark
+    # on it first (test_soulcatcher_mark)
+    mark, tamer.CAST_MARK = tamer.CAST_MARK, False
     try:
         for leg in ("oxygen: to the teleporter up at 6943,2004", None):
             w = tidal_world(COVERED_L2, [{"key": "soulcatcher", "at": list(COVERED_SOUL)}], z=-126,
@@ -14976,7 +14979,7 @@ def test_cover_leg_shuttle():
                 simclock.uninstall(patched)
             rounds[leg is not None] = (seen, buf.getvalue().count("going on past it with the pets on guard"))
     finally:
-        simworld.LOST_S = lost
+        simworld.LOST_S, tamer.CAST_MARK = lost, mark
     n = tamer.COVER_LEG_REPEAT
     check("in the leg: stopped and covered COVER_LEG_REPEAT times, then 'going on past it' once and neither again; "
           "outside a leg: stopped and covered every round (before: the leg too)",
