@@ -11085,8 +11085,10 @@ test in test_sim is built on the live moment's tiles.
 order was called back a second later by an 'All Guard Me' owed from the last kill and the target passed over beside him
 (seed 47); fixed (`test_winterlands_shy_order`, its last check), it changed nothing: back-offs 2 -> 38 -> 41, patrol stops
 41 -> 196 -> 195 in the three batches. Something else keeps him about an idle or half-woken wintergrip; not found.
-**The other six show no gain in these batches**: the storm's 54 did not come again, the deaths and the gold move within what
-one batch differs from the next. They are on for the live moments they mend.
+**The other six alone, as shipped** (`SHY_ORDER` off, the same seeds), level with "off": runs with a Logan death 6 -> 5, event
+points an hour 191,009 -> 194,809 (+1,990 a run, standard error 1,986), damage on him 1,455 -> 1,471 (+9, 44), the storm on
+him 83 -> 76 (-3, 9), the wintergrip 51 -> 68 (+9, 5), value banked 21,409 -> 21,110 (-131, 725). No gain shown; they are on
+for the live moments they mend. The gold the first batch lost went with `SHY_ORDER` or was chance.
 
 Logan's death at 12:29:12 (hunt-20261225-113638-d3eb) was two storms an ally had fought, brought onto him by the pets called
 off them and put back on guard, 13 strikes in 10 s: 7e285558 (`THEIRS_STRIKE_S`) is the rule for it, and
