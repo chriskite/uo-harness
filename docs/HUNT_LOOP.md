@@ -4478,7 +4478,10 @@ Everything hunted before the crawl is zone 1: all 386 floor tiles of the box the
     nothing is in view (`HuntLoop.patrol_due`, `loop_hunt.PATROL_DUE`, since 2026-12-26): the run's time up, a stop asked
     for, a break or the budget due, the loot due home, the air, the pets owed 'All Guard Me'. Until then those waited for
     the next monster, on an empty level till "overall timeout" ended the run in an error inside the dungeon (test_sim
-    `test_patrol_due`). The simulator charges a state read 20 ms
+    `test_patrol_due`). Tidal Tomb 3, normal week, 40 paired seeds from 17, off -> on: banked 198.8k -> 197.6k an hour
+    (paired -1,091 +- 1,225), damage on Logan 142 -> 159 an hour hunted, runs with a Logan death 3 -> 4: level. The fourth
+    (seed 36) died 39 minutes after its first difference, the walk to the dolphin at 362 s under water where the patrol had
+    gone on for another lap [INFERENCE: chance]. The simulator charges a state read 20 ms
     (`sim/link.py` `READ_COST_S`) and the runner's computing nothing, so the tick between legs costs it ~0.1 s against
     ~1 s live: it can't show the gain, only that the play is no worse (docs/SIM.md "Winterlands").
   - **Monsters in view first** (`Crawl.seek`, user 2026-10-17): a monster we'd fight within 18 tiles beyond the
