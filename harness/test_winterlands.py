@@ -163,6 +163,15 @@ def test_approach_unsafe():
     check("100 hits with 9 s of a bleed left (~90 to come): held; with 1 tick left: not; no bleed: not",
           why(st(100, 8.5)) is not None and why(st(100, 2.0)) is None and why(st(100)) is None,
           str([why(st(100, 8.5)), why(st(100, 2.0))]))
+    # live 2026-12-26 07:34:48: 9 s held at 100 hits for an enforcer's four ticks of 12 (a timer a tick, 3 s apart)
+    def ticks(value, n, gone=0):
+        s = st(100, 3.0 * n - 0.5)
+        s["world"]["buffs"][f"0x{ME:08X}"]["21"]["timers"] = [
+            {"value": value, "end": 50000 + 3000 * i} for i in range(1 - gone, n + 1)]
+        return s
+    check("four ticks of 12 to come: on; four of 26: held; one of 26 left of five: on", why(ticks(12.0, 4)) is None
+          and "104" in (why(ticks(26.0, 4)) or "") and why(ticks(26.0, 1, gone=4)) is None,
+          str([why(ticks(12.0, 4)), why(ticks(26.0, 4)), why(ticks(26.0, 1, gone=4))]))
     ready = why(st(74))
     potion[0] = False
     check("74 hits under --heal-at 0.8: held with the potion down, not with it ready",

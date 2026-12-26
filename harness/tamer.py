@@ -260,7 +260,9 @@ WL_KILL_R = 12                # --winterlands: a target this close gets 'All Kil
 # runs: 39 of its 49 pulls, its bolt (22-27) on Logan after most (hunt-20261224-175004-a7d8 finding 1: 8 of 8, 204)
 WL_KILL_WAIT = True           # a switch for the simulator
 # approach_unsafe: no walk up to a target while a bleed's ticks left (DOT_BUFF_ICONS' end, one every 3 s, this much each:
-# the Winterlands shardling's ice shards 26-32, the enforcer's 8-12) would leave us under APPROACH_FLOOR hits
+# the Winterlands shardling's ice shards 26-32, the enforcer's 8-12) would leave us under APPROACH_FLOOR hits. The buff
+# carries a timer a tick with its value, so those are counted (dot_left) and the 30 only stands in for a buff without
+# them: live 2026-12-26 07:34:48-57 (hunt-20261226-072755-35ad) nine seconds held at 100 hits for an enforcer's four of 12
 DOT_BUFF_ICONS = frozenset((21,))      # 'Damage Every 3 Seconds' (winterlands.DOT_ICONS, damage_review.DOT_ICONS)
 APPROACH_BLEED_TICK = 30
 APPROACH_FLOOR = 40
@@ -811,6 +813,19 @@ def _at_pets() -> frozenset:
 
 
 AT_PETS = _at_pets()
+
+
+def dot_left(buff: dict, now: float) -> float:
+    """The hits a damage-over-time buff's ticks to come take: the values of its timers still to run (one a tick; `ends_t`
+    is the last one's end), APPROACH_BLEED_TICK every 3 s till its end when it came without them; 0 once over."""
+    end = buff.get("ends_t")
+    if not end or end <= now:
+        return 0.0
+    timers = [(t["end"], t["value"]) for t in buff.get("timers") or () if t.get("end") and t.get("value")]
+    if not timers:
+        return math.ceil((end - now) / 3.0) * APPROACH_BLEED_TICK
+    last = max(e for e, _ in timers)
+    return sum(v for e, v in timers if end - (last - e) / 1000 > now)
 
 
 def shot_r(m: dict) -> int:
@@ -9676,10 +9691,6 @@ class Team:
             h.skip[serial] = now + SKIP_S
             h.disengage("dropped")
             return
-        if not on_us and not on_pets and not engaged and getattr(h.args, "winterlands", None) \
-                and not self.heard(st) and self.rejoin(st):
-            self.count("wl_unheard_rejoins")
-            return                        # no order reaches them from here: no pull, no walk toward it alone
         # one in war mode this near is on its way to us, not a fresh fight: held back too, it had Logan at 35 with the pets on
         # guard (live 2026-12-23 14:19:51, hunt-20261223-140109-e67f finding 3: a snow serpent 3 off, "hurt (35/100) with no
         # heal potion ready")
@@ -9700,6 +9711,10 @@ class Team:
                 self.guard()
             return
         self.pull_held = None
+        if not on_us and not on_pets and not engaged and getattr(h.args, "winterlands", None) \
+                and not self.heard(st) and self.rejoin(st):
+            self.count("wl_unheard_rejoins")
+            return                        # no order reaches them from here: no pull, no walk toward it alone
         if not on_us and not on_pets and not engaged and getattr(h.args, "winterlands", None) \
                 and cheb(h.pos(st), (mob["x"], mob["y"])) <= WL_KILL_R and self.seen(st, serial) \
                 and self.wl_kill_due(st, serial, mob, now) and not self.kill_unseen(st, serial, now):
@@ -9864,12 +9879,9 @@ class Team:
             return None
         buffs = (st["world"].get("buffs") or {}).get(f"0x{self.h.me(st):08X}") or {}
         now = time.time()
-        ends = [b["ends_t"] for k, b in buffs.items()
-                if int(k) in DOT_BUFF_ICONS and b.get("ends_t") and b["ends_t"] > now]
-        if ends:
-            left = math.ceil((max(ends) - now) / 3.0) * APPROACH_BLEED_TICK
-            if hits - left < APPROACH_FLOOR:
-                return f"bleeding, ~{left} to come at {hits}/{top}"
+        left = sum(dot_left(b, now) for k, b in buffs.items() if int(k) in DOT_BUFF_ICONS)
+        if left and hits - left < APPROACH_FLOOR:
+            return f"bleeding, ~{left:.0f} to come at {hits}/{top}"
         if hits < self.a.heal_at * top and not self.potion_ready_soon(st):
             return f"hurt ({hits}/{top}) with no heal potion ready"
         return None
