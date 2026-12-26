@@ -114,6 +114,10 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   at (6792, 278), its first cue with Logan 9-12 off, the way out of the cone 5 steps, the shards 0.87 s after the cue:
   -68 at (6801, 285), 100 -> 32. Look at what woke it, and whether the walks keep out of an idle black ice's sight as
   they do for other area hitters.
+- **Evidence 2026-12-26**: the untried idea built, `tamer.ICE_ORDER_R` 7 (`Team.ice_near`: ordered from 6-7 off, docs/SIM.md
+  "Winterlands: pets behind, waits and ways round"): the replay 16 -> 9 of 18 hit, 40 Winterlands pairs: shards on Logan 33.0
+  -> 16.4 a run (-16.6 +- 14.4), runs with a death 2 -> 1, points +96 +- 724. On; short of the 192 pairs asked for here. No
+  live order from 7 off seen yet: whether an idle one lets him come that near is the next run's to show.
 
 ### gift-recheck-price: can Logan open more of the gifts the look again refuses, as safely?
 

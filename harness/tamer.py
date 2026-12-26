@@ -1362,6 +1362,12 @@ SPRAY_PAD = {"black ice": (1, 7)}  # its hit reaches (this many) tiles past its 
 # (hunt-20261223-140109-e67f) "toward a target" 6 steps up to one 12 off the pets were sent at, -73 (P2, P5)
 SPRAY_ORDER = frozenset(("black ice",))
 SPRAY_ORDER_S = 2.5           # ...the pets on their way that long after the order; then its facing and where they stand
+# ...one asleep gets its 'All Kill' from this far (or a tile nearer), not from WL_KILL_R 12 (Team.ice_near; playbook P1, P2):
+# the pets are on it by its first wave and the way out of its cone is 3-4 steps, not 9-12. Live 2026-12-25 19:32:06
+# (hunt-20261225-190814-f004 finding 1): ordered 12 off, -69, 100 -> 31; 13 of 21 such orders cost him 60-87 within 5 s.
+# The 18 live layouts replayed: 16 hit him, 9 with this, 1339 -> 690 damage. 0: off
+ICE_ORDER_R = 7
+ICE_ORDER_STEPS = 8           # ...by a walk of at most this many steps
 SPRAY_VIEW_S = 10.0           # ...and the order stands this long with it out of view because we stepped back past its cone
 # ...and an awake one that left our view (we past 18 off it) is still there for the longest gap between its waves: its
 # cone kept from where we last saw it (Team.spray_seen), not once its tile is in our view without it. Live 2026-12-24
@@ -3772,6 +3778,58 @@ class Team:
         return self.kill_wait(serial, mob) or (
             self.wl_kill_due(st, serial, mob, now) and not self.kill_unseen(st, serial, now)
             and not self.pets_unseen(st, serial, now) and self.approach_unsafe(st) is None)
+
+    def ice_near(self, st, serial: int) -> bool:
+        """ICE_ORDER_R, before an 'All Kill' at a SPRAY_ORDER one asleep farther off than that: up to ICE_ORDER_STEPS to a
+        tile ICE_ORDER_R or one less from it that sees it, the fewest steps out of its cone toward that tile (the pets come
+        along behind us) and half the steps there; no nearer than that, out of fire and the area hits, no idle monster
+        there or on the way that would see us before a pet and wouldn't here. Not with anything awake in view or on us. The
+        walk stops when something wakes. True when we walked: the order goes from there."""
+        h, v = self.h, self.view(st)
+        m = next((o for o in v.mobs if o["serial"] == serial), None)
+        if not ICE_ORDER_R or m is None or m["kind"] not in SPRAY_ORDER or m["war"] or v.walk is None \
+                or cheb(v.pos, m["pos"]) <= ICE_ORDER_R or h.attackers(st) or any(o["war"] for o in v.mobs) \
+                or h.mover.held(st):
+            return False
+        c, r, pad = m["pos"][:2], SPRAY_R[m["kind"]], SPRAY_PAD.get(m["kind"], ())
+        clear, fire = ClearOf(self.area_zone(st)), self.fire_tiles(st)
+        known = {o["serial"] for o in v.first_on_us(v.pos, margin=1)} | {serial}
+        cones, seen = {}, {}
+
+        def through(t) -> bool:
+            if t not in seen:
+                seen[t] = cheb(t, c) >= ICE_ORDER_R - 1 and t[:2] not in fire and clear(t) \
+                    and all(o["serial"] in known for o in v.first_on_us(t, margin=1))
+            return seen[t]
+
+        def out(t) -> int:
+            d = nav.facing(c, t[:2])
+            if d not in cones:
+                cones[d] = {(c[0] + dx, c[1] + dy) for dx, dy in nav.cone_tiles(d, r, *pad)}
+            return next((k for k in range(9) if any((t[0] + dx, t[1] + dy) not in cones[d] for dx in range(-k, k + 1)
+                                                    for dy in range(-k, k + 1))), 9)
+        ok = [(out(t) + 0.5 * k, k, t) for t, k in self.tiles_within(v, ICE_ORDER_STEPS, through=through).items()
+              if k and cheb(t, c) <= ICE_ORDER_R and through(t) and v.we_see(m, t, combat.VIEW_RANGE)]
+        if not ok:
+            return False
+        _, k, to = min(ok)
+        label = "nearer before the order"
+        h.doing("reposition", f"Stepping to {to[0]},{to[1]} before the pets go at {m['kind']}", to[:2])
+        self.count("ice_nears")
+        log(f"{label}: the {m['kind']} 0x{serial:08X} asleep {cheb(v.pos, c)} off, to {to[:2]}, {cheb(to, c)} off it, {k} "
+            f"step(s)")
+
+        def stop(s):
+            awake = self.awake_other(s, 0)
+            return f"awake: {awake}" if awake else "under attack" if h.attackers(s) else self.spray_stop(s)
+        try:
+            h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=2 * ICE_ORDER_STEPS,
+                            max_route=2 * ICE_ORDER_STEPS, mobile_wait=0, stop=stop)
+        except Abort as e:
+            if not str(e).startswith(label):
+                raise
+            log(f"{label}: {e}")
+        return True
 
     def shy_back(self, st, serial: int, now: float) -> bool:
         """SHY_ORDER, before an 'All Kill' at an idle shy target whose shot reaches us here: up to SHY_BACK_STEPS to a tile
@@ -10632,6 +10690,10 @@ class Team:
             # target at once, idle, awake or busy with another player, rather than waiting on guard for it to come on
             # (the runner's first session waited 27 s for a mirror ice that never came and scored half the user's
             # points a second); everything we carry is blessed there
+            if self.ice_near(st, serial):
+                st = h.link.state()
+                if (mob := st["world"]["mobiles"].get(f"0x{serial:08X}") or {}).get("x") is None or serial in h.dead:
+                    return                # gone from view on the way
             who = self.elsewhere(st, mob, serial)
             log(f"'All Kill' at {name} 0x{serial:08X} {cheb(h.pos(st), (mob['x'], mob['y']))} tiles off"
                 + (f", fighting {who}" if who else "") + " (Winterlands: no waiting for it)")

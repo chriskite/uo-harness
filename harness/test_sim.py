@@ -23365,6 +23365,23 @@ def test_winterlands_black_ice_order():
           f"{hits} {waves}")
 
 
+def test_winterlands_ice_near():
+    print("== Winterlands: 'All Kill' at a black ice asleep 11 off from 7 off instead: out of its cone by its first wave (run "
+          "review hunt-20261225-190814-f004 finding 1; the TODO black-ice-order-from-the-edge) ==")
+    # live 2026-12-22 21:09:09 (-63) and 16:55:36: Logan, the ice, the pets as they stood at the order
+    scenes = (((6778, 268), (6789, 277), (6773, 266)), ((6778, 269), (6789, 278), (6776, 268)))
+
+    def run(r):
+        was, tamer.ICE_ORDER_R = tamer.ICE_ORDER_R, r
+        try:
+            return [_ice_moment(*s, seconds=6)[0] for s in scenes]
+        finally:
+            tamer.ICE_ORDER_R = was
+    now, was = run(tamer.ICE_ORDER_R), run(0)
+    check("no shard on him", now == [[], []], str(now))
+    check("...before: hit in both, as live", all(was), str(was))
+
+
 def test_winterlands_black_ice_second_wave():
     print("== live 2026-12-24 22:22:29 (Winterlands): the step out of a black ice's first wave ended 19 off it, still in "
           "its ice (22 long) and out of our view; webbed there, the second wave took 75 ==")
@@ -25006,7 +25023,7 @@ def main():
               test_winterlands_mechanical_charge,
               test_winterlands_black_ice_far_cone, test_winterlands_black_ice_order, test_winterlands_crystal_rejoin,
               test_winterlands_black_ice_second_wave,
-              test_winterlands_black_ice_pulled, test_winterlands_pets_unseen_no_spin, test_winterlands_duck_kill,
+              test_winterlands_black_ice_pulled, test_winterlands_ice_near, test_winterlands_pets_unseen_no_spin, test_winterlands_duck_kill,
               test_winterlands_on_us_first, test_winterlands_their_storms, test_winterlands_finish_ours,
               test_winterlands_kill_wait, test_winterlands_storm_stay, test_winterlands_calm_zone,
               test_winterlands_calm_song, test_winterlands_hit_keep, test_winterlands_shy_order,

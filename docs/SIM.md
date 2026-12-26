@@ -10999,6 +10999,22 @@ look at what stood by it. Each rule has its switch in `tamer`; the tests in test
   sprayer's cone only the length counts. `test_standoff_route` rebuilds the 22 steps. That moment in 20 seeded replays (ice and
   wolfrider both live): 78 -> 69 damage; staying in the cone still costs the wave (docs/NIGHTLY_TODO.md
   black-ice-order-from-the-edge). Out of it past the wolfrider's eyes: 71, not kept.
+- **'All Kill' at a black ice asleep from 7 off, not 12** (`ICE_ORDER_R`, `Team.ice_near`). 19:32:06 ordered from 12 off,
+  -69, 100 -> 31. With nothing awake about he first walks to a tile 6-7 off it (up to 8 steps) with the shortest way out of
+  its cone: 3-4 steps, not 9-12, and the pets are on it by its first wave. The 18 live layouts
+  (`logs/nightly/ice_order/scenes.json`): hit in 16 -> 9, 1,339 -> 690 damage; from 8 off 10 and 760.
+  `test_winterlands_ice_near`.
+
+Winterlands normal, 40 runs each, seed 17, `--heal-in-place --vet-range 5`:
+
+| | runs with a Logan death | points a session | on Logan an hour | shards a run |
+|---|---|---|---|---|
+| all six off | 2 | 46,396 | 1,401 | 30.4 |
+| `ICE_ORDER_R=0` | 2 | 46,180 | 1,384 | 33.0 |
+| on | 1 | 46,275 | 1,352 | 16.4 |
+
+Paired, the first five are level (points -216 +- 1,276, damage a run -8 +- 82); the order from 7 off takes 16.6 +- 14.4 off
+the shards a run, points +96 +- 724. Both deaths of the middle row are a gift trap's bleed with a black ice's wave on top.
 
 ### Winterlands: storms, the wintergrip's pull, other players' gifts (nightly 2026-12-26)
 
