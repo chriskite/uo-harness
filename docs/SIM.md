@@ -11016,8 +11016,10 @@ look at what stood by it. Each rule has its switch in `tamer`; the tests in test
   `test_approach_detour`.
 - **The stand-off's way, not its tile alone** (`STANDOFF_ROUTE`), and **the duck's step before its order**
   (`DUCK_STEP_FIRST`). 13:15:17 the way to a tile 11 off a black ice's cone was 22 steps, toward an idle wolfrider: 100 ->
-  42. Longer than 1.5 x the straight distance + 3, or by an idle monster's eyes: the next best tile, else he stays; in a
-  sprayer's cone only the length counts. `test_standoff_route` rebuilds the 22 steps. That moment in 20 seeded replays (ice and
+  42. Longer than 1.5 x the straight distance + 3, or by an idle monster's eyes: the next best tile, else the first one all
+  the same; in a sprayer's cone only the length counts, and in a black ice's he stays (`Team.standoff_stays`). The first
+  build stayed in any hitter's reach, 106 times in 96 Tidal Tomb level 3 runs, for want of a good way.
+  `test_standoff_route` rebuilds the 22 steps. That moment in 20 seeded replays (ice and
   wolfrider both live): 78 -> 69 damage; staying in the cone still costs the wave (docs/NIGHTLY_TODO.md
   black-ice-order-from-the-edge). Out of it past the wolfrider's eyes: 71, not kept.
 - **'All Kill' at a black ice asleep from 7 off, not 12** (`ICE_ORDER_R`, `Team.ice_near`). 19:32:06 ordered from 12 off,
