@@ -3006,10 +3006,11 @@ def test_essence():
 def test_essence_sim():
     print("== a simulated hunt: the essence drains a kill, the runner leaves before it runs out ==")
     import loop_hunt
-    w = world_with([{"key": "shade wolf", "at": [5262 + 2 * i, 652, 0]} for i in range(5)], seed=7)
+    # in his room, in sight of his spot: with no crawl he stays there, and two of the five behind the wall south of it
+    # (5262-5270, 652), where they stood till 2026-12-26, never came into anyone's sight, passed over till the time was up
+    w = world_with([{"key": "shade wolf", "at": [5264 + i, 645, 0]} for i in range(5)], seed=7)
     w.essence = {"charges": 40.0, "per_kill": 5.0}        # the scenario's player.essence
-    # the four left behind the wall are a pack worth more than the default --pull-budget 3: the loot walk no longer
-    # steps into their sight ahead of the pets (Team.front_stop), so a budget that lets front take them together
+    # the five together are worth more than the default --pull-budget 3: a budget that lets front take them
     loop, clock, store, patched = hurt_loop(w, 100, extra=("--armor-aspect", "--pull-budget", "6"))
     buf, err = io.StringIO(), None
     try:
@@ -13212,6 +13213,9 @@ def test_patrol_purger_cluster():
                        team="phoenix_incubus")
         cluster = [m for m in w.mobs.values() if m.kind == "monster"]
         loop, clock, store, patched = hurt_loop(w, 100, pets_at=((5255, 653), (5255, 653)))
+        # the songs up, as they are here since 2026-12-20 (sung before the visit or on the walk in); sung in the fight they
+        # moved its draws, and 2 of 12 seeds lost the cluster after one kill (12 of 12 with them up: 4-5 killed, 12 off)
+        loop.team.songs = {k: tamer.time.monotonic() + tamer.SONG_S for k in tamer.SONG_NAMES}
         far = [0]
         world_tick = clock.on_advance
 
@@ -14597,7 +14601,8 @@ def test_approach_short_of_consort():
         w, mob = consort_layout(seed=1)
         loop, clock, store, patched = hurt_loop(w, 100, pets_at=((5245, 638), (5245, 638)))
         bites, near, out = [], [99], io.StringIO()
-        orig, world_tick = w.hurt, clock.on_advance
+        orig, world_tick, soul, took = w.hurt, clock.on_advance, next(o for o in w.mobs.values()
+                                                                      if o.key == "forgotten soul"), []
 
         def hurt(victim, amount, by, kind="melee", *a, **kw):
             if victim is w.player and by is not None and by.key == "vampiric consort":
@@ -14608,6 +14613,8 @@ def test_approach_short_of_consort():
         def watch(now):
             world_tick(now)
             near[0] = min(near[0], sim_cheb(w.player.pos, (5243, 633)))
+            if soul.target is not None and (not took or took[-1] != w.mobs[soul.target].name):
+                took.append(w.mobs[soul.target].name)              # whom the soul goes for, in turn
         clock.on_advance = watch
         was, tamer.FRONT = tamer.FRONT, front
         try:
@@ -14620,17 +14627,17 @@ def test_approach_short_of_consort():
             clock.on_advance = world_tick
             store.close()
             simclock.uninstall(patched)
-        return bites, near[0], out.getvalue().splitlines()
-    bites, near, log_ = run(False)
+        return bites, near[0], out.getvalue().splitlines(), took, {p.name for p in w.pets()}
+    bites, near, log_, _, _ = run(False)
     stop = [ln for ln in log_ if "toward a target: stopping at" in ln]
     check("'toward a target: stopping at ...' the consort's spot; never within 3 of it, no bite in 10 s (before: within "
           "2, bitten 1.5 s in)", stop and "is 3 from the vampiric consort's spawn spot (5243, 633) with no pet beside us"
           in stop[0] and near >= 4 and not bites, f"stops {stop[:1]}, nearest {near}, bites {bites}")
-    bites, near, log_ = run(True)
-    took = [ln for ln in log_ if "step-in: the forgotten soul" in ln and " took " in ln]
-    check("...with the pets in front (Team.front): the soul takes a pet, Logan never within 3 of the spot, no bite",
-          bool(took) and near >= 4 and not bites,
-          f"took {took[:1]}, nearest {near}, bites {bites}, {[ln for ln in log_ if 'front' in ln][:2]}")
+    bites, near, log_, took, pets = run(True)
+    front = [ln for ln in log_ if "front at the forgotten soul" in ln]
+    check("...with the pets in front (Team.front): the soul takes a pet, never Logan, him never within 3 of the spot, no "
+          "bite", bool(front) and bool(took) and set(took) <= pets and near >= 4 and not bites,
+          f"took {took}, nearest {near}, bites {bites}, {front[:2]}")
 
 
 def test_consort_spot_open_after_death():
@@ -15894,11 +15901,16 @@ def test_firebrand_bomb_step():
     # 'An explosion knocks you off your feet!' on Logan (0 off where it burst) and the pets 1 off: -40, -31, -28
     from agent_link import cheb
     x, y = OSS_L3
-    check("the table: the anubite's '*exhales*', the deathbringer's rain and the hierarch's channel (`emote_step` true; "
+    # since then the packed snow's roll (Winterlands) and the greater water elemental's tide (Time Dungeon), measured and
+    # marked `emote_step` too
+    check("the table: the anubite's '*exhales*', the deathbringer's rain, the hierarch's channel, the packed snow's roll and "
+          "the greater water elemental's tide (`emote_step` true; "
           "the anubite reach 12, 2+ off; the hierarch 3+ off till its sixth tick, 1.0 + 5 x 0.5 s): not the firebrand's, "
           "not Petram's or Shadowspire's, not the nets",
           sorted(k for k in tamer.TARGET_EMOTES if isinstance(k, str))
-          == ["*begins rain of death*", "*channels ancient fire*", "*exhales*"]
+          == ["*begins rain of death*", "*channels ancient fire*", "*draws in a surging tide*", "*exhales*", "*packs snow*"]
+          and list(tamer.TARGET_EMOTES["*packs snow*"]) == ["packed snow"]
+          and list(tamer.TARGET_EMOTES["*draws in a surging tide*"]) == ["greater water elemental"]
           and list(tamer.TARGET_EMOTES["*exhales*"]) == ["anubite"]
           and tamer.TARGET_EMOTES["*exhales*"]["anubite"][:2] == (12, 2)
           and tamer.TARGET_EMOTES["*channels ancient fire*"]
@@ -17354,13 +17366,14 @@ def test_cavernam_shards_p24():
           f"crashes on Logan at {after}, ends {at}, {n} counted: {said}")
 
 
-def _cav_shards_on_logan(logan, caster, pets, awake_s, lag, off=(), bard_gaps=None):
+def _cav_shards_on_logan(logan, caster, pets, awake_s, lag, off=(), bard_gaps=None, hold=True):
     """A live cast of the silicite's shards on Logan rebuilt from capture 20261217_130323 (the nightly 2026-12-18
     replay): Logan, the pets (rooted) and the silicite (held on Logan, still) on their (x, y, z), its war flag
     `awake_s` before its first frame as live, the --crawl runner from the war flag, one live lag draw `lag` for its
     animations and war flag (sim.link.ANIM_LAG_S, WAR_LAG_S), the tamer switches in `off` off. `bard_gaps`: the live
     hotkey waits {kind: s} and a Discordance at it sent 0.02 s after its first frame (its cue unread then), as live
-    19:13:39.72. -> (seconds after its first frame of each crash on Logan, his tile at the end)."""
+    19:13:39.72. `hold` off: the pets' fight doesn't hold the patrol (HuntLoop.patrol_hold). -> (seconds after its first
+    frame of each crash on Logan, his tile at the end)."""
     import crawl
     from sim import link as simlink
     w = cavernam_world(logan[:2], [{"key": "silicite", "at": list(caster)}], z=logan[2])
@@ -17388,6 +17401,8 @@ def _cav_shards_on_logan(logan, caster, pets, awake_s, lag, off=(), bard_gaps=No
                 loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
                 c.setup(loop.state())
                 c.wp = min(range(len(c.wps)), key=lambda i: sim_cheb(c.wps[i], caster[:2]))
+                if not hold:
+                    loop.patrol_hold = lambda st: None
                 w._warm(m, True)
                 cue = w.t + awake_s
                 m.cd["shards"] = cue
@@ -17435,12 +17450,16 @@ def test_cavernam_shards_cue_wait():
     # (a Song of Discordance in hand at the cue), then the crawl's patrol toward the silicite stepped back within 2 and
     # the stand-off out again, every 0.8 s: the second and third crashes on him at the patrol's end tile
     at = ((6019, 1039, 42), (6025, 1039, 19), (6016, 1041, 43), 3.41, 0.05)
-    before, end = _cav_shards_on_logan(*at, off=("CUE_WAIT",))
+    # since 2026-12-19 the pets' fight with it (rooted 9 off here) holds the patrol before this rule is asked: that hold off
+    # in both arms, so the rule stands alone, then the runner as it plays now
+    before, end = _cav_shards_on_logan(*at, off=("CUE_WAIT",), hold=False)
     check("before (tamer.CUE_WAIT off): the patrol back in, three crashes on him", len(before) == 3,
           f"crashes on Logan at {before}, ends {end}")
-    after, end = _cav_shards_on_logan(*at)
-    check("now: no walk within 3 of the tiles it holds till its crashes are past; the first crash only",
-          len(after) <= 1 and all(t < 2.0 for t in after), f"crashes on Logan at {after}, ends {end}")
+    for hold in (False, True):
+        after, end = _cav_shards_on_logan(*at, hold=hold)
+        check(f"now{'' if hold else ', the patrol not held by the pets fight'}: no walk within 3 of the tiles it holds till "
+              "its crashes are past; the first crash only", len(after) <= 1 and all(t < 2.0 for t in after),
+              f"crashes on Logan at {after}, ends {end}")
 
 
 def test_cavernam_shards_bard_cursor():
@@ -18985,7 +19004,7 @@ def test_petram_idols_strip():
 
 def test_petram_dash_melee():
     print("== Mount Petram level 1, attacked by an amber elemental 4 steps from the north strip (sim/fight2133.py, the "
-          "21:33 layout, Challenger week, the idols woken as live): the dash's potion on the move, no stop beside it, "
+          "21:33 layout, Challenger week, the idols woken as live): the walk's potion on the move, no stop beside it, "
           "the strip's firing move at once; seeds 31 and 35 ==")
     # live 2026-12-14 21:33:55-58 (hunt-20261214-212535-2d8f): its swing -23 beside Logan, the dash's potion stop at 77
     # there, 1.52 s beside it in its shards (-32) and a broken idol's volley, dead on the strip by 1 hit (docs/NOTES.md
@@ -18999,13 +19018,17 @@ def test_petram_dash_melee():
     check("alive and through the strip on level 2, each seed", all(not r["dead"] and r["through"] for r in rows),
           " | ".join(f"seed {r['seed']}: dead {r['dead']} low {r['low']} by {r['by']}" for r in rows))
 
+    # since 2026-12-15 (ee5341c3) the pets guard on the walk to the strip, no dash: the walk under fire, a stop for 'All
+    # Follow Me' 6 steps from it, the last steps
     def dash(r):
-        i = next(i for i, ln in enumerate(r["log"]) if "through it now" in ln)
-        j = next(j for j, ln in enumerate(r["log"]) if j > i and ": arrived at" in ln)
-        return r["log"][i + 1:j]
-    check("...the potion drunk on the dash, which planned its route once (no stop for it), each seed",
-          all(any("heal potion: " in ln for ln in dash(r)) and sum(": route " in ln for ln in dash(r)) == 1
-              for r in rows), " | ".join(f"seed {r['seed']}: {dash(r)}" for r in rows))
+        i = next((i for i, ln in enumerate(r["log"]) if "shooting at us on the way in; the pets guard, walking on" in ln), None)
+        j = next((j for j, ln in enumerate(r["log"]) if i is not None and j > i and ": arrived at" in ln), None)
+        return r["log"][i + 1:j] if j is not None else []
+    check("...the potion drunk on the walk under fire, which planned its route for its start and after 'All Follow Me' "
+          "alone (no stop for the potion), under 1 s beside the elemental (live 1.52), each seed",
+          all(any("heal potion: " in ln for ln in dash(r)) and sum(": route " in ln for ln in dash(r)) == 2
+              and r["beside_s"] < 1.0 for r in rows),
+          " | ".join(f"seed {r['seed']}: beside {r['beside_s']} s {dash(r)}" for r in rows))
 
 
 def test_petram_brood_alone():

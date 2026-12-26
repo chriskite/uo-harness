@@ -4473,7 +4473,11 @@ Everything hunted before the crawl is zone 1: all 386 floor tiles of the box the
     replan and circling counts start again). Logged "patrol: (x, y) looked at from D tiles, nothing there; on to (x, y)
     without stopping". Before, each leg ended there and the hunt's tick, the choice and the route came between: live
     hunt-20261219-221815-f2ba 22:20:28-56, seven legs of 8-32 steps, ~1 s between each. None to go on to, one in a
-    trap field or near an avoided creature: the walk stops as before. The simulator charges a state read 20 ms
+    trap field or near an avoided creature: the walk stops as before. So it does when the tick has something to do though
+    nothing is in view (`HuntLoop.patrol_due`, `loop_hunt.PATROL_DUE`, since 2026-12-26): the run's time up, a stop asked
+    for, a break or the budget due, the loot due home, the air, the pets owed 'All Guard Me'. Until then those waited for
+    the next monster, on an empty level till "overall timeout" ended the run in an error inside the dungeon (test_sim
+    `test_patrol_due`). The simulator charges a state read 20 ms
     (`sim/link.py` `READ_COST_S`) and the runner's computing nothing, so the tick between legs costs it ~0.1 s against
     ~1 s live: it can't show the gain, only that the play is no worse (docs/SIM.md "Winterlands").
   - **Monsters in view first** (`Crawl.seek`, user 2026-10-17): a monster we'd fight within 18 tiles beyond the

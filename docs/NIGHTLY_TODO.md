@@ -195,29 +195,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   level are named in docs/SIM.md "Tidal Tomb: other players on every level". Left: the kills from the turn home to the
   gate, 6.3 live against 4.5 simulated; 0.03, and 192 pairs.
 
-### test-sim-old-failures: FIX: the 13 test_sim tests that fail on main
-
-- **Added**: 2026-12-25, the main session, on the user's word ("yes put them on the list"). After the FIX items above: none
-  of these is known to cost Logan anything, but each hides what its test was written to catch.
-- **Where**: harness/test_sim.py. The full run is 11 min; one test alone takes seconds.
-- **Question**: for each, is the test out of date, or is the runner or the simulator wrong?
-- **Until then**: they fail on main and on every branch, so the gate lets them through by name (docs/NOTES.md "Gate").
-  - The run never ends, "overall timeout (600s + 180s to leave)": `test_walk_past_purger_on_another`,
-    `test_pets_stuck_off_fight`, `test_pets_locked_off_floor`, `test_lag_guard`, `test_cavernam_theirs_silicite`,
-    `test_cavernam_patrol_pace`. Six alike: look for one cause first.
-  - `test_petram_dash_melee` crashes on its own reading of the log: no line has "through it now" any more.
-  - A check fails: `test_walk_in_shut` (exit 1, planned again 3 times), `test_essence_sim` (left by "time is up", not the
-    essence rule), `test_patrol_purger_cluster`, `test_approach_short_of_consort` (no bite taken),
-    `test_cavernam_shards_cue_wait` (its "before" arm: one crash on him, three wanted), `test_firebrand_bomb_step` (the
-    emote table has entries its list doesn't name).
-- **Look**: `git log -S` on each test's name for the live moment it was written for, then the commit that broke it
-  (`git bisect` with that test alone).
-- **Decide**: a test whose live moment the runner still handles, by another way now: brought in line with it. One whose
-  moment comes back: the runner fixed, by AGENTS.md's rule for a runner change. One that pins a number changed on
-  purpose: the number, or the check deleted. Never a check loosened till it passes. Any part of the 13 is progress: list
-  the rest here.
-- **Evidence so far**: 2026-12-25: all 13 fail on a9602931 (before that day's merge) too, each run there by name.
-
 ### greater-voidfin-strike-on-logan: what does a greater voidfin's strike take off Logan?
 
 - **Added**: 2026-12-19, the death fix of hunt-20261219-203304-a3c8 (docs/NOTES.md "Tidal Tomb: dead on level 2 with
@@ -522,6 +499,31 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Evidence so far**: none.
 
 ## Done
+### test-sim-old-failures: FIX: the 13 test_sim tests that fail on main (done 2026-12-26)
+- **Added**: 2026-12-25, the main session, on the user's word ("yes put them on the list").
+- **Where**: harness/test_sim.py.
+- **Question**: for each, is the test out of date, or is the runner or the simulator wrong?
+- **Decide**: a test whose live moment the runner still handles, by another way now: brought in line with it. One whose
+  moment comes back: the runner fixed, by AGENTS.md's rule for a runner change. One that pins a number changed on
+  purpose: the number, or the check deleted. Never a check loosened till it passes.
+- **Evidence so far**: 2026-12-25: all 13 fail on a9602931 (before that day's merge) too, each run there by name.
+  2026-12-26 (nightly): 13 of 13 pass, none left.
+- **Answer**: one cause for eight. Since 2026-12-19 (e02321e1, `crawl.CHAIN`) a patrol runs on from waypoint to waypoint
+  inside one tick, and the tests counted ticks: `test_walk_past_purger_on_another`, `test_pets_stuck_off_fight`,
+  `test_pets_locked_off_floor`, `test_lag_guard`, `test_cavernam_theirs_silicite` and `test_cavernam_patrol_pace` run for a
+  time now (`ticks_for`). The runner was wrong there too: with nothing in view it looked at neither the run's time, a stop,
+  a break, the loot due home, the air nor an owed 'All Guard Me' till a monster came (`loop_hunt.PATROL_DUE`,
+  `test_patrol_due`); that ended `test_walk_in_shut`'s run in an error (exit 1) and left the pets of
+  `test_pets_stuck_off_fight` on 'All Follow Me'. `test_walk_past_purger_on_another` had also caught that night's new stop
+  at an area hitter turning for good with the stand-off (not for one passed over now).
+  Tests out of date: `test_petram_dash_melee` (the pets guard on that walk since ee5341c3, no dash: the potion on the move
+  and under 1 s beside the elemental checked there), `test_approach_short_of_consort` (whom the soul goes for read from
+  the world, not a log line), `test_cavernam_shards_cue_wait` (the pets' fight holds the patrol first: that hold off in
+  the rule's own two arms), `test_firebrand_bomb_step` (the packed snow and the greater water elemental in the table on
+  purpose), `test_patrol_purger_cluster` (broken by 37f2e81c, the songs in a new order: sung before the fight as the
+  runner has them; 12 of 12 seeds then, 10 of 12 without), `test_essence_sim` (two of its five wolves stood behind a wall).
+
+
 ### time-air-volley-logan: does a greater air elemental's volley hurt Logan? (done 2026-12-26)
 
 - **Added**: 2026-12-18, the Time Dungeon build (docs/SIM.md "Time Dungeon"): the two volleys aimed at Logan on
