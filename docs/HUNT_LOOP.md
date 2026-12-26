@@ -1200,6 +1200,7 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    either hurt within `ENGAGED_S`). It gets 'All Guard Me' instead (`WL_PETS_FOE_GUARD`; user 2026-12-20: "If a mob
    is aggo'd on the pets we don't need to issue a new 'All Kill' for it, we just need 'All Guard Me'"). A monster
    shooting a pet from range still gets 'All Kill' (lone_fight's ranged case). No 'All Kill' at one no pet sees, once
+   the monster is on Logan or coming at him with no pet on it (no step nor wait then, `SIGHT_COMING`, since 2026-12-26), or
    the sight step (`pet_sight_step`) found no tile or the pets still didn't see it after it (`WL_PET_SIGHT_ONLY`; a
    pet beside it counts as seeing it). One hitting Logan gets 'All Guard Me' instead, and the target isn't tried again
    for `WL_PET_UNSEEN_S` (4 s). User: "I had to keep manually 'All Guard Me'ing since it keeps all killing things the
@@ -3152,6 +3153,10 @@ changed (user 2026-10-22: "the overseer did not use the --patrol-flag").
   for 10 s (`STUCK_FOLLOW_S`), so the crawl waits for them. "All Guard Me" comes once they're within 3, after the 10 s,
   or at once if something attacks us ("after 'All Follow Me': the pets with us; 'All Guard Me' due"). Live
   21:40:56-21:41:30 the patrol, the reposition out of the daemon's reach and the walk back went round seven times in 45 s.
+  Since 2026-12-26 the pets' own steps decide first (`tamer.PET_LAG_LOOK`, `Team.pet_look`; docs/SIM.md "Winterlands: pets
+  behind, waits and ways round"): one coming nearer, with nothing awake within 8, is waited for where Logan stands till it
+  is within 8 or has come no nearer for 1.5 s; one beyond `COMMAND_R` that hasn't moved for a second is walked back to
+  once, called with "All Follow Me" on arrival, and the patrol waits until it moves (`Team.stuck_wait`, up to 10 s).
   Simulator (120 runs): repeat walks back 618 -> 175, no deaths added. A monster with the pets' hits on it is a fight of
   ours on any floor ("The pets' hits on it count on any floor", since 2026-12-18): the rule never fires on one.
   **Pets locked on a monster a floor above or below them** (since 2026-11-15, docs/NOTES.md "The Ossuary: the third

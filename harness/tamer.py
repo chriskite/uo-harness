@@ -228,6 +228,13 @@ WL_KILL_RETRY_TILE_S = 0.4    # ... plus this a tile the nearest pet still has t
 # and columns and trying to all kill things it can't see". 0: off
 WL_SIGHT_STEPS = 4
 WL_SIGHT_WAIT_S = 2.0         # ...then up to this long for a pet's tile to see it (they follow on guard)
+# ...neither for one on us or coming at us that no pet is on (free_threats): 'All Guard Me' and a step to the pets' far side
+# (behind_pets); and the wait, with an 'All Kill''s for its cursor and its answer, ends on a number on us, a mechanical
+# charge (stepped off with the cursor up) or the target awake within SIGHT_NEAR_R: no tick runs meanwhile, so no potion and no
+# shock_step (playbook P7, P1). Live 2026-12-25 12:47:49-52 (hunt-20261225-123925-8a79): a mechanical minion coming at
+# Logan 3 off, two steps "so the pets see it" away from them, 2 s waited there through its charge, 100 -> 11
+SIGHT_COMING = True           # a switch for the simulator
+SIGHT_NEAR_R = 3
 # ...and no 'All Kill' at all when still no pet sees it (all_kill; one hitting us gets 'All Guard Me' instead), not tried
 # again for WL_PET_UNSEEN_S (user 2026-12-20 21:5x: "I had to keep manually 'All Guard Me'ing since it keeps all killing
 # things the pets can't see"; hunt-20261220-212737-ca6e 21:52:19-21:53:36: 'All Kill' after "still no pet sees" and
@@ -283,6 +290,11 @@ PATROL_BLEED_CLEAR_R = 14
 APPROACH_FLOOR = 40
 APPROACH_R = 6                # [INFERENCE] aggro range: a target the pets haven't engaged is approached to this
 APPROACH_MOVES = 10
+# ...by a way of at most twice its distance + this, else the target is passed over: the first APPROACH_MOVES of a long way
+# round lead off the pets to what they can't reach either (playbook P5, P6). Live 2026-12-25 20:01:24
+# (hunt-20261225-190814-f004): a mirror ice 12 off, "route 36 steps", 14 off the pets beside a tree spirit, 100 -> 58, 39 s
+# lost. 0: off
+APPROACH_DETOUR_STEPS = 4
 WALK_TO_PET_S = 5.0
 # No walk to a hurt pet while we're below --heal-at ourselves (Team.to_pet; P1 our life first, pet deaths don't decide;
 # user 2026-12-16): live 2026-12-22 17:04:56 (hunt-20261222-164001-8c07, Winterlands) "to a hurt pet: route 30 steps" at
@@ -340,6 +352,17 @@ COMMAND_R = 12
 # 'All Guard Me' doesn't call them off; seven walks back in 34 s between the patrol and the reposition)
 STUCK_REJOIN_S = 30.0
 STUCK_FOLLOW_S = 10.0         # ...then no walk back while they come, and 'All Guard Me' once with us or after this long
+# rejoin, by what the pet did while we left it (pet_look; playbook P0, P19). Beyond COMMAND_R on a tile it hasn't moved off
+# for PET_STAND_S: one walk back, 'All Follow Me' on arrival, no patrol till it moves (stuck_wait); the rule above asks for
+# COMMAND_R before the walk and --winterlands stops the patrol only at 13. Coming (a step nearer us within PET_WAIT_S), no
+# awake monster near: we wait where we stand till it is within loop_hunt.WALK_IN_LAG_R or has come no nearer for
+# PET_WAIT_S; a mounted Logan goes no faster than they do by it. Live 2026-12-25 17:52:13-48 (hunt-20261225-164730-17c5):
+# ScarletUOhansson on (6701, 238), Logan 15 times to and fro between (6688, 238) and (6697, 238); 19:32:32-44
+# (hunt-20261225-190814-f004, on a reindeer): 6-9 steps back to pets on their way, 130 stops, 7 % of the run
+PET_LAG_LOOK = True           # a switch for the simulator
+PET_STAND_S = 1.0
+PET_WAIT_S = 1.5
+PET_WAIT_CLEAR_R = 8          # ...no wait with a monster in war mode this near
 LOCKED_S = 8.0               # a pet locked on a monster a floor above or below it this long on one tile: 'All Follow Me' (unlock)
 # A monster beside us that no live pet reaches (a floor above or below them all) with a pet within TO_FLOOR_R on another
 # floor than ours: onto that pet's floor beside it, the monster after us (to_floor; simulator, Ossuary level 3's two-layer
@@ -1009,6 +1032,15 @@ def turns(origin, path, facing: int | None = -1) -> int:
 
 STANDOFF_MOVES = 6
 STANDOFF_REPEAT_S = 2.0
+# The stand-off's way there, not its tile alone (Team.standoff_way): none longer than X times the straight distance + STEPS,
+# none by a tile where an idle monster would see us before a pet that wouldn't here nor there; the next best tile instead,
+# up to TRIES, else we stay (playbook P5, P6). Not with a hit due on us. Live 2026-12-25 13:15:17-20
+# (hunt-20261225-125526-0afa): off a black ice from (6778, 268) to (6767, 274), 11 off, by 22 steps that began north,
+# toward an idle winter wolfrider at (6776, 259): 100 -> 42 in 1.4 s
+STANDOFF_ROUTE = True         # a switch for the simulator
+STANDOFF_ROUTE_X = 1.5
+STANDOFF_ROUTE_STEPS = 3
+STANDOFF_ROUTE_TRIES = 4
 # A spray or a ground mark due on us with no tile within STANDOFF_MOVES clear of every area hit's reach: off that hit
 # alone (Team.landing_zone: its cone, its mark's reach + 1), not the walk to a tile clear of them all refused and tried
 # again every tick under it. Run review hunt-20261219-182310-3522 finding 1: live 2026-12-19 19:39:16-20 on Tidal Tomb
@@ -2015,6 +2047,10 @@ DUCK_REPEAT = 3
 # 13:43:58 an enforcer 3 off (54), 13:49:47 one 2 off (~50): "no tile behind the pets within 4 steps", he stood there each
 # time (P5, P7, P15). Not in a dungeon: 'All Kill' at an idle one there puts it on us (user 2026-10-21). 0: off
 DUCK_KILL_R = 5
+# ...the step away first, the order from there (playbook P5): live 2026-12-25 13:15:19 (hunt-20261225-125526-0afa) 'All Kill'
+# at a winter wolfrider 5 off, the pets 9 off on a black ice, Logan 1.8 s on his tile for its cursor and answer, the volley
+# there: 14, 14, 13, 10 (a switch for the simulator)
+DUCK_STEP_FIRST = True
 # A monster an ally or a hands-off player fights is theirs (HuntLoop.theirs, user 2026-12-21), but one hitting Logan gets the
 # pets all the same (P7) and no call-off while it does: live 2026-12-23 13:49:52-56 (that review's finding 3) the pets were
 # called off the enforcer carving him, "no 'All Kill' ... fight" 15 times, ~50 on him. A switch for the simulator
@@ -2839,6 +2875,9 @@ class Team:
         self.rejoin_at = {}              # pet serial -> ((x, y), monotonic) at our last walk back (rejoin)
         self.follow_until = 0.0          # 'All Follow Me' at pets stuck off a fight (rejoin, unlock): no walk back till then
         self.follow_called = False       # ...and 'All Guard Me' due once they are with us or it is over (care)
+        self.pet_moves = {}              # pet serial -> ((x, y), monotonic of its last step, of its last one nearer us)
+        self.pet_wait = None             # rejoin's wait for a coming pet: (serial, its least distance, when, last look)
+        self.pet_stuck = None            # (serial, name, (x, y)) of the pet called off there on arrival (stuck_wait)
         self.locked_at = {}              # pet serial -> ((x, y, z), monotonic) since it stands locked off a monster's floor
         self.to_floor_t = -1e9           # monotonic of the last walk onto the pets' floor (to_floor)
 
@@ -4033,8 +4072,9 @@ class Team:
             return False
         log(f"duck: 'All Kill' at the idle {m['kind']} 0x{m['serial']:08X} {d} off before it takes us")
         self.count("duck_kills")
-        self.guard_needed = False             # a guard owed from the last kill would call them back; due again after it
-        self.all_kill(m["serial"])
+        if not DUCK_STEP_FIRST:
+            self.guard_needed = False         # a guard owed from the last kill would call them back; due again after it
+            self.all_kill(m["serial"])
         st, label = self.h.link.state(), "away from it"
         # past no other monster on the way (simulator Winterlands seed 32: by an overseer idle 3 off, dead 6 s later)
         r = DUCK_KILL_R + 2
@@ -4053,6 +4093,12 @@ class Team:
                 log(f"duck: {e}")
             finally:
                 self.h.mover.avoid.pop("duck", None)
+        if DUCK_STEP_FIRST:
+            st = self.h.link.state()
+            if (mob := st["world"]["mobiles"].get(f"0x{m['serial']:08X}")) is not None and mob.get("x") is not None \
+                    and m["serial"] not in self.h.dead and self.seen(st, m["serial"]):
+                self.guard_needed = False     # as above
+                self.all_kill(m["serial"])
         return True
 
     def cover(self, st) -> bool:
@@ -7959,6 +8005,14 @@ class Team:
             shallow = True
             log(f"stand-off: no clear tile within {STANDOFF_MOVES} steps; to {to[:2]}, {self.zone_depth(zone, to)} into an "
                 f"area hit's reach (here {self.zone_depth(zone, pos)})")
+        if STANDOFF_ROUTE and to is not None and not landing and not shallow and not self.dipping:
+            to, why = self.standoff_routed(st, zone, to, said)
+            if to is None:
+                if why != self.standoff_stay:
+                    self.count("standoff_route_stays")
+                    log(f"stand-off: {why}")
+                self.standoff_stay, self.standoff_t = why, now
+                return False
         self.standoff_stay = None
         self.standoff_t = now
         if said:
@@ -7977,6 +8031,9 @@ class Team:
                     # a tile out of a sprayer's cone may be STANDOFF_CONE_MOVES off, its route bent round the pets
                     far = 2 * max(standoff_moves(scorched),
                                   STANDOFF_CONE_MOVES if tuple(pos[:2]) in self.spray_tiles(st) else 0)
+                    if STANDOFF_ROUTE and not landing and not shallow and not self.dipping:
+                        # judged so above (standoff_way); a zone new since then bends the way: refused too, judged again
+                        far = min(far, int(STANDOFF_ROUTE_X * cheb(pos, to) + STANDOFF_ROUTE_STEPS))
                     h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=far, max_route=far, mobile_wait=0,
                                     stop=stop)
                 else:
@@ -8519,25 +8576,22 @@ class Team:
     def standoff_routed(self, st, zone: dict, to, said: list) -> tuple:
         """The stand-off's tile `to`, or the next best one whose way there is one to walk (standoff_way), up to
         STANDOFF_ROUTE_TRIES of them -> (tile, None); (None, why): none, we stay. `said`: standoff_tile's lines. In a
-        sprayer's cone staying is its wave on us: only the length counts there, and before we stay the nearest tile out
-        of it whatever idle eyes are on it."""
+        sprayer's cone, where staying is its wave on us, only the length counts."""
         cone = tuple(self.h.pos(st)[:2]) in self.spray_tiles(st)
         far = 2 * (STANDOFF_CONE_MOVES if cone else STANDOFF_MOVES)
-        bad, first, eyes = set(), None, True
-        for left in range(STANDOFF_ROUTE_TRIES, -1, -1):
-            if to is not None:
-                why = self.standoff_way(st, to, far, eyes=not cone)
-                if why is None:
-                    if first is not None:
-                        self.count("standoff_reroutes")
-                        log(f"stand-off: not {first}")
-                    return to, None
-                first = first or f"to {tuple(to[:2])}, {why}"
-                bad |= {(to[0] + dx, to[1] + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
-            if not eyes or (to is None and not cone):
+        bad, first = set(), None
+        for _ in range(STANDOFF_ROUTE_TRIES):
+            why = self.standoff_way(st, to, far, eyes=not cone)
+            if why is None:
+                if first is not None:
+                    self.count("standoff_reroutes")
+                    log(f"stand-off: not {first}")
+                return to, None
+            first = first or f"to {tuple(to[:2])}, {why}"
+            bad |= {(to[0] + dx, to[1] + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+            to, _ = self.standoff_tile(st, zone, say=said.append, skip=bad)
+            if to is None:
                 break
-            eyes = left > 1 and to is not None or not cone
-            to, _ = self.standoff_tile(st, zone, say=said.append, skip=bad if eyes else (), eyes=eyes)
         return None, f"no way to a clear tile to take, not {first}; staying"
 
     def standoff_way(self, st, to, far: int, eyes: bool = True) -> str | None:
@@ -8561,8 +8615,7 @@ class Team:
                 return f"by {at[:2]}, {cheb(eye['pos'], at)} off the idle {eye['kind']} 0x{eye['serial']:08X}"
         return None
 
-    def standoff_tile(self, st, zone: dict, spray: str | None = None, scorch: tuple | None = None, say=log, skip=(),
-                      eyes: bool = True):
+    def standoff_tile(self, st, zone: dict, spray: str | None = None, scorch: tuple | None = None, say=log, skip=()):
         """Where to stand off to -> (tile, None), or (None, why) to stay: a tile within STANDOFF_MOVES steps
         clear of `zone` and fire that the fewest idle monsters would see before a pet (aggro.View.stand_score),
         out of the reach of a step forward of every awake sprayer (spray_tiles `ahead` SPRAY_AHEAD: beside or behind
@@ -8577,7 +8630,7 @@ class Team:
         pets was 5 steps off down an ocean bedrock's cone; its wave came mid-walk, -42. `scorch` (a ground mark due with
         us within its reach: mark_due's (tile, name, seconds left)) as `spray`. `say`: takes the log line of the tile
         picked (stand_off logs it once it walks there: live 2026-12-25 15:17:53-15:18:06 "stand-off to (7162, 2148)" ten
-        times with no walk)."""
+        times with no walk). `skip`: tiles not to pick (standoff_routed)."""
         v = self.view(st)
         if v.walk is None:
             return None, None
@@ -8659,7 +8712,7 @@ class Team:
         def candidates(landing: bool, moves: int) -> tuple[list, bool]:
             cands, melee_cut = [], False
             for t, k in self.tiles_within(v, moves, through=None if landing else way, parents=par).items():
-                if not clear(t) or t[:2] in fire:
+                if not clear(t) or t[:2] in fire or t[:2] in skip:
                     continue
                 cut = not self.off_ok(kept, v.pos, t)
                 if cut and not landing:
@@ -9710,6 +9763,55 @@ class Team:
                     and time.time() - (sw.get("t") or 0) <= SWING_RECENT_S
         return False
 
+    def pet_look(self, st):
+        """Each live pet's last step and its last one nearer us, both by where we stand now (PET_LAG_LOOK); one just come
+        into view counts as coming. Called at every look of a patrol (HuntLoop.pets_lagging)."""
+        now, pos, was = time.monotonic(), tuple(self.h.pos(st)[:2]), self.pet_moves
+        self.pet_moves = {}
+        for p in self.pets(st):
+            if p["dead"]:
+                continue
+            at, old = (p["x"], p["y"]), was.get(p["serial"])
+            if old is None:
+                old = (at, now, now)
+            elif old[0] != at:
+                old = (at, now, now if cheb(at, pos) < cheb(old[0], pos) else old[2])
+            self.pet_moves[p["serial"]] = old
+
+    def pet_waiting(self) -> bool:
+        """rejoin waits where we stand for a pet on its way (PET_LAG_LOOK)."""
+        return self.pet_wait is not None and time.monotonic() - self.pet_wait[3] <= 1.0
+
+    def pet_coming(self, st, serial: int, dist: int) -> bool:
+        """rejoin's wait (PET_LAG_LOOK): the pet stepped nearer us within PET_WAIT_S and has come nearer than its least
+        distance of this wait within PET_WAIT_S; nothing on us, no monster in war mode within PET_WAIT_CLEAR_R."""
+        now, look = time.monotonic(), self.pet_moves.get(serial)
+        w = self.pet_wait if self.pet_waiting() and self.pet_wait[0] == serial else None
+        self.pet_wait = None
+        if look is None or now - look[2] > PET_WAIT_S or self.h.attackers(st):
+            return False
+        v = self.view(st)
+        if any(m["war"] and cheb(m["pos"], v.pos) <= PET_WAIT_CLEAR_R for m in v.mobs):
+            return False
+        if w is None or dist < w[1]:
+            w = (serial, dist, now, now)
+        elif now - w[2] > PET_WAIT_S:
+            return False
+        self.pet_wait = (*w[:3], now)
+        return True
+
+    def stuck_wait(self, st) -> str | None:
+        """Why the patrol waits after rejoin's 'All Follow Me' at a pet we walked back to: it stands there still, up to
+        STUCK_FOLLOW_S (PET_LAG_LOOK); else None."""
+        if self.pet_stuck is None:
+            return None
+        serial, name, at = self.pet_stuck
+        if self.follow_called and time.monotonic() < self.follow_until \
+                and any(p["serial"] == serial and not p["dead"] and (p["x"], p["y"]) == at for p in self.pets(st)):
+            return f"{name} called off {at}, not moving yet"
+        self.pet_stuck = None
+        return None
+
     def rejoin(self, st, only=None, stop=None) -> bool:
         """Back to within --vet-range - 1 of the nearest live pet (of the serials `only` when given), in view or where it
         was last seen alive (a fight 20 tiles off), unless a leave rule fires on the way (`stop` instead when given):
@@ -9723,6 +9825,8 @@ class Team:
         (hunt-20261024-211218-bab0): after 'All Kill' at a reanimated daemon on another player's beetle and its drop,
         the three pets stood in war mode 9-10 off it with no attack of their own until it died; the patrol stopped
         (GirthyEarthy at 9), the reposition out of its reach and the walk back went round seven times.
+        One coming to us is waited for where we stand (pet_coming), one beyond COMMAND_R that hasn't moved while we left
+        it is walked back to once and called with 'All Follow Me' on arrival (PET_LAG_LOOK).
         A route longer than twice the distance + TO_PET_DETOUR_STEPS is not walked (live 2026-10-31 19:14:53,
         hunt-20261031-184304-5745: a 156-step walk round a zoa's reach led away from the pets): 'All Follow Me' instead,
         as for a stuck pet, and `rejoin_why` says why (HuntLoop.gather_pets: the leave without that pet)."""
@@ -9775,6 +9879,19 @@ class Team:
             self.say("all follow me")
             self.follow_until, self.follow_called = now + STUCK_FOLLOW_S, True
             return True
+        stands = False
+        if PET_LAG_LOOK and only is None and stop is None and serial in seen:
+            waited = self.pet_waiting()
+            self.pet_look(st)
+            if self.pet_coming(st, serial, dist):
+                if not waited:
+                    self.count("rejoin_waits")
+                    log(f"{name} at {at} ({dist} tiles) is on its way: waiting for it here")
+                self.rejoin_at = {}       # no walk back made
+                h.doing("hold", f"Waiting for {name}, on its way", tuple(pos[:2]))
+                time.sleep(0.2)
+                return True
+            stands = dist > COMMAND_R and now - self.pet_moves[serial][1] >= PET_STAND_S
         shot = self.rejoin_shot(st, seen[serial], dist, r) if REJOIN_SHOT and serial in seen else None
         if shot is None or shot[0] is not None:
             self.shot_hold = None
@@ -9855,9 +9972,19 @@ class Team:
             return None if hit is None else f"a hit is about to land on {hit[0]} on the way"
         try:
             with self.around_areas(st, melee=True) if to is not None else contextlib.nullcontext():
-                h.mover.walk_to((lambda: to[:2]) if to is not None else where, 0 if to is not None else r, label,
-                                max_moves=3 * combat.VIEW_RANGE, urgent=True, mobile_wait=0, z_ok=z_ok,
-                                stop=landing_stop, max_route=2 * dist + REJOIN_DETOUR_STEPS)
+                cut = h.mover.walk_to((lambda: to[:2]) if to is not None else where, 0 if to is not None else r, label,
+                                      max_moves=3 * combat.VIEW_RANGE, urgent=True, mobile_wait=0, z_ok=z_ok,
+                                      stop=landing_stop, max_route=2 * dist + REJOIN_DETOUR_STEPS)
+            if stands and cut is None:
+                st = h.link.last
+                if any(p["serial"] == serial and not p["dead"] and (p["x"], p["y"]) == at and p["dist"] <= COMMAND_R
+                       for p in self.pets(st)) and h.pets_busy(st) is None and not h.attackers(st):
+                    self.count("stuck_follows")
+                    log(f"{name} still stands on {at}, no fight of ours there: 'All Follow Me' before the patrol goes on")
+                    h.doing("pets", f"Calling {name} off where it stands")
+                    self.say("all follow me")
+                    self.follow_until, self.follow_called = time.monotonic() + STUCK_FOLLOW_S, True
+                    self.pet_stuck = (serial, name, at)
         except Abort as e:
             if not str(e).startswith(label):
                 raise
@@ -10151,6 +10278,12 @@ class Team:
             time.sleep(0.4)
             return
         self.approach_held = None
+        if (far := self.approach_detour(serial, mob)) is not None:
+            log(f"passing over {name} 0x{serial:08X}: {far}; skipping it for {SKIP_S:.0f} s")
+            self.count("approach_detours")
+            h.skip[serial] = time.monotonic() + SKIP_S
+            h.disengage("dropped")
+            return
         if self.closed_hold is not None and (st0 := h.link.last) is not None \
                 and self.closed_hold == self.hold_key(st0, serial):   # the fight's own read: no extra guarded one
             h.doing("wait", f"Holding short of {STEALTH_STOP} for the pets ({name})", (mob["x"], mob["y"]), serial)
@@ -10188,6 +10321,23 @@ class Team:
             log(f"passing over {name} 0x{serial:08X}: {blocked[-1]} on the way to it; skipping it for {SKIP_S:.0f} s")
             h.skip[serial] = time.monotonic() + SKIP_S
             h.disengage("dropped")
+
+    def approach_detour(self, serial: int, mob: dict) -> str | None:
+        """Why the way to a target (approach) is too long to walk: none within twice its distance + APPROACH_DETOUR_STEPS,
+        whatever mobiles stand on it; None: short enough, or no map to say."""
+        st = self.h.link.last
+        if not APPROACH_DETOUR_STEPS or st is None:
+            return None
+        m = st["world"]["mobiles"].get(f"0x{serial:08X}") or mob
+        if m.get("x") is None:
+            return None
+        d = cheb(self.h.pos(st), (m["x"], m["y"]))
+        most = 2 * d + APPROACH_DETOUR_STEPS
+        path, walk = self.h.mover.plan(st, nav.within((m["x"], m["y"]), APPROACH_R, self.h.floor_z_ok(st, m)),
+                                       mobiles=False, max_steps=most)
+        if walk is None or (path is not None and len(path) - 1 <= most):
+            return None
+        return f"no way to it within {most} steps, {d} off"
 
     def bleed_tick(self, ends: float) -> int:
         """The size of the running bleed's ticks as seen over us: the largest number on us on its beat (every 3 s back
@@ -10709,9 +10859,9 @@ class Team:
             log("the instrument broke (\"You broke your instrument trying to play it.\"): the next bard skill takes "
                 "another from the pack")
 
-    def _cursor(self, mark: int, not_id=None):
+    def _cursor(self, mark: int, not_id=None, shock: bool = False):
         """The target cursor once a `target` event follows `mark` (and isn't `not_id`), else None (a
-        skill-wait cliloc or the timeout)."""
+        skill-wait cliloc or the timeout). `shock`: a mechanical charge on us meanwhile is stepped off (shock_step)."""
         h = self.h
         end = time.monotonic() + CURSOR_WAIT_S
         while time.monotonic() < end:
@@ -10724,6 +10874,10 @@ class Team:
             if any(e.get("ev") == "cliloc" and e.get("cliloc") in (CLILOC_SKILL_WAIT, CLILOC_ACTION_WAIT) for e in evs) \
                     or any(bard_answer(e) and bard_answer(e)[1] in ("calm_wait", "skill_wait") for e in evs):
                 return None
+            if shock:
+                self.update(st)
+                if self.shock is not None and self.shock_step(st):
+                    continue
             time.sleep(0.05)
         return None
 
@@ -11042,6 +11196,10 @@ class Team:
             # a pet sees it, or none is with us to follow the step (live 01:15:08 hunt-20261220-005701-ddc2: the pets
             # 11 off on a packed snow, two steps "so they do" and 2 s waits for nothing)
             return True
+        if SIGHT_COMING and self.comes_free(st, serial):
+            log(f"no pet sees the {m['kind']} 0x{serial:08X} at {m['pos'][:2]}, {cheb(v.pos, m['pos'])} off and coming "
+                f"at us: no step nor wait for their sight")
+            return False
         clear, fire = ClearOf(self.area_zone(st)), self.fire_tiles(st)
         awake = [o["pos"][:2] for o in v.mobs if o["war"] and o["serial"] != serial]
         # an awake target: never into its melee nor nearer it than here (live 01:25:11 hunt-20261220-005701-ddc2: the
@@ -11082,9 +11240,74 @@ class Team:
         if on_us:
             # no standing still with a monster on us: the command goes at once, if a pet sees it now
             return seen(h.link.last) or not WL_PET_SIGHT_ONLY
-        if h.wait_for(seen, WL_SIGHT_WAIT_S) is None:
+        hit = self.wait_cut(serial)
+        if h.wait_for(lambda s: seen(s) or hit(s), WL_SIGHT_WAIT_S) is None:
             log(f"pet sight step: still no pet sees the {what} after {WL_SIGHT_WAIT_S:.0f} s")
             return not WL_PET_SIGHT_ONLY
+        if (why := hit(h.link.last)) and not seen(h.link.last):
+            self.count("sight_wait_cuts")
+            log(f"pet sight step: {why}; no more waiting")
+            return False
+        return True
+
+    def comes_free(self, st, serial: int) -> bool:
+        """`serial` is on us or coming at us and no live pet is on it (free_threats)."""
+        return any(t[1] == serial for t in self.free_threats(st))
+
+    def wait_cut(self, serial: int):
+        """SIGHT_COMING: a fn(state) -> why a wait of an 'All Kill' at `serial` ends now, else None: a number on us or a
+        mechanical charge since this call, or the target awake within SIGHT_NEAR_R."""
+        st0 = self.h.link.last
+        least = [st0["world"]["self"].get("hits") if st0 is not None else None]
+
+        def cut(st):
+            if not SIGHT_COMING:
+                return None
+            self.update(st)
+            if self.shock is not None:
+                return "a mechanical charge on us"
+            hits = st["world"]["self"].get("hits")
+            if hits is not None and least[0] is not None and hits < least[0]:
+                return f"hit, {least[0]} -> {hits}"
+            least[0] = hits if hits is not None else least[0]      # healed meanwhile: from there
+            m = st["world"]["mobiles"].get(f"0x{serial:08X}") or {}
+            if m.get("x") is not None and (m.get("flags") or 0) & aggro.WAR \
+                    and cheb(self.h.pos(st), (m["x"], m["y"])) <= SIGHT_NEAR_R:
+                return f"the target awake {cheb(self.h.pos(st), (m['x'], m['y']))} off"
+            return None
+        return cut
+
+    def behind_pets(self, st, serial: int) -> bool:
+        """A step (up to WL_SIGHT_STEPS) to the pets' far side of `serial`, one coming at us that no pet sees: a tile with
+        a live pet nearer it than we are, no nearer it than here, --vet-range or less from the pets, out of the area hits,
+        the awake melee and fire, the fewest idle eyes, the fewest steps. Not with a pet nearer it already, nor held.
+        True when we walked."""
+        h, v = self.h, self.view(st)
+        m = next((o for o in v.mobs if o["serial"] == serial), None)
+        pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"] and p["dist"] <= self.a.vet_range + 2]
+        if m is None or v.walk is None or not pets or h.mover.held(st):
+            return False
+        c, near = m["pos"][:2], min(cheb(p, m["pos"]) for p in pets)
+        here = cheb(v.pos, c)
+        if near < here:
+            return False
+        clear, fire = ClearOf(merge_zones(self.area_zone(st), self.melee_zone(st))), self.fire_tiles(st)
+        ok = [(round(v.stand_score(t)), k, t) for t, k in self.tiles_within(v, WL_SIGHT_STEPS).items()
+              if k and cheb(t, c) > max(near, here - 1) and t[:2] not in fire and clear(t)
+              and all(cheb(t, p) <= self.a.vet_range for p in pets)]
+        if not ok:
+            return False
+        to, label = min(ok)[-1], "to the pets' far side"
+        h.doing("reposition", f"Stepping to {to[0]},{to[1]}, the pets between us and {m['kind']}", to[:2])
+        self.count("behind_pets")
+        log(f"{label} of the {m['kind']} 0x{serial:08X} coming at us {here} off: {to[:2]}")
+        try:
+            h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=2 * WL_SIGHT_STEPS,
+                            max_route=2 * WL_SIGHT_STEPS, mobile_wait=0, stop=self.spray_stop)
+        except Abort as e:
+            if not str(e).startswith(label):
+                raise
+            log(f"{label}: {e}")
         return True
 
     def not_ours(self, serial: int) -> bool:
@@ -11141,15 +11364,20 @@ class Team:
                 if self.pets_unseen(st0, serial, now):
                     return                # just found unseen by the pets: no step nor order again yet
                 if not self.pet_sight_step(serial):
+                    free = SIGHT_COMING and self.comes_free(h.link.last, serial)
+                    if free and max(self.kill_t.values(), default=-1e9) > self.guard_t:
+                        self.guard_t = -1e9      # an 'All Kill' went out after the last one: no repeat gap
                     self.pet_unseen_t[serial] = time.monotonic()
                     self.count("wl_unseen_no_kill")
-                    if any(serial_of(a["serial"]) == serial for a in h.attackers(h.link.last)) \
+                    if (free or any(serial_of(a["serial"]) == serial for a in h.attackers(h.link.last))) \
                             and time.monotonic() - self.guard_t >= GUARD_REPEAT_S:
-                        log(f"no 'All Kill' at 0x{serial:08X}: no pet sees it (they ignore the order); it hits us: "
-                            f"'All Guard Me'")
+                        log(f"no 'All Kill' at 0x{serial:08X}: no pet sees it (they ignore the order); it "
+                            f"{'comes at' if free else 'hits'} us: 'All Guard Me'")
                         self.guard()
                     else:
                         log(f"no 'All Kill' at 0x{serial:08X}: no pet sees it (they ignore the order)")
+                    if free and self.shock is None:
+                        self.behind_pets(h.link.last, serial)
                     return
         now = time.monotonic()
         if now - self.kill_t.get(serial, -1e9) < KILL_REPEAT_S:
@@ -11163,7 +11391,7 @@ class Team:
         h.doing("pets", f"Sending the pets at {mob.get('name') or hex(serial)}", (mob.get("x"), mob.get("y")), serial)
         mark = len(h.link.events)
         self.say("all kill")
-        cur = self._cursor(mark)
+        cur = self._cursor(mark, shock=SIGHT_COMING)
         if cur is None:
             log("'All Kill': no target cursor")
             self.kill_t[serial] = time.monotonic() - KILL_REPEAT_S + KILL_NO_CURSOR_S    # none went out: again soon
@@ -11176,9 +11404,12 @@ class Team:
             self.kill_slept = not (mob.get("flags") or 0) & aggro.WAR
             self.kill_seen = (serial, (mob["x"], mob["y"]), time.monotonic()) if mob.get("x") is not None else None
             return
-        h.wait_for(lambda s: any(e.get("ev") == "cliloc" for e in h.link.events[mark:]), KILL_ANSWER_S)
+        sent, hit = time.monotonic(), self.wait_cut(serial)
+        h.wait_for(lambda s: any(e.get("ev") == "cliloc" for e in h.link.events[mark:]) or hit(s), KILL_ANSWER_S)
         if not self.kill_answer(serial, mark):
-            self.kill_order, self.kill_mark = serial, None    # the pets on it, guarding no more (kill_order_over)
+            # the pets on it, guarding no more (kill_order_over); the wait cut short: its answer read there
+            self.kill_order = serial
+            self.kill_mark = (mark, sent) if time.monotonic() - sent < KILL_ANSWER_S and SIGHT_COMING else None
             if mob.get("x") is not None and self.kill_wait(serial, mob):
                 self.kill_seen = (serial, (mob["x"], mob["y"]), time.monotonic())
 

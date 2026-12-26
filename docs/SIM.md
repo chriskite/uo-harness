@@ -10798,3 +10798,29 @@ it can't be outrun from 11 off. 48 runs, Winterlands normal, seed 17, the scenar
 
 Fewer hits by it and nothing else beyond the noise of 48 runs. One run of the second arm ended aborted: his ghost found no
 way to the wandering healer after a death to an enforcer's bleeds.
+
+### Winterlands: pets behind, waits and ways round (nightly 2026-12-26)
+
+Run reviews of 2026-12-25 (hunt-20261225-123925-8a79, -125526-0afa, -164730-17c5, -190814-f004): 4-7 % of the time inside
+went on running back for pets 13 tiles off, and three of the runs' lowest hits came from a wait or a way taken without a
+look at what stood by it. Each rule has its switch in `tamer`; the tests in test_sim stand on the live tiles.
+
+- **A pet left behind** (`PET_LAG_LOOK`). 17:52:13-48 ScarletUOhansson stood on (6701, 238) and Logan ran 15 times to and
+  fro: `rejoin`'s 'All Follow Me' asks for 12 tiles before the walk, the patrol stops only at 13. Now one walk back and the
+  call on arrival. Pets on their way are waited for in place, so a mounted Logan goes at their pace; he ran 6-9 steps back
+  to them 130 times in the 19:08 run. `test_pet_lag`: stuck, 25 s: 6 walks back and no command -> 1 and one; pets at half
+  his pace over 117 steps: 3 walks back -> 0. The simulator has no reindeer.
+- **No standing still for the pets' sight under a charge** (`SIGHT_COMING`). 12:47:49-52 a mechanical minion came at Logan;
+  he stepped 3 off the pets and waited 2 s so that they would see it, 100 -> 11. For one coming at him: 'All Guard Me' and
+  a step to the pets' far side. Any other such wait, and those of an 'All Kill' for its cursor and answer, ends on a
+  number on him, a charge, or the target awake within 3. `test_sight_coming`: 4 of the charge's numbers -> 0, and
+  4 -> 1 with the charge from elsewhere. The simulator's pets take an order without sight.
+- **No walk the long way round to a target** (`APPROACH_DETOUR_STEPS`). 20:01:24 a mirror ice 12 off by 36 steps: 10 of
+  them, into a tree spirit's vines, 42 damage and 39 s. A way over twice the distance + 4 passes the target over.
+  `test_approach_detour`.
+- **The stand-off's way, not its tile alone** (`STANDOFF_ROUTE`), and **the duck's step before its order**
+  (`DUCK_STEP_FIRST`). 13:15:17 the way to a tile 11 off a black ice's cone was 22 steps, toward an idle wolfrider: 100 ->
+  42. Longer than 1.5 x the straight distance + 3, or by an idle monster's eyes: the next best tile, else he stays; in a
+  sprayer's cone only the length counts. `test_standoff_route` rebuilds the 22 steps. That moment in 20 seeded replays (ice and
+  wolfrider both live): 78 -> 69 damage; staying in the cone still costs the wave (docs/NIGHTLY_TODO.md
+  black-ice-order-from-the-edge). Out of it past the wolfrider's eyes: 71, not kept.

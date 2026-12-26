@@ -1575,7 +1575,7 @@ class HuntLoop:
             return f"{ghost['name']}'s ghost to raise ({ghost['dist']} off)"
         if WL_PATROL_UNSAFE and self.args.winterlands and (why := self.team.approach_unsafe(st, patrol=True)) is not None:
             return "bleeding out" if why.startswith("bleeding") else "hurt with no heal potion ready"
-        return self.pets_busy(st) or self.pets_lagging(st) or self.team.order_out(st)
+        return self.pets_busy(st) or self.pets_lagging(st) or self.team.stuck_wait(st) or self.team.order_out(st)
 
     def lag_watch(self, st) -> bool:
         """The lag guard (lag.LagGuard) on the proxy's round trips (movement.lag: none from a proxy that predates it):
@@ -8852,13 +8852,17 @@ class HuntLoop:
         if self.team is None:
             return None
         pets = {p["serial"]: p for p in self.team.pets(st)}
-        r = WL_PET_LAG_R if self.args.winterlands and self.visit is not None else WALK_IN_LAG_R
+        if tamer.PET_LAG_LOOK:
+            self.team.pet_look(st)
+        r = WL_PET_LAG_R if self.args.winterlands and self.visit is not None and not self.team.pet_waiting() \
+            else WALK_IN_LAG_R            # waiting for one on its way (Team.pet_coming): till it is near again
         for s, name in self.team.roster.items():
             p = pets.get(s)
             if p is None:
                 return f"{name} out of view"
             if p["dist"] > r:
                 return f"{name} {p['dist']} tiles off"
+        self.team.pet_wait = None         # all near: the wait is over, from here on by WL_PET_LAG_R again
         return None
 
     def pets_apart(self, st) -> list[tuple]:

@@ -11032,6 +11032,202 @@ def test_standoff_loose_shooter():
     check("a pet of ours in war mode beside the mariner: not counted", not loose, str(loose))
 
 
+def _wl_scene(ms, logan, pets, more=(), switches=(), z=40):
+    """wl_fight's layout (`ms` its first arguments' key and tile, `more` idle ones) with Logan of 100 hits on `logan` and his
+    two pets on `pets`, tamer's `switches` ((name, value), ...) set -> (world, monster, loop, clock, end())."""
+    w, m = wl_fight(ms[0], logan, at=(*ms[1], z), pets=pets[0], idle=more)
+    w.player.hits_max = 100
+    loop, clock, store, patched = hurt_loop(w, 100, ("--winterlands", "normal"), pets_at=pets)
+    for p, at in zip(w.pets(), pets):
+        w._teleport(p, (*at, w.stand_z(*at, z)))
+        w._moved(p)
+    was = [(n, getattr(tamer, n)) for n, _ in switches]
+    for n, v in switches:
+        setattr(tamer, n, v)
+
+    def end():
+        for n, v in was:
+            setattr(tamer, n, v)
+        store.close()
+        simclock.uninstall(patched)
+    return w, m, loop, clock, end
+
+
+def test_pet_lag():
+    print("== Winterlands: a pet standing 13 off is walked back to once and called with 'All Follow Me'; one on its way is "
+          "waited for (run review hunt-20261225-164730-17c5 finding 1: 15 walks in 34 s; hunt-20261225-190814-f004 finding "
+          "2: 130 stops) ==")
+    # live 2026-12-25 17:52:13: both pets on (6701, 238), the patrol west to (6668, 230) stopped at (6688, 238)
+
+    def run(rule, stuck, seconds, start, wp, pets):
+        w, m, loop, clock, end = _wl_scene(("tree spirit", (6760, 300)), start, (pets, pets), switches=(("PET_LAG_LOOK", rule),))
+        held, step, last = {p.serial for p in w.pets()} if stuck else set(), w._pet, {}
+
+        def pet(p):
+            if p.mode == "follow":
+                held.discard(p.serial)
+            if p.serial in held or (not stuck and w.t - last.get(p.serial, -1e9) < 0.3):
+                return None                              # (half Logan's pace: he rode a reindeer)
+            at = p.pos
+            step(p)
+            if p.pos != at:
+                last[p.serial] = w.t
+        w._pet = pet
+        for p in w.pets():
+            p.mode, p.rooted_until, p.next_step = "guard", 0, 0.0
+        f0, out = w.metrics["follow_commands"], io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                for _ in range(4):
+                    clock.advance(0.3)
+                    loop.patrol_hold(loop.state())
+                t0 = tamer.time.monotonic()
+                while tamer.time.monotonic() - t0 < seconds and sim_cheb(w.player.pos, wp) > 1:
+                    st = loop.state()                    # as Crawl.idle
+                    if loop.team.care(st):
+                        continue
+                    if loop.patrol_hold(st):
+                        loop.team.rejoin(st) or clock.advance(0.4)
+                    else:
+                        loop.mover.walk_to(lambda: wp, 1, "patrol", stop=loop.patrol_hold)
+                    clock.advance(0.05)
+        finally:
+            end()
+        log = out.getvalue()
+        return (log.count("back to the pets: arrived"), w.metrics["follow_commands"] - f0, len(held),
+                sim_cheb(w.player.pos, wp), log)
+    now = run(True, True, 25, (6688, 238), (6668, 230), (6701, 238))
+    was = run(False, True, 25, (6688, 238), (6668, 230), (6701, 238))
+    check("one walk back, 'All Follow Me', the pets off the tile", now[:3] == (1, 1, 0), f"{now[:4]} {now[4][-1500:]}")
+    check("...before: to and fro, no command", was[0] >= 4 and was[1] == 0 and was[2] == 2, f"{was[:4]}")
+    # 19:32:40: the patrol from (6735, 255) to (6712, 297), the pets behind him
+    now = run(True, False, 60, (6735, 255), (6712, 297), (6736, 255))
+    was = run(False, False, 60, (6735, 255), (6712, 297), (6736, 255))
+    check("pets on their way: no walk back, no command, the patrol goes on with them", now[:2] == (0, 0) and now[3] <= 1,
+          f"{now[:4]} {now[4][-1500:]}")
+    check("...before: walks back to them", was[0] >= 2, f"{was[:4]}")
+
+
+def test_sight_coming():
+    print("== Winterlands: no step nor wait 'so the pets see' a monster coming at Logan; a wait ends on a number on him "
+          "(run review hunt-20261225-123925-8a79 finding 1: 2 s in a mechanical minion's charge, 100 -> 11) ==")
+    # live 2026-12-25 12:47:49: Logan on (6703, 232), the minion 3 off on (6700, 229), the pets behind the workshop's wall
+
+    def run(rule, war=True):
+        w, m, loop, clock, end = _wl_scene(("mechanical minion", (6700, 229)), (6703, 232), ((6701, 233), (6701, 233)),
+                                           switches=(("SIGHT_COMING", rule),))
+        hurts, sp, out = _log_hurts(w), m.spec["specials"][0], io.StringIO()
+        m.spec, w.player.hits_max = {**m.spec, "specials": []}, 100
+        m.target, m.threat = (w.player.serial, {w.player.serial: 1e6}) if war else (None, {})
+        w._warm(m, war)
+        t0, on, tick = w.t, [], clock.on_advance
+
+        def charge(now):
+            tick(now)
+            if not on and w.t >= t0 + 1.2:
+                on.append(w.t)
+                w._shock(w.player, sp)
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.3)
+                loop.state()
+                loop.team.guard_t = tamer.time.monotonic() - 1.0
+                clock.on_advance = charge
+                loop.team.all_kill(m.serial)
+                took = w.t - t0
+                while w.t < t0 + 5:
+                    loop.tick()
+        finally:
+            end()
+        return len([n for _t, v, k, n in hurts if k == "shock" and v is w.player]), round(took, 1), out.getvalue()
+    now, was = run(True), run(False)
+    check("coming at him: one or two of the charge's numbers", now[0] <= 2 and "stepping to" not in now[2].split("mechanical charge")[0],
+          f"{now[:2]} {now[2][-1500:]}")
+    check("...before: waiting there, 3 or more", was[0] >= 3, f"{was[:2]} {was[2][-1500:]}")
+    now, was = run(True, war=False), run(False, war=False)
+    check("one idle, the charge from another: the wait ends on it", now[0] <= 2 and now[1] < was[1], f"{now[:2]} {was[:2]} {now[2][-900:]}")
+
+
+def test_approach_detour():
+    print("== a target whose way round is longer than twice its distance + APPROACH_DETOUR_STEPS is passed over (run review "
+          "hunt-20261225-190814-f004 finding 4: the first 10 of 36 steps, 14 off the pets into a tree spirit) ==")
+    # live 2026-12-25 20:01:24: Logan on (6799, 154), a mirror ice across the ridge on (6811, 153)
+
+    def run(most, at=(6811, 153)):
+        w, m, loop, clock, end = _wl_scene(("mirror ice", at), (6799, 154), ((6800, 153), (6799, 153)),
+                                           switches=(("APPROACH_DETOUR_STEPS", most),))
+        m.target, m.threat, out = None, {}, io.StringIO()
+        w._warm(m, False)
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.3)
+                loop.team.a.hold_first_sight = False
+                mob, _ = loop.live_target(loop.state(), m.serial)
+                loop.engage(loop.state(), m.serial, mob)
+                loop.team.approach(m.serial, mob)
+        finally:
+            end()
+        return tuple(w.player.pos[:2]), m.serial in loop.skip, out.getvalue()
+    now, was = run(tamer.APPROACH_DETOUR_STEPS), run(0)
+    check("not a step, passed over", now[0] == (6799, 154) and now[1], f"{now[:2]} {now[2][-600:]}")
+    check("...before: off along it", sim_cheb(was[0], (6799, 154)) >= 8 and not was[1], f"{was[:2]} {was[2][-600:]}")
+    near = run(tamer.APPROACH_DETOUR_STEPS, at=(6799, 145))
+    check("one with a straight way: walked up to", not near[1] and near[0] != (6799, 154), f"{near[:2]} {near[2][-600:]}")
+
+
+def test_standoff_route():
+    print("== a stand-off's way there: none past an idle monster's eyes nor twice the straight distance, and the duck steps "
+          "before it orders (run review hunt-20261225-125526-0afa finding 4: 22 steps by an idle wolfrider, 100 -> 42) ==")
+    # live 2026-12-25 13:15:17: Logan on (6778, 268), the pets on (6776, 267), the black ice on (6790, 277), awake by the
+    # order, an idle winter wolfrider on (6776, 257), coming nearer
+
+    def run(rule):
+        w, m, loop, clock, end = _wl_scene(("black ice", (6790, 277)), (6778, 268), ((6776, 267), (6776, 267)),
+                                           more=(("winter wolfrider", (6776, 257, 40)),), switches=(("STANDOFF_ROUTE", rule),))
+        rider, out = next(o for o in w.mobs.values() if o.key == "winter wolfrider"), io.StringIO()
+        m.target, m.threat = None, {}
+        w._warm(m, False)
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.3)
+                loop.state()
+                tiles, walk = [w.player.pos[:2]], w._walk
+                w._walk = lambda p: (walk(p), tiles.append(w.player.pos[:2]))[0]
+                loop.team.guard_needed = False
+                loop.team.all_kill(m.serial)
+                w._warm(m, True)
+                w._face(m, w.pets()[0])
+                w._moved(m)
+                clock.advance(0.1)
+                loop.team.stand_off(loop.state())
+        finally:
+            end()
+        return min(sim_cheb(t, rider.pos) for t in tiles), out.getvalue()
+    now, was = run(True), run(False)
+    check("not toward the wolfrider", now[0] >= 11, f"{now[0]} {now[1][-900:]}")
+    check("...before: 22 steps, to 3 off it", was[0] <= 4 and "route 22 steps" in was[1], f"{was[0]} {was[1][-900:]}")
+
+    def duck(rule):
+        # 13:15:19: Logan on (6778, 264), the pets on the ice, the wolfrider idle 5 off
+        w, m, loop, clock, end = _wl_scene(("black ice", (6789, 276)), (6778, 264), ((6788, 275), (6788, 276)),
+                                           more=(("winter wolfrider", (6776, 259, 40)),), switches=(("DUCK_STEP_FIRST", rule),))
+        rider, at = next(o for o in w.mobs.values() if o.key == "winter wolfrider"), []
+        say = loop.team.say
+        loop.team.say = lambda text, *a, **k: (at.append((text, sim_cheb(w.player.pos, rider.pos))), say(text, *a, **k))[1]
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.3)
+                loop.state()
+                loop.team.guard_needed, loop.team.kill_order = False, m.serial
+                loop.team.duck(loop.state())
+        finally:
+            end()
+        return [d for text, d in at if text == "all kill"]
+    now, was = duck(True), duck(False)
+    check("the order at the wolfrider from the tile he stepped to (before: from 5 off it)", now and now[0] > 5 and was == [5],
+          f"{now} {was}")
+
+
 def test_to_pet_too_late():
     print("== no walk to a hurt pet that it doesn't outlive at the rate it loses hits, and none on once it died (live "
           "2026-12-25 02:30:49-55, Tidal Tomb level 2: 21 steps round the fight for a pet at 13 %) ==")
@@ -24199,7 +24395,7 @@ def main():
               test_standoff_follow_hops,
               test_standoff_shallow_gain,
               test_standoff_scorch_hit_only, test_standoff_no_route_scorch, test_shot_tile_left,
-              test_standoff_loose_shooter, test_to_pet_too_late,
+              test_standoff_loose_shooter, test_pet_lag, test_sight_coming, test_approach_detour, test_standoff_route, test_to_pet_too_late,
               test_scorch_windup_step,
               test_potion_after_vet, test_drink_on_the_move, test_patrol_refused_hold, test_lag_guard,
               test_zoa_lightning, test_scorch_susceptible, test_zoa_volley, test_zoa_on_pets_vet, test_zoa_dip,
