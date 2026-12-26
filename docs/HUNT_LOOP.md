@@ -397,6 +397,13 @@ tome "New Player Locations", 0x57C3DEB6; its default rune is Cambria, by the ban
   `arcane essence`: have, projected, rate, kills, reverted). The next home check then refuses. The simulator models
   the drain when a scenario's `player.essence` is `{charges, per_kill}` (the revert line at 0; test_sim
   `test_essence_sim`).
+  **The refill asked for a trip early** (nightly 2026-12-26, `ESSENCE_TRIPS` 2, 1 is before; run review
+  hunt-20261225-151014-e2c3 finding 5): enough for this trip but not for two, the runner goes in and posts the
+  `low_supplies` juncture at once, `going_in` true ("Arcane Essence 186: enough for this trip, not for the next (125 a
+  trip: 15 kills x 8.4); going in"), once until it is refilled. The rate of a measured trip is kept (job event `essence`:
+  place, used, kills, have) and the next run at the same rune, or in the Winterlands, starts from it (the last 100 kills
+  of 14 days): 7-8.5 a kill on Tidal Tomb 3, 4-5 in the Winterlands, where each run began at 5.0 again. Live it went in
+  with 186 at "75 a trip", used 142 on 17 kills and stood at home 11 min. test_sim `test_essence_two_trips`.
   **Vet supplies for a trip** (`--pets`, since 2026-12-08, after hunt-20261208-175504-fd50 went into Tidal Tomb 2 with
   14 and hunted on with none): counted in the pack (`vet_count`, every stack); the run's rate is its own uses over its
   kills from `VET_RATE_KILLS` 20 kills on, the rests' uses included (`vet_rate`), `VET_PER_KILL` 1.5 until then (live
@@ -4080,7 +4087,12 @@ moongate, and never near a red one).
       below their threshold, get the same step in (tile, clock, refusals) when one is beyond `--vet-range` as the finish
       nears, wide hit about or not; once stepped in he holds there till the finish. The stand-off stays free meanwhile.
       No walk to a corpse whose looting tile may be out of such a pet's reach while the channel runs
-      (`Team.vet_corpse`); one already in loot range is taken. Live 2026-12-18 to 12-25, 886 of 12,832 channels ended
+      (`Team.vet_corpse`); one already in loot range is taken. Since the nightly 2026-12-26 (`tamer.VET_CORPSE_AT` 0.75,
+      0 is before; run review hunt-20261225-153133-56f1 finding 1) only for a pet dead, poisoned or under 75 %, the next
+      corpse in the queue is tried, and with nothing to fight Logan stays by the held one ("staying by a scourgeon's
+      corpse at (6856, 2055): the vet channel first") `VET_CORPSE_HOLD_S` (12 s) at most: until then he walked off, live
+      15:34:24 on a 139-step leg from two corpses 7 off him for a pet at 79 %, 15:56:24 on a 118-step patrol, ~10,600
+      gold an hour (test_sim `test_loot_channel_hold`). Live 2026-12-18 to 12-25, 886 of 12,832 channels ended
       "too far from every pet at the finish" (6.9 %). `vet_too_far` counts them a visit. docs/SIM.md "Tidal Tomb: the
       vet channels that ended out of reach"; test_sim `test_vet_channel_drift`.
     - Log: "dip: (x, y), K step(s), a walk of W s, N from <pet> (T s before the channel's finish)".

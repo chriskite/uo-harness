@@ -197,6 +197,13 @@ PLANNED = ("info", "return")   # leaves with no threat behind them: the planned 
 ESSENCE_PER_KILL = 5.0        # the rate until the run has measured its own from two home readings (essence_rate)
 ESSENCE_LEAVE_KILLS = 5       # leave the dungeon below this many kills' worth (the walk out is fought and burns some)
 ESSENCE_MIN_KILLS = 10        # no trip in with less than this many kills' worth on top of the leave margin
+# Under this many trips' need at home the refill is asked for (a low_supplies juncture) and the run goes on, and the rate
+# measured is kept in the store for the next run at the same place (essence_kept): live hunt-20261225-151014-e2c3 finding
+# 5: in with 186 at "75 a trip", 142 used on 17 kills (8.4 each: Tidal Tomb 3 costs 7-8.5, Winterlands 4-5), the shift
+# stopped at home at 44, 11 min down; the next run began at 5.0 again (P0). 1: neither, as before
+ESSENCE_TRIPS = 2
+ESSENCE_KEPT_S = 14 * 86400.0  # ...the rate from this long back
+ESSENCE_KEPT_KILLS = 100       # ...its last kills, this many
 # Veterinary supplies (--pets): the pets' only heal, counted in the pack. Live hunt-20261208-175504-fd50 (Tidal Tomb 2) went
 # 140, 100, 49, 14 at its four recalls in (147 uses over 130 kills, the Mausoleum's shelf out of them) and hunted on
 # with none left at 18:55; Logan's runs since 2026-12-05 used 0.6-1.8 a kill.
@@ -1096,6 +1103,8 @@ class HuntLoop:
         self.run_t0 = time.time()    # the run's start (link.event_t's clock): the first scan skips older events
         self.essence = None          # the last home Arcane Essence reading {have, kills (totals' then)}: check_aspect
         self.essence_drop = [0, 0]   # essence spent and kills between consecutive home readings, pooled (essence_rate)
+        self.essence_kept = None     # the last runs' essence a kill here (essence_recall), 0.0: none in the store
+        self.essence_asked = False   # the refill is asked for (check_aspect, ESSENCE_TRIPS); again once it was refilled
         self.essence_reverted = False   # the server's revert line heard since that reading (aspects.REVERT_TEXT)
         self.essence_posted = False  # this visit's arcane-essence low_supplies juncture is posted
         self.vet_posted = False      # this visit's veterinary-supplies low_supplies juncture is posted
@@ -3305,13 +3314,29 @@ class HuntLoop:
         if todo:
             self.link.open_containers(todo, self.human)
 
-    def loot_next(self, st=None):
+    def loot_next(self, st=None, held=None):
         """The first queued kill to loot now: one waiting for an area hitter (Team.loot_tile) is passed over until its
-        LOOT_DEFER_S is up, so the fight goes on meanwhile; --winterlands (with `st`): only one wl_loot_ok allows. None
-        when there is none."""
+        LOOT_DEFER_S is up, so the fight goes on meanwhile; --winterlands (with `st`): only one wl_loot_ok allows; not one
+        `held(c)`. None when there is none."""
         now = time.monotonic()
         return next((c for c in list(self.corpses) if c.get("defer_until", 0.0) <= now
-                     and (st is None or not self.args.winterlands or self.wl_loot_ok(st, c))), None)
+                     and (st is None or not self.args.winterlands or self.wl_loot_ok(st, c))
+                     and not (held is not None and held(c))), None)
+
+    def loot_channel(self, st) -> tuple[dict | None, dict | None]:
+        """(the kill to loot now, the one that waits for our vet channel: Team.dip's, Team.vet_corpse). With
+        tamer.VET_CORPSE_AT a corpse the channel holds doesn't hold the others, and it is named so combat_step waits by
+        it; without, as before: the first corpse or none."""
+        t = self.team
+        if t is None:
+            return self.loot_next(st), None
+        if not tamer.VET_CORPSE_AT:
+            c = None if t.dipping else self.loot_next(st)
+            return (None if c is not None and t.vet_corpse(st, c) else c), None
+        if not t.dipping and (c := self.loot_next(st, lambda c: t.vet_corpse(st, c))) is not None:
+            return c, None
+        c = self.loot_next(st)
+        return None, c if c is not None and (not t.dipping or t.corpse_waits(c)) else None
 
     def wl_loot_hurry(self, st) -> str | None:
         """--winterlands, between a corpse's items after its gold: why to stop looting now (the pets' target below
@@ -4481,9 +4506,26 @@ class HuntLoop:
 
     def essence_rate(self) -> float:
         """Arcane Essence a kill: the run's own (the drops between consecutive home readings over the kills between,
-        pooled), else ESSENCE_PER_KILL."""
+        pooled), else the last runs' here (essence_kept), else ESSENCE_PER_KILL."""
         drop, kills = self.essence_drop
-        return drop / kills if kills and drop > 0 else ESSENCE_PER_KILL
+        return drop / kills if kills and drop > 0 else self.essence_kept or ESSENCE_PER_KILL
+
+    def essence_place(self) -> str:
+        """Where the essence goes, for the rate kept between runs: the rune in, or the Winterlands."""
+        return "winterlands" if self.args.winterlands else self.args.enter_rune or ""
+
+    def essence_recall(self):
+        """The last runs' essence a kill at this place, from the store (`essence` events), into `essence_kept`; read once
+        a run."""
+        if self.essence_kept is not None or ESSENCE_TRIPS <= 1:
+            return
+        used = kills = 0
+        for e in reversed(self.memory.job_events("hunt", time.time() - ESSENCE_KEPT_S,
+                                                 char_serial=self.memory.char_serial, kinds=("essence",))):
+            d = e["data"]
+            if d.get("place") == self.essence_place() and kills < ESSENCE_KEPT_KILLS:
+                used, kills = used + d.get("used", 0), kills + d.get("kills", 0)
+        self.essence_kept = used / kills if kills and used > 0 else 0.0
 
     def essence_reading(self, have: int):
         """A home reading of the Aspect Mastery menu (check_aspect): the drop since the last one goes into the rate (a
@@ -4493,6 +4535,9 @@ class HuntLoop:
                 and (drop := self.essence["have"] - have) > 0:
             self.essence_drop[0] += drop
             self.essence_drop[1] += kills
+            if ESSENCE_TRIPS > 1:
+                self.memory.job_event("hunt", "essence", {"place": self.essence_place(), "used": drop, "kills": kills,
+                                                          "have": have})
         self.essence, self.essence_reverted = {"have": have, "kills": k}, False
 
     def essence_leave(self):
@@ -7241,7 +7286,8 @@ class HuntLoop:
         hue, and the runs went on for two hours without the Command aspect's armor and pet bonuses. The reading is
         kept (essence_reading: the rate and the dungeon's projection, essence_leave); on, but under
         ESSENCE_MIN_KILLS + ESSENCE_LEAVE_KILLS kills' worth at essence_rate: a low_supplies juncture (item
-        `arcane essence`) and the run ends at home (live hunt-20261105-185811-1dd8 went in at 20 and ran dry)."""
+        `arcane essence`) and the run ends at home (live hunt-20261105-185811-1dd8 went in at 20 and ran dry). Enough for
+        this trip but not for ESSENCE_TRIPS: the juncture once (`going_in` true), and in."""
         if not self.args.armor_aspect:
             return
         self.human.wait("read")
@@ -7255,12 +7301,24 @@ class HuntLoop:
         if res["charges"] is not None:
             self.essence_reading(res["charges"])
         if res["ok"]:
+            self.essence_recall()
             rate = self.essence_rate()
             trip = ESSENCE_MIN_KILLS + ESSENCE_LEAVE_KILLS
             need = trip * rate
             log(f"armor aspect: {res['aspect']} on {', '.join(res['aspected'])}; {res['charges']} Arcane Essence "
                 f"(a trip needs {need:.0f}: {trip} kills x {rate:.1f})")
+            if res["charges"] >= ESSENCE_TRIPS * need:
+                self.essence_asked = False
+                return
             if res["charges"] >= need:
+                if not self.essence_asked:
+                    self.essence_asked = True
+                    why = (f"Arcane Essence {res['charges']}: enough for this trip, not for the next ({need:.0f} a trip: "
+                           f"{trip} kills x {rate:.1f})")
+                    log(f"low supplies: {why}")
+                    self.memory.juncture("hunt", "low_supplies", f"{why}; going in", "attention",
+                                         {"item": "arcane essence", "have": res["charges"], "need": round(need, 1),
+                                          "rate": round(rate, 2), "going_in": True})
                 return
             why = f"Arcane Essence {res['charges']}, under the {need:.0f} a trip needs ({trip} kills x {rate:.1f})"
             self.memory.juncture("hunt", "low_supplies", f"{why}: not going in", "attention",
@@ -10542,9 +10600,8 @@ class HuntLoop:
         if (gift := self.gift_near(st)) is not None:
             self.open_gift(*gift)          # mid-fight too: other players take a gift left 3 s
             return True
-        if not attackers and not (self.team is not None and self.team.dipping) and (c := self.loot_next(st)) is not None \
-                and not (self.team is not None and self.team.vet_corpse(st, c)) \
-                and not self.chase_hold(st) and not (self.lag.on and (c["x"] is None or cheb(
+        c, channel_c = self.loot_channel(st) if not attackers else (None, None)
+        if c is not None and not self.chase_hold(st) and not (self.lag.on and (c["x"] is None or cheb(
                     self.pos(st), (c["x"], c["y"])) > combat.LOOT_RANGE)):
             self.loot(c)                  # lagged: only a corpse in reach, no walk to one (lag_watch)
             return True
@@ -10579,6 +10636,15 @@ class HuntLoop:
             if self.team.pull_spot(st):
                 return True
             self.doing("hold", f"Holding: {why}")
+            time.sleep(POLL_S)
+            return True
+        if channel_c is not None:
+            if not channel_c.get("channel_said"):
+                channel_c["channel_said"] = True
+                log(f"staying by {channel_c['name']}'s corpse at ({channel_c['x']}, {channel_c['y']}): the vet channel "
+                    f"first")
+                self.count("loot_channel_holds")
+            self.doing("vet", f"The vet channel, then {channel_c['name']}'s corpse")
             time.sleep(POLL_S)
             return True
         return False

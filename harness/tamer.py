@@ -775,6 +775,13 @@ DIP_OVER = 0.1                # the dip steps in for a pet this far above its ve
 # 20261224-202436-f8d4) 14 of 309 channels ended "too far from every pet at the finish", 5 for a pet at 20-57 %. And no
 # walk to a corpse beyond their reach while it runs (Team.vet_corpse). A switch for the simulator
 DIP_FAR = True
+# ...only for a pet that needs it now (dead, poisoned or under this share of its hits; one above it waits for the next
+# channel), the next corpse looted meanwhile, and Logan waits for the channel instead of walking off from his own kill
+# (HuntLoop.combat_step), VET_CORPSE_HOLD_S a corpse at most (P0, P19). Live hunt-20261225-153133-56f1 finding 1: 15:34:24 a
+# channel for FlUOrencePugh at 79 %, two corpses 7 off him left for a 139-step leg ("too far (14 tiles) to loot"); 15:56:24
+# for ScarletUOhansson at 89 %, a giant astral zoa's for a 118-step patrol. A switch for the simulator (0: as before)
+VET_CORPSE_AT = 0.75
+VET_CORPSE_HOLD_S = 12.0      # two channels [INFERENCE]
 DIP_MARGIN = False            # the dip's tile within --vet-range - 1 of the pets first, then the least deep (as vet_tile's
 #                               margin: a step of a pet's before the finish keeps it in reach). Live 2026-12-19 13:44:41-43
 #                               (hunt-20261219-133617-976d, run review finding 3) "dip: (7155, 2137), ..., 5 from
@@ -8173,11 +8180,19 @@ class Team:
 
     def vet_corpse(self, st, c: dict) -> bool:
         """A walk to corpse `c` would take us out of --vet-range of a pet our running channel is for (vet_waiting): its
-        looting tile is within LOOT_RANGE of it on any side. One already in reach is no walk."""
+        looting tile is within LOOT_RANGE of it on any side. One already in reach is no walk. VET_CORPSE_AT: only a pet
+        dead, poisoned or under it counts, and a corpse waits VET_CORPSE_HOLD_S from its first refusal at most."""
         if c["x"] is None or cheb(self.h.pos(st), (c["x"], c["y"])) <= combat.LOOT_RANGE:
             return False
-        return any(cheb((p["x"], p["y"]), (c["x"], c["y"])) + combat.LOOT_RANGE > self.a.vet_range
-                   for p in self.vet_waiting(st, self.dip_zone(st)))
+        held = any(cheb((p["x"], p["y"]), (c["x"], c["y"])) + combat.LOOT_RANGE > self.a.vet_range
+                   for p in self.vet_waiting(st, self.dip_zone(st))
+                   if not VET_CORPSE_AT or p["dead"] or p["poisoned"] or p["frac"] < VET_CORPSE_AT)
+        return held and (not VET_CORPSE_AT or self.corpse_waits(c))
+
+    def corpse_waits(self, c: dict) -> bool:
+        """Corpse `c` may still wait for our channel: VET_CORPSE_HOLD_S from the first time it had to."""
+        now = time.monotonic()
+        return now - c.setdefault("channel_t", now) < VET_CORPSE_HOLD_S
 
     def dip(self, st) -> bool:
         """A vet channel of ours running with a hurt pet in an area hit's reach wider than --vet-range (area_zone: the

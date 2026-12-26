@@ -2892,9 +2892,9 @@ def test_essence():
         finally:
             store.close()
             simclock.uninstall(patched)
-    check("home: 20 refused (under the 75 a trip needs, one low_supplies), 116 goes in",
+    check("home: 20 refused (under the 75 a trip needs, one low_supplies), 116 goes in (the refill asked for: under two)",
           out[20][0] == "Arcane Essence 20, under the 75 a trip needs (15 kills x 5.0): not going in "
-                        "(--no-armor-aspect to go without)" and out[20][1] == 1 and out[116] == (None, 0), str(out))
+                        "(--no-armor-aspect to go without)" and out[20][1] == 1 and out[116] == (None, 1), str(out))
 
     w = world_with([], seed=7)
     loop, clock, store, patched = hurt_loop(w, 100, extra=("--armor-aspect",))
@@ -19279,6 +19279,116 @@ def test_loot_rejudge():
     check("...before: on into its reach", near < r, f"{near} {queued} {log}")
 
 
+def test_essence_two_trips():
+    print("== Arcane Essence enough for this trip, not for the next, at the last run's rate: the refill asked for once, the "
+          "run goes in (live hunt-20261225-151014-e2c3: in with 186 at 5.0 a kill, 8.4 used, home at 44) ==")
+    import loop_hunt
+
+    def run(trips, have, before=((142, 17, "Tidal Tomb"),)):
+        w = world_with([], seed=7)
+        loop, clock, store, patched = hurt_loop(w, 100, extra=("--armor-aspect",))
+        was, loop_hunt.ESSENCE_TRIPS = loop_hunt.ESSENCE_TRIPS, trips
+        try:
+            loop.args.enter_rune = "Tidal Tomb"
+            for used, kills, place in before:
+                store.job_event("hunt", "essence", {"place": place, "used": used, "kills": kills, "have": have})
+            with contextlib.redirect_stdout(io.StringIO()), aspect_menu(have):
+                loop.check_aspect()
+                loop.check_aspect()
+            low = [j[0] for j in store.con.execute("SELECT data FROM junctures WHERE kind = 'low_supplies'").fetchall()]
+            return round(loop.essence_rate(), 1), len(low), all('"going_in": true' in j for j in low)
+        finally:
+            loop_hunt.ESSENCE_TRIPS = was
+            store.close()
+            simclock.uninstall(patched)
+    on = loop_hunt.ESSENCE_TRIPS
+    got = run(on, 186)
+    check("186 at 8.4 a kill (125 a trip): in, asked for once", got == (8.4, 1, True), str(got))
+    got = run(on, 260)
+    check("260: two trips' worth, nothing asked", got == (8.4, 0, True), str(got))
+    got = run(on, 186, before=((400, 100, "Ossuary"),))
+    check("another place's rate isn't this one's: 5.0, 186 is two trips'", got == (5.0, 0, True), str(got))
+    got = run(1, 186)
+    check("...before: nothing said, 5.0 again", got == (5.0, 0, True), str(got))
+
+    w = world_with([], seed=7)
+    loop, clock, store, patched = hurt_loop(w, 100, extra=("--armor-aspect",))
+    try:
+        loop.args.enter_rune = "Tidal Tomb"
+        with contextlib.redirect_stdout(io.StringIO()):
+            loop.essence_reading(186)
+            loop.totals["kills"] += 17
+            loop.essence_reading(44)
+        kept = [e["data"] for e in store.job_events("hunt", kinds=("essence",))]
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    check("a trip's drop is kept for the next run", kept == [{"place": "Tidal Tomb", "used": 142, "kills": 17, "have": 44}],
+          str(kept))
+
+
+def test_loot_channel_hold():
+    print("== no walk off from our own kill while a vet channel runs (live 2026-12-25 15:34:24, Tidal Tomb level 2, run review "
+          "hunt-20261225-153133-56f1 finding 1): the pet at 79 % waits, one at 40 % is healed first and Logan by the corpse ==")
+    from sim import packets as P
+
+    def scene(at, frac, corpses, stuck=False, seconds=8.0):
+        """(when each corpse was looted, ticks he was free to walk off before it, the hold's log lines)."""
+        w = tidal_world((6852, 2062), [{"key": "aquamarine smallshell", "at": [6700 + 3 * i, 2040, -18]}
+                                       for i in range(len(corpses))], z=-18, team="FlUOrencePugh, ScarletUOhansson")
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace", "--no-discord"))
+        was, tamer.VET_CORPSE_AT = tamer.VET_CORPSE_AT, at
+        out, looted, free = io.StringIO(), {}, 0
+        try:
+            with contextlib.redirect_stdout(out):
+                pugh, other = w.pets()
+                for p, t in ((pugh, (6851, 2063)), (other, (6853, 2063))):
+                    p.mode, p.next_step = "stay", 1e9
+                    w._place(p, (*t, w.stand_z(*t, -18)), d=0)
+                pugh.hits = int(pugh.hits_max * frac)
+                w.send(P.hits(pugh.serial, pugh.pct(), 100))
+                clock.advance(0.3)
+                now, team = tamer.time.monotonic(), loop.team
+                team.vet_t, team.vet_busy_until, team.vet_for = now - 0.4, now + tamer.VET_BUSY_S, {pugh.serial}
+                team.guard_needed = False
+                for i, xy in enumerate(corpses):
+                    loop.corpses.append({"mob": 0x700 + i, "name": f"corpse {i}", "x": xy[0], "y": xy[1], "t": now})
+
+                def loot(c):
+                    looted[c["name"]] = round(tamer.time.monotonic() - now, 1)
+                    loop.corpses.remove(c)
+                loop.loot = loot
+                while loop.corpses and tamer.time.monotonic() - now < seconds:
+                    if stuck:                                # the channels go on, the pet never better
+                        team.vet_t = tamer.time.monotonic() - 1.0
+                        team.vet_busy_until = team.vet_t + tamer.VET_BUSY_S
+                    if not loop.combat_step(loop.state(), {}, False):
+                        free += 1
+                        clock.advance(0.4)
+        finally:
+            tamer.VET_CORPSE_AT = was
+            store.close()
+            simclock.uninstall(patched)
+        return looted, free, sum("the vet channel first" in ln for ln in out.getvalue().splitlines())
+    here = [(6856, 2055), (6849, 2055)]
+    on = tamer.VET_CORPSE_AT
+    looted, free, held = scene(on, 0.79, here)
+    check("the pet at 79 %: both corpses 7 off looted at once, never free to walk off",
+          len(looted) == 2 and max(looted.values()) < 1.5 and not free and not held, f"{looted} {free} {held}")
+    looted, free, held = scene(on, 0.40, here[:1])
+    check("at 40 %: he stays by it till the channel is over, said once, then the corpse",
+          3.0 < looted.get("corpse 0", 0) < 8.0 and not free and held == 1, f"{looted} {free} {held}")
+    looted, free, held = scene(on, 0.40, [here[0], (6853, 2061)])
+    check("...one in reach is looted meanwhile", looted.get("corpse 1", 9) < 1.0 and looted.get("corpse 0", 0) > 3.0
+          and not free, f"{looted} {free} {held}")
+    looted, free, held = scene(on, 0.40, here[:1], stuck=True, seconds=30.0)
+    check("channel after channel: the corpse after 12 s", 11.0 < looted.get("corpse 0", 99) < 14.0 and not free,
+          f"{looted} {free} {held}")
+    for frac in (0.79, 0.40):
+        looted, free, held = scene(0, frac, [here[0], (6853, 2061)], seconds=3.0)
+        check(f"...before, at {frac:.0%}: nothing looted, free to walk off", not looted and free > 2, f"{looted} {free}")
+
+
 def test_loot_idle_near():
     print("== Tidal Tomb level 2 (live 2026-12-25 00:41:59): no loot walk to 3 off an idle drowned mariner our sight model "
           "has blind, no pet as near (run review hunt-20261225-001254-9dd0 finding 3: its first cast -48) ==")
@@ -23571,7 +23681,7 @@ def main():
               test_inferno_ash_tree_volley, test_inferno_ash_tree_cover, test_inferno_boiler_cast,
               test_inferno_boiler_keep_off, test_inferno_boiler_loot, test_far_shot, test_inferno_area_casts,
               test_vet_channel_drift,
-              test_loot_awake_stop, test_loot_rejudge, test_loot_idle_near,
+              test_loot_awake_stop, test_loot_rejudge, test_loot_channel_hold, test_essence_two_trips, test_loot_idle_near,
               test_tele_dash_idle_gripper, test_bard_step_shot, test_bard_step_held_zoa, test_rejoin_shot_zoa,
               test_dip_margin_zoa, test_giant_zoa_volley_keep,
               test_escape_gate_fight,
