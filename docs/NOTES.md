@@ -9247,8 +9247,14 @@ sight". Throwaway replays of session_20261026_183552 and a scan of the Mausoleum
   don't have to hang out next to a reanimated demon very long"): the runner's channels 18:44-19:30 with 2-7 steps in
   them healed pets 3-4 tiles off at the finish (+140 d3 after 2 steps, +77 d3 after 6, +124 d4 after 2): a step doesn't
   cut the reach to 1, as the simulator has held since 2026-10-20 (126 of 128). The runner's "never mid-channel (a step
-  shortens its reach to 1)" gates are stale. The begin's reach for a pet farther than --vet-range is not established
-  live (the simulator lets a channel begin with a hurt pet within range + 3).
+  shortens its reach to 1)" gates are stale. **The begin needs somebody to heal in reach** (nightly 2026-12-26; 15
+  captures of 2026-10-22 to 12-23 replayed, Healer's Codex reach 5, each double-click on the supplies with Logan's hits
+  and his pets' tiles and hits at it): with Logan whole and every hurt pet 6 or more off the server answered "You or your
+  nearby followers do not require healing." 105 times of 108, 79 of them at 6-8 off, with a whole pet in reach or not (the
+  3 it began were at 6 off with the pet coming in); with a hurt pet within 5 "You begin" 2,039 of 2,046; with
+  Logan himself hurt "You begin" 319 of 319, 28 of them with every pet beyond 5, him 6 or more hits short. So a channel for
+  a pet out of reach can only be begun while he is hurt himself (`tamer.DIP_BEGIN_OUT`). The simulator still lets one begin
+  with a hurt pet within range + 3 (`World._vet`): 3 too far.
 - **Built 2026-10-26** (the user's choice of five): the casters that stand and cast made shy (`aggro.SHY`: master
   reanimator, shadowguard, banshee, shadow minion, insane reanimator: back off from their first sight, "All Patrol"
   the pets at them, cover from their shots, the to_pet caster rule kept); `tamer.AREA_R` corpse purger 3 and master

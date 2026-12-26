@@ -1691,7 +1691,14 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    a hurt pet out of range is walked to when nothing is on us and we're at `--heal-at` or more ourselves (since
    2026-12-22, `TO_PET_HURT_HOLD`: "to a hurt pet: <pet> (P%) N off; not at H/100 (below --heal-at): us first"; live
    hunt-20261222-164001-8c07 17:04:56 a 30-step walk at 67/100 past an awake winter wolfrider, 67 -> 21, the potion,
-   the walk back 69 -> 0; simulator, Winterlands and TT 3 48 seeds each, unchanged). Under `--winterlands` an awake
+   the walk back 69 -> 0; simulator, Winterlands and TT 3 48 seeds each, unchanged). Since the nightly 2026-12-26
+   (docs/SIM.md "Tidal Tomb: the walk to a hurt pet and the channel at a giant zoa"): with a fight on only for a pet under
+   80 % (`TO_PET_WALK_AT`; a channel from where he stands keeps `--pet-heal-at`), sooner for one losing hits by what it
+   loses on the way (`TO_PET_AHEAD`, its channel begun on arrival); "too late" judged over 10 s of its hits (`PET_RATE_S`);
+   "nothing is on us" leaves out a caster or ranged monster only guessed to be (a number on us within 10 s) while its shot
+   doesn't reach our tile (`TO_PET_GUESSED`; a hold is logged once: "to a hurt pet: <pet> (P%) N off; not with the <kind>
+   on us (<how>)"); and from inside a caster's shot no walk nearer it for a pet at 75 % or more (`TO_PET_NO_NEARER`:
+   "... only in reach N from the awake <kind>, M off it here (75% or more); no nearer it"). Under `--winterlands` an awake
    monster that roots one of us from range (`aggro.root_reach`: a `specials` burst with a `root` and a reach of 3+,
    the arctic arachnid's web, 10) with no pet within 3 of it and us the nearest of us to it is backed off from, to
    its reach + 2 toward the pets (`Team.wl_root_keep`, since 2026-12-23: "the awake arctic arachnid 0x… N off roots
@@ -4062,8 +4069,12 @@ moongate, and never near a red one).
   - **The dip** (`Team.dip`; `DIP`; the user's tactic, docs/NOTES.md "Vet channels and steps"). A zoa's target and
     the pets in its reach are a zone of 7 (`TARGET_AREA_FAR`: its volley), wider than `--vet-range`. A pet there is
     vetted from `--standoff-vet-at`. The channel begins in reach; the stand-off then takes Logan out of the zone when
-    a clear tile is near enough to be back in time (`DIP_OUT_STEPS`), else to the least deep tile in reach; he is on
-    the dip's tile `DIP_LEAD_S` before the channel's shortest finish and holds there for it. No loot walk
+    a clear tile is near enough to be back in time (`DIP_OUT_STEPS`: 6 since the nightly 2026-12-26, 4 before), else to
+    the least deep tile in reach; he is on
+    the dip's tile `DIP_LEAD_S` before the channel's shortest finish and holds there for it. With Logan 6 or more hits
+    short himself the channel begins from out of the zone, the pet up to `DIP_STEPS` steps out of the supplies' reach
+    (`Team.begin_out`, `DIP_BEGIN_OUT`, since the nightly 2026-12-26); at full hits the server refuses that
+    (docs/NOTES.md "Vet channels and steps"). A stand-off is logged only when it is walked. No loot walk
     while such a channel runs. The vet
     tile (`vet_tile`) and the dip's take the least depth in that zone: 5 off the target is out of the lightning.
     Where every clear tile is in an idle monster's eyes, the stand-off takes the least deep tile out of them
