@@ -558,6 +558,11 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   hour up or damage on Logan down; else noted here as tried.
 - **Evidence so far**: 2026-12-26: `rejoin_spray` for a pet out of view (1884 finding 1b) tried and dropped: the walk's
   route already goes round a remembered black ice's cone, 28 steps, none in it, with and without.
+  2026-12-26: ee66 finding 1 (vetting pets at 94 % inside a winter storm's reach): `Team.heal_at` at --standoff-vet-at for
+  a pet in an area reach wider than --vet-range (the storm's, yeti's and reanimated daemon's 6): 192 paired Winterlands
+  sessions, the storm's damage on Logan 27 -> 34 a run, all damage 356 -> 369, points +29 +- 803, runs with a death
+  14 -> 9: not kept, the storm's damage didn't fall. Not tried: its other two causes (`stand_off` holds through a channel;
+  `area_zone` drops a calmed storm that strikes on, "while_calm").
 
 ## Done
 
