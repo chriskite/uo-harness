@@ -537,6 +537,28 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   `challenger`, committing them together.
 - **Evidence so far**: none.
 
+### reviews-20261226-morning: FIX: the open findings of the 2026-12-26 morning run reviews that hold in every dungeon
+
+- **Added**: 2026-12-26, the main session, from logs/reviews/hunt-20261226-071931-1884, -072755-35ad and -073718-ee66
+  (each `review.md` has the moments, the cause in the code and the proof to run).
+- **Where**: any.
+- **Question**: do these four pay for themselves in paired batches (Tidal Tomb 3, Ossuary 3, Winterlands only if it is on)?
+- **Until then**: the code as it is:
+  - (a) `HuntLoop.tick` holds the patrol `tamer.FIGHT_LINGER_S` 8 s for anything in `lost_alive`, though only a kind that
+    vanishes and comes back ('*phases*', a dig or burrow, a Vanish) needs it: 7 holds of 7-9 s in 15 Winterlands logs, one
+    for a tree spirit (35ad finding 4).
+  - (b) `Team.to_pet` plans up to 2 x the distance + 10 steps but its walk stops at 18 moves; and it judges an awake area
+    hitter no pet holds yet where it stands, not where it is going (35ad finding 5).
+  - (c) `Team.no_pet_threats` and `Team.wl_root_keep` do nothing with every pet alive but out of view (1884 finding 2);
+    `Team.heard` (2026-12-26) sends Winterlands' orders back to the pets, nothing does so in a dungeon.
+  - (d) `Team.dip` runs for a channel its own timing says it will miss ("-0.2 s before the channel's finish"), for a pet at
+    91-94 % (ee66 finding 2).
+- **Look**: `python harness/play_review.py --task <id> --moment HH:MM:SS` on the reviews' moments.
+- **Decide**: one at a time, each behind its switch, 192 paired seeds: kept with no more runs with a Logan death and value an
+  hour up or damage on Logan down; else noted here as tried.
+- **Evidence so far**: 2026-12-26: `rejoin_spray` for a pet out of view (1884 finding 1b) tried and dropped: the walk's
+  route already goes round a remembered black ice's cone, 28 steps, none in it, with and without.
+
 ## Done
 
 ### sim-governor-live: does a 16-worker simulator batch beside a live hunt keep the game's lag down? (done 2026-12-25)

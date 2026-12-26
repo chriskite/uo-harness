@@ -10813,3 +10813,8 @@ seeds 17-112 and 300-491, `--set tamer.WL_UNHEARD_R=0` against 14:
 
 All within the noise; kept on the principle (no pull with no pet to take it) and the live death. The rule fires in about one
 session in three.
+
+The same day, after the run reviews: the walk back waits while he is hurt with no potion ready (`approach_unsafe` first),
+and that rule counts a bleed's own ticks (`tamer.dot_left`: a timer a tick, its value) instead of 30 each. The same 288
+seeds: 2 runs differ, points +17 +- 28, runs with a death 14 -> 15 (seed 85, a black ice and a slush, no bleed in it). The
+simulator sends no timers, so the ticks' values are proven by `test_winterlands.py` `test_approach_unsafe` alone.
