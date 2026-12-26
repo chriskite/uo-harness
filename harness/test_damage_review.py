@@ -574,16 +574,82 @@ def replayed(rows, at, start=()):
     packets = [(T0 - 1.0, S2C, "server", p) for p in first] \
         + [(T0, S2C, "server", b"\xff\x00\x0f\x00\x00\x00\x03" + CLOCK.to_bytes(8, "big"))] \
         + [(T0 + t, S2C, "server", p) for t, p in rows]
-    was, replay.timed_packets = replay.timed_packets, lambda _base: packets
+    was, replay.iter_packets = replay.iter_packets, lambda _base, _until: packets
     try:
         incs, _ = dr.scan("a live moment", T0 - 4.0, T0 + 3600.0)
     finally:
-        replay.timed_packets = was
+        replay.iter_packets = was
     return dr.classify(incs)
 
 
 def reads(incs):
     return [(i["n"], i["sig"], i["cls"]) for i in incs]
+
+
+def test_replay_runtime():
+    print("== the replay's runtime skips the prunes that can't drop anything: the same events and world as the live one's "
+          "after every packet; a capture read only up to a time ==")
+    import json
+    import random
+    import tempfile
+    import replay
+    from world.runtime import C2S, S2C, WorldRuntime
+    rnd, prune = random.Random(5), b"\xff\x00\x07\x00\x00\x00\x05"
+    at, rows = [7000, 2000], [b"\xc8\x12", packet(0x1B, serial=ME, graphic=400, x=7000, y=2000)]
+    for k in range(3000):
+        far = lambda c: c + rnd.randint(-21, 21)                       # noqa: E731  in view and out of it (18)
+        rows.append(rnd.choice((
+            lambda: packet(0x77, serial=rnd.randint(1, 40), x=far(at[0]), y=far(at[1])),
+            lambda: packet(0x20, serial=rnd.randint(1, 40), graphic=1, x=far(at[0]), y=far(at[1])),
+            lambda: packet(0xF3, serial=0x50000000 + rnd.randint(1, 40), graphic=9, x=far(at[0]), y=far(at[1])),
+            lambda: packet(0x1D, serial=rnd.randint(1, 40)), lambda: says(rnd.randint(1, 40), "-5"),
+            lambda: packet(0x6E, serial=rnd.randint(1, 40), action=4), lambda: prune, lambda: prune, lambda: prune))())
+        if rnd.random() < 0.05:
+            at = [at[0] + rnd.randint(-3, 3), at[1] + rnd.randint(-3, 3)]
+            rows.append(packet(0x77, serial=ME, x=at[0], y=at[1]))
+        elif rnd.random() < 0.02:
+            rows.append(bytes((0xC8, rnd.randint(12, 20))))
+    now, dropped, off = [0.0], 0, []
+    a, b = WorldRuntime(clock=lambda: now[0]), replay.ReplayRuntime(clock=lambda: now[0])
+    for k, p in enumerate(rows):
+        now[0] = k / 10
+        a.feed_packet(S2C, p), b.feed_packet(S2C, p)
+        ea, eb = a.drain_events(), b.drain_events()
+        dropped += sum(1 for e in ea if e["ev"] == "prune")
+        if ea != eb or a.state.mobiles != b.state.mobiles or a.state.items != b.state.items \
+                or a.state.last_seen != b.state.last_seen or a.state.now != b.state.now:
+            off.append(k)
+    check(f"{len(rows)} packets, {dropped} mobiles pruned: no difference", not off and dropped > 100, str(off[:5]))
+    # the rows of a capture: the proxy's own shape, one with a sender, one of another shape, one the proxy made up
+    with tempfile.TemporaryDirectory() as d:
+        base = os.path.join(d, "session_x")
+        wire, was = [b"\x54" + bytes(11), b"\x1d\x00\x00\x00\x07"], (replay._s2c_stream, replay._frame_c2s, replay.prelude_keys)
+        walk = b"\x02\x86\x00\x00\x00\x00\x08"
+        with open(base + ".s2c.raw", "wb") as f, open(base + ".c2s.raw", "wb") as g:
+            f.write(b"\xff" * 13), g.write(b"\0" * 9)
+        with open(base + ".jsonl", "w", encoding="utf-8") as f:
+            for r in ({"ev": "open", "t": 1.0}, {"ev": "s2c_prelude", "hex": "ff", "t": 1.5},
+                      {"dir": "s2c", "id": "0x54", "len": 12, "hex": wire[0].hex(), "t": 2.0},
+                      {"dir": "c2s", "src": "agent", "id": "0x02", "len": 7, "hex": walk.hex(), "t": 3.25},
+                      {"dir": "s2c", "src": "proxy", "id": "0x1C", "len": 9, "hex": "1c", "t": 3.5},
+                      {"dir": "s2c", "id": "0x1D", "len": 5, "hex": "1d00", "t": 4.0, "note": "x"}):
+                f.write(json.dumps(r) + "\n")
+        replay._s2c_stream, replay._frame_c2s = lambda _raw: iter(wire), lambda _buf, _stats: [walk]
+        replay.prelude_keys = lambda _raw: (0, 0)
+        try:
+            whole, part = replay.timed_packets(base), list(replay.iter_packets(base, 3.25))
+            wire[1] = b"\x1d\x00\x00\x00"
+            try:
+                replay.timed_packets(base)
+                torn = False
+            except ValueError:
+                torn = True
+        finally:
+            replay._s2c_stream, replay._frame_c2s, replay.prelude_keys = was
+    check("each row its packet, time and sender; the made-up one skipped", [(t, d, s) for t, d, s, _ in whole] == [
+        (1.5, S2C, "server"), (2.0, S2C, "server"), (3.25, C2S, "agent"), (4.0, S2C, "server")], str(whole))
+    check("up to a time: the rows before it", part == whole[:2], str(part))
+    check("a row that doesn't match its packet: refused", torn)
 
 
 def test_last_tick():
@@ -763,6 +829,7 @@ def main():
     test_monster_without_article()
     test_hit_marks()
     test_zoa_spell_from_afar()
+    test_replay_runtime()
     test_last_tick()
     test_mechanical_charge()
     test_anothers_gift()

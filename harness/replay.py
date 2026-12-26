@@ -30,7 +30,10 @@ replay_session() returns the final StateStore, the drained event list, and
 the runtime (with counters) — the assertion surface for the replay tests.
 """
 import collections
+import json
+import math
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -111,48 +114,115 @@ def replay_session(c2s_path, s2c_path, on_s2c=None):
     return ReplayResult(rt.state, events, rt)
 
 
-def timed_packets(base):
-    """[(t, direction, src, packet)] for capture `base` (logs/session_<tag>
-    without extension): the raw packets in the jsonl's row order, each with
-    its row's time and sender ("client"/"agent" for C2S, "server" for S2C).
-    Rows of packets the proxy fabricated for the client (src "proxy") are
-    skipped like the live WorldRuntime never saw them. Raises ValueError if a
-    row doesn't match its raw packet (id, length, hex prefix)."""
-    import json
-    s2c_raw = open(base + ".s2c.raw", "rb").read()
-    c2s_raw = open(base + ".c2s.raw", "rb").read()
-    _, c2s_key, s2c_pkts = s2c_packets(s2c_raw)
-    stats = {"c2s_desyncs": 0, "c2s_leftover": 0}
-    c2s_pkts = _frame_c2s(bytearray(c2s_raw[CLIENT_PREAMBLE_LEN:].translate(_xor_table(c2s_key))), stats)
-    out, ci, si = [], 0, 0
-    with open(base + ".jsonl", encoding="utf-8") as f:
+# a packet's row as the proxy writes it (viz_feed.py); any other row, and one of another shape, goes through json
+_ROW = re.compile(rb'\{"dir": "(c2s|s2c)", (?:"src": "(\w+)", )?"id": "0x([0-9A-F]{2})", "len": (\d+), "hex": "([0-9a-f]*)", '
+                  rb'"t": ([0-9.]+)\}\s*\Z')
+_CHUNK = 1 << 20        # wire bytes decoded at a time: a replay that stops early never decodes the rest
+
+
+def _s2c_stream(raw):
+    """The packets of a raw S2C capture, decoded as they are asked for."""
+    stream = S2CStream(prelude_keys(raw[:PRELUDE_LEN])[0])
+    for i in range(PRELUDE_LEN, len(raw), _CHUNK):
+        for _, p in stream.feed(raw[i:i + _CHUNK]):
+            yield p
+
+
+def iter_packets(base, until=math.inf):
+    """(t, direction, src, packet) for capture `base` (logs/session_<tag> without extension) before the first row at
+    `until` or later: the raw packets in the jsonl's row order, each with its row's time and sender ("client"/"agent"
+    for C2S, "server" for S2C). Rows of packets the proxy fabricated for the client (src "proxy") are skipped like the
+    live WorldRuntime never saw them. Raises ValueError if a row doesn't match its raw packet (id, length, hex prefix)."""
+    with open(base + ".s2c.raw", "rb") as f:
+        s2c_raw = f.read()
+    with open(base + ".c2s.raw", "rb") as f:
+        c2s_raw = f.read()
+    _, c2s_key = prelude_keys(s2c_raw[:PRELUDE_LEN])
+    s2c = _s2c_stream(s2c_raw)
+    c2s = iter(_frame_c2s(bytearray(c2s_raw[CLIENT_PREAMBLE_LEN:].translate(_xor_table(c2s_key))), {}))
+    with open(base + ".jsonl", "rb") as f:
         for n, line in enumerate(f):
-            try:
-                row = json.loads(line)
-            except json.JSONDecodeError:
-                break    # capture still being written
-            d = row.get("dir")
-            if row.get("ev") == "s2c_prelude":
-                out.append((row["t"], S2C, "server", s2c_raw[:PRELUDE_LEN]))
-                continue
-            if d == "c2s":
-                if ci >= len(c2s_pkts):
-                    break
-                pkt, src = c2s_pkts[ci], row.get("src", "client")
-                ci += 1
-            elif d == "s2c" and row.get("src") != "proxy":
-                if si >= len(s2c_pkts):
-                    break
-                pkt, src = s2c_pkts[si], "server"
-                si += 1
+            m = _ROW.match(line)
+            if m is not None:
+                d, src, pid, size, head, t = m.groups()
+                d, src, t = d.decode(), src and src.decode(), float(t)
+                pid, size, head = int(pid, 16), int(size), bytes.fromhex(head.decode())
+            else:
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    return    # capture still being written
+                if row.get("ev") == "s2c_prelude":
+                    if row["t"] >= until:
+                        return
+                    yield row["t"], S2C, "server", s2c_raw[:PRELUDE_LEN]
+                    continue
+                d, src, t = row.get("dir"), row.get("src"), row.get("t")
+                if d not in (C2S, S2C):
+                    continue
+                pid, size, head = int(row.get("id") or "-1", 16), row.get("len"), bytes.fromhex(row.get("hex", ""))
+            if d == C2S:
+                pkt, src = next(c2s, None), src or "client"
+            elif src != "proxy":
+                pkt, src = next(s2c, None), "server"
             else:
                 continue
-            if row.get("id") != f"0x{pkt[0]:02X}" or row.get("len") != len(pkt) \
-                    or not pkt.hex().startswith(row.get("hex", "")):
-                raise ValueError(f"{base}.jsonl row {n}: {d} row {row.get('id')}/{row.get('len')} "
+            if pkt is None:
+                return
+            if pid != pkt[0] or size != len(pkt) or not pkt.startswith(head):
+                raise ValueError(f"{base}.jsonl row {n}: {d} row 0x{pid:02X}/{size} "
                                  f"doesn't match raw packet {pkt[:1].hex()}/{len(pkt)}")
-            out.append((row["t"], d, src, pkt))
-    return out
+            if t >= until:
+                return
+            yield t, d, src, pkt
+
+
+def timed_packets(base):
+    """Every packet of capture `base` as a list (iter_packets)."""
+    return list(iter_packets(base))
+
+
+# S2C packets that neither move Logan nor bring anything nearer or farther: no reason to prune
+_STILL = frozenset((0x11, 0x1C, 0x1D, 0x2D, 0x54, 0x6D, 0x6E, 0x73, 0x98, 0xA1, 0xA2, 0xA3, 0xAE, 0xC0, 0xC1, 0xCC))
+_PLACED = {0x20: 13, 0x77: 5, 0xF3: 17}     # ...and those that put one thing on a tile: where its x and y (u32) stand
+_PRUNE = b"\x00\x00\x00\x05"                # 0xFF sub 5: World.ProcessDeletes
+
+
+class ReplayRuntime(WorldRuntime):
+    """A WorldRuntime for replaying hours of a capture: the same state and events, without the prunes that can't drop
+    anything. The server asks for one after nearly every fourth packet (0xFF sub 5: 1,388,773 of the 5,931,096 packets of
+    capture 20261224_105200, 32 of the 72 s its replay took); one is due only when something may stand out of view: since
+    the last prune Logan moved, or a thing was put on a tile beyond his view range."""
+
+    def __init__(self, clock=None):
+        super().__init__(clock)
+        self._far = True
+
+    def prune(self):
+        s = self.state.self
+        super().prune()
+        if s.serial is not None and s.position_absolute:
+            self._far = False
+
+    def feed_packet(self, direction, payload):
+        if direction != S2C:
+            self._far = self._far or payload[:1] != b"\x02"    # a walk moves him only when confirmed
+        elif payload:
+            pid = payload[0]
+            if pid == 0xFF:
+                sub = payload[3:7]
+                if sub == _PRUNE and not self._far:
+                    self.packet_counts[(direction, pid)] += 1
+                    self.state.now = self.clock()
+                    self.state.expire_last_seen()
+                    return
+            elif pid not in _STILL and not self._far:
+                s, i = self.state.self, _PLACED.get(pid)
+                r = self.state.view_range
+                self._far = i is None or not (
+                    abs(int.from_bytes(payload[i:i + 4], "big") - s.x) <= r
+                    and abs(int.from_bytes(payload[i + 4:i + 8], "big") - s.y) <= r)
+        super().feed_packet(direction, payload)
 
 
 def replay_timed(base, packets=None):

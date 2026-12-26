@@ -43,11 +43,12 @@ def die_with_parent() -> None:
     threading.Thread(target=watch, daemon=True, name="die-with-parent").start()
 
 
-def worker_init() -> None:
+def worker_init(idle: bool = True) -> None:
     """A pool worker's initializer (ProcessPoolExecutor / multiprocessing.Pool `initializer=`): it dies with its
-    parent and runs on `cpus()` at idle priority, whatever its parent's mask."""
+    parent and runs on `cpus()` at idle priority (`idle` False, `initargs=(False,)`: below normal, for one somebody waits
+    for), whatever its parent's mask."""
     die_with_parent()
-    confine()
+    confine(idle)
 
 
 def _win_cores() -> list[list[int]] | None:

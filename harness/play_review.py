@@ -229,12 +229,12 @@ def scan(base: str, windows: list[tuple[float, float]], letters: dict | None = N
     import aggro
     import dungeon_day
     import threats
-    from replay import timed_packets
+    from replay import ReplayRuntime, iter_packets
     from world.parsers import parse_packet
-    from world.runtime import C2S, S2C, WorldRuntime
+    from world.runtime import C2S, S2C
     letters = {} if letters is None else letters
     now = [0.0]
-    rt = WorldRuntime(clock=lambda: now[0])
+    rt = ReplayRuntime(clock=lambda: now[0])
     st = rt.state
     out = {k: [] for k in ("frames", "vitals", "numbers", "signs", "wakes", "acts", "lines", "deaths", "kills",
                            "sightings", "timeline", "snaps")}
@@ -343,9 +343,7 @@ def scan(base: str, windows: list[tuple[float, float]], letters: dict | None = N
                 "level": place[1], "still_s": round(t - tile_t, 2), "hostiles": hostiles, "pets": pets}
 
     shots = collections.deque(maxlen=64)        # (t, source, target): moving effects from a hostile at one of us
-    for t, d, _src, p in timed_packets(base):
-        if t >= stop:
-            break
+    for t, d, _src, p in iter_packets(base, stop):
         while snap_t <= min(t, m_hi):            # the world as it stood on the second, before this packet
             if place is not None:
                 out["snaps"].append({**frame(snap_t), "t": snap_t})
@@ -1335,7 +1333,9 @@ def main(argv=None) -> int:
     letters = {}
     if at is not None:
         from concurrent.futures import ProcessPoolExecutor
-        with ProcessPoolExecutor(1, initializer=cpu_budget.worker_init) as pool:
+        # below normal like this one, not idle: beside a batch of simulator runs an idle one never got a turn (the nightly of
+        # 2026-12-26: the moment done here in 78 s, still waiting for the other's 72 s of work after 15 min)
+        with ProcessPoolExecutor(1, initializer=cpu_budget.worker_init, initargs=(False,)) as pool:
             fut = pool.submit(dr.review, a.logs, since, until, tags)
             rows = collect(a.logs, [(since, until, tag) for tag in tags], letters, moment=at)
             dmg, incidents = fut.result()

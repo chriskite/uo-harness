@@ -175,11 +175,11 @@ def hms(t):
 def scan(base: str, since: float, until: float) -> tuple[list[dict], dict]:
     """The incidents of one capture in [since, until) and the seconds Logan stood alive in each (scenario, level)."""
     import dungeon_day
-    from replay import timed_packets
+    from replay import ReplayRuntime, iter_packets
     from world.parsers import parse_packet
-    from world.runtime import S2C, WorldRuntime
+    from world.runtime import S2C
     now = [0.0]
-    rt = WorldRuntime(clock=lambda: now[0])
+    rt = ReplayRuntime(clock=lambda: now[0])
     st = rt.state
     seen = collections.deque(maxlen=6000)       # (t, kind, text, pos, extra): what was on screen
     trail = collections.deque(maxlen=400)       # (t, tile): where Logan stood
@@ -276,9 +276,7 @@ def scan(base: str, since: float, until: float) -> tuple[list[dict], dict]:
             src = _dot_source(t, (me.x, me.y), seen, incidents) if watching else {}
             dot_src.extend((n[0], src) for n in new)
 
-    for t, d, _src, p in timed_packets(base):
-        if t >= until:
-            break
+    for t, d, _src, p in iter_packets(base, until):
         now[0] = t
         rt.feed_packet(d, p)
         me = st.self
