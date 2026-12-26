@@ -6030,7 +6030,9 @@ not a miner. Everything below is wiki/community/client-file evidence until a dem
     - forge_1696_1438, the "Paladin" forge: it sits inside Prevalia, 92 tiles from the town's atlas marker
       (1604,1524), beyond `lumber_opt.TOWN_RADIUS` 50, so the town filter missed it. Its 434 map "stands" were along
       the city walls. Every one gave "no route" at ~3 s of planning each (mining-20261019-222522-86e8, stopped by
-      hand). The two "Prevalia Sewers" forges (75 and 80 tiles from the marker) may be the same.
+      hand). The two "Prevalia Sewers" forges (75 and 80 tiles from the marker) may be the same. Confirmed for
+      forge_1684_1519: all 15 stands tried over two runs, x 1656-1713, y 1472-1521, answered "no mining allowed" at the
+      first dig (7 in mining-20261021-232720-bd64; 8 in mining-20261226-015317-ce92, which disabled it at 01:54:09).
   - Since then the runner disables a spot by itself after `UNWORKABLE_STANDS` (8) stands in a row with no route or
     "Harvesting is not allowed in this area." It writes a `disabled` mining_spots row ("N ore stands in a row
     unreachable or not minable (runner, date)") and an `unworkable` job event. The leg then ends early (episode
