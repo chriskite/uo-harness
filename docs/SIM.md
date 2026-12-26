@@ -61,7 +61,7 @@ python harness/sim/run.py --scenario tidal_tomb --runs 8 --compare     # Tidal T
                                                                        # `-- --leave-gate 6652 2095` the arrival's alone)
 python harness/sim/run.py --scenario tidal_tomb --level 2               # ... its level 2, under water (the scenario's
                                                                        # runner `levels`: area, arrival, ways in and out)
-python harness/sim/run.py --scenario tidal_tomb --level 3               # ... its level 3, level 2 fought through
+python harness/sim/run.py --scenario tidal_tomb --level 3 --others      # ... its level 3, level 2 fought through, each level's crowd
 python harness/sim/run.py --scenario tidal_tomb --level marinerbane     # ... Marinerbane's room, by level 3's west entrance
 python harness/sim/run.py --scenario tidal_tomb --runs 8 --compare --instrument "eminently melodious"
                                                                        # ... with another instrument quality (+15 barding)
@@ -908,6 +908,8 @@ parameter's evidence is in `mausoleum.json`'s `others.note`.
   503, no deaths either way. That is much less than the gap to the runner's first live visits (241 kills, 90.7k
   gold an hour, "The runner live on level 1 against the sim"). Hunters out of our view clearing spawns (the
   Mausoleum's `unseen`) aren't modelled here: no Tidal Tomb measure of idle monsters at our approach yet.
+  Since 2026-12-26 each of the three levels has its own rates ("Tidal Tomb: other players on every level"): pass
+  `--others` to every Tidal Tomb batch.
 
 ## Red players (2026-10-21; a batch option since 2026-10-23)
 
@@ -4636,6 +4638,66 @@ single 2.5-24 s after the wake; the batch with it is not run. Unexplained too: t
 3.9), the razorfin's melee (15 an hour, live 5) and the crab's (14, live 8: 7 numbers), the bleed, the stand-offs (104 an
 hour, live 29). The buccaneer's live numbers came by the box (274 of its 333 damage), as 252 of the voidfin's 311: runs
 without it. Most of these rest on ten live numbers or fewer.
+
+### Tidal Tomb: other players on every level (nightly 2026-12-26)
+
+`docs/NIGHTLY_TODO.md` tt3-crowd: the scenario's other players were level 1's of October, put on the hunted level alone.
+
+- **Live** (a `WorldRuntime` replay of captures 20261221_154232, 20261223_174557, 20261223_211309 and 20261224_105200, one
+  sample a second, blue and green players within 18 of Logan; one out of view, or last heard of 17 or more off over 2 s
+  ago, is gone till its next packet; in 20261224_105200 no counted player was over 40 s without a packet). Since 2026-12-22:
+
+  | one or more players in view | live (h) | by day | sim, level 1's crowd (2026-12-25) | sim now (48 runs, 41.6 h) |
+  |---|---|---|---|---|
+  | level 1 | 13.7 % (2.1) | 10-18 % | - | 17.7 % |
+  | level 2 | 26.1 % (8.8) | 20-33 % | none there | 24.8 % |
+  | level 3 | 17.6 % (9.7) | 15-22 % | 2 % | 17.2 % |
+
+  More than the 15 % and 7 % the item had from five runs of 2026-12-24/25; the lowest hour on level 3 had 4 %, the highest
+  38 %. In-view stays, all levels: simulated median 7 s, p90 21, live 6-11 and 33-67 (his players pass, more of the live ones
+  fight beside him). Monsters dying beside them in view: live 14 (level 3) to 27 (level 2) an hour, simulated 19 over all.
+- **The simulator:** `others.by_level` {level: its `area` and own numbers over the block's}: the level Logan stands on has
+  its crowd from the moment he comes onto it, the one he left none (`World._crowd_level`); `view_by_level` in the batch's
+  `others` summary. With the scenario's `unseen_fill` a player kills only what Logan has in view: out of it each spawn's
+  `fill` already counts what they take, and `--others` no longer switches that `fill` off after the start (it did:
+  `_unseen_tick`). An idle monster no longer counts as on a player without a pet (`_other_think`; he took it through walls).
+  Test `test_tidal_crowd_levels`.
+- **What the crowd costs:** the night's base batch without it against the same 48 seeds with it (the runner of 42a4443b in
+  the second): kills an hour 137 -> 106, value banked 192,349 -> 180,909 an hour (paired -11,129 +- 4,819), damage on Logan
+  49 -> 81.
+- **Pass `--others` to every Tidal Tomb batch**, both arms, the nightly's too (the skill's command doesn't have it). Off
+  by default still: a batch without it compares with the tables before this one only.
+- **Still off live:** the way home. Live 6.3 kills from the turn to the visit's end (84 trips since 2026-12-22, 3.2 per 100
+  route steps), simulated 4.5 (115 trips, 2.2). The simulated way home is emptier than live's, so it judges room kept for it
+  too harshly, not too kindly.
+- **`GOLD_ROOM_HOME_KILLS` on that crowd** (level 3, normal week, RESUPPLY 140/45, PACK_WEIGHT (60, 450), 48 paired seeds from
+  17):
+
+  | kills a step | runs with a death | value banked / h | paired to 0.02 | damage on Logan / h | trips | leaves under 300/450 | stones at the leave, quartiles |
+  |---|---|---|---|---|---|---|---|
+  | **0.02** | 0 | 180,909 | | 81 | 185 | 2 | 408 / 421 / 429 |
+  | 0.045 | 2 | 182,276 | -1,864 +- 7,583 | 66 | 188 | 25 | 332 / 411 / 424 |
+
+  The gain of a fifth that 0.07 had in the empty simulator is gone. 0.02 stays.
+- **`HOME_AGAIN_KILLS` 3** (run review hunt-20261225-153133-56f1 finding 2: the hunt home's reason lapsed on an empty way, the
+  hunt goes on, once a visit) fired 2 times in 184 trips at 0.02, both at 340-343/450: value -148 +- 458 an hour, no death
+  either way. Nothing to gain with 0.02, so built and **off** (0). Both live leaves under 300/450 since 2026-12-22 (245 and
+  128) were at 0.07. Test: test_crawl.py `test_hunt_home`.
+- **Earlier Tidal Tomb 3 choices that rest on the empty level** (no other players, or level 1's few on level 3): anything kept
+  or left for its value or kills an hour. To run again with `--others` before one is leaned on:
+  - `GOLD_ROOM_HOME_KILLS`, `HOME_WEIGHT_RUSH`, `OXY_WEIGHT_BAIL` ("room in the pack for one kill's gold", 192 runs: +6 % value);
+  - `ELSEWHERE_RANGED` and `IDLE_PETS_GUARD` ("other players shoot from range"): about other players, and one was in view 2 %
+    of the time in their batch, which showed no gain; `BARD_STEP_HELD` (off for -0.8 % value);
+  - `LOOT_PETS_CLEAR` and `PATROL_HOLD` (off for level 2's -1.8 % value), the regroup's value (+5 to +8 %), `STANDOFF_LOOSE` and
+    `TO_PET_LASTS` (value level, then +20 % on level 3 in the 384 pairs);
+  - the calibration's kills an hour, 98.7 against live's 85.7 ("the kill time"): the crowd takes a fifth of them.
+  Kept for damage on Logan or his deaths, with every spawn up or no crowd: more monsters a visit than live, so a harder level,
+  not an easier one [INFERENCE].
+- **Not built: round an idle monster with the pack full** (run review hunt-20261225-180559-ba32 finding 5, 18:58:37-19:00:01).
+  On that ground the least the route from the teleporter to the gate can keep from the five is 3-5 tiles at its 64 steps
+  (162 steps for no more); they wake at 10. Rebuilt with those five, routes kept 3 off them: the same 230-249 s to the second
+  over 4 seeds, the step-in takes each at 10-11 before the route turns. Only the pets on follow would pass them, which the
+  user ruled out for a leave without a red (2026-11-03: "it sure seems like we should just fight as normal to the gate").
 
 ### Tidal Tomb: the smallshell's Defense Reduction (nightly 2026-12-25)
 

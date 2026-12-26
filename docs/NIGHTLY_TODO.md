@@ -183,6 +183,13 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   docs/SIM.md which earlier Tidal Tomb 3 choices rest on the empty level (value/h above all).
 - **Evidence so far**: 2026-12-25: 0.07 won 22 % an hour in the empty simulator; live it sent him home with 28,047 and
   13,098 gold in two trips of four.
+  2026-12-26 (nightly): each level has its own rates now (`others.by_level`, `World._crowd_level`; test_sim
+  `test_tidal_crowd_levels`). Live since 2026-12-22 over the four captures (20.6 h on the three levels) one or more in view
+  13.7 / 26.1 / 17.6 % of the time on levels 1 / 2 / 3, more than the five runs above; simulated 17.7 / 24.8 / 17.2 % (48
+  runs). With it (`--others`, 48 pairs) `GOLD_ROOM_HOME_KILLS` 0.045 against 0.02: value -1,864 +- 7,583 an hour, runs with a
+  Logan death 0 -> 2, 25 of 188 leaves under 300/450 against 2 of 185: 0.02 stays. The earlier choices that rest on the empty
+  level are named in docs/SIM.md "Tidal Tomb: other players on every level". Left: the kills from the turn home to the
+  gate, 6.3 live against 4.5 simulated; 0.03, and 192 pairs.
 
 ### test-sim-old-failures: FIX: the 13 test_sim tests that fail on main
 
