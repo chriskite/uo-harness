@@ -298,6 +298,11 @@ FOLLOW_FRESH_S = 15.0
 # 2026-10-24: from 11-13 tiles 9 of 15 were beside us 3 s later, from 15-17 none of 7; live 18:26:51-18:27:28 GraveRobber
 # at 17 fought on through three while AlaFlambe at 6 came; the simulator's sim.world.COMMAND_R is 14]
 COMMAND_R = 12
+# --winterlands: with no live pet within this (the farthest one takes a command, sim.world.COMMAND_R) no 'All Kill' and no
+# pull: back to them first (Team.heard). Live 2026-12-26 07:25:52-07:26:19 (hunt-20261226-071931-1884): the step out of a
+# black ice's cone left the pets 23 off at it; four 'All Kill's got no cursor, 2 s each, the walk toward the next target
+# took Logan alone to an arctic arachnid 6 off, its web and bites 100 -> 0. 0: off
+WL_UNHEARD_R = 14
 # rejoin: the pet walked back to stands on the tile it stood on at our last walk back, this recently, within COMMAND_R,
 # no fight of ours there (HuntLoop.pets_busy): 'All Follow Me' instead of another walk (live 2026-10-24 21:40:56-21:41:30
 # the three pets stood locked in war mode on a reanimated daemon on another player's beetle, 9-10 off it with no attack;
@@ -3874,6 +3879,7 @@ class Team:
         now, d = time.monotonic(), cheb(m["pos"], v.pos)
         if not getattr(self.a, "winterlands", None) or d > DUCK_KILL_R or m["never"] or m["kind"] in winterlands.NO_SCORE \
                 or m["serial"] in getattr(self.h, "theirs", ()) or not v.we_see(m, v.pos, combat.VIEW_RANGE) \
+                or not self.heard(st) \
                 or not self.wl_kill_due(st, m["serial"], {"x": m["pos"][0], "y": m["pos"][1]}, now) \
                 or self.kill_unseen(st, m["serial"], now):
             return False
@@ -9670,6 +9676,10 @@ class Team:
             h.skip[serial] = now + SKIP_S
             h.disengage("dropped")
             return
+        if not on_us and not on_pets and not engaged and getattr(h.args, "winterlands", None) \
+                and not self.heard(st) and self.rejoin(st):
+            self.count("wl_unheard_rejoins")
+            return                        # no order reaches them from here: no pull, no walk toward it alone
         # one in war mode this near is on its way to us, not a fresh fight: held back too, it had Logan at 35 with the pets on
         # guard (live 2026-12-23 14:19:51, hunt-20261223-140109-e67f finding 3: a snow serpent 3 off, "hurt (35/100) with no
         # heal potion ready")
@@ -10737,6 +10747,11 @@ class Team:
             return
         if getattr(self.a, "winterlands", None) and not player:
             st0 = h.link.last
+            if not self.heard(st0):
+                self.count("wl_unheard_kills")
+                log(f"no 'All Kill' at 0x{serial:08X}: no pet within {WL_UNHEARD_R} to hear it; back to them first")
+                self.rejoin(st0)
+                return
             kind = type_key((st0["world"].get("labels") or {}).get(f"0x{serial:08X}")
                             or (st0["world"]["mobiles"].get(f"0x{serial:08X}") or {}).get("name"))
             if kind in winterlands.NO_SCORE:
@@ -10801,6 +10816,12 @@ class Team:
             self.kill_order, self.kill_mark = serial, None    # the pets on it, guarding no more (kill_order_over)
             if mob.get("x") is not None and self.kill_wait(serial, mob):
                 self.kill_seen = (serial, (mob["x"], mob["y"]), time.monotonic())
+
+    def heard(self, st) -> bool:
+        """A live pet in view stands near enough to take a spoken command (WL_UNHEARD_R), or none is left alive to go
+        back to (rejoin has nowhere to walk)."""
+        return not WL_UNHEARD_R or not any(s not in self.dead_since for s in self.roster) \
+            or any(not p["dead"] and p["dist"] <= WL_UNHEARD_R for p in self.pets(st))
 
     def on_pets(self, st, serial: int) -> bool:
         """`serial` fights the pets: in war mode with a live pet within PET_NEAR of it, that pet or it hurt within

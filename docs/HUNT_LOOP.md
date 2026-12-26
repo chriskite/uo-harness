@@ -1160,7 +1160,13 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    plus `WL_KILL_RETRY_TILE_S` 0.4 s a tile the nearest pet still has to walk to it (live 00:20:00-06: a worker 9 off
    got two early repeats while they walked), up to `WL_KILL_TRIES` 3 within `KILL_REPEAT_S` ("'All Kill' at 0x... again, N s after the last with no pet on it
    (try N of 3)"; `Team.wl_kill_due`); one hitting us after the third gets 'All Guard Me' ("... brought no pet to it:
-   'All Guard Me'"). No fresh 'All Kill' (a target on neither us nor the pets) while `Team.approach_unsafe` holds (a bleed
+   'All Guard Me'"). With no live pet within `tamer.WL_UNHEARD_R` 14 (a spoken command's reach; `Team.heard`) no 'All Kill' from any rule
+   and no walk toward a target: back to the pets first, in view or where last seen (since 2026-12-26; "no 'All Kill' at
+   0x...: no pet within 14 to hear it; back to them first", counters `wl_unheard_kills`, `wl_unheard_rejoins`; live
+   07:25:52-07:26:19, hunt-20261226-071931-1884: 12 steps out of a black ice's cone left both pets 23 off at it, four
+   'All Kill's got "no target cursor", 2 s each, and the walk toward the next target put Logan alone 6 off an arctic
+   arachnid, dead; test_sim `test_winterlands_pets_unheard`; docs/SIM.md "Winterlands: orders no pet hears").
+   No fresh 'All Kill' (a target on neither us nor the pets) while `Team.approach_unsafe` holds (a bleed
    that would take us under its floor, or hurt with no potion ready; since 2026-12-22: "no 'All Kill' at <name>: <why>;
    the pets on guard till it is over"; live 17:37:08 a snow serpent pulled 12 off on a gift trap's bleed brought a
    wintergrip, a shardling and an outrider, dead at 17:37:52). No steps off the tank from a monster no pet is on (`spacing` counts only the pets' fights), and a

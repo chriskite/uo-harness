@@ -10798,3 +10798,18 @@ it can't be outrun from 11 off. 48 runs, Winterlands normal, seed 17, the scenar
 
 Fewer hits by it and nothing else beyond the noise of 48 runs. One run of the second arm ended aborted: his ghost found no
 way to the wandering healer after a death to an enforcer's bleeds.
+
+### Winterlands: orders no pet hears (2026-12-26)
+
+Live 07:26:19 (hunt-20261226-071931-1884): dead alone to an arctic arachnid 27 s after the step out of a black ice's cone
+left both pets 23 off (docs/HUNT_LOOP.md "Winterlands", `tamer.WL_UNHEARD_R`). 288 paired sessions, Winterlands normal,
+seeds 17-112 and 300-491, `--set tamer.WL_UNHEARD_R=0` against 14:
+
+| | 0 (before) | 14 |
+|---|---|---|
+| runs with a Logan death | 18 | 14 (12 only before, 8 only after) |
+| points a session | 47,766 | 47,389 (-378 +- 480, 95 %) |
+| damage on Logan a run | 369 | 383 (+14 +- 17) |
+
+All within the noise; kept on the principle (no pull with no pet to take it) and the live death. The rule fires in about one
+session in three.

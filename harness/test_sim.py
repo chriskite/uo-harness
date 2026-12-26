@@ -22403,6 +22403,52 @@ def test_winterlands_duck_kill():
           <= min(sim_cheb(t, other) for t in path[2]), f"{off} {path} {log}")
 
 
+def test_winterlands_pets_unheard():
+    print("== Winterlands: no 'All Kill' and no walk toward a target with every pet out of a command's reach: back to them "
+          "first (death 2026-12-26 07:26:19, hunt-20261226-071931-1884) ==")
+    # live 07:26:02-19: the step out of a black ice's cone left both pets 23 off; four 'All Kill's with no cursor, the walk
+    # toward an arctic arachnid ended 6 off it, alone
+
+    def run(r, pets, act):
+        w, m = wl_fight("arctic arachnid", (6781, 265), at=(6781, 254, 40), pets=(6780, 265))
+        loop, clock, store, patched = hurt_loop(w, 100)
+        for p in w.pets():                    # they fight on over there, none on its way back
+            p.mode, p.rooted_until = "stay", 1e9
+            w._teleport(p, (*pets, w.stand_z(*pets, 40)))
+            w._moved(p)
+        loop.args.winterlands, loop.args.pull_range = "normal", 12
+        loop.attackers = lambda st: []
+        was, tamer.WL_UNHEARD_R = tamer.WL_UNHEARD_R, r
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.3)
+                loop.team.guard_needed, loop.team.kill_order = False, None
+                loop.team.update(loop.state())
+                act(loop, m)
+        finally:
+            tamer.WL_UNHEARD_R = was
+            store.close()
+            simclock.uninstall(patched)
+        near = min(sim_cheb(w.player.pos, p.pos) for p in w.pets())
+        return 'said "All Kill"' in out.getvalue(), near, out.getvalue()[-900:]
+
+    def fight(loop, m):
+        loop.team.fight(m.serial)
+
+    def order(loop, m):
+        loop.team.all_kill(m.serial)
+
+    far, close = (6765, 265), (6777, 265)
+    for name, act in (("the pull", fight), ("an 'All Kill' from any rule", order)):
+        sent, near, log = run(tamer.WL_UNHEARD_R, far, act)
+        check(f"{name}, the pets out of hearing: not sent, Logan back by them", not sent and near <= 5, f"{near} {log}")
+        sent, near, log = run(0, far, act)
+        check("...before: the order nobody hears", sent and near > 5, f"{near} {log}")
+        sent, near, log = run(tamer.WL_UNHEARD_R, close, act)
+        check("...the pets 4 off: sent as ever", sent, f"{near} {log}")
+
+
 def test_winterlands_on_us_first():
     print("== Winterlands: the pets go onto a monster hitting Logan though an ally fights it, and onto one closing on him "
           "though he is hurt (run reviews hunt-20261223-132432-3976 finding 3, hunt-20261223-140109-e67f finding 3) ==")
@@ -23596,6 +23642,7 @@ def main():
               test_winterlands_black_ice_far_cone, test_winterlands_black_ice_order, test_winterlands_crystal_rejoin,
               test_winterlands_black_ice_second_wave,
               test_winterlands_black_ice_pulled, test_winterlands_pets_unseen_no_spin, test_winterlands_duck_kill,
+              test_winterlands_pets_unheard,
               test_winterlands_on_us_first, test_winterlands_their_storms, test_winterlands_finish_ours,
               test_winterlands_kill_wait, test_winterlands_mark_ahead, test_winterlands_gift_recheck,
               test_winterlands_closing, test_winterlands_patrol_unsafe,
