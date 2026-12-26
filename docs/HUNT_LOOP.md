@@ -1544,6 +1544,17 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    the pets at 88/83 %, its spells -36 and -35 on him after. Off: the simulator has no turn of a held zoa onto Logan
    after a Discordance and sees only the lost songs (docs/SIM.md "Tidal Tomb level 3: the bard step and the cover at a
    held giant zoa (2026-12-19)"; docs/NIGHTLY_TODO.md `giant-zoa-discord-aggro`). test_sim `test_bard_step_held_zoa`.
+   **No step that isn't worth the shot** (`tamer.BARD_STEP_SAFE`, since the nightly 2026-12-26; P10, P20; the narrow form of
+   the rule above): no step or peek onto a tile (1) in the shot of a monster the cover or the reposition walked us out of
+   within `BARD_LEFT_S` 10 s ("in the shot of the drowned mariner we just stepped out of"), unless a pet is under
+   `BARD_LEFT_PET` 50 %; (2) within the reach + 1 of another awake caster or shooter that no pet is on, whatever our map's
+   sight says; and for a target already discorded (3) none at `BARD_DOWN_AT` a third of its hits or less, nor (4) from
+   outside a rare wide hit's reach round the pets (`area_zone` `far`: a zoa's volley, 7 off them) into it. The songs from
+   where he stands go on. Live 2026-12-25 15:11:43-45 (hunt-20261225-151014-e2c3 finding 2) "cover: the drowned mariner
+   shoots us here; to (6849, 2084)", a second later "out of our sight: stepping to (6845, 2082)", -32 on the way; 15:34:02
+   (hunt-20261225-153133-56f1 finding 4) from 7 off the pets to 6 for a Peacemaking on a discorded scourgeon: a combustive
+   zoa 14 off him sent its volley at both pets and him, -35. test_sim `test_bard_step_safe` (both layouts step as live
+   with it off).
    **Beyond 10 too** (since 2026-11-15): a target up to 10 + `PEEK_STEPS` off gets the same peek, to a tile within 10
    that sees it ("no bard at …: N tiles off, beyond 10; <why no tile>" when none). Live Shadowspire level 1
    (hunt-20261115-193909-8e17, 19:43-19:45): the pets patrolled onto four gargoyles and a winged hulk while the stand-off
@@ -2151,7 +2162,11 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    (reaching `standoff_moves` steps: 7 off a crystal on his own tile, as live 10 of 48 times), walks stop short of it
    and routes bend round it. Log: "shardling's crystal shard wind-up on (x, y): the shardling's crystal shard lands
    there in 2.9-3.2 s on each of us within 6". The shardling's `TARGET_AREA` keep is 7 off the pets within 11 of an
-   awake one (its radius 6 + 1). test_sim `test_winterlands_crystal`. **A hierarch's channelled fire** reaches 2
+   awake one (its radius 6 + 1). test_sim `test_winterlands_crystal`. **A spell that marks its target's tile as it is
+   cast** (`tamer.CAST_MARKS`, `CAST_MARK`, since the nightly 2026-12-26; P1): the soulcatcher's effect (0x023E hue 2073;
+   a scenario `ranged_observed` `mark`) names the tile its spell lands on 1.1-2.7 s later: a ground mark of radius 1, so the
+   stand-off steps 2 off it and the cover takes no tile in it (docs/NOTES.md "Tidal Tomb: the soulcatcher marks its
+   target's tile (nightly 2026-12-26)"). test_sim `test_soulcatcher_mark`. **A hierarch's channelled fire** reaches 2
    off its target since 2026-12-16
    (`ossuary.json` radius 2; Logan's death at 14:31 2 off the pets under the 2+ that radius 1 gave; of ours 2 off its
    target 59 of 62 hit a tick, 3 off 2 of 79; docs/NOTES.md "The Ossuary: dead to a hierarch's channel 2 off the pets
@@ -3132,7 +3147,15 @@ changed (user 2026-10-22: "the overseer did not use the --patrol-flag").
   sight awake counts). It holds the patrol within `HOLD_R` ("holding here: an awake X coming on at N tiles: letting
   it come"), the fight waits for it rather than approaching ("Pets on guard; waiting for X to come on"), and an
   approach under way stops as it wakes ("X woke and comes on: the pets first"). One that stops coming is approached
-  as before; `PIN_S` drops one that never fights. test_sim `test_cavernam_awake_held`. For the hold, a Wall-flagged static blocks its sight too:
+  as before; `PIN_S` drops one that never fights. test_sim `test_cavernam_awake_held`. **Not for a shellpod**
+  (`tamer.FAR_HIT_KEEP`, `FAR_HITS`, since the nightly 2026-12-26; P2, P5; docs/SIM.md "Tidal Tomb: four run-review rules
+  (nightly 2026-12-26)"): a melee monster whose scenario burst hits its target alone from 5 tiles or more with nothing
+  ahead of the number isn't held for, idle or awake: the pets go first (`front`, 'All Patrol') or the walk goes on. One
+  awake that no pet fights, with us in its sight within its reach + 1 (`Team.far_out`, after the cover): 'All Kill' at it at
+  once when nothing else is awake ("the awake lighthouse shellpod 0x... 8 off hits from 8, no pet on it: 'All Kill' at it"),
+  else a step out of its reach or sight, no nearer it, twice a kill at most; and the vet and stand-off tiles out of its
+  reach come first where there are any. It stays a melee monster for every other rule (loot, the walk to a pet, the cover).
+  For the hold, a Wall-flagged static blocks its sight too:
   the Mausoleum's 0x00D1/0x00D9/0x00DA wall pieces carry Wall alone, no NoShoot (user 2026-10-17: "Logan is
   waiting for mobs that can't see him through walls to 'come on'"; NOTES "16:12 run's holds"). Targeting, the
   pull budget and the stand-off keep the server's rule.
@@ -4809,6 +4832,11 @@ counted the corpse's gold as xp. Now (`loop_hunt.loot`):
   hunt-20261225-001254-9dd0 00:41:59, -48; `test_loot_idle_near`), and the tile is looked at again on the way
   (`LOOT_REJUDGE`, `Team.loot_reached`): an area hit's reach or an awake melee monster's come over it ends the walk, the
   corpse kept (hunt-20261224-162139-9c0d 17:17:27 -32, hunt-20261223-232703-2cd5 00:09:45 -38; `test_loot_rejudge`).
+  **Out of the rare wide hits round the pets too** (`LOOT_FAR`, since the nightly 2026-12-26; P2, P3): the area hits' reach
+  the tile and the walk are judged by is `area_zone`'s `far` one, a zoa's volley 7 off each pet in its reach, not only the
+  4 of its frequent spells; none clear: the corpse waits for the zoa's death. Live 2026-12-25 16:38:20
+  (hunt-20261225-160834-3511 finding 3) "looting from (6839, 2081), 1 from it, out of the area hits' reach", 5 off the pet
+  an astral zoa fought: its volley, -27. test_sim `test_loot_tile_volley`.
   **And no walk by a monster in war mode no pet fights**
   (`LOOT_PAST_AWAKE`, `Team.loot_past`; P6, P3): a monster in war mode that isn't fighting a pet (`pet_attackers`,
   `pets_hurt`), pacified or provoked onto another, within `SPACING_R` (3) of Logan or of the walk's planned route

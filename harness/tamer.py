@@ -921,6 +921,35 @@ def _at_pets() -> frozenset:
 AT_PETS = _at_pets()
 
 
+# A melee monster that hits its target from range too, its number at once: no emote, no delay, nothing marked to step out of
+# (a scenario `burst` on its target alone; Tidal Tomb's two shellpods, a barrage of two numbers up to 8 off about every 8 s,
+# the first 0.4-5.6 s after they wake). aggro.shy leaves them out, rightly (they come on, the purger's rules would keep
+# Logan off a pet or a corpse), so they were let come like a crab. Live 2026-12-25 (hunt-20261225-180559-ba32 finding 2,
+# 118 of the run's 380): 18:51:39 "holding here: lighthouse shellpod in sight at 10 tiles: letting it come", awake 8 off
+# at :43, 20 + 20 with both pets at 100 %; 18:49:43 17 + 17; 18:21:52 to a hurt pet on a tile "8 off the awake biolumen
+# shellpod", 22 + 22. Playbook P2, P5: not held for (hold_reason); one awake that no pet fights: the pets sent at it, then
+# out of its reach or sight (Team.far_out); the vet tile and the stand-off's out of it where one is (far_at)
+FAR_HIT_KEEP = True           # a switch for the simulator
+FAR_HIT_REACH = 5             # from this reach on
+FAR_OUT_REPEAT = 2            # far_out's walks from one with no kill between
+
+
+def _far_hits() -> dict:
+    out = {}
+    for sc in aggro.scenarios():
+        for kind, sps in (sc.get("specials") or {}).items():
+            for sp in sps if isinstance(sps, list) else ():
+                if sp.get("kind") == "burst" and sp.get("center") == "target" and sp.get("damage_player") \
+                        and not sp.get("radius") and not any(sp.get(k) for k in ("target", "text", "delay_s", "telegraph_s")) \
+                        and sp.get("reach", 0) >= FAR_HIT_REACH \
+                        and not (aggro.shy(kind) or aggro.caster(kind) or aggro.ranged(kind)):
+                    out[kind] = max(out.get(kind, 0), sp["reach"])
+    return out
+
+
+FAR_HITS = _far_hits()        # {kind: its reach}
+
+
 def shot_r(m: dict) -> int:
     """The reach of a caster's or ranged monster's shot (an aggro.View mob): CASTER_R or RANGED_R, farther for a type
     measured farther (aggro.shot_reach)."""
@@ -1597,6 +1626,30 @@ def _item_marks() -> dict:
 
 ITEM_MARKS = _item_marks()    # {(graphic, hue): its GROUND_MARKS name}
 ITEM_MARK_ART = frozenset(g for g, _hue in ITEM_MARKS)
+# A spell that names its target's tile as it is cast (a scenario `ranged_observed` `mark`: the effect that flies onto it):
+# a ground mark (GROUND_MARKS, spray_watch) of its `area_r` till the last landing (`land_s`). The soulcatcher's (docs/NOTES.md
+# "Tidal Tomb: the soulcatcher marks its target's tile (nightly 2026-12-26)"; 886 casts in 11 captures): 0x023E hue 2073
+# 0.33 s after its animation 11, the numbers 1.1-2.7 s after that on each of us within 1 of the tile. Live 2026-12-25
+# 15:43:21 (hunt-20261225-153133-56f1 finding 3, playbook P1) it marked Logan's tile, the cover took him 1 off it, "out of
+# its shot", and he stood there for the 1.9 s: -34. The stand-off steps 2 off it now and the cover takes no tile in it.
+# The art it leaves (0x023E hue 1366) lies 1 east and 1 south of the tile: no ITEM_MARKS entry
+CAST_MARK = True              # a switch for the simulator
+
+
+def _cast_marks() -> frozenset:
+    out = set()
+    for sc in aggro.scenarios():
+        for kind, ro in (sc.get("ranged_observed") or {}).items():
+            if mk := ro.get("mark"):
+                lo, hi = mk["land_s"]
+                name = f"{kind}'s mark"
+                GROUND_MARKS[name] = (mk["graphic"], mk["hue"], 0, ro["area_r"], hi + ITEM_MARK_MARGIN_S,
+                                      f"{lo:.1f}-{hi:.1f} s", f"the {kind}'s spell")
+                out.add(name)
+    return frozenset(out)
+
+
+CAST_MARKS = _cast_marks()    # their GROUND_MARKS names
 
 
 def standoff_moves(scorch: tuple | None) -> int:
@@ -1858,6 +1911,21 @@ BARD_STEP_TARGET_SHY_WL = True
 # 57 hits, "giant astral zoa out of our sight: stepping to (7120, 2096)" into its sight 10 off for a Discordance: -48,
 # dead. At one on the pets too: 192 simulated runs, 55 played differently, pet deaths 61 -> 74, no gain
 BARD_STEP_HURT_UNSHOT = True
+# Three steps the song isn't worth (playbook P10, P20), BARD_STEP_HELD's narrow form (nightly 2026-12-26), each only for the
+# step, the songs from where we stand go on:
+# - into the shot of a monster that the cover or the reposition walked us out of within BARD_LEFT_S (left_shot), unless a
+#   pet is below BARD_LEFT_PET: live 2026-12-25 15:11:43-45 (hunt-20261225-151014-e2c3 finding 2) "cover: the drowned
+#   mariner shoots us here; to (6849, 2084)", a second later "out of our sight: stepping to (6845, 2082)", its shot -32 on
+#   the way; the same shuttle 15:15:13-23 at a giant astral zoa and 15:17:47-50 at a giant combustive one;
+# - to a target already discorded and at BARD_DOWN_AT of its hits or less, or from out of the wide area hits round the
+#   pets (area_zone `far`: a zoa's volley, 7 off them) into one: live 15:34:02 (hunt-20261225-153133-56f1 finding 4) out
+#   of the stand-off 7 off the pets to 6 for a Peacemaking on a scourgeon they had down in 4 s; the volley of a combustive
+#   zoa 14 off him, 8 off them, went at all three: -35;
+# - within the reach + 1 of another awake caster or ranged monster that no pet is on, whatever our map's sight says.
+BARD_STEP_SAFE = True         # a switch for the simulator
+BARD_LEFT_S = 10.0
+BARD_LEFT_PET = 0.5
+BARD_DOWN_AT = 1 / 3
 REPOSITION_GAIN = 1.0         # a caster's sight less, or a tenth of an idle monster's weight
 CASTER_R = 12                 # a caster in war mode this close in sight is casting at us (live 2026-10-19 19:54:43-57 a
 #                              blightmare cast at Logan from 12 tiles, -21..-28 and disease; loop_hunt.CASTER_REACH stays 10)
@@ -2225,6 +2293,11 @@ LOOT_SHOT_ALL = True          # the loot tile out of the shot of every caster an
 # to 3 off an idle drowned mariner, "seen by 0 idle before a pet": its first cast on Logan, -48
 LOOT_IDLE_NEAR = True         # a switch for the simulator
 LOOT_SHOT_NEAR = 5            # ...within this of one whatever our map's sight says (a ledge's lip, a corner: not a wall)
+# The loot tile out of the rare wide hits round the pets too (area_zone `far`: a zoa's volley, 7 off each pet in its reach),
+# not the frequent ones alone (4 off them); no such tile: the corpse waits till the zoa is dead (playbook P2, P3). Live
+# 2026-12-25 16:38:20 (hunt-20261225-160834-3511 finding 3) "to the corpse: looting from (6839, 2081), 1 from it, out of the
+# area hits' reach", 6 off the awake astral zoa and 5 off the pet it fought: its volley at all three, -27, 1.4 s later
+LOOT_FAR = True               # a switch for the simulator
 LOOT_PAST_AWAKE = True        # no loot walk while a monster in war mode no pet fights stands within SPACING_R of us or
 #                              of the route (loot_past): 'All Kill' at it when it's on nobody, the walk after
 # The loot walk away from a fight (run review hunt-20261219-203304-a3c8 finding 2; playbook P3 "loot once clear", P8, P9).
@@ -2746,6 +2819,9 @@ class Team:
         self.blood_pools = {}            # (x, y) -> monotonic time it is forgotten: a blood trap's pool seen there
         self.blood_hits = {}             # (x, y) -> monotonic time it is forgotten: one of ours a blood trap hit there
         self.shot_us = {}                # (shooter serial, our (x, y)) -> (its (x, y), when): its last shot at us there
+        self.left_shot = {}              # shooter serial -> when the cover or the reposition last left its shot
+        self.far_outs = {}               # FAR_HITS serial -> (far_out's walks from it, the kills then)
+        self.far_out_t = -1e9            # the last of them
         self.shot_seen = set()           # (shooter serial, its (x, y), our (x, y)): a shot of its hit us there though our
         #                                  sight model said it couldn't (shot_watch); aggro.View reads it (shot_sees)
         self.ground_known = set()        # ground item serials seen and not deleted (ground_event: a piece is a new one)
@@ -3811,7 +3887,7 @@ class Team:
             or (calm_pets and self.wl_on_us_kill(st)) or self.wl_root_keep(st) \
             or (calm_pets and self.grip_kill(st)) \
             or self.to_floor(st) or self.area_peace(st) or self.retreat(st) or (calm_pets and self.alone_kill(st)) \
-            or self.cover(st) or self.duck(st) \
+            or self.cover(st) or (calm_pets and self.far_out(st)) or self.duck(st) \
             or (low and self.vet(st, calm=calm)) \
             or self.spacing(st) or self.vet(st, calm=calm) or (calm_pets and self.guard_needed and self.guard()) \
             or self.unlock(st) or (calm_pets and self.lone_fight(st)) or (calm_pets and self.to_pet(st, calm)) \
@@ -4209,6 +4285,7 @@ class Team:
         if backed:
             self.count("covers_backed")
         self.shuttle_note("cover", frozenset(m["serial"] for m in shy if self.shot_at(v, [m], v.pos)), v.pos)
+        self.left_shot.update((m["serial"], now) for m in shy if shot_sees(v, m, v.pos))
         label = "cover"
         h.doing("reposition", f"Out of the {kinds}'s shot to {best[0]},{best[1]}", best[:2])
         self.count("covers")
@@ -4227,6 +4304,80 @@ class Team:
             if not str(e).startswith(label):
                 raise
             log(f"cover: {e}")
+        return True
+
+    def far_hitters(self, st, v) -> list[dict]:
+        """The awake FAR_HITS monsters in view that no pet fights (pets_fight) and that aren't another player's fight
+        (FAR_HIT_KEEP): their hit from range may be ours."""
+        if not FAR_HIT_KEEP:
+            return []
+        mobiles = st["world"]["mobiles"]
+        return [m for m in v.mobs if m["war"] and m["kind"] in FAR_HITS and not self.pets_fight(st, m["serial"])
+                and self.elsewhere(st, mobiles.get(f"0x{m['serial']:08X}") or {}, m["serial"]) is None]
+
+    @staticmethod
+    def far_at(v, far: list, tile, margin: int = 0) -> int:
+        """How many of `far` (far_hitters) reach `tile` (+ `margin`) in their sight."""
+        return sum(1 for m in far if v.sees(m, tile, FAR_HITS[m["kind"]] + margin))
+
+    def far_out(self, st) -> bool:
+        """An awake FAR_HITS monster no pet fights with us in its sight within its reach + 1 (it comes on): 'All Kill' at
+        it, when nothing else is awake (the pets on it guard us no more) and it can go. Else to the nearest tile
+        (COVER_STEPS) out of its reach + 1 or its sight, no nearer it than here, out of the area hits, fire, every awake
+        melee monster's keep and shooter's shot and every idle monster's first sight, within --vet-range of the pets by us
+        where one is; at most FAR_OUT_REPEAT walks from one with no kill between. Not on a leave: the way on matters
+        there."""
+        h, now = self.h, time.monotonic()
+        if not FAR_HIT_KEEP or h.fleeing:
+            return False
+        v = self.view(st)
+        far = [m for m in self.far_hitters(st, v) if self.far_at(v, [m], v.pos, 1)]
+        if v.walk is None or not far:
+            return False
+        m = min(far, key=lambda m: cheb(m["pos"], v.pos))
+        s, d = m["serial"], cheb(m["pos"], v.pos)
+        name = f"the awake {m['kind']} 0x{s:08X} {d} off hits from {FAR_HITS[m['kind']]}, no pet on it"
+        if self.kill_order is None and self.patrol is None and not self.follow_called and not self.on_follow \
+                and any(not p["dead"] and p["dist"] <= self.a.vet_range + 2 for p in self.pets(st)) \
+                and self.awake_other(st, s) is None and now - self.kill_t.get(s, -1e9) >= KILL_REPEAT_S \
+                and not self.kill_unseen(st, s, now) and h.live_target(st, s)[0] is not None \
+                and h.ally_fight(st, st["world"]["mobiles"][f"0x{s:08X}"], s) is None:
+            self.count("far_kills")
+            log(f"{name}: 'All Kill' at it")
+            self.all_kill(s, settle=False)
+            if self.kill_order == s:
+                self.guard_needed = False     # not 'All Guard Me' over it (as area_kill)
+            return True
+        kills = self.kills()
+        n, k = self.far_outs.get(s, (0, kills))
+        n = n if k == kills else 0
+        if self.kill_order == s or n >= FAR_OUT_REPEAT or now - self.far_out_t < COVER_S:
+            return False
+        clear, fire = ClearOf(merge_zones(self.area_zone(st), self.melee_zone(st))), self.fire_tiles(st)
+        shy = self.shy_threats(st, v)
+        pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"] and p["dist"] <= self.a.vet_range]
+        best = min((((any(cheb(t, p) > self.a.vet_range for p in pets), steps, round(v.stand_score(t))), t)
+                    for t, steps in self.tiles_within(v, COVER_STEPS, through=lambda n: n[:2] not in fire).items()
+                    if steps and clear(t) and cheb(t, m["pos"]) >= d and not self.far_at(v, far, t, 1)
+                    and not self.shot_at(v, shy, t)
+                    and not v.first_on_us(t, margin=1) and not v.never_near(t)), default=None)
+        if best is None:
+            return False
+        (beyond, steps, _score), to = best
+        self.far_out_t, self.far_outs[s] = now, (n + 1, kills)
+        label = "out of its reach"
+        self.count("far_outs")
+        log(f"{name}: to {to[:2]}, {steps} step(s), out of its reach or sight"
+            + (", beyond the vet supplies' reach of the pets" if beyond else ""))
+        h.doing("reposition", f"Out of the {m['kind']}'s reach to {to[0]},{to[1]}", to[:2], s)
+        try:
+            with self.around_areas(st):
+                h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=2 * COVER_STEPS,
+                                max_route=2 * COVER_STEPS, mobile_wait=0, stop=self.spray_stop)
+        except Abort as e:
+            if not str(e).startswith(label):
+                raise
+            log(f"{label}: {e}")
         return True
 
     def still_cover(self, st, v=None) -> list[dict]:
@@ -4823,6 +4974,8 @@ class Team:
         for m in v.wakes(v.pos, margin=0, strict=True):
             if m["shy"]:
                 continue                  # it shoots from where it stands, it doesn't come on (back_off)
+            if FAR_HIT_KEEP and m["kind"] in FAR_HITS:
+                continue                  # it hits from range as it comes: the pets first (front, patrol_pull) or on
             if cheb(m["pos"], v.pos) <= HOLD_R and self.hold_until.setdefault(m["serial"], now + HOLD_S) > now:
                 what = m["kind"] or f"an unnamed monster 0x{m['serial']:08X}"   # no name packet yet (live 2026-10-31 13:38)
                 seen.append((cheb(m["pos"], v.pos), f"{what} in sight at {cheb(m['pos'], v.pos)} tiles"))
@@ -4835,7 +4988,7 @@ class Team:
             for m in v.mobs:
                 d = cheb(m["pos"], v.pos)
                 if m["war"] and d <= HOLD_R and (mob := mobiles.get(f"0x{m['serial']:08X}")) is not None \
-                        and self.coming(st, m["serial"], mob, war=True):
+                        and not (FAR_HIT_KEEP and m["kind"] in FAR_HITS) and self.coming(st, m["serial"], mob, war=True):
                     seen.append((d, f"an awake {m['kind'] or 'monster'} coming on at {d} tiles"))
         if not seen:
             return None
@@ -6291,6 +6444,7 @@ class Team:
         h.doing("reposition", f"Stepping to {best[0]},{best[1]}: fewer eyes on us ({here:.0f} -> {best_s:.0f})", best[:2])
         self.count("los_moves")
         if casting:
+            self.left_shot.update((m["serial"], now) for m in self.casters_at(v, pos) if not shot_sees(v, m, best))
             who = ", ".join(f"{m['kind']} 0x{m['serial']:08X} {cheb(m['pos'], pos)} tiles off"
                             for m in self.casters_at(v, pos))
             log(f"reposition: {who} can cast at us here; to {best[:2]} ({hit_by} -> {best_c[1]} in reach"
@@ -7284,6 +7438,8 @@ class Team:
                     if DEFAULT_GROUND:    # no rule names it: a piece of the default's, if its hue is unknown
                         self.ground_piece(st, "fx", e.get("graphic"), e.get("hue"), (e["tx"], e["ty"]),
                                           self.h.link.event_t[i], now)
+                    continue
+                if name in CAST_MARKS and not CAST_MARK:
                     continue
                 off = GROUND_MARKS[name][2]
                 tile = (e["tx"] - off, e["ty"] - off)
@@ -8760,6 +8916,9 @@ class Team:
             elif loose is not None:
                 fewest = min(loose(c[5]) for c in cands)
                 cands = [c for c in cands if loose(c[5]) == fewest]
+        if not (spray or scorch or in_cone) and (hit_far := self.far_hitters(st, v)):
+            fewest = min(self.far_at(v, hit_far, c[5]) for c in cands)     # out of an awake shellpod's reach, where one is
+            cands = [c for c in cands if self.far_at(v, hit_far, c[5]) == fewest]
         if spray or scorch or in_cone:
             # by the eyes on the tile and where a slam's hit would leave us no worse than here's; out of every slam in
             # time first, then off the heavy ones' wider eyes, then the fewest steps
@@ -8847,7 +9006,7 @@ class Team:
     def loot_reached(self, st, tile) -> str | None:
         """What reaches `tile` now, for the loot walk there (loop_hunt.LOOT_REJUDGE): an area hit (area_zone) or an awake
         melee monster's keep (melee_zone), as _loot_tile judged it before the walk; None: still clear."""
-        if self.zone_depth(self.area_zone(st), tile):
+        if self.zone_depth(self.area_zone(st, far=LOOT_FAR), tile):
             return "an area hit's reach came over"
         return None if ClearOf(self.melee_zone(st))(tile) else "an awake melee monster came beside"
 
@@ -8899,8 +9058,9 @@ class Team:
         2026-10-31: "I'm not going to stand unguarded near where the vampiric consort spawns"). Out of every awake melee
         monster's keep (melee_zone, MELEE_KEEP) too, else a wait: simulator 2026-12-12 (test_tidal_leave_crab seed 8)
         "to the corpse: looting from (6906, 2051)" walked beside a giant pincer crab (reach 2) fighting the pets, its
-        swing and pinch -35 on the way and a pinch 6 s later."""
-        zone = self.area_zone(st)
+        swing and pinch -35 on the way and a pinch 6 s later. With LOOT_FAR the area hits' reach is the rare wide ones'
+        too (a zoa's volley, 7 off the pets it reaches)."""
+        zone = self.area_zone(st, far=LOOT_FAR)
         mz = self.melee_zone(st)
         mclear = ClearOf(mz)
         v = self.view(st)
@@ -8932,7 +9092,7 @@ class Team:
             return None, (f"the corpse at {spot} lies {self.zone_depth(zone, spot)} into an area hit's reach, every tile "
                           f"within {lr} of it too")
         t = self._reach_tile(st, [spot], lr, min(combat.VIEW_RANGE, cheb(pos, spot) + lr + 1), margin=0, spaced=False,
-                             clear=True, unshot=bool(shy), per_tile=True, melee=True,
+                             clear=True, unshot=bool(shy), per_tile=True, melee=True, far=LOOT_FAR,
                              shooters=shy if LOOT_SHOT_ALL else None)
         if t is None and shy:
             return None, (f"the corpse at {spot} lies in the shot of the awake "
@@ -9131,6 +9291,7 @@ class Team:
             shy = shooters                # loot_tile's (loot_shooters: LOOT_SHOT_ALL)
         war = [m["pos"][:2] for m in v.mobs if m["war"]]
         keep = war + [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"]]
+        hit_far = self.far_hitters(st, v) if spaced else []       # the vet tile's: an awake shellpod no pet fights
         off = ClearOf(self.melee_zone(st)) if melee else None
         cands = []
         for t, k in self.tiles_within(v, steps).items():
@@ -9141,7 +9302,7 @@ class Team:
             if clear and depth:
                 continue
             on = self.on_us_at(shy, pw, t) if per_tile and shy else shy
-            shot = self.shot_at(v, on, t) if on else 0
+            shot = (self.shot_at(v, on, t) if on else 0) + self.far_at(v, hit_far, t)
             if unshot and shot:
                 continue
             cands.append((depth, shot, sum(cheb(t, n) < SPACING_R for n in war),
@@ -10725,6 +10886,24 @@ class Team:
             (BARD_STEP_TARGET_SHY_WL and getattr(self.a, "winterlands", None))
             or (BARD_STEP_HURT_UNSHOT and h.frac(st["world"]["self"]) < self.a.heal_at
                 and serial not in self.pet_attackers(st))) else None
+        left, lone, wide = [], [], None   # BARD_STEP_SAFE: whose shot we just left; the awake shooters no pet is on; the
+        #                                   volleys' reach round the pets we stand out of
+        if BARD_STEP_SAFE:
+            mob = st["world"]["mobiles"].get(f"0x{serial:08X}") or {}
+            if (self.effects.get(serial) or {}).get("discord", 0) > now:
+                if h.frac(mob) <= BARD_DOWN_AT:
+                    self.step_why = ("down", f"out of our sight, discorded and at {h.frac(mob):.0%} of its hits: no step")
+                    return False
+                wide = ClearOf(self.area_zone(st, far=True))
+                if not wide(v.pos):
+                    wide = None           # in it already
+            if not any(not p["dead"] and p["frac"] < BARD_LEFT_PET for p in pets_all):
+                left = [o for o in v.mobs if o["war"] and now - self.left_shot.get(o["serial"], -1e9) <= BARD_LEFT_S]
+            fought = self.pet_attackers(st)
+            mobiles = st["world"]["mobiles"]
+            lone = [o for o in v.mobs if o["war"] and (o["caster"] or o["ranged"]) and o["serial"] not in fought | {serial}
+                    and not self.engaged(st, o["serial"])
+                    and self.elsewhere(st, mobiles.get(f"0x{o['serial']:08X}") or {}, o["serial"]) is None]
 
         def channel_on(t) -> bool:
             # in the sight of an awake channeller within its reach, while it channels or with no pet nearer it there
@@ -10756,7 +10935,10 @@ class Team:
                 else "shot" if shy and self.shot_at(v, self.on_us_at(shy, pw, t), t) \
                 else "channel" if chan and channel_on(t) \
                 else "held" if held is not None and shot_sees(v, held, t) \
-                else "own" if own is not None and shot_sees(v, own, t) else None
+                else "own" if own is not None and shot_sees(v, own, t) \
+                else "left" if left and self.shot_at(v, left, t) \
+                else "lone" if any(cheb(o["pos"], t) <= shot_r(o) + 1 for o in lone) \
+                else "volley" if wide is not None and not wide(t) else None
             if rule is not None:
                 refused.append((t, rule))
                 continue
@@ -10778,7 +10960,10 @@ class Team:
                      "channel": "in the sight of a channelling hierarch or as its likely target",
                      "held": f"in the shot of the {m['kind']} the pets hold (every pet at "
                              f"{round(TO_PET_CASTER_AT * 100)} %+)",
-                     "own": f"in the {m['kind']}'s own shot"}
+                     "own": f"in the {m['kind']}'s own shot",
+                     "left": f"in the shot of the {', '.join(sorted({o['kind'] for o in left}))} we just stepped out of",
+                     "lone": f"in the reach of the awake {', '.join(sorted({o['kind'] for o in lone}))} no pet is on",
+                     "volley": "in a volley's reach round the pets (the target is discorded already)"}
             self.step_why = ("+".join(rules), f"the tiles within {steps} steps that see it are "
                                               + " or ".join(texts[r] for r in rules)) if rules \
                 else ("none", f"no tile within {steps} steps sees it")

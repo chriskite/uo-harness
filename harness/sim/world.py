@@ -2655,9 +2655,19 @@ class World:
         t = self.t
         cs = ranged.get("cast_s")
         end = t + (self.roll(cs) if cs and cs[1] > 0 else 0.0)
+        mk = ranged.get("mark")
+        if mk:
+            tgt = self._shot_victim(m, tgt, ranged)
         m.cast = [end, tgt.serial, t]
         if m.serial in self.viewing:
             self.send(P.animation(m.serial, ranged.get("cast_action") or 0))
+        if mk:
+            # `mark`: the spell names its target's tile now, an effect onto it `lag_s` after the animation, and lands
+            # there at the cast's end on each of us within `area_r` of that tile, wherever its target went (the
+            # soulcatcher's, docs/NOTES.md "Tidal Tomb: the soulcatcher marks its target's tile (nightly 2026-12-26)")
+            m.cast.append((tgt.x, tgt.y))
+            self.fx_due.append((t + mk["lag_s"], m.serial, [
+                P.effect(0, 0, 0, mk["graphic"], m.x, m.y, m.z, tgt.x, tgt.y, tgt.z, speed=4, hue=mk["hue"])]))
         self._ev("cast", by=m.serial, v=tgt.serial, end=round(end, 2), action=ranged.get("cast_action"), spell=None)
         if end <= t:
             self._release(m, ranged)
@@ -2666,9 +2676,12 @@ class World:
         """A cast's end: lost when its target is gone, out of `range` (`release_r`: the reach then, where stepping out of
         `range` doesn't lose it) or out of sight then (the next one `every_s` later), else on its way: the 0xC0 effect,
         landing `flight_s` later (`_impact`). Damage taken while casting never breaks it."""
-        t, s = self.t, m.cast[1]
+        t, s, tile = self.t, m.cast[1], m.cast[3] if len(m.cast) > 3 else None
         m.cast = None
         victim = self.mobs.get(s)
+        if tile is not None:
+            self._mark_land(m, ranged, victim, tile)
+            return
         why = ("gone" if victim is None or not victim.alive or victim.ghost
                else "range" if cheb(m.pos, victim.pos) > ranged.get("release_r", ranged["range"])
                else "sight" if not self._shot_sees(m, victim, ranged) else None)
@@ -2687,11 +2700,7 @@ class World:
             self._ev("cast_lost", by=m.serial, v=s, why="none on us")
             return
         pl = self.player
-        p = ranged.get("at_player_p", SHOT_AT_PLAYER_P)   # a type's own measured share (the Tidal Tomb shooters')
-        if m.kind == "monster" and p and victim.kind == "pet" and pl.alive and not pl.ghost \
-                and cheb(m.pos, pl.pos) <= ranged["range"] and self._shot_sees(m, pl, ranged) \
-                and self.rng.random() < p:
-            victim = pl
+        victim = self._shot_victim(m, victim, ranged)
         fl = ranged.get("flight_s")
         land = t + (self.roll(fl) if fl and fl[1] > 0 else 0.0)
         if m.wake_rec is not None:
@@ -2721,6 +2730,28 @@ class World:
             self._impact((land, m, victim.serial))
         else:
             self.flights.append((land, m, victim.serial))
+
+    def _shot_victim(self, m: Mob, victim: Mob, ranged: dict) -> Mob:
+        """Whom a shot at `victim` goes at: a monster's at a pet now and then at Logan in its reach and sight instead."""
+        pl = self.player
+        p = ranged.get("at_player_p", SHOT_AT_PLAYER_P)   # a type's own measured share (the Tidal Tomb shooters')
+        if m.kind == "monster" and p and victim.kind == "pet" and pl.alive and not pl.ghost \
+                and cheb(m.pos, pl.pos) <= ranged["range"] and self._shot_sees(m, pl, ranged) \
+                and self.rng.random() < p:
+            return pl
+        return victim
+
+    def _mark_land(self, m: Mob, ranged: dict, victim: Mob | None, tile: tuple):
+        """A marked spell (`ranged` `mark`) lands on its `tile`: a number on each of us within `area_r` of it."""
+        if m.wake_rec is not None and victim is not None:
+            self._wake_act(m, victim, self.t)
+        self._ev("release", by=m.serial, v=victim.serial if victim is not None else None, land=round(self.t, 2), g=None,
+                 x=m.x, y=m.y, z=m.z, spell=None)
+        if ranged.get("hit_chance") is not None and self.rng.random() >= ranged["hit_chance"]:
+            return
+        for o in self.team():
+            if cheb(o.pos, tile) <= ranged["area_r"]:
+                self.hurt(o, self._shot_damage(ranged, o), m, "spell", ref=ranged.get("ref"))
 
     def _impact(self, f):
         """A released ranged attack lands (its attacker may have died since): the spell's damage, and a
