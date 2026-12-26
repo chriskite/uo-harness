@@ -24056,7 +24056,7 @@ def test_winterlands_shy_order():
           "one 15 off is taken as it is (run reviews hunt-20261225-190814-f004 finding 3, -123925-8a79 finding 2) ==")
     # live 2026-12-25 19:47:54: 'All Kill' from (6671, 250), the wintergrip on (6674, 262), its bolt -27 at 19:47:57
 
-    def run(on, logan):
+    def run(on, logan, owed=False):
         w, m = wl_fight("wintergrip", logan, at=(6674, 262, 1), pets=(logan[0], logan[1] - 1))
         m.spec = {**m.spec, "ranged": {**load("winterlands")["creatures"]["wintergrip"]["ranged"], "land_p": 1.0}}
         m.target, m.threat = None, {}
@@ -24076,7 +24076,8 @@ def test_winterlands_shy_order():
 
         def ready(loop):
             loop.args.pull_range = 12
-            loop.team.guard_needed = False
+            # `owed`: the last kill's guard still to say, its repeat gap over 2 s in, once the order is out
+            loop.team.guard_needed, loop.team.guard_t = owed, tamer.time.monotonic() - 6.0 if owed else -1e9
         took, log = _wl_run(w, m, 100, ((logan[0], logan[1] - 1), (logan[0] + 1, logan[1] - 1)), (tamer, "SHY_ORDER"), on,
                             5.0, each=each, before=ready)
         return at, sum(shot) + took, log
@@ -24086,6 +24087,9 @@ def test_winterlands_shy_order():
     check("...before: from 12-13, in its shot", was and was[0] <= 13 and was_shot > 0, f"{was} {was_shot} {was_log[-400:]}")
     (at, shot, log), (was, _, _) = run(True, (6671, 247)), run(False, (6671, 247))
     check("15 off: ordered from there; before: no target", at == [15] and not was, f"{at} {was} {log[-500:]}")
+    at, shot, log = run(True, (6671, 250), owed=True)
+    check("a guard owed from the last kill doesn't call the pets back off the order, nor is it passed over", at and shot == 0
+          and 'said "All Guard Me"' not in log.split('said "All Kill"')[-1] and "passing over" not in log, log[-700:])
 
 
 def test_winterlands_gift_rival():

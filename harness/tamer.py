@@ -273,7 +273,9 @@ WL_KILL_WAIT = True           # a switch for the simulator
 # then (winterlands.json release_r). Live 2026-12-25 (hunt-20261225-190814-f004 finding 3, -123925-8a79 2, -125526-0afa 3,
 # -164730-17c5 2): 'All Kill' from 12 off, a bolt of 22-27 3-5 s later, on the covered tile too, in 7 of 11 pulls and 5 of 10,
 # 107-331 an hour on Logan. An 'All Kill' is taken at 13-18 tiles (101 of 133 live, sim/world.py _target). Playbook P10, P2
-SHY_ORDER = True              # a switch for the simulator
+# Off: 48 simulated sessions, the wintergrip on Logan 51 -> 91 an hour, its order called back by an 'All Guard Me' owed from
+# the last kill (fixed since: fight, kill_wait; not yet measured)
+SHY_ORDER = False
 SHY_ORDER_R = 16
 SHY_BACK_STEPS = 5
 SHY_COVER_STEPS = 2
@@ -3743,12 +3745,30 @@ class Team:
         (kill_order_over)."""
         return WL_KILL_WAIT and bool(getattr(self.a, "winterlands", None)) and self.kill_order == serial \
             and aggro.shy(type_key(mob.get("name"))) \
-            and (time.monotonic() - self.kill_t.get(serial, -1e9) <= SPRAY_VIEW_S
+            and (time.monotonic() - self.kill_t.get(serial, -1e9) <= (max(KILL_REPEAT_S, SPRAY_VIEW_S) if SHY_ORDER
+                                                                      else SPRAY_VIEW_S)
                  or SHY_ORDER and self.pets_fight(self.h.link.last, serial))
+
+    def kill_waits(self, st, serial: int, mob: dict, name: str, now: float) -> None:
+        """fight's part while the pets run at a shy target (kill_wait): a skill at another they fight, else a wait here."""
+        if self.bard_others(st, serial, now):
+            return
+        self.h.doing("wait", f"The pets go for {name}; keeping out of its shot", (mob["x"], mob["y"]), serial)
+        time.sleep(0.4)
 
     def kill_r(self, mob: dict) -> int:
         """--winterlands: the farthest a target gets 'All Kill' from: WL_KILL_R, a shy one SHY_ORDER_R (SHY_ORDER)."""
         return max(WL_KILL_R, SHY_ORDER_R) if SHY_ORDER and aggro.shy(type_key(mob.get("name"))) else WL_KILL_R
+
+    def shy_far(self, st, serial: int, mob: dict) -> bool:
+        """A shy target past the pull range is ours now (HuntLoop.pick_target, SHY_ORDER): the pets sent at it, or an order
+        that can go at once; else the patrol goes on instead of a stop by one that nothing is done about."""
+        if not SHY_ORDER or not aggro.shy(type_key(mob.get("name"))):
+            return False
+        now = time.monotonic()
+        return self.kill_wait(serial, mob) or (
+            self.wl_kill_due(st, serial, mob, now) and not self.kill_unseen(st, serial, now)
+            and not self.pets_unseen(st, serial, now) and self.approach_unsafe(st) is None)
 
     def shy_back(self, st, serial: int, now: float) -> bool:
         """SHY_ORDER, before an 'All Kill' at an idle shy target whose shot reaches us here: up to SHY_BACK_STEPS to a tile
@@ -3789,6 +3809,8 @@ class Team:
                 self.all_kill(serial)
             finally:
                 self.order_cover = False
+            if self.kill_order == serial:
+                self.guard_needed = False    # as below in fight: a guard owed from the last kill calls them back
         try:
             h.mover.walk_to(lambda: t[:2], 0, label, urgent=True, max_moves=2 * SHY_BACK_STEPS,
                             max_route=2 * SHY_BACK_STEPS, mobile_wait=0)
@@ -10611,8 +10633,14 @@ class Team:
             log(f"'All Kill' at {name} 0x{serial:08X} {cheb(h.pos(st), (mob['x'], mob['y']))} tiles off"
                 + (f", fighting {who}" if who else "") + " (Winterlands: no waiting for it)")
             self.all_kill(serial)
+            if SHY_ORDER and self.kill_order == serial and aggro.shy(type_key(mob.get("name"))):
+                # a guard owed from the last kill, said a second after the order, called the pets back off it and the target
+                # was passed over ("it can't see us from 14 tiles"; simulator 2026-12-26, seed 47); due again after it
+                self.guard_needed = False
             return
         if not engaged:
+            if SHY_ORDER and not on_us and self.kill_wait(serial, mob):
+                return self.kill_waits(st, serial, mob, name, now)    # still idle, the pets on their way: no step off it
             if not on_us and self.back_off(st):
                 return                    # a purger would see us before the pets: back behind them first
             if not on_us and self.front(st):
@@ -10632,11 +10660,7 @@ class Team:
                 time.sleep(0.4)
                 return
             if not on_us and self.kill_wait(serial, mob):
-                if self.bard_others(st, serial, now):
-                    return
-                h.doing("wait", f"The pets go for {name}; keeping out of its shot", (mob["x"], mob["y"]), serial)
-                time.sleep(0.4)
-                return
+                return self.kill_waits(st, serial, mob, name, now)
             if not on_us and not shy_idle and cheb(h.pos(st), (mob["x"], mob["y"])) > APPROACH_R \
                     and not self.hold_reason(st) and not (not on_pets and self.coming(st, serial, mob)):
                 if PETS_BUSY_HOLD and (busy := h.pets_busy(st)) is not None:

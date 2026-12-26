@@ -2451,9 +2451,9 @@ class HuntLoop:
         if not pull:
             return None
         anchor = self.anchor(st)
-        near = [(s, m) for s, m in cands if cheb(anchor, (m["x"], m["y"])) <= (
-            max(self.args.pull_range, self.team.kill_r(m)) if self.args.winterlands and self.team is not None
-            else self.args.pull_range)]
+        near = [(s, m) for s, m in cands if (d := cheb(anchor, (m["x"], m["y"]))) <= self.args.pull_range
+                or (self.args.winterlands and self.team is not None and d <= self.team.kill_r(m)
+                    and self.team.shy_far(st, s, m))]
         if self.args.winterlands and near and self.team is not None:
             # --winterlands pulls at once ('All Kill', no walk up first): only one we see, or the server answers "Target
             # cannot be seen." (live 2026-12-19 23:23:18-23:24:14, hunt-20261219-231747-fc08: six 'All Kill's at
