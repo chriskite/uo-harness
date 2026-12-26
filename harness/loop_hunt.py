@@ -365,7 +365,9 @@ GOLD_ROOM_HOME_KILLS = 0.02   # the gold-room leave keeps room for this many mor
 HOME_AGAIN_KILLS = 0          # at the hunt home's end, its reason lapsed (the way had fewer monsters than it kept room for)
 #                              and the pack with room for more than this many kills' gold: the hunt goes on, once a visit
 #                              (home_again; P0, P18; 0: the leave all the same). Live hunt-20261225-153133-56f1 finding 2:
-#                              15:40:14 and 15:57:36 out at 245 and 128 of 450 stones, 120 steps from the way out
+#                              15:40:14 and 15:57:36 out at 245 and 128 of 450 stones, 120 steps from the way out, both with
+#                              GOLD_ROOM_HOME_KILLS 0.07. Off: with 0.02 it fires on 2 of 184 trips (docs/SIM.md "Tidal
+#                              Tomb: other players on every level")
 LEAVE_OXY_MARGIN_S = 60.0     # under water the fought leg ends once the gate's route at OXY_STEP_S a step would end
 #                              less than this before the deprivation (live 2026-11-10 10:44:06-10:47:16: from 531 s
 #                              under water 2.5 min of fighting and 148-step detours, the deprivation 66 steps short)
