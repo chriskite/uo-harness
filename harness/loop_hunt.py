@@ -362,6 +362,10 @@ GOLD_ROOM_HOME_KILLS = 0.02   # the gold-room leave keeps room for this many mor
 #                              gold. Live 84 ways home 2026-12-22 to 25: 6.3 kills, ~110 stones' worth; this keeps ~90 at
 #                              200 steps, 0.07 ~220: home at 245/450 and 128/450 on 2026-12-25, other players having
 #                              emptied the way (docs/HUNT_LOOP.md "The way home's kills")
+HOME_AGAIN_KILLS = 0          # at the hunt home's end, its reason lapsed (the way had fewer monsters than it kept room for)
+#                              and the pack with room for more than this many kills' gold: the hunt goes on, once a visit
+#                              (home_again; P0, P18; 0: the leave all the same). Live hunt-20261225-153133-56f1 finding 2:
+#                              15:40:14 and 15:57:36 out at 245 and 128 of 450 stones, 120 steps from the way out
 LEAVE_OXY_MARGIN_S = 60.0     # under water the fought leg ends once the gate's route at OXY_STEP_S a step would end
 #                              less than this before the deprivation (live 2026-11-10 10:44:06-10:47:16: from 531 s
 #                              under water 2.5 min of fighting and 148-step detours, the deprivation 66 steps short)
@@ -1048,6 +1052,7 @@ class HuntLoop:
         self.home_reason = None                  # the return reason a hunt home goes on for (tick: it stands till the leave)
         self.home_steps = None                   # ...the fewest route steps from the way out we have stood at in it
         self.home_over = False                   # ...done this visit: the planned leave starts where we stand
+        self.home_turned = False                 # ...and once hunted on from its end this visit (home_again)
         ox = None if args.no_oxygen else oxygen.load()
         self.oxy = oxygen.Clock(ox) if ox else None   # Tidal Tomb's oxygen clock (oxygen.py; --no-oxygen: none)
         self.oxy_site = None                     # the refill the last plan chose (oxygen_site), and when
@@ -9862,7 +9867,7 @@ class HuntLoop:
         if self.team is None and (lack := combat.missing_reagents(st["world"], self.me(st), self.spell)):
             log(f"{combat.MAGERY_SPELLS[self.spell - 1]}: no {', '.join(lack)} and no spellstone: melee only")
         self.home_since, self.home_steps, self.home_over = None, None, False
-        self.weight_due, self.home_reason = None, None
+        self.weight_due, self.home_reason, self.home_turned = None, None, False
         self.visit = {"loop": "hunt", "visit": self.visit_n, "t_start": round(time.time(), 1),
                       "spot": list(self.spot), "fight_spot": list(self.fight_spot),
                       **({"style": "pets"} if self.team is not None else
@@ -10127,12 +10132,28 @@ class HuntLoop:
         as it nears (home_kills). Until 2026-12-19 hunt_home wasn't asked again then, and the simulator stood near the
         way out for 40+ min (GOLD_ROOM_HOME_KILLS 0.02, three of 64 runs to --timeout)."""
         reason = self.return_reason(st)
-        if reason is None and self.home_since is not None:
+        lapsed = reason is None and self.home_since is not None
+        if lapsed:
             reason = self.home_reason
         if reason is not None and self.hunt_home(st, reason[0]):
             self.home_reason = reason
             return None
+        if lapsed and HOME_AGAIN_KILLS and self.home_again(st):
+            return None
         return reason
+
+    def home_again(self, st) -> bool:
+        """HOME_AGAIN_KILLS: the hunt home over, its reason lapsed on an emptied way, room in the pack for more than that
+        many kills' gold: the hunt goes on, once a visit (the next hunt home ends in the leave)."""
+        me = st["world"]["self"]
+        wmax, w = weight_max(me), me.get("weight") or 0
+        if not (wmax and self.gold_room) or self.home_turned \
+                or wmax - LOOT_WEIGHT_MARGIN - w <= HOME_AGAIN_KILLS * self.gold_room:
+            return False
+        self.home_turned, self.home_over, self.home_reason = True, False, None
+        self.count("home_again")
+        log(f"hunting on: the way home was empty, {w}/{wmax} stones, room for more than {HOME_AGAIN_KILLS} kills' gold")
+        return True
 
     def home_rush(self, st) -> bool:
         """HOME_WEIGHT_RUSH: hunting home (hunt_home) with the pack's weight the reason (weight_due) -> True: the crawl

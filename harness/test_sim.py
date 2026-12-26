@@ -8204,7 +8204,7 @@ TIDAL_L3 = (7162, 2221)       # ...level 3's arrival, 11 tiles from its Recovery
 def tidal_world(start, spawns=(), seed=1, z=None, team=None, others=False):
     sc = load("tidal_tomb")
     if others:                           # the block on, nobody on the level but whom a test adds (add_other)
-        sc["others"] = {**sc["others"], "enabled": True, "arrive_per_h": 1e-9}
+        sc["others"] = {**sc["others"], "enabled": True, "arrive_per_h": 1e-9, "by_level": {}}
     if team:
         from sim import pets
         pets.select(sc, team, None)
@@ -23255,6 +23255,50 @@ def test_tidal_spawn_fill():
     check("a spawn at each of the six places level 3's monsters were seen most without one", not none, f"{none}")
 
 
+def test_tidal_crowd_levels():
+    print("== Tidal Tomb's other players level by level (`others.by_level`; live 2026-12-22 to 12-25: one in view far more on "
+          "levels 2 and 3 than on 1): Logan's level has its own crowd, the last one's is gone, the kills out of view stay "
+          "the spawns' `fill` ==")
+    places = {"1": (6660, 2040, -16), "2": (6884, 2010, -38), "3": (7150, 2150, -50)}
+
+    def scene(seed, by_level=True):
+        sc = load_scenario("tidal_tomb")
+        select_level(sc, "3")
+        sc["others"] = {**sc["others"], "enabled": True, **({} if by_level else {"by_level": {}})}
+        sc["unseen_on"] = True
+        sc["player"]["start"] = list(places["2"])
+        w, got = World(sc, seed=seed), {}
+        for lv in ("2", "3", "1"):
+            if lv != "2":
+                w._teleport(w.player, places[lv])
+                if w.crowds:
+                    w._crowd_level()
+            a = sc["others"]["by_level"][lv]["area"] if by_level else sc["area"]
+            on = [m for m in w.mobs.of("other").values()]
+            got[lv] = (len(on), all(a[0] <= m.x <= a[2] and a[1] <= m.y <= a[3] for m in on))
+        return w, got
+    from sim.scenario import select_level
+    rows = [scene(seed)[1] for seed in range(1, 25)]
+    n = {lv: sum(r[lv][0] for r in rows) / len(rows) for lv in places}
+    check("every one on Logan's level, more of them on levels 2 and 3 than on 1",
+          all(r[lv][1] for r in rows for lv in places) and n["2"] > 2 * n["1"] and n["3"] > 2 * n["1"], str(n))
+    old = [scene(seed, by_level=False)[1] for seed in range(1, 25)]
+    check("...without by_level: level 1's few, all on level 3 while he crosses 2",
+          sum(r["2"][0] for r in old) / len(old) < 2 and all(r["2"][1] for r in old), str(old[:4]))
+    # out of our view another player leaves a spawn with a `fill` alone, in view he takes it
+    w, _ = scene(3)
+    i, sp = next((i, s) for i, s in enumerate(w.spawns) if s.get("fill") is not None and w.mobs.get(s["mob"]) is not None
+                 and 6606 <= s["at"][0] <= 6740 and sim_cheb(s["at"], w.player.pos) > 25)
+    mob = w.mobs[sp["mob"]]
+    him = w.add_other(mob.x, mob.y, mob.z, stay=1e6)
+    w._other_think(him)
+    far = him.target
+    w._teleport(w.player, (mob.x, mob.y, mob.z))
+    w._other_think(him)
+    check("a monster out of our view is left to its spawn's share, in view it is his", far is None and him.target is not None,
+          f"{far} {him.target}")
+
+
 def test_winterlands_spawn_fill():
     print("== Winterlands: a spawn's `fill`, the share of its time it is up (the level's other hunters take it the rest) ==")
     sc = load("winterlands")
@@ -23626,7 +23670,7 @@ def main():
               test_tidal_bedrock_spray, test_spray_stand_off,
               test_spray_windup_fewest_steps, test_spray_loot_wait, test_spray_hold_awake,
               test_tidal_bubbles, test_tidal_marinerbane, test_bubbles_step_off, test_tidal_level3_bursts,
-              test_tidal_spawn_fill, test_tidal_zoa_first_single,
+              test_tidal_spawn_fill, test_tidal_crowd_levels, test_tidal_zoa_first_single,
               test_tidal_level3_reach, test_tidal_gcz_spell_on_logan,
               test_tidal_recall_rule, test_tidal_backlash, test_tidal_pressure, test_tidal_specials5, test_avoid_backlash,
               test_area_hitters, test_shy_by_ai, test_backspawn_on_arrival, test_retreat_by_the_pets, test_wail_far_reach,

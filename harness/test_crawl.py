@@ -563,6 +563,27 @@ def test_hunt_home():
     leave = loot_home(lp, None) if loot_home else "missing"
     check("hunting home for the loot, its reason lapsed: inside HOME_R the leave goes with that reason, not a wait "
           "to --timeout", first is None and leave == why and lp.home_over, (first, leave))
+    # live hunt-20261225-153133-56f1 finding 2: 15:57:36 the way home empty, 128/450 stones 120 steps from the way out
+    def turned(kills, w):
+        lp = FakeLoop(steps=200)
+        lp.home_reason, lp.home_turned, lp.gold_room = why, False, 33
+        lp.return_reason = lambda st: None
+        lp.home_again = types.MethodType(loop_hunt.HuntLoop.home_again, lp)
+        was, loop_hunt.HOME_AGAIN_KILLS = loop_hunt.HOME_AGAIN_KILLS, kills
+        try:
+            out = []
+            for _ in range(2):                       # two hunts home in the visit
+                lp.hunt_home(None, why[0])
+                lp.home_reason, lp.steps = why, crawl.HOME_R
+                out.append(loot_home(lp, {"world": {"self": {"weight": w, "stats": {"weight_max": 450}}}}))
+                lp.steps = 200
+            return out, lp.counted.count("home_again")
+        finally:
+            loop_hunt.HOME_AGAIN_KILLS = was
+    got = turned(3, 128), turned(3, 390), turned(0, 128)
+    check("its reason lapsed at 128/450 stones: the hunt goes on, once a visit; at 390, or with HOME_AGAIN_KILLS 0: the "
+          "leave", got[0] == ([None, why], 1) and got[1][0][0] == got[2][0][0] == why
+          and got[1][1] == got[2][1] == 0, got)
     recall = FakeLoop(steps=200, leave_recall=0x4001, leave_gates=())
     check("a leave by recall from where we stand walks nowhere: no hunting home, no bound",
           not recall.hunt_home(None, "done") and recall.out_bound(None) is None)

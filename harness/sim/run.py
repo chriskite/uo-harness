@@ -466,7 +466,7 @@ def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: 
             "death_causes": m.get("death_causes", []),
             "others": {k: m[k] for k in ("others_arrived", "others_kills", "others_kills_in_view", "others_kills_unseen",
                                          "others_view_s",
-                                         "others_dwell",
+                                         "others_dwell", "others_by_level",
                                          "kill_on_others", "blue_corpse_opens", "wait_on_others_s",
                                          "wait_on_others_mobs", "kill_on_allies", "ally_corpse_opens")
                        if k in m} if world.others_on else None,
@@ -1044,6 +1044,11 @@ def others_summary(ok: list[dict]) -> dict:
     for o in rs:
         for n, s in o["others_view_s"].items():
             view[int(n)] = view.get(int(n), 0) + s
+    by_level = {}                        # level -> the share of the seconds there with a player in view
+    for k in sorted({k for o in rs for k in o.get("others_by_level", {})}):
+        rows = [o["others_by_level"].get(k, {}) for o in rs]
+        n = sum(s for r in rows for s in r.values())
+        by_level[k] = round(sum(s for r in rows for c, s in r.items() if int(c)) / n, 3) if n else None
     secs = sum(view.values()) or 1e-9
     dwell = sorted(d for o in rs for d in o["others_dwell"])
     return {"view_any": round(sum(s for n, s in view.items() if n) / secs, 3),
@@ -1051,6 +1056,7 @@ def others_summary(ok: list[dict]) -> dict:
             "arrivals_in_view_per_h": round(len(dwell) / (secs / 3600), 1),
             "dwell_q": [dwell[int(p * (len(dwell) - 1))] for p in (0.25, 0.5, 0.75, 0.9)] if dwell else [],
             "arrived": sum(o["others_arrived"] for o in rs), "their_kills": sum(o["others_kills"] for o in rs),
+            **({"view_by_level": by_level} if by_level else {}),
             "their_kills_in_view_per_h": round(sum(o.get("others_kills_in_view", 0) for o in rs) / (secs / 3600), 1),
             "kill_on_others": sum(o["kill_on_others"] for o in rs),
             "blue_corpse_opens": sum(o["blue_corpse_opens"] for o in rs),

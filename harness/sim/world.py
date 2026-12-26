@@ -583,12 +583,14 @@ class World:
         self.orng = random.Random(seed * 7919 + 17)  # the other players' own draws: the rest of the world's stay put
         self.wrng = random.Random(seed * 104729 + 3)  # spawn spread and idle wander: the rest of the world's stay put
         self.next_other_t = None              # the next other player's arrival on the level
+        self.crowd = oth                      # the `others` block in force: with `by_level` our level's (_crowd_level)
+        self.crowds, self.crowd_on = {}, None   # its levels' blocks, and the level whose players are there
         self.engaged_fn = None                # sim.run: the runner's engaged target (metrics only)
         self.others_in_view = {}              # other player serial -> time it came into our view
         self.poison_shown = False             # the player's poison flag as last sent (_poison_flag)
         if self.others_on:
             self.metrics.update({"others_arrived": 0, "others_kills": 0, "others_kills_in_view": 0, "others_view_s": {},
-                                 "others_dwell": [],
+                                 "others_dwell": [], "others_by_level": {},
                                  "kill_on_others": 0, "blue_corpse_opens": 0, "wait_on_others_s": 0.0,
                                  "wait_on_others_mobs": 0, "others_kills_unseen": 0,
                                  "kill_on_allies": 0, "ally_corpse_opens": 0})
@@ -854,12 +856,39 @@ class World:
         return self.orng.uniform(r[0], r[1])
 
     def _others_setup(self):
-        """The players already on the level at the start (Poisson, arrival rate x mean stay), then the first arrival."""
+        """The level's other players (`_crowd`), and with `others.by_level` the level's we stand on (`_crowd_level`)."""
         o = self.sc["others"]
-        a = self.sc.get("area")
+        self.next_other_serial = o.get("serial0", 0x00200000)
+        self.crowds = {k: {**{n: v for n, v in o.items() if n != "by_level"}, "level": k, **lv}
+                       for k, lv in (o.get("by_level") or {}).items()} if o["arrive_per_h"] > 0 else {}
+        if self.crowds:
+            self._crowd_level()
+            self._unseen_start(o.get("unseen", {}).get("start_fill", 1.0))
+            return
+        self._crowd(o, self.sc.get("area"))
+        if self.other_spots:
+            self._unseen_start(o.get("unseen", {}).get("start_fill", 1.0))
+
+    def _crowd_level(self):
+        """`others.by_level` ({level: its `area` and own numbers over the block's}): the crowd of the level we stand on,
+        there as if it always had been when we come onto it; the last level's gone, as nobody sees them (what the
+        hunters do out of our view is each spawn's `fill`)."""
+        pl = self.player
+        now = next((k for k, c in self.crowds.items() if c["area"][0] <= pl.x <= c["area"][2]
+                    and c["area"][1] <= pl.y <= c["area"][3]), None)
+        if now == self.crowd_on:
+            return
+        for m in list(self.mobs.of("other").values()):
+            self._other_gone(m)
+        self.crowd_on, self.next_other_t, self.other_spots = now, None, []
+        if now is not None:
+            self._crowd(self.crowds[now], self.crowds[now]["area"])
+
+    def _crowd(self, o: dict, a):
+        """The players of block `o` already in box `a` (Poisson, arrival rate x mean stay), then the first arrival."""
+        self.crowd = o
         self.other_spots = [tuple(s["at"]) for s in self.sc["spawns"]
                             if not a or (a[0] <= s["at"][0] <= a[2] and a[1] <= s["at"][1] <= a[3])]
-        self.next_other_serial = o.get("serial0", 0x00200000)
         if not self.other_spots:
             return
         rate = o["arrive_per_h"] / 3600.0
@@ -871,8 +900,7 @@ class World:
             p *= self.orng.random()
         for _ in range(n):
             self._other_arrive(stay=self.orng.random() * self._oroll(st))
-        self.next_other_t = self.orng.expovariate(rate) if rate > 0 else None
-        self._unseen_start(o.get("unseen", {}).get("start_fill", 1.0))
+        self.next_other_t = self.t + self.orng.expovariate(rate) if rate > 0 else None
 
     def _unseen_start(self, fill: float | None):
         """The spawns the level's other hunters have down at the start: each up at its own `fill`, else at `fill` (None:
@@ -888,10 +916,10 @@ class World:
     def _unseen_tick(self):
         """Once a second: each idle spawned monster out of our view goes to the level's other hunters at
         1 / `others.unseen.life_s` a second (scenario note); a spawn with its own `fill` (the measured share of its time
-        it is up) at the rate that keeps it there: fill / (1 - fill) x its mean respawn. With `others` off those spawns
-        alone (`unseen_on`)."""
+        it is up) at the rate that keeps it there: fill / (1 - fill) x its mean respawn. With no `life_s` or `others` off
+        those spawns alone (`unseen_on`)."""
         life = self.sc["others"].get("unseen", {}).get("life_s") if self.others_on else None
-        if not life and self.others_on:
+        if not life and self.others_on and not self.sc.get("unseen_on"):
             return
         pl = self.player
         for m in [m for m in self.mobs.values() if m.kind == "monster" and m.alive and m.spawn is not None
@@ -926,7 +954,7 @@ class World:
 
     def _other_arrive(self, stay=None):
         """Another player comes onto the level at a spawn area out of our view (with its pet, by `pet_share`)."""
-        o, r, pl = self.sc["others"], self.orng, self.player
+        o, r, pl = self.crowd, self.orng, self.player
         spots = [s for s in self.other_spots if cheb(s, pl.pos) > VIEW + 2] or self.other_spots
         sx, sy, sz = r.choice(spots)
         z = self.stand_z(sx, sy, sz)
@@ -942,7 +970,7 @@ class World:
         level, `dps` its damage rate (else drawn), `noto` its notoriety to us (else the scenario's; 2: an ally, green,
         of our guild or alliance: its kills' corpses are ours to open too [INFERENCE: the user 2026-10-28, "we can loot
         the corpse, but we shouldn't"])."""
-        o, r = self.sc["others"], self.orng
+        o, r = self.crowd, self.orng
         used = {m.name for m in self.mobs.values() if m.kind == "other"}
         name = name or r.choice([n for n in o["names"] if n not in used] or o["names"])
         hp = o.get("hits", 1000)
@@ -981,7 +1009,7 @@ class World:
     def _other(self, m: Mob):
         """Another player: fight the monster it picked (`_other_think`), else run between spawn areas, standing
         about each a while; once its stay is up, off out of our view and gone."""
-        t, o = self.t, self.sc["others"]
+        t, o = self.t, self.crowd
         if t >= m.next_think:
             m.next_think = t + THINK_S
             self._other_think(m)
@@ -1033,22 +1061,26 @@ class World:
 
     def _other_think(self, m: Mob):
         """Another player's target: a monster on it or its pet, else (while its stay lasts) the nearest one within
-        `engage_r` in its sight that isn't fighting our party [INFERENCE: they don't take ours]."""
-        o = self.sc["others"]
+        `engage_r` in its sight that isn't fighting our party [INFERENCE: they don't take ours]. One out of our view whose
+        spawn has a `fill` is left to `_unseen_tick`: the share counts their kills there already (`unseen_on`)."""
+        o = self.crowd
         cur = self.mobs.get(m.target) if m.target is not None else None
         if cur is not None and cur.alive and cheb(cur.pos, m.pos) <= LEASH:
             return
-        mine, team = {m.serial, m.owner}, {x.serial for x in self.team()}
+        mine, team = {m.serial, m.owner} - {None}, {x.serial for x in self.team()}   # no pet: an idle one isn't on him
         near = [x for x in self.mobs.values() if x.kind == "monster" and x.alive and not x.hidden_until
                 and x.expires is None and not x.spec.get("passive") and cheb(x.pos, m.pos) <= o["engage_r"]]
         pick = [x for x in near if x.target in mine]
         if not pick and self.t < m.leave_t:
-            pick = [x for x in near if x.target not in team and self.can_see(m, x)]
+            counted, pl = self.sc.get("unseen_on"), self.player
+            pick = [x for x in near if x.target not in team and self.can_see(m, x)
+                    and not (counted and x.spawn is not None and self.spawns[x.spawn].get("fill") is not None
+                             and cheb(x.pos, pl.pos) > VIEW)]
         m.target = min(pick, key=lambda x: cheb(x.pos, m.pos)).serial if pick else None
 
     def _other_pet(self, m: Mob):
         """Another player's pet: on its player's target (or a monster on itself), else at its player's side."""
-        t, o = self.t, self.sc["others"]
+        t, o = self.t, self.crowd
         owner = self.mobs.get(m.owner)
         if owner is None:
             self._other_gone(m)
@@ -1171,6 +1203,10 @@ class World:
         of ours has hurt it (`wait_on_others_s`)."""
         pl, a, mt = self.player, self.sc.get("area"), self.metrics
         here = not pl.ghost and a and a[0] <= pl.x <= a[2] and a[1] <= pl.y <= a[3]
+        if self.crowd_on is not None and not pl.ghost:
+            n = sum(1 for m in self.mobs.of("other").values() if cheb(m.pos, pl.pos) <= VIEW)
+            row = mt["others_by_level"].setdefault(self.crowd_on, {})     # {players in view: seconds} a level
+            row[n] = row.get(n, 0) + 1
         seen = {m.serial for m in self.mobs.values() if m.kind == "other" and cheb(m.pos, pl.pos) <= VIEW} if here else set()
         if here:
             mt["others_view_s"][len(seen)] = mt["others_view_s"].get(len(seen), 0) + 1
@@ -1851,7 +1887,7 @@ class World:
         if self.others_on:
             if self.next_other_t is not None and t >= self.next_other_t:
                 self._other_arrive()
-                self.next_other_t = t + self.orng.expovariate(self.sc["others"]["arrive_per_h"] / 3600.0)
+                self.next_other_t = t + self.orng.expovariate(self.crowd["arrive_per_h"] / 3600.0)
             near_others = [(o.x, o.y) for k in OTHERS for o in self.mobs.of(k).values()]
         near_others += [(o.x, o.y) for o in self.mobs.of("red").values() if not o.hidden_until]
         if self.delayed:
@@ -1938,6 +1974,8 @@ class World:
             elif m.kind == "red":
                 self.reds.act(m)
         if self.others_on and int(round(t / TICK_S)) % 10 == 0:
+            if self.crowds:
+                self._crowd_level()
             self._others_sample()
         if self.unseen_on and int(round(t / TICK_S)) % 10 == 0:
             self._unseen_tick()
