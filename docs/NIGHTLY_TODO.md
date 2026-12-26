@@ -563,6 +563,13 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   sessions, the storm's damage on Logan 27 -> 34 a run, all damage 356 -> 369, points +29 +- 803, runs with a death
   14 -> 9: not kept, the storm's damage didn't fall. Not tried: its other two causes (`stand_off` holds through a channel;
   `area_zone` drops a calmed storm that strikes on, "while_calm").
+  2026-12-26, Tidal Tomb 3 (hunt-20261226-081758-9dad): finding 1's second half, no 'All Patrol' while a channel runs for a
+  pet under 80 % (`PATROL_VET_FIRST`), 96 paired runs from seed 17: value banked an hour 236,867 -> 216,496 (95 % -40,053
+  to -1,552), runs with a Logan death 12 -> 18: not kept, the pets sent off hurt pay more than the lost channel. Open there:
+  its first half (vet on the patrol's walk, between steps, as `drink_on_the_run` does on a walk out), finding 2 (`back_off`'s
+  2 s clock is one for all monsters; `pull_check` walks on past one at the same distance in its sight), finding 3 (the 5 s
+  `--crawl-depleted-s` stood out with nothing in view), and hunt-20261226-075135-c3cb finding 2 (`target_zone` keeps us off
+  our own pets for a zoa that fights another player; a corpse put out of reach by our own stand-off is dropped for good).
 
 ## Done
 
