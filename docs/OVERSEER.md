@@ -1229,7 +1229,7 @@ Paste this (or point the session at this section) to start an overseer.
 > a DTF library tome, reached by your own book's "DTF Loot Chest" into the guild house and the walk to the
 > stand, or your own book's rune) and recalls home with your book's rune that lands at the house (its default
 > when that one does, else "Logan's House" by name), so before such a run: be at home, have a runebook or
-> rune tome holding **"Logan's House"** (Logan Wolf's tome: its default since 2026-10-23; Dan's runebook: entry 7 and no default rune as read 2026-12-25, so by hand `act recall <book> --rune "Logan's House"`, a bare `act recall <book>` fails; the runner recalls by the book's entry index from the last `act recall --check`, so re-check after the user moves runes), a live trapped pouch and a
+> rune tome holding **"Logan's House"** (both books' default since 2026-10-23; entry 7 in Dan's runebook as read 2026-12-26; the runner recalls by the book's entry index from the last `act recall --check`, so re-check after the user moves runes), a live trapped pouch and a
 > hatchet. Travel rules for yourself: never cross unknown wilderness on foot when a recall would
 > do; `ctl act goto` stops on danger (read its `error` before walking on) and can't plan beyond
 > ~200 tiles; to look at a far place, recall there (`act recall --witcher N` from a library)
