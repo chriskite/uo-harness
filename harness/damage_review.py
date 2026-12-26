@@ -388,7 +388,7 @@ def scan(base: str, since: float, until: float) -> tuple[list[dict], dict]:
                     seen.append((t, "anim", kind_of(e["serial"], m), (m.x, m.y),
                                  (e["action"], e.get("frames"), e["serial"],
                                   round(t - down, 2) if down is not None and t - down <= UNDER_S else None)))
-            elif ev == "delete" and e["serial"] in names:
+            elif ev == "delete" and creature(names.get(e["serial"])):
                 under[e["serial"]] = t
             elif ev in ("buff_update", "buff_remove") and e["serial"] == me.serial:
                 on_dot(t, e, True)
