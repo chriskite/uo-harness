@@ -561,7 +561,8 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
     banked and at 128/450 with 13,098. Don't settle a rule about how many monsters stand somewhere in the simulator before
     its crowd is the level's (docs/NIGHTLY_TODO.md tt3-crowd).
     With the live crowd (nightly 2026-12-26; docs/SIM.md "Tidal Tomb: other players on every level") 0.045 brings no more
-    than 0.02 (48 pairs: -1,864 +- 7,583 an hour) and leaves with under 300/450 stones on 25 of 188 trips against 2 of 185.
+    than 0.02 (48 pairs: -1,864 +- 7,583 an hour), nor does 0.07 (+1,689 +- 3,352); they leave with under 300/450 stones on
+    25 of 188 and 42 of 201 trips against 2 of 185.
   - Hunting on from an empty way home, once a visit (`HOME_AGAIN_KILLS`, built 2026-12-26, **off**: 0; run review
     hunt-20261225-153133-56f1 finding 2): the hunt home over, its reason lapsed, room for more than that many kills' gold.
     With 0.02 it fired on 2 of 184 simulated trips and changed nothing.

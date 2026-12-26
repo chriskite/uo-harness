@@ -4645,6 +4645,15 @@ single 2.5-24 s after the wake; the batch with it is not run. Unexplained too: t
 hour, live 29). The buccaneer's live numbers came by the box (274 of its 333 damage), as 252 of the voidfin's 311: runs
 without it. Most of these rest on ten live numbers or fewer.
 
+### Tidal Tomb: he stays by his own kill while a vet channel runs (nightly 2026-12-26)
+
+Run review hunt-20261225-153133-56f1 finding 1 (15:34:24, 15:56:24): a corpse held back for a channel did not hold the walk,
+so he left his own kills for a leg of 139 steps and a patrol of 118. `tamer.VET_CORPSE_AT` 0.75 (docs/HUNT_LOOP.md "For a pet
+that went out of reach in mid-channel too"). Level 3 with its crowd (`--others`), 48 paired seeds from 17, before (0) -> after:
+corpses "too far to loot" 29 -> 10, "no corpse seen" 83 -> 36, channels ended out of every pet's reach 74 of 6,848 -> 86 of
+6,947; value banked 179,425 -> 180,909 an hour (paired +3,235 +- 4,936), runs with a Logan death 2 -> 0, damage on Logan
+116 -> 81 an hour, pet deaths 11 -> 9. On. Test `test_loot_channel_hold`.
+
 ### Tidal Tomb: other players on every level (nightly 2026-12-26)
 
 `docs/NIGHTLY_TODO.md` tt3-crowd: the scenario's other players were level 1's of October, put on the hunted level alone.
@@ -4683,8 +4692,10 @@ without it. Most of these rest on ten live numbers or fewer.
   |---|---|---|---|---|---|---|---|
   | **0.02** | 0 | 180,909 | | 81 | 185 | 2 | 408 / 421 / 429 |
   | 0.045 | 2 | 182,276 | -1,864 +- 7,583 | 66 | 188 | 25 | 332 / 411 / 424 |
+  | 0.07 | 1 | 182,365 | +1,689 +- 3,352 | 63 | 201 | 42 | 308 / 394 / 425 |
 
-  The gain of a fifth that 0.07 had in the empty simulator is gone. 0.02 stays.
+  The gain of a fifth that 0.07 had in the empty simulator is gone (it is level now), and it leaves under 300/450 on one trip
+  in five, as live. 0.02 stays.
 - **`HOME_AGAIN_KILLS` 3** (run review hunt-20261225-153133-56f1 finding 2: the hunt home's reason lapsed on an empty way, the
   hunt goes on, once a visit) fired 2 times in 184 trips at 0.02, both at 340-343/450: value -148 +- 458 an hour, no death
   either way. Nothing to gain with 0.02, so built and **off** (0). Both live leaves under 300/450 since 2026-12-22 (245 and
