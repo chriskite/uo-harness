@@ -4769,6 +4769,21 @@ What the reviews asked first for the zoas, a channel begun out of the volley's r
 105 of 108 clicks (docs/NOTES.md "Vet channels and steps"). The 16:32:25 volley came 0.05 s after the finish, so a step in
 for the finish would have met it too.
 
+Batch, all the rules together (level 3, normal week, the live restock, 32 runs each from one snapshot of the commit, seed
+17, the same seeds):
+
+| | off | on |
+|---|---|---|
+| value banked / game h | 196,708 | 196,209 |
+| damage on Logan / game h, every level | 503 | 436 |
+| ...from zoas | 150 | 111 |
+| runs with a Logan death | 1 | 1 |
+| pet deaths | 8 | 3 |
+
+Kept: value and deaths level, less damage. Paired by seed the zoas' part is -35 a run (standard error 18), the value
+-1,400 a run (4,223): the zoas' gain is near the draw's edge, the value's change well inside it. No rule was batched alone,
+`TO_PET_WALK_AT` (the one the review called unmeasured) neither, and no Winterlands batch was run.
+
 ### Tidal Tomb: the nest crab's dig read after it went under (nightly 2026-12-20)
 
 The damage review's `tidal_tomb 1: dungeon-nest crab: *digs*` row (355 an hour on Logan over the window's runner time on
