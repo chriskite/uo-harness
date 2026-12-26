@@ -79,7 +79,22 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 - **Added**: 2026-12-25, the main session, from the Seer's report of hunt-20261225-113638-d3eb 11:59:28 (-72, 100 -> 28).
 - **Where**: winterlands; black ice (`SPRAY_ORDER`).
-- **Question**: none on the cause; which order tile costs least.
+- **Question**: whom does it aim its first wave at? Until that is known no order tile can be chosen.
+- **Tried 2026-12-25, evening (main session), not kept; read this before the rest, whose (a) is wrong:**
+  - It doesn't simply face the pets. Of the 19 orders with a wave in the captures, the three with the pets still 5 or more
+    off it and Logan on another bearing than theirs: it faced Logan twice (12-19 16:53:34, 12-22 13:21:25), the pets once
+    (12-21 00:08:41). With a pet beside it and Logan on another bearing: the pets 8 of 8. [INFERENCE] the order puts it on
+    Logan (user 2026-10-21: "If you 'All Kill' on a mob that isn't already aggro'd on something else ... it will aggro on
+    us") till the pets hit it. The simulator aims it at Logan till then (`aim_trace.py`).
+  - "Walk to the cone's edge, order, leave by the shortest way" (logs/nightly/ice_order/edge.patch): the replay 11 to 15 of
+    18 hit against 15: he is out of the pets' cone in time and the ice turns with him.
+  - Idle ones left alone (`--never-aggro "black ice"`): 384 paired sessions, runs with a Logan death 16 -> 23, points
+    -249 (+- 334), damage on Logan 359 -> 341.
+  - Worth: 22 of 25 orders ended in its kill 11-31 s later, 1,082 points each; 15 had him drink within 6 s, 27-37 hits left
+    in 13. No order killed him from full hits.
+  - Not tried: ordering from 6-7 off, so the pets are on it before the first wave (the pets 8 of 8), he on another side of
+    it than they and out of theirs; a step out timed on the cue alone (0.6-0.9 s: 3-4 steps) from a tile that near the edge
+    of the cone toward himself.
 - **Until then**: `Team.spray_cone` takes the cone of one sent at idle (`kill_slept`) toward `Team.pet_end` alone. Wrong
   twice. (a) The direction: the order wakes it at once, the first cue comes 0.9-1.3 s later (15 of 20), the pets still
   running; it faces where they are then (40 first waves with the nearest pet 2+ off: 21 on that bearing, 0 on
