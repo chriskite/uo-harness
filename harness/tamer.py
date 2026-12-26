@@ -1118,7 +1118,8 @@ STANDOFF_MOVES = 6
 STANDOFF_REPEAT_S = 2.0
 # The stand-off's way there, not its tile alone (Team.standoff_way): none longer than X times the straight distance + STEPS,
 # none by a tile where an idle monster would see us before a pet that wouldn't here nor there; the next best tile instead,
-# up to TRIES, else we stay (playbook P5, P6). Not with a hit due on us. Live 2026-12-25 13:15:17-20
+# up to TRIES, else that tile all the same (we stay only in a black ice's cone: Team.standoff_stays; playbook P5, P6). Not
+# with a hit due on us. Live 2026-12-25 13:15:17-20
 # (hunt-20261225-125526-0afa): off a black ice from (6778, 268) to (6767, 274), 11 off, by 22 steps that began north,
 # toward an idle winter wolfrider at (6776, 259): 100 -> 42 in 1.4 s
 STANDOFF_ROUTE = True         # a switch for the simulator
@@ -8432,7 +8433,7 @@ class Team:
                     # a tile out of a sprayer's cone may be STANDOFF_CONE_MOVES off, its route bent round the pets
                     far = 2 * max(standoff_moves(scorched),
                                   STANDOFF_CONE_MOVES if tuple(pos[:2]) in self.spray_tiles(st) else 0)
-                    if STANDOFF_ROUTE and not landing and not shallow and not self.dipping:
+                    if STANDOFF_ROUTE and not landing and not shallow and not self.dipping and self.standoff_stays(st):
                         # judged so above (standoff_way); a zone new since then bends the way: refused too, judged again
                         far = min(far, int(STANDOFF_ROUTE_X * cheb(pos, to) + STANDOFF_ROUTE_STEPS))
                     h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=far, max_route=far, mobile_wait=0,
@@ -9059,9 +9060,10 @@ class Team:
 
     def standoff_routed(self, st, zone: dict, to, said: list) -> tuple:
         """The stand-off's tile `to`, or the next best one whose way there is one to walk (standoff_way), up to
-        STANDOFF_ROUTE_TRIES of them -> (tile, None); (None, why): none, we stay. `said`: standoff_tile's lines. In a
+        STANDOFF_ROUTE_TRIES of them -> (tile, None). None such: `to` all the same, a long way out beats standing in the
+        hit; only in a SPRAY_ORDER one's cone (standoff_stays) (None, why): we stay. `said`: standoff_tile's lines. In a
         sprayer's cone, where staying is its wave on us, only the length counts."""
-        cone = tuple(self.h.pos(st)[:2]) in self.spray_tiles(st)
+        cone, want, line = tuple(self.h.pos(st)[:2]) in self.spray_tiles(st), to, said[-1:]
         far = 2 * (STANDOFF_CONE_MOVES if cone else STANDOFF_MOVES)
         bad, first = set(), None
         for _ in range(STANDOFF_ROUTE_TRIES):
@@ -9076,7 +9078,15 @@ class Team:
             to, _ = self.standoff_tile(st, zone, say=said.append, skip=bad)
             if to is None:
                 break
+        if not self.standoff_stays(st):
+            said[:] = line
+            return want, None
         return None, f"no way to a clear tile to take, not {first}; staying"
+
+    def standoff_stays(self, st) -> bool:
+        """STANDOFF_ROUTE may keep us where we stand: in the cone of a SPRAY_ORDER sprayer (the black ice), where the long way
+        out took more than its one wave (the live 13:15:17 layout, 20 runs: 78 damage by the way, 69 staying)."""
+        return self.spray_tiles(st).get(tuple(self.h.pos(st)[:2])) in SPRAY_ORDER
 
     def standoff_way(self, st, to, far: int, eyes: bool = True) -> str | None:
         """Why the stand-off's walk to `to` (within `far` steps, by around_fights' way) is none to take (STANDOFF_ROUTE):

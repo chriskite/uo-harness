@@ -11478,6 +11478,29 @@ def test_standoff_route():
     check("not toward the wolfrider", now[0] >= 11, f"{now[0]} {now[1][-900:]}")
     check("...before: 22 steps, to 3 off it", was[0] <= 4 and "route 22 steps" in was[1], f"{was[0]} {was[1][-900:]}")
 
+    def refused():
+        # every way refused, 1 off an awake area hitter that isn't a black ice: out of its reach all the same
+        w = world_with([{"key": "nightstalker", "at": [5268, 649, 0]}], seed=7, start=(5268, 648))
+        ns = next(m for m in w.mobs.values() if m.key == "nightstalker")
+        loop, clock, store, patched = hurt_loop(w, 100)
+        ns.target, ns.threat = w.pets()[0].serial, {w.pets()[0].serial: 1e9}
+        w._warm(ns, True)
+        way, tamer.Team.standoff_way = tamer.Team.standoff_way, lambda self, st, to, far, eyes=True: "too long"
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.3)
+                st = loop.state()
+                deep = loop.team.zone_depth(loop.team.area_zone(st), loop.pos(st))
+                walked = loop.team.stand_off(st)
+        finally:
+            tamer.Team.standoff_way = way
+            store.close()
+            simclock.uninstall(patched)
+        return deep, walked, sim_cheb(w.player.pos, (5268, 648))
+    deep, walked, off = refused()
+    check("in an awake hitter's reach with no way that passes: the long one, never staying in it", deep > 0 and walked and off >= 2,
+          f"depth {deep} walked {walked} {off} tiles")
+
     def duck(rule):
         # 13:15:19: Logan on (6778, 264), the pets on the ice, the wolfrider idle 5 off
         w, m, loop, clock, end = _wl_scene(("black ice", (6789, 276)), (6778, 264), ((6788, 275), (6788, 276)),
