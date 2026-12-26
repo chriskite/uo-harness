@@ -11044,8 +11044,8 @@ test in test_sim is built on the live moment's tiles.
   `Crawl.hit_near`): its keep is no-go and the walk stops as one comes within it. 13:06:07 and 13:10:29 the patrol walked to
   2 and 1 off a storm that was no target of ours, and nothing told the patrol. `test_winterlands_hit_keep`. The simulator has
   no such storm (its other players fight out of view).
-- **The wintergrip ordered from outside its shot** (`tamer.SHY_ORDER`, `Team.shy_back`, `kill_r`). 'All Kill' went from 12
-  off, inside its 13; the order wakes it, its spell begins within a second and lands up to 17 off. Now a shy target is taken
+- **The wintergrip ordered from outside its shot: built, off** (`tamer.SHY_ORDER`, `Team.shy_back`, `kill_r`). 'All Kill' goes
+  from 12 off, inside its 13; the order wakes it, its spell begins within a second and lands up to 17 off. On, a shy target is taken
   from 16 off, and from inside its shot he first steps back past its reach (up to 5 steps), or orders and steps out of its
   sight (2 steps) at once. An 'All Kill' was taken at 13-18 tiles in 101 of 133 live tries, none of them in this event.
   `test_winterlands_shy_order`, the tiles of 19:47:54: ordered from 14 off and no bolt, before from 12 and a bolt of 33.
@@ -11055,20 +11055,23 @@ test in test_sim is built on the live moment's tiles.
 - **The patrol on a bleed** (`tamer.PATROL_BLEED`, `Team.bleed_tick`): with nothing awake within 14, by the ticks seen (16-18
   for a gift's, 30 believed) and the potions to come; an 'All Kill' keeps the strict figure. `test_winterlands_patrol_bleed`.
 
-48 runs, Winterlands normal, seed 17, all seven off and on:
+48 runs, Winterlands normal, seed 17 (in brackets the change a run against "off" and its standard error):
 
-| | off | on |
-|---|---|---|
-| runs with a Logan death | 6 | 4 |
-| event points a run | | +574 (standard error 1,790) |
-| damage on Logan an hour | 1,455 | 1,504 (+33 a run, standard error 52) |
-| the winter storm on him an hour | 83 | 54 |
-| the wintergrip on him an hour | 51 | 91 |
-| value banked an hour | 21,409 | 18,147 (-1,487 a run, standard error 677) |
+| | off | all seven | all seven, the order's call-back fixed |
+|---|---|---|---|
+| runs with a Logan death | 6 | 4 | 7 |
+| event points an hour | 191,009 | 190,000 (+574, 1,790) | 189,681 (+284, 1,782) |
+| damage on Logan an hour | 1,455 | 1,504 (+33, 52) | 1,556 (+57, 45) |
+| the winter storm on him an hour | 83 | 54 (-14, 9) | 84 (+1, 9) |
+| the wintergrip on him an hour | 51 | 91 (+20, 7) | 97 (+23, 6) |
+| value banked an hour | 21,409 | 18,147 (-1,487, 677) | 20,185 (-497, 616) |
 
-The wintergrip's order from 14-16 off was called back a second later by an 'All Guard Me' owed from the last kill, and the
-target passed over beside him (seed 47); fixed (`test_winterlands_shy_order`, its last check), and `SHY_ORDER` off till the
-fix is measured. What costs the gold isn't known: kills and points are level.
+**`SHY_ORDER` is off**: its replay is mended and the wintergrip still hurts him nearly twice as much. In the first batch the
+order was called back a second later by an 'All Guard Me' owed from the last kill and the target passed over beside him
+(seed 47); fixed (`test_winterlands_shy_order`, its last check), it changed nothing: back-offs 2 -> 38 -> 41, patrol stops
+41 -> 196 -> 195 in the three batches. Something else keeps him about an idle or half-woken wintergrip; not found.
+**The other six show no gain in these batches**: the storm's 54 did not come again, the deaths and the gold move within what
+one batch differs from the next. They are on for the live moments they mend.
 
 Logan's death at 12:29:12 (hunt-20261225-113638-d3eb) was two storms an ally had fought, brought onto him by the pets called
 off them and put back on guard, 13 strikes in 10 s: 7e285558 (`THEIRS_STRIKE_S`) is the rule for it, and

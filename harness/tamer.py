@@ -273,8 +273,8 @@ WL_KILL_WAIT = True           # a switch for the simulator
 # then (winterlands.json release_r). Live 2026-12-25 (hunt-20261225-190814-f004 finding 3, -123925-8a79 2, -125526-0afa 3,
 # -164730-17c5 2): 'All Kill' from 12 off, a bolt of 22-27 3-5 s later, on the covered tile too, in 7 of 11 pulls and 5 of 10,
 # 107-331 an hour on Logan. An 'All Kill' is taken at 13-18 tiles (101 of 133 live, sim/world.py _target). Playbook P10, P2
-# Off: 48 simulated sessions, the wintergrip on Logan 51 -> 91 an hour, its order called back by an 'All Guard Me' owed from
-# the last kill (fixed since: fight, kill_wait; not yet measured)
+# Off: 48 simulated sessions, the wintergrip on Logan 51 -> 91 an hour; its order called back by an 'All Guard Me' owed from
+# the last kill, that fixed (fight, kill_wait): 97 (+23 a run, standard error 6). Why isn't known (docs/SIM.md)
 SHY_ORDER = False
 SHY_ORDER_R = 16
 SHY_BACK_STEPS = 5
