@@ -1030,6 +1030,30 @@ def hurt_loop(w, hits, extra=(), pets_at=None):
     return loop, clock, store, patched
 
 
+def ticks_for(loop, clock, seconds, each=None, until=None, step=0.5):
+    """The hunt's ticks for `seconds` of the simulated clock, `step` between them, or till `until()`; a patrol under way then
+    stops there. One tick's patrol runs on from waypoint to waypoint while nothing comes up (crawl.CHAIN), minutes on an
+    empty level: a count of ticks is no length of time. `each` runs after every tick and before every step of a patrol."""
+    end, stop = clock.monotonic() + seconds, loop.patrol_stop
+
+    def over():
+        return clock.monotonic() >= end or until is not None and until()
+
+    def patrol_stop(st):
+        if each is not None:
+            each()
+        return "the test's time is up" if over() else stop(st)
+    loop.patrol_stop = patrol_stop
+    try:
+        while not over():
+            clock.advance(step)
+            loop.tick()
+            if each is not None:
+                each()
+    finally:
+        loop.patrol_stop = stop
+
+
 def test_gate_dash():
     print("== attacked on a planned walk out within GATE_DASH_R of the gate: through it at once, no stand ==")
     import loop_hunt
@@ -2303,10 +2327,7 @@ def test_walk_past_purger_on_another():
             gbm["flags"] = (gbm.get("flags") or 0) | threats.FLAG_WARMODE
             busy = loop.pets_busy(st)
             c.wp = min(range(len(c.wps)), key=lambda i: sim_cheb(c.wps[i], (5243, 716)))
-            for _ in range(80):                           # 40 s
-                clock.advance(0.5)
-                loop.tick()
-                south.append(w.player.pos[1])
+            ticks_for(loop, clock, 40, each=lambda: south.append(w.player.pos[1]))
             covers = out.getvalue().count("cover: the corpse purger shoots us here")
     finally:
         store.close()
@@ -2315,6 +2336,41 @@ def test_walk_past_purger_on_another():
           and "waiting out of it" not in out.getvalue() and max(south) >= 700,
           f"covers {covers}, southmost y {max(south) if south else None}")
     check("...a guarding pet beside it isn't 'fighting' it (it is on Gix's)", busy is None, str(busy))
+
+
+def test_patrol_due():
+    print("== a patrol on an empty level, on from waypoint to waypoint in one tick: it ends when the run's time is up, or the "
+          "air is due, not at the next monster ==")
+    import crawl
+    import loop_hunt
+
+    def run(on, air=False):
+        w = world_with([], seed=7, start=(5253, 653))
+        loop, clock, store, patched = hurt_loop(w, 100, () if air else ("--timeout", "60"))
+        was, loop_hunt.PATROL_DUE = loop_hunt.PATROL_DUE, on
+        t0, left = clock.monotonic(), []
+        loop.leave = lambda st, why, severity: left.append((why, clock.monotonic() - loop.t0))
+        if air:
+            loop.oxygen_due = lambda st: {"steps": 20} if clock.monotonic() - t0 >= 30 else None
+            loop.oxygen_leg = lambda st, site: left.append(("the air", clock.monotonic() - t0))
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
+                c.setup(loop.state())
+                ticks_for(loop, clock, 200, until=lambda: left)
+        except loop_hunt.Abort as e:
+            left.append((str(e), clock.monotonic() - t0))
+        finally:
+            loop_hunt.PATROL_DUE = was
+            store.close()
+            simclock.uninstall(patched)
+        return left[0] if left else (None, 200)
+    why, t = run(True)
+    check("--timeout 60: the leave within 20 s of it", why == "time is up" and t <= 80, f"{why} after {t:.0f} s")
+    why, t = run(True, air=True)
+    check("the air due at 30 s: the refill's leg within 20 s", why == "the air" and t <= 50, f"{why} after {t:.0f} s")
+    old = run(False)
+    check("...before: the patrol goes on past both", old[1] >= 150 and run(False, air=True)[1] >= 150, str(old))
 
 
 def test_pets_stuck_off_fight():
@@ -2354,9 +2410,7 @@ def test_pets_stuck_off_fight():
             loop.skip[m.serial] = now + 1e6                       # passed over, as live
             loop.team.guard_needed, loop.team.guard_t = False, now   # 'All Guard Me' just said
             f0, g0 = w.metrics["follow_commands"], w.metrics["guard_commands"]
-            for _ in range(120):                                  # 60 s
-                clock.advance(0.5)
-                loop.tick()
+            ticks_for(loop, clock, 60)
             follows = w.metrics["follow_commands"] - f0
             guards = w.metrics["guard_commands"] - g0
             rejoins = out.getvalue().count("back to the pets: route")
@@ -2405,9 +2459,7 @@ def test_pets_locked_off_floor():
             loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
             c.setup(loop.state())
             f0 = w.metrics["follow_commands"]
-            for _ in range(120):                                  # 60 s
-                clock.advance(0.5)
-                loop.tick()
+            ticks_for(loop, clock, 60)
             follows = w.metrics["follow_commands"] - f0
     finally:
         store.close()
@@ -12213,8 +12265,7 @@ def test_lag_guard():
 
     def ticks(loop, clock, until, most):
         t0 = clock.monotonic()
-        while not until() and clock.monotonic() - t0 < most:
-            loop.tick()
+        ticks_for(loop, clock, most, until=until, step=0)
         return clock.monotonic() - t0
 
     w = world_with([], seed=7, start=(5253, 653))
@@ -17820,10 +17871,8 @@ def test_cavernam_theirs_silicite():
             loop.skip[m.serial] = time.monotonic() + 1e6          # passed over, as live
             # the patrol's next waypoint (5999, 1027): its route from (5984, 1039) goes by the silicite's north side
             c.wp = min(range(len(c.wps)), key=lambda i: sim_cheb(c.wps[i], (5999, 1027)))
-            t0 = tamer.time.monotonic()
-            while tamer.time.monotonic() - t0 < 30:
-                loop.tick()
-                near.append(min(sim_cheb(w.player.pos, m.pos), sim_cheb(w.player.pos, other.pos)))
+            ticks_for(loop, clock, 30, step=0, each=lambda: near.append(
+                min(sim_cheb(w.player.pos, m.pos), sim_cheb(w.player.pos, other.pos))))
     finally:
         store.close()
         simclock.uninstall(patched)
@@ -18161,9 +18210,7 @@ def test_cavernam_patrol_pace():
         with contextlib.redirect_stdout(io.StringIO()):
             loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
             c.setup(loop.state())
-            t0 = clock.elapsed
-            while clock.elapsed - t0 <= 60:
-                loop.tick()
+            ticks_for(loop, clock, 60, step=0)
     finally:
         clock.on_advance = tick
         store.close()
@@ -24807,7 +24854,8 @@ def main():
               test_loot_bag, test_loot_bag_popped,
               test_loot_off_area_hitter, test_loot_chased, test_ally_left_alone, test_kill_unseen_once,
               test_theirs_passed_over, test_theirs_from_range,
-              test_patrol_off_passed_over_area_hitter, test_walk_past_purger_on_another, test_pets_stuck_off_fight,
+              test_patrol_off_passed_over_area_hitter, test_walk_past_purger_on_another, test_patrol_due,
+              test_pets_stuck_off_fight,
               test_pets_locked_off_floor, test_to_pets_floor, test_passed_over_then_on_us,
               test_others_corpse_not_looted,
               test_area_peace, test_audit_mechanics, test_blink_stepoff,

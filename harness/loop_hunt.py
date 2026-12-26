@@ -584,6 +584,13 @@ WL_PATROL_UNSAFE = True       # a switch for the simulator
 # the pets by then on a combustive zoa 3 from it: -32, a scorch 4 s later; 00:09:45 (hunt-20261223-232703-2cd5 finding 4) 9
 # steps to a tile a voidfin came up beside on his first: 2 s on, its spin -38
 LOOT_REJUDGE = True           # a switch for the simulator
+# The patrol runs on from waypoint to waypoint inside one tick (crawl.CHAIN, since 2026-12-19) and looked at no clock but the
+# survival rules': on a level with nothing in view the run's time, a stop asked for, a break or the budget due, the loot due
+# home and the air waited for the next monster, the pets on 'All Follow Me' for 'All Guard Me' (test_pets_stuck_off_fight:
+# 33 s and on). test_sim test_patrol_due, an empty Mausoleum 1, --timeout 60: 180 s past it, then "overall timeout (60s +
+# 180s to leave)", an error inside the dungeon (nightly 2026-12-26; six tests of test_sim ran into it from the day it was
+# built). P19: the walk stops when the next thing to do isn't the walk
+PATROL_DUE = True             # a switch for the simulator
 # --winterlands' gold (HuntLoop.wl_loot_ok): a corpse within WL_LOOT_R looted while a pet is on our target at WL_LOOT_FRAC
 # of its hits or more (a kill there takes the pets 13-19 s: the user's Normal run and the runner's), one in reach at any
 # calm moment; one WL_LOOT_DROP_R behind or WL_LOOT_STALE_S old is left
@@ -10111,6 +10118,25 @@ class HuntLoop:
             log(f"the agent's daily budget has {left / 60:.0f} min left: winding down, out with the pets, home before "
                 f"it is spent")
         return True
+
+    def patrol_due(self, st) -> str | None:
+        """PATROL_DUE: what the tick would take up with nothing in view (the run winding down, the pets on 'All Follow Me'
+        or off guard, the loot due home, the air running out), for Crawl.chain: a patrol runs on from waypoint to waypoint
+        inside one tick."""
+        if not PATROL_DUE:
+            return None
+        if not (self.args.winterlands and self.visit is not None):     # its session ends itself (tick)
+            if self.timed_out():
+                return "the run's time is up"
+            if self.home_since is not None:
+                return None                      # hunting home for one of the rest: patrol_stop has its end
+            if self.finished() or self.break_watch(st) or self.budget_watch(st):
+                return "the run winds down"
+        if self.team is not None and (self.team.guard_needed or self.team.follow_called):
+            return "the pets are due 'All Guard Me'"
+        if self.return_reason(st) is not None:
+            return "the loot is due home"
+        return "the air is due" if self.oxygen_due(st) is not None else None
 
     def break_watch(self, st) -> bool:
         """The agent gate's break is due (its break_due_at, BREAK_GRACE_S before it starts by itself): True, logged once;

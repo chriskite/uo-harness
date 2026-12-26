@@ -1191,7 +1191,10 @@ class Crawl:
 
     def hit_near(self, st) -> str | None:
         """An awake area hitter that isn't our target came within its keep of us on the patrol (HIT_KEEP): the walk stops
-        and the tick's stand-off takes us off it. Once a coming: standing in its keep already, the walk out goes on."""
+        and the tick's stand-off takes us off it. Once a coming: standing in its keep already, the walk out goes on. Not one
+        the fight passed over (HuntLoop.skip): its zone shapes the routes (observe), and where the only way on leads by
+        it we walk past (user 2026-10-24: "We can just walk past when one is fighting someone else"; a stop there and the
+        stand-off took turns for good, test_sim test_walk_past_purger_on_another)."""
         team, near = getattr(self.h, "team", None), set()
         if team is None:
             return None
@@ -1201,7 +1204,8 @@ class Crawl:
             mob = st["world"]["mobiles"].get(key) or {}
             kind = type_key(labels.get(key) or mob.get("name"))
             r = team.area_r.get(kind)
-            if r is None or mob.get("x") is None or s == self.h.engaged or cheb(pos, (mob["x"], mob["y"])) >= r:
+            if r is None or mob.get("x") is None or s == self.h.engaged or cheb(pos, (mob["x"], mob["y"])) >= r \
+                    or getattr(self.h, "skip", {}).get(s, 0) > time.monotonic():
                 continue
             near.add(s)
             if s not in self.hits_near and why is None:
@@ -1523,6 +1527,8 @@ class Crawl:
         team = getattr(h, "team", None)
         if team is not None and team.spray_wait(st):
             return False                 # a sprayer's wave due beside us: the walk stops, idle waits it out
+        if (due := getattr(h, "patrol_due", None)) is not None and due(st) is not None:
+            return False                 # the tick has something to do though nothing is in view: the walk stops for it
         i, until, productive, far, looked = self.arrive(st, pos, now)
         if now < until:
             return False
