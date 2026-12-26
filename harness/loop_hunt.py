@@ -562,6 +562,16 @@ WL_GIFT_RECHECK = True        # a switch for the simulator (both)
 # ...and none with another player within this of it: his to open, his trap's bleed on us (live 2026-12-24 14:43:57 and
 # 14:46:06, hunt-20261224-143106-ff17 finding 2: 104 and 114, "That gift has already been resolved")
 WL_GIFT_PLAYER_R = 2
+# ...nor one another player is coming for: within WL_GIFT_RIVAL_R of it, two tiles or more nearer than a second ago, there no
+# later than we could have it open (HuntLoop.gift_rival; WL_GIFT_CLICK_S for our click). One held for another player with us
+# within WL_GIFT_OFF_R - 1 of it on our walk: off it, his trap's hit takes everyone beside it; and no pause between the
+# walk's end and the double-click. Live 2026-12-25 12:45:50-51.65 (hunt-20261225-123925-8a79 finding 4) Logan 1 off a gift
+# within the second, a mounted blue player back at it in one more, -55 as the pause ended ("not opened, another player
+# within 2"), 100 -> 45, the pets hit too. Playbook P16, P1
+WL_GIFT_RIVAL = True          # a switch for the simulator
+WL_GIFT_RIVAL_R = 12
+WL_GIFT_CLICK_S = 0.5
+WL_GIFT_OFF_R = 3
 # --winterlands: no patrol sets off or goes on while no fight may be opened (Team.approach_unsafe: bleeding out, or hurt with
 # the heal potion on its cooldown): by the pets, with the vet supplies, till it is over. Live 2026-12-24 15:07:58
 # (hunt-20261224-150253-9531 finding 1) a crystal's bleed on him, 66 steps of patrol past two awake engineers, 100 -> 23, the
@@ -1563,7 +1573,7 @@ class HuntLoop:
             # no leave there for a pet's death: no patrol till the vet supplies raise it (Team.to_pet, vet; pick_target
             # pulls nothing meanwhile)
             return f"{ghost['name']}'s ghost to raise ({ghost['dist']} off)"
-        if WL_PATROL_UNSAFE and self.args.winterlands and (why := self.team.approach_unsafe(st)) is not None:
+        if WL_PATROL_UNSAFE and self.args.winterlands and (why := self.team.approach_unsafe(st, patrol=True)) is not None:
             return "bleeding out" if why.startswith("bleeding") else "hurt with no heal potion ready"
         return self.pets_busy(st) or self.pets_lagging(st) or self.team.order_out(st)
 
@@ -2441,7 +2451,9 @@ class HuntLoop:
         if not pull:
             return None
         anchor = self.anchor(st)
-        near = [(s, m) for s, m in cands if cheb(anchor, (m["x"], m["y"])) <= self.args.pull_range]
+        near = [(s, m) for s, m in cands if cheb(anchor, (m["x"], m["y"])) <= (
+            max(self.args.pull_range, self.team.kill_r(m)) if self.args.winterlands and self.team is not None
+            else self.args.pull_range)]
         if self.args.winterlands and near and self.team is not None:
             # --winterlands pulls at once ('All Kill', no walk up first): only one we see, or the server answers "Target
             # cannot be seen." (live 2026-12-19 23:23:18-23:24:14, hunt-20261219-231747-fc08: six 'All Kill's at
@@ -2470,6 +2482,13 @@ class HuntLoop:
         (WL_SHARED_MIN_FRAC). Not pulled, nor patrolled toward (Crawl.seek); one on us or the pets is still fought."""
         return bool(self.args.winterlands) and serial != self.engaged and serial not in self.hurt_t \
             and self.frac(mob) < under
+
+    def left_alone(self, st, serial: int, mob: dict) -> bool:
+        """`mob` is no target of ours by choice (pick_target): somebody else's leftovers (wl_leftover), an ally's or a
+        hands-off player's (leave_to_them), or in a fight with another player (Team.elsewhere)."""
+        return serial != self.engaged and (
+            self.wl_leftover(serial, mob) or self.leave_to_them(serial)
+            or (self.team is not None and self.team.elsewhere(st, mob, serial) is not None))
 
     def in_way(self, st, serial: int, mob: dict) -> bool:
         """The leave walk's rush (leave_rush): `mob` (idle, not on us or the pets) is within LEAVE_RUSH_R of a tile of
@@ -4161,7 +4180,42 @@ class HuntLoop:
             if serial_of(k) != me and m.get("x") is not None and not m.get("dead") \
                     and cheb((m["x"], m["y"]), spot) <= WL_GIFT_PLAYER_R and threats.identify(m, labels.get(k))[1]:
                 return f"another player within {WL_GIFT_PLAYER_R} of it"
+        return self.gift_rival(st, spot)
+
+    def gift_rival(self, st, spot) -> str | None:
+        """Another player on his way to a gift at `spot`, there no later than we could have it open (WL_GIFT_RIVAL)."""
+        if not WL_GIFT_RIVAL or self.team is None:
+            return None
+        me, labels, now = self.me(st), st["world"].get("labels") or {}, time.time()
+        then = next((h for h in reversed(self.team.pos_hist) if now - h[0] >= 1.0), None)
+        if then is None or now - then[0] > 3.0:
+            return None
+        steps = max(0, cheb(tuple(self.pos(st)[:2]), spot) - 1)
+        ours = steps * (0.1 if mount_mod.mounted(st) else 0.2) + WL_GIFT_CLICK_S
+        for k, m in st["world"]["mobiles"].items():
+            s = serial_of(k)
+            if s == me or m.get("x") is None or m.get("dead") or s not in then[2]:
+                continue
+            d = cheb((m["x"], m["y"]), spot)
+            nearer = cheb(then[2][s], spot) - d
+            if d <= WL_GIFT_RIVAL_R and nearer >= 2 and (d - 1) * (now - then[0]) / nearer <= ours \
+                    and threats.identify(m, labels.get(k))[1]:
+                return "another player on his way to it"
         return None
+
+    def gift_off(self, st, spot) -> None:
+        """Off a gift at `spot` that another player opens: WL_GIFT_OFF_R from it (WL_GIFT_RIVAL)."""
+        if not WL_GIFT_RIVAL or self.team is None or cheb(tuple(self.pos(st)[:2]), spot) >= WL_GIFT_OFF_R \
+                or self.gift_player(st, spot) is None:
+            return
+        label = "off another player's gift"
+        try:
+            self.mover.walk_to(None, 0, label, goal_fn=tamer.ClearOf({tuple(spot): WL_GIFT_OFF_R}), urgent=True,
+                               max_moves=6, max_route=6, mobile_wait=0)
+        except Abort as e:
+            if not str(e).startswith(label):
+                raise
+            log(f"{label}: {e}")
 
     def lately_awake(self, s: int, m: dict) -> bool:
         """The monster `m` (serial `s`) in war mode, or in the fight still without its flag (WL_GIFT_WAR_S)."""
@@ -4429,7 +4483,8 @@ class HuntLoop:
             return why
         self.doing("gift", f"Opening a mysterious gift at {spot[0]},{spot[1]}", spot, serial_of(k))
         st = self.state()
-        if cheb(self.pos(st), spot) > 1:
+        walked = cheb(self.pos(st), spot) > 1
+        if walked:
             def stop(s):
                 if k not in s["world"]["items"]:
                     return "the gift is gone"
@@ -4440,10 +4495,13 @@ class HuntLoop:
                                      max_route=2 * cheb(self.pos(st), spot) + LOOT_DETOUR_STEPS)
             if why:
                 log(f"walk to the mysterious gift at {spot} stopped: {why}")
+                self.gift_off(self.state(), spot)
                 return
-        self.human.wait("use")
+        if not (WL_GIFT_RIVAL and walked):
+            self.human.wait("use")
         if why := unclear(self.state()):
             log(f"mysterious gift at {spot}: not opened, {why}")
+            self.gift_off(self.state(), spot)
             return
         mark = len(self.link.events)
         self.link.act(actions.dclick(serial_of(k)))

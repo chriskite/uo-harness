@@ -22964,6 +22964,306 @@ def test_winterlands_patrol_unsafe():
     check("...before: on with it", run(5, False) is None, str(run(5, False)))
 
 
+def _wl_run(w, m, hits, pets_at, switch, on, seconds, each=None, before=None):
+    """Tick a Winterlands layout `seconds` with the switch (module, name) at `on` -> (the loop's world w's hurts on Logan,
+    the log). `before`(loop) once ahead of the first tick, `each`(loop, t) after every tick (t: seconds since)."""
+    loop, clock, store, patched = hurt_loop(w, hits, ("--winterlands", "normal"), pets_at=pets_at)
+    mod, name = switch
+    was = getattr(mod, name)
+    setattr(mod, name, on)
+    hurts, out = _log_hurts(w), io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            clock.advance(0.3)
+            if before is not None:
+                before(loop)
+            t0 = tamer.time.monotonic()
+            while tamer.time.monotonic() - t0 < seconds and w.player.alive:
+                loop.tick()
+                clock.advance(0.1)
+                if each is not None:
+                    each(loop, tamer.time.monotonic() - t0)
+    finally:
+        setattr(mod, name, was)
+        store.close()
+        simclock.uninstall(patched)
+    return sum(n for _, v, _k, n in hurts if v is w.player), out.getvalue()
+
+
+def test_winterlands_storm_stay():
+    print("== Winterlands: a winter storm shifts from 5 to 4 off Logan's vet channel for a pet at 93 %: he steps out of its "
+          "strikes, not after the channel (run review hunt-20261225-125526-0afa finding 1, 13:20:21-27: -13 -13 -18 -14) ==")
+    # live: Logan on (6692, 292), the storm on (6688, 287), ScarletUOhansson 5 off him; for a pet at 40 % he stays
+    from sim import packets as P
+
+    def run(on, frac):
+        w, m = wl_fight("winter storm", (6692, 292), at=(6688, 288, 40), pets=(6688, 289))
+        for sp in m.spec.get("specials", []):
+            m.cd[sp.get("id", sp["kind"])] = w.t + 1.5
+        w.player.hits_max = 100
+        for p in w.pets():
+            p.hits = int(p.hits_max * frac)
+
+        def channel(loop):
+            loop.team.roster.update({p.serial: p.name for p in w.pets()})
+            for p in w.pets():
+                w._teleport(p, (6688, 289, w.stand_z(6688, 289, 40)))
+                w._moved(p)
+                w.send(P.hits(p.serial, p.pct(), 100))
+            loop.engaged = m.serial
+            loop.team.vet_busy_until = tamer.time.monotonic() + 5.0      # the channel begun as it stood 5 off
+        return _wl_run(w, m, 100, ((6692, 291), (6691, 292)), (tamer, "STAY_STRUCK"), on, 5.0, before=channel)
+    (now, log), (was, _), (low, low_log) = run(True, 0.93), run(False, 0.93), run(True, 0.40)
+    check("one strike at most", now <= 20 and now < was, f"{now}, before {was}: {log[-500:]}")
+    check("...before: struck till the channel's end", was >= 25, str(was))
+    check("...for a pet at 40 % he stays", "out of the hit's reach" not in low_log, low_log[-300:])
+
+
+def test_winterlands_calm_zone():
+    print("== Winterlands: a pacified winter storm keeps its zone (its strike goes on without the war flag) and the pets on it; "
+          "a pacified enforcer has none (run review hunt-20261225-123925-8a79 finding 3, 12:51:22-29) ==")
+    # live: Logan on (6695, 284), the storm 5 off, the corpse at (6697, 290), a worker 12 off him in war mode
+    import aggro
+
+    def run(on):
+        w, m = wl_fight("winter storm", (6695, 284), at=(6699, 289, 40), pets=(6699, 288),
+                        idle=(("winterlands worker", (6696, 291, 40)),))
+        worker = next(o for o in w.mobs.values() if o.key == "winterlands worker")
+        m.target, m.threat, m.spec = None, {}, {**m.spec, "aggro_range": 0}
+        w._warm(m, False)
+        w._warm(worker, True)
+        got, was = {}, tamer.CALM_ZONE
+        loop, clock, store, patched = hurt_loop(w, 100, ("--winterlands", "normal"), pets_at=((6699, 288), (6699, 288)))
+        tamer.CALM_ZONE = on
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.3)
+                team, now = loop.team, tamer.time.monotonic()
+                for p in w.pets():
+                    p.mode = "stay"
+                    w._teleport(p, (6699, 288, w.stand_z(6699, 288, 40)))
+                    w._moved(p)
+                clock.advance(0.1)
+                st = loop.state()
+                st["world"]["mobiles"][f"0x{worker.serial:08X}"]["flags"] = aggro.WAR
+                got["idle"] = m.serial in team.zone_hitters(st)
+                team.effects[m.serial] = {"calm": now + 48}
+                got["zone"] = team.zone_depth(team.area_zone(st), (6696, 286))
+                got["hits"] = team.still_hits(m.serial, {"flags": 0}, "winter storm")
+                got["other"] = team.still_hits(m.serial, {"flags": 0}, "winterlands enforcer")
+                sent = []
+                team.all_kill = lambda s, *a, **k: sent.append(s)
+                got["why"] = team.loot_past(st, team.view(st), None, (6697, 290))
+                got["sent"] = sent
+                team.effects[m.serial] = {}
+                team.war_seen[m.serial] = now - 2.0
+                got["lately"] = m.serial in team.zone_hitters(st)
+        finally:
+            tamer.CALM_ZONE = was
+            store.close()
+            simclock.uninstall(patched)
+        return got
+    now, was = run(True), run(False)
+    check("its keep over the loot tile 3 off it; a sleeping one's not, one in war mode 2 s ago's yes", now["zone"] >= 2
+          and not now["idle"] and now["lately"] and now["hits"] and not now["other"], str(now))
+    check("...no 'All Kill' at the worker by the corpse", now["why"] is not None and not now["sent"], str(now))
+    check("...before: no zone, the pets sent off the storm", was["zone"] == 0 and not was["lately"] and was["sent"], str(was))
+
+
+def test_winterlands_calm_song():
+    print("== Winterlands: Peacemaking at a second monster on the pets before the winter storm, whose strike goes on pacified "
+          "(run review hunt-20261225-125526-0afa finding 5); alone, still at the storm ==")
+    def run(on, second=True):
+        w, m = wl_fight("winter storm", (6692, 292), at=(6688, 287, 40), pets=(6688, 288),
+                        idle=(("winterlands enforcer", (6689, 288, 40)),) if second else ())
+        loop, clock, store, patched = hurt_loop(w, 100, ("--winterlands", "normal"), pets_at=((6688, 288), (6688, 288)))
+        used, was = [], tamer.CALM_HITS_LAST
+        tamer.CALM_HITS_LAST = on
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.3)
+                team, now = loop.team, tamer.time.monotonic()
+                team.a.provoke = False
+                mobs = [o for o in w.mobs.values() if o.kind == "monster"]
+                for o in mobs:
+                    w._warm(o, True)
+                    loop.hurt_t[o.serial] = now
+                    team.fought[o.serial] = ({}, now)
+                    team.effects[o.serial] = {"discord": now + 60}
+                for p in w.pets():
+                    loop.hurt_t[p.serial] = now
+                team.use = lambda sid, s, *a: used.append((sid, w.mobs[s].key)) or True
+                st = loop.state()
+                team.bard_target(st, m.serial, st["world"]["mobiles"][f"0x{m.serial:08X}"], now)
+        finally:
+            tamer.CALM_HITS_LAST = was
+            store.close()
+            simclock.uninstall(patched)
+        return used
+    peace = tamer.SKILL_PEACE
+    check("at the enforcer", run(True) == [(peace, "winterlands enforcer")], str(run(True)))
+    check("...before: at the storm; alone: at the storm", run(False) == [(peace, "winter storm")]
+          and run(True, False) == [(peace, "winter storm")], str((run(False), run(True, False))))
+
+
+def test_winterlands_hit_keep():
+    print("== Winterlands: the patrol keeps off an awake winter storm another player has worn down (run review "
+          "hunt-20261225-125526-0afa finding 2, 13:06:07: four steps to 2 off it, -14 -13) and stops as one closes in ==")
+    # live: Logan on (6700, 286), the storm 6 off, "patrol to (6712, 297): route 16 steps"
+    import aggro
+    import crawl
+    from sim import packets as P
+
+    def run(on):
+        w, m = wl_fight("winter storm", (6700, 286), at=(6706, 292, 40), pets=(6699, 285))
+        m.target, m.threat, m.hits = None, {}, 40000
+        loop, clock, store, patched = hurt_loop(w, 100, ("--winterlands", "normal"), pets_at=((6699, 285), (6700, 285)))
+        loop.args.pull_range = 12
+        was, crawl.HIT_KEEP = crawl.HIT_KEEP, on
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.3)
+                loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
+                c.setup(loop.state())
+                loop.team.roster.update({p.serial: p.name for p in w.pets()})
+                w.send(P.hits(m.serial, 40, 100))
+
+                def look():
+                    clock.advance(0.3)
+                    st = loop.state()                      # in war mode on somebody out of our view
+                    st["world"]["mobiles"][f"0x{m.serial:08X}"]["flags"] = aggro.WAR
+                    return st
+                st = look()
+                c.observe(st, loop.pos(st), tamer.time.monotonic())
+                zone = loop.mover.danger.get(f"crawl:{m.serial:08X}")
+                target = loop.pick_target(st)
+                far = c.interrupt(st)
+                w._teleport(m, (6704, 288, w.stand_z(6704, 288, 40)))       # it comes on: 4 off
+                w._moved(m)
+                st = look()
+                return target, zone, far, c.interrupt(st), c.interrupt(st)
+        finally:
+            crawl.HIT_KEEP = was
+            store.close()
+            simclock.uninstall(patched)
+    target, zone, far, near, again = run(True)
+    check("no target of ours, its keep of 6 a danger zone of the patrol", target is None and zone is not None
+          and zone[1] == 6, str((target, zone)))
+    check("...6 off: on; 4 off: the walk stops, once", "winter storm" not in (far or "") and "winter storm" in (near or "")
+          and "winter storm" not in (again or ""), str((far, near, again)))
+    old = run(False)
+    check("...before: neither", old[1] is None and "winter storm" not in (old[3] or ""), str(old))
+
+
+def test_winterlands_shy_order():
+    print("== Winterlands: an idle wintergrip 12 off, inside its shot of 13: back out of it first, then 'All Kill' from there; "
+          "one 15 off is taken as it is (run reviews hunt-20261225-190814-f004 finding 3, -123925-8a79 finding 2) ==")
+    # live 2026-12-25 19:47:54: 'All Kill' from (6671, 250), the wintergrip on (6674, 262), its bolt -27 at 19:47:57
+
+    def run(on, logan):
+        w, m = wl_fight("wintergrip", logan, at=(6674, 262, 1), pets=(logan[0], logan[1] - 1))
+        m.spec = {**m.spec, "ranged": {**load("winterlands")["creatures"]["wintergrip"]["ranged"], "land_p": 1.0}}
+        m.target, m.threat = None, {}
+        w._warm(m, False)
+        w.player.hits_max = 100
+        at, shot = [], []
+        real = w._warm
+
+        def each(loop, t):
+            if not at and w.metrics["kill_commands"] > k0:
+                at.append(sim_cheb(m.pos, w.player.pos))
+                real(m, True)                             # the order wakes it, its spell at whoever stands in its reach
+            v = loop.team.view(loop.state())
+            shot.append(bool(at) and any(cheb_(w.player, m) <= tamer.shot_r(o) for o in v.mobs
+                                         if o["serial"] == m.serial))
+        k0 = w.metrics["kill_commands"]
+
+        def ready(loop):
+            loop.args.pull_range = 12
+            loop.team.guard_needed = False
+        took, log = _wl_run(w, m, 100, ((logan[0], logan[1] - 1), (logan[0] + 1, logan[1] - 1)), (tamer, "SHY_ORDER"), on,
+                            5.0, each=each, before=ready)
+        return at, sum(shot) + took, log
+    (at, shot, log), (was, was_shot, was_log) = run(True, (6671, 250)), run(False, (6671, 250))
+    check("ordered from 14-16 off, never in its shot after", at and 14 <= at[0] <= 16 and shot == 0,
+          f"{at} {shot} {log[-700:]}")
+    check("...before: from 12-13, in its shot", was and was[0] <= 13 and was_shot > 0, f"{was} {was_shot} {was_log[-400:]}")
+    (at, shot, log), (was, _, _) = run(True, (6671, 247)), run(False, (6671, 247))
+    check("15 off: ordered from there; before: no target", at == [15] and not was, f"{at} {was} {log[-500:]}")
+
+
+def test_winterlands_gift_rival():
+    print("== Winterlands: a gift another rider is coming for is left to him, Logan off it; one walking off, or far, isn't "
+          "(run review hunt-20261225-123925-8a79 finding 4, 12:45:50: -55 from his trap) ==")
+    # live: Logan on (6766, 248), the gift at (6767, 249), a mounted blue player on his way back to it
+    import loop_hunt
+
+    def run(path, on=True):
+        w, m = wl_fight("winter storm", (6766, 248), at=(6720, 267, 40), pets=(6765, 247))
+        w._warm(m, False)
+        m.target, m.threat, m.spec = None, {}, {**m.spec, "aggro_range": 0}
+        loop, clock, store, patched = hurt_loop(w, 100, ("--winterlands", "normal"), pets_at=((6765, 247), (6765, 247)))
+        was, loop_hunt.WL_GIFT_RIVAL = loop_hunt.WL_GIFT_RIVAL, on
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.3)
+                loop.potion_count = lambda st: 5
+                w.event = load("winterlands")["event"]
+                w.gift(6767, 249, until=w.t + 60)
+                for x, y in path:
+                    clock.advance(1.1)
+                    st = loop.state()
+                    st["world"]["mobiles"]["0x00012345"] = {"x": x, "y": y, "z": 40, "graphic": 400, "notoriety": 1,
+                                                            "flags": 0, "name": "Ann"}
+                    loop.team.update(st)
+                loop.state = lambda: st
+                near = loop.gift_near(st) is not None
+                loop.gift_off(st, (6767, 249))
+                return near, sim_cheb(w.player.pos, (6767, 249))
+        finally:
+            loop_hunt.WL_GIFT_RIVAL = was
+            store.close()
+            simclock.uninstall(patched)
+    came, left, far = [(6779, 249), (6770, 249)], [(6770, 249), (6779, 249)], [(6779, 249), (6777, 249)]
+    now = run(came)
+    check("he comes, 3 off it: left to him, Logan 3+ off", not now[0] and now[1] >= 3, str(now))
+    check("...he rides off, or is 10 off at 2 tiles a second: ours", run(left) == (True, 1) and run(far) == (True, 1),
+          str((run(left), run(far))))
+    check("...before: ours with him 3 off", run(came, False) == (True, 1), str(run(came, False)))
+
+
+def test_winterlands_patrol_bleed():
+    print("== Winterlands: on a gift trap's ticks of 17 with nothing awake near the patrol goes on, by the ticks seen and the "
+          "potion to come (run review hunt-20261225-125526-0afa finding 6, 13:18:16-33: 17 s standing); a target still "
+          "waits ==")
+    def run(on, tick=17, awake=False, left=3):
+        w, m = wl_fight("tree spirit", (6674, 253), at=(6682, 253, 40) if awake else (6720, 300, 1), pets=(6675, 254))
+        loop, clock, store, patched = hurt_loop(w, 90, ("--winterlands", "normal"), pets_at=((6675, 254), (6675, 254)))
+        was, tamer.PATROL_BLEED = tamer.PATROL_BLEED, on
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.3)
+                for _ in range(3):                       # the trap's hit and two ticks, 3 s apart
+                    w._overhead(w.player, f"-{tick}")
+                    clock.advance(0.05)
+                    loop.state()
+                    clock.advance(2.95)
+                st = loop.state()
+                end = tamer.time.time() + 3.0 * (left - 1) + 0.01
+                st["world"]["buffs"] = {f"0x{w.player.serial:08X}": {"21": {"ends_t": end}}}
+                return loop.team.approach_unsafe(st, patrol=True), loop.team.approach_unsafe(st), \
+                    loop.team.bleed_tick(end)
+        finally:
+            tamer.PATROL_BLEED = was
+            store.close()
+            simclock.uninstall(patched)
+    now = run(True)
+    check("three ticks of 17 at 90 hits: patrols on, no pull", now[0] is None and now[1] is not None and now[2] == 17, str(now))
+    check("...with one awake 8 off, or ticks of 30: held", run(True, awake=True)[0] is not None
+          and run(True, 30, left=4)[0] is not None, str((run(True, awake=True), run(True, 30, left=4))))
+    check("...before: held", run(False)[0] is not None, str(run(False)))
+
+
 def test_winterlands_burrow_item():
     print("== Winterlands: a snow serpent's '*submerges*' is said by a snow item on its tile, not the serpent (live 2026-12-24 "
           "23:12:03, no rule heard it: -54 at 23:12:10): each of ours a ground mark till it comes up ==")
@@ -23751,7 +24051,9 @@ def main():
               test_winterlands_black_ice_second_wave,
               test_winterlands_black_ice_pulled, test_winterlands_pets_unseen_no_spin, test_winterlands_duck_kill,
               test_winterlands_on_us_first, test_winterlands_their_storms, test_winterlands_finish_ours,
-              test_winterlands_kill_wait, test_winterlands_mark_ahead, test_winterlands_gift_recheck,
+              test_winterlands_kill_wait, test_winterlands_storm_stay, test_winterlands_calm_zone,
+              test_winterlands_calm_song, test_winterlands_hit_keep, test_winterlands_shy_order,
+              test_winterlands_gift_rival, test_winterlands_patrol_bleed, test_winterlands_mark_ahead, test_winterlands_gift_recheck,
               test_winterlands_closing, test_winterlands_patrol_unsafe,
               test_winterlands_burrow_item, test_winterlands_hail_known,
               test_raised_mid_walk_guard,

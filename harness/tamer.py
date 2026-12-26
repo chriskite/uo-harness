@@ -259,10 +259,27 @@ WL_KILL_R = 12                # --winterlands: a target this close gets 'All Kil
 # itself), passed it over for 60 s and called the pets back. Live 2026-12-23 22:51 to 2026-12-25 00:05, eight Winterlands
 # runs: 39 of its 49 pulls, its bolt (22-27) on Logan after most (hunt-20261224-175004-a7d8 finding 1: 8 of 8, 204)
 WL_KILL_WAIT = True           # a switch for the simulator
+# ...and ordered from outside its shot, before it is awake: an idle shy target is taken from SHY_ORDER_R off
+# (HuntLoop.pick_target), and one whose shot reaches us where we stand gets the order after up to SHY_BACK_STEPS back to a
+# tile past its reach that sees it, else with a step out of its sight up to SHY_COVER_STEPS off begun with the order
+# (Team.shy_back). Its spell begins ~1 s after the order wakes it, 13 off at most, and lands up to 17 off wherever we step
+# then (winterlands.json release_r). Live 2026-12-25 (hunt-20261225-190814-f004 finding 3, -123925-8a79 2, -125526-0afa 3,
+# -164730-17c5 2): 'All Kill' from 12 off, a bolt of 22-27 3-5 s later, on the covered tile too, in 7 of 11 pulls and 5 of 10,
+# 107-331 an hour on Logan. An 'All Kill' is taken at 13-18 tiles (101 of 133 live, sim/world.py _target). Playbook P10, P2
+SHY_ORDER = True              # a switch for the simulator
+SHY_ORDER_R = 16
+SHY_BACK_STEPS = 5
+SHY_COVER_STEPS = 2
 # approach_unsafe: no walk up to a target while a bleed's ticks left (DOT_BUFF_ICONS' end, one every 3 s, this much each:
 # the Winterlands shardling's ice shards 26-32, the enforcer's 8-12) would leave us under APPROACH_FLOOR hits
 DOT_BUFF_ICONS = frozenset((21,))      # 'Damage Every 3 Seconds' (winterlands.DOT_ICONS, damage_review.DOT_ICONS)
 APPROACH_BLEED_TICK = 30
+# ...for the patrol with no monster awake within PATROL_BLEED_CLEAR_R the ticks left are this bleed's own as seen (bleed_tick;
+# APPROACH_BLEED_TICK until two came) and the heal potions count as for a gift (winterlands.outlives). Live 2026-12-25
+# 13:18:16-33 (hunt-20261225-125526-0afa finding 6) 17 s standing on a gift trap's ticks of 17 with nothing within 14,
+# 17:14:33-46 and 17:17:21-34 (hunt-20261225-164730-17c5 finding 3) 13 s each on 16-18. Playbook P19, P17
+PATROL_BLEED = True           # a switch for the simulator
+PATROL_BLEED_CLEAR_R = 14
 APPROACH_FLOOR = 40
 APPROACH_R = 6                # [INFERENCE] aggro range: a target the pets haven't engaged is approached to this
 APPROACH_MOVES = 10
@@ -448,6 +465,41 @@ def _area_r() -> dict:
 
 
 AREA_R = _area_r()
+
+
+def _area_hits() -> tuple:
+    """(creature type -> tiles its hit round itself reaches: AREA_R's scenarios without the keep; the types whose such hit
+    goes on while pacified, `while_calm`)."""
+    reach, calm = {}, set()
+    for sc in aggro.scenarios():
+        for kind, sps in (sc.get("specials") or {}).items():
+            for sp in sps if isinstance(sps, list) else ():
+                r = sp.get("radius")
+                if sp["kind"] in ("burst", "ooze", "wail", "bleed_area") and sp.get("center") != "target" \
+                        and r is not None and r <= AREA_MAX_R:
+                    reach[kind] = max(reach.get(kind, 0), r)
+                    if sp.get("while_calm"):
+                        calm.add(kind)
+    return reach, frozenset(calm)
+
+
+AREA_HIT_R, CALM_HITS = _area_hits()
+# A type of CALM_HITS (the winter storm, the rage daemon, the sanguine effigy) keeps its zone while our song holds it, or for
+# CALM_ZONE_S after its war flag went (Team.still_hits: area_zone, zone_hitters, strikes_us, the patrol's danger zones), and
+# the pets on such a pacified one aren't sent off it to clear a loot walk (loot_past): Peacemaking takes the flag, not the
+# hit. Live 2026-12-25 12:51:22-29 (hunt-20261225-123925-8a79 finding 3) a winter storm pacified, the pets sent at a worker
+# 12 off, the loot walk 3 off the storm, "out of the area hits' reach": -12, -10, -11, -8. Playbook P2, P3
+CALM_ZONE = True              # a switch for the simulator
+CALM_ZONE_S = 5.0
+# ...and Peacemaking goes at another monster on the pets before one of CALM_HITS (bard_target): run review
+# hunt-20261225-125526-0afa finding 5, 18 of 32 tries at winter storms, which went on striking (13:21:27). Playbook P20
+CALM_HITS_LAST = True         # a switch for the simulator
+# stand_off's stay to heal a pet in an area hit's reach wider than --vet-range (keep 6, the supplies 5) holds outside the hit
+# itself (AREA_HIT_R) or for a pet under TO_PET_CASTER_AT: struck where we stand for one at 75 % or more we step off, mid-
+# channel too, to a tile in the supplies' reach out of the hit, else out of its zone. Live 2026-12-25 13:20:21-27
+# (hunt-20261225-125526-0afa finding 1) the storm shifted from 5 to 4 off Logan's channel for a pet at 93 %: -13, -13, -18,
+# -14; 13:07:55-13:08:01 the same at 94 %: -15, -11, -10. Playbook P3, P8
+STAY_STRUCK = True            # a switch for the simulator
 # The far ring of such a hit (a special's `far_r` hit at `far_chance` AREA_FAR_MIN or more): round the monster's own
 # tile, far_r + 1 (area_zone; its pets' tiles keep AREA_R, so the spacing still finds a tile in vet range). The
 # corpsebride's wail: 47 of 61 of us at 3-4 tiles hit (mausoleum.json), 5. Live 2026-10-31 11:23:30.74 and :39.05 its wail
@@ -2662,6 +2714,8 @@ class Team:
         self.theirs_seen = set()        # serials of other players' target-area hitters whose zone was logged (THEIRS_KEEP)
         self.melee_seen = set()          # serials of awake melee monsters whose keep (melee_zone) was logged
         self.war_seen = {}               # serial -> monotonic time last seen in war mode (aggro.View, WAR_HOLD_S)
+        self.shy_backed = {}             # serial -> monotonic of the last walk out of an idle shy target's shot (shy_back)
+        self.order_cover = False         # an 'All Kill' whose step into cover goes with it (shy_back)
         self.patrol_eyes = {}            # target serial -> the idle monster that would see the pets' fight (patrol_spots)
         self.patrol_held = set()         # serials of idle monsters whose patrol refusal holds for all (patrol_hold)
         self.idle_seen = {}              # serial -> (when, monster): idle ones seen at a patrol's look (fight_eyes)
@@ -3470,7 +3524,60 @@ class Team:
         (kill_order_over)."""
         return WL_KILL_WAIT and bool(getattr(self.a, "winterlands", None)) and self.kill_order == serial \
             and aggro.shy(type_key(mob.get("name"))) \
-            and time.monotonic() - self.kill_t.get(serial, -1e9) <= SPRAY_VIEW_S
+            and (time.monotonic() - self.kill_t.get(serial, -1e9) <= SPRAY_VIEW_S
+                 or SHY_ORDER and self.pets_fight(self.h.link.last, serial))
+
+    def kill_r(self, mob: dict) -> int:
+        """--winterlands: the farthest a target gets 'All Kill' from: WL_KILL_R, a shy one SHY_ORDER_R (SHY_ORDER)."""
+        return max(WL_KILL_R, SHY_ORDER_R) if SHY_ORDER and aggro.shy(type_key(mob.get("name"))) else WL_KILL_R
+
+    def shy_back(self, st, serial: int, now: float) -> bool:
+        """SHY_ORDER, before an 'All Kill' at an idle shy target whose shot reaches us here: up to SHY_BACK_STEPS to a tile
+        past its reach (shot_r) and within SHY_ORDER_R that sees it, the fewest idle eyes first, the order from there on a
+        later tick -> True. None such: the order now, and with it the walk to the nearest tile within SHY_COVER_STEPS out
+        of its shot -> True. False: neither, or the walk was tried already within KILL_REPEAT_S; the order as before."""
+        v = self.view(st)
+        m = next((o for o in v.mobs if o["serial"] == serial), None)
+        if not SHY_ORDER or m is None or not m["shy"] or m["war"] or v.walk is None or not shot_sees(v, m, v.pos) \
+                or now - self.shy_backed.get(serial, -1e9) < KILL_REPEAT_S:
+            return False
+        r, clear, fire = shot_r(m), ClearOf(self.area_zone(st)), self.fire_tiles(st)
+        best = None
+        for t, k in self.tiles_within(v, SHY_BACK_STEPS).items():
+            d = cheb(t, m["pos"])
+            if k == 0 or not clear(t) or t[:2] in fire:
+                continue
+            if r < d <= SHY_ORDER_R and v.we_see(m, t, combat.VIEW_RANGE):
+                c = (0, round(v.stand_score(t)), k)
+            elif k <= SHY_COVER_STEPS and not shot_sees(v, m, t):
+                c = (1, round(v.stand_score(t)), k)
+            else:
+                continue
+            if best is None or c < best[0]:
+                best = (c, t)
+        if best is None:
+            return False
+        self.shy_backed[serial] = now
+        (cover, _eyes, k), t = best
+        h, label = self.h, "out of its shot"
+        log(f"{m['kind']} 0x{serial:08X} idle {cheb(v.pos, m['pos'])} off, its shot {r}: "
+            + (f"'All Kill' and behind cover to {t[:2]}, {k} step(s)" if cover else
+               f"back to {t[:2]}, {k} step(s), {cheb(t, m['pos'])} off it, for the 'All Kill' from there"))
+        self.count("shy_covers" if cover else "shy_backs")
+        if cover:
+            self.order_cover = True          # no wait for the order's answer: the step goes with it (kill_answer later)
+            try:
+                self.all_kill(serial)
+            finally:
+                self.order_cover = False
+        try:
+            h.mover.walk_to(lambda: t[:2], 0, label, urgent=True, max_moves=2 * SHY_BACK_STEPS,
+                            max_route=2 * SHY_BACK_STEPS, mobile_wait=0)
+        except Abort as e:
+            if not str(e).startswith(label):
+                raise
+            log(f"{label}: {e}")
+        return True
 
     def arrived(self):
         """After a recall, a teleporter or a dungeon level: guarding stopped (wiki)."""
@@ -6142,6 +6249,38 @@ class Team:
         ours = self.h.frac(me)
         return all(ours <= p["frac"] for p in self.pets(st) if not p["dead"] and p["dist"] <= self.a.vet_range)
 
+    def still_hits(self, serial: int, mob: dict, kind: str) -> bool:
+        """The monster `mob` is in war mode, or one of CALM_HITS pacified by our song or in war mode within CALM_ZONE_S: its
+        hit on everyone near it goes on without the flag (CALM_ZONE)."""
+        if (mob.get("flags") or 0) & aggro.WAR:
+            return True
+        if not CALM_ZONE or kind not in CALM_HITS:
+            return False
+        now = time.monotonic()
+        return (self.effects.get(serial) or {}).get("calm", 0) > now \
+            or now - self.war_seen.get(serial, -1e9) < CALM_ZONE_S
+
+    def hit_reach(self, kind: str) -> int:
+        """Tiles the hit of `kind` round itself reaches: AREA_HIT_R, or the distance it hit us from in this run
+        (reach_watch's wider area_r), or a tile inside its keep (_AREA_HAND's)."""
+        keep = self.area_r.get(kind, 0)
+        return AREA_HIT_R.get(kind, keep - 1) if keep == AREA_R.get(kind) else keep - 1
+
+    def struck_here(self, st, pos) -> dict:
+        """{tile: the tiles its hit reaches + 1} of each hitter round itself (area_r, still_hits) whose hit reaches `pos`
+        (hit_reach, not the wider keep)."""
+        world, out = st["world"], {}
+        labels = world.get("labels") or {}
+        for s in self.zone_hitters(st):
+            mob = world["mobiles"].get(f"0x{s:08X}") or {}
+            kind = type_key(labels.get(f"0x{s:08X}") or mob.get("name"))
+            if mob.get("x") is None or kind not in self.area_r or kind in self.chargers:
+                continue
+            c, r = (mob["x"], mob["y"]), self.hit_reach(kind)
+            if cheb(pos, c) <= r:
+                out[c] = max(out.get(c, 0), r + 1)
+        return out
+
     def area_zone(self, st, far: bool = False) -> dict:
         """{(x, y): tiles to keep from it}: every monster in war mode in view whose hit lands on everyone
         near it (a charger: CHARGE_SAFE_R; AREA_R's), and each live pet beside one (the one it fights:
@@ -6171,10 +6310,11 @@ class Team:
             zone[t] = max(zone.get(t, 0), r)
         for key, mob in world["mobiles"].items():
             s = serial_of(key)
-            if s in self.roster or s in self.h.dead or mob.get("x") is None \
-                    or not (mob.get("flags") or 0) & threats.FLAG_WARMODE:
+            if s in self.roster or s in self.h.dead or mob.get("x") is None:
                 continue
             kind = type_key(labels.get(key) or mob.get("name"))
+            if not self.still_hits(s, mob, kind):
+                continue
             r = CHARGE_SAFE_R if kind in self.chargers else self.area_r.get(kind)
             if r is None:
                 continue
@@ -6222,10 +6362,11 @@ class Team:
         out = set(self.emotes) | set(self.target_emotes)
         for key, mob in world["mobiles"].items():
             s = serial_of(key)
-            if s in self.roster or s in self.h.dead or mob.get("x") is None \
-                    or not (mob.get("flags") or 0) & threats.FLAG_WARMODE:
+            if s in self.roster or s in self.h.dead or mob.get("x") is None:
                 continue
             kind = type_key(labels.get(key) or mob.get("name"))
+            if not self.still_hits(s, mob, kind):
+                continue
             if kind in self.chargers or kind in self.area_r or kind in TARGET_AREA \
                     or (DIP and kind in TARGET_AREA_FAR) or (PLAYER_AREA_ON and kind in PLAYER_AREA):
                 out.add(s)
@@ -7628,7 +7769,30 @@ class Team:
         # the stay to heal: those in a reach the dip isn't for (a charger's, the reanimated daemon's), as before it
         stay = [p for p in heal if not self.wide((p["x"], p["y"]), dz)]
         old = self.area_zone(st) if dz else zone
-        if stay and not landing and self.a.vet_range < max(old.values(), default=0) \
+        struck = self.struck_here(st, pos) if STAY_STRUCK and stay and not landing and not self.dipping \
+            and all(p["frac"] >= TO_PET_CASTER_AT and not p["poisoned"] for p in stay) else {}
+        if struck:
+            # in the hit itself for a pet that can wait: a tile in the supplies' reach out of it (a channel goes on), else
+            # the stand-off's own below
+            to = self.vet_tile(st, [(p["x"], p["y"]) for p in stay], STANDOFF_MOVES) \
+                if self.a.vet_range >= SPACING_R + 1 else None
+            if to is not None and to[:2] != tuple(pos[:2]) and not self.struck_here(st, to[:2]):
+                self.standoff_t = now
+                self.count("standoff_struck")
+                self.shuttle_note("standoff", tile=to)
+                label = "out of the hit's reach"
+                log(f"{label}: {to[:2]}, {self.a.vet_range} or less from {stay[0]['name']} ({stay[0]['frac']:.0%})")
+                h.doing("standoff", f"Out of an area hit to {to[0]},{to[1]}", to[:2])
+                try:
+                    with self.around_fights(st):
+                        h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=2 * STANDOFF_MOVES,
+                                        max_route=2 * STANDOFF_MOVES, mobile_wait=0)
+                except Abort as e:
+                    if not str(e).startswith(label):
+                        raise
+                    log(f"{label}: {e}")
+                return True
+        if stay and not struck and not landing and self.a.vet_range < max(old.values(), default=0) \
                 and healing.in_pack(st["world"], h.me(st), VET_SUPPLIES_GRAPHIC):
             # step in (or stay) to heal the tank: with --vet-range SPACING_R + 1 or more, to the vet tile to_pet walks to
             # (vet_tile), never mid-channel (a step shortens its reach to 1); else stay as before. One in a dip's zone
@@ -8702,6 +8866,11 @@ class Team:
                f"({cheb(m['pos'], pos)} off us), which no pet fights")
         mobiles = st["world"]["mobiles"]
         on_us = {serial_of(a["serial"]) for a in h.attackers(st)}
+        if CALM_ZONE and (hot := next((m for m in v.mobs if m["kind"] in CALM_HITS and m["serial"] != near[0]["serial"]
+                                       and (self.effects.get(m["serial"]) or {}).get("calm", 0) > now
+                                       and any(not p["dead"] and cheb((p["x"], p["y"]), m["pos"]) <= PET_NEAR
+                                               for p in self.pets(st))), None)) is not None:
+            return why + f"; the pets stay on the pacified {hot['kind']}, whose hit goes on"
         for o in near:
             mob = mobiles.get(f"0x{o['serial']:08X}") or {}
             if o["serial"] in on_us or self.elsewhere(st, mob, o["serial"]) is not None \
@@ -9706,8 +9875,10 @@ class Team:
             return
         self.pull_held = None
         if not on_us and not on_pets and not engaged and getattr(h.args, "winterlands", None) \
-                and cheb(h.pos(st), (mob["x"], mob["y"])) <= WL_KILL_R and self.seen(st, serial) \
+                and cheb(h.pos(st), (mob["x"], mob["y"])) <= self.kill_r(mob) and self.seen(st, serial) \
                 and self.wl_kill_due(st, serial, mob, now) and not self.kill_unseen(st, serial, now):
+            if self.shy_back(st, serial, now):
+                return
             # --winterlands (user 2026-12-19: "Play more aggressively we gotta go fast"): the pets are sent at the
             # target at once, idle, awake or busy with another player, rather than waiting on guard for it to come on
             # (the runner's first session waited 27 s for a mirror ice that never came and scored half the user's
@@ -9854,13 +10025,32 @@ class Team:
             h.skip[serial] = time.monotonic() + SKIP_S
             h.disengage("dropped")
 
-    def approach_unsafe(self, st) -> str | None:
+    def bleed_tick(self, ends: float) -> int:
+        """The size of the running bleed's ticks as seen over us: the largest number on us on its beat (every 3 s back
+        from its end `ends`, wall clock) but its first (the hit it came with); APPROACH_BLEED_TICK with fewer than two."""
+        import loop_hunt
+        evs, ets = self.h.link.events, self.h.link.event_t
+        me, got = self.h.me(self.h.link.last), []
+        for i in range(min(len(evs), len(ets)) - 1, -1, -1):
+            if ets[i] < ends - 27.0:                      # the longest bleed: 8 ticks (winterlands.TRAPS)
+                break
+            text = evs[i].get("text") or ""
+            if evs[i].get("ev") != "speech_heard" or not loop_hunt.DAMAGE_TEXT.match(text) \
+                    or serial_of(evs[i].get("serial") or 0) != me:
+                continue
+            beat = (ends - ets[i]) / 3.0
+            if abs(beat - round(beat)) <= 0.15:
+                got.append(int(text[1:]))
+        return max(got[:-1]) if len(got) >= 2 else APPROACH_BLEED_TICK
+
+    def approach_unsafe(self, st, patrol: bool = False) -> str | None:
         """Why we don't walk up to a target now (approach): a bleed on us whose ticks left (buff 21's end, one every
         3 s, APPROACH_BLEED_TICK each) would leave us under APPROACH_FLOOR, or hurt under --heal-at with no heal potion
         ready within HEAL_SOON_S. A player doesn't walk into a monster's reach bleeding out with his potion down: live
         2026-12-21 13:53:14 (hunt-20261221-134827-15b9, Winterlands) the shardling's ice shards bled Logan 26 every
         3 s, the potion took him to 100 and the approach walked 9 steps to a snow serpent; its -15, two ticks and -9:
-        dead at 13:53:21."""
+        dead at 13:53:21. `patrol`: with nothing awake within PATROL_BLEED_CLEAR_R, by the bleed's own ticks and the potions
+        to come (PATROL_BLEED)."""
         if st is None:
             return None
         me = st["world"]["self"]
@@ -9872,8 +10062,16 @@ class Team:
         ends = [b["ends_t"] for k, b in buffs.items()
                 if int(k) in DOT_BUFF_ICONS and b.get("ends_t") and b["ends_t"] > now]
         if ends:
-            left = math.ceil((max(ends) - now) / 3.0) * APPROACH_BLEED_TICK
-            if hits - left < APPROACH_FLOOR:
+            n = math.ceil((max(ends) - now) / 3.0)
+            left = n * APPROACH_BLEED_TICK
+            if hits - left < APPROACH_FLOOR and patrol and PATROL_BLEED \
+                    and self.awake_near(st, PATROL_BLEED_CLEAR_R) is None:
+                tick, have = self.bleed_tick(max(ends)), self.h.potion_count(st)
+                due = max(0.0, (self.h.potions.last or -1e9) + healing.POTION_COOLDOWN_S - time.monotonic())
+                if winterlands.outlives(hits, top, 0, (tick,) * n, due if have else None, have, self.a.heal_at,
+                                        floor=APPROACH_FLOOR - 1):
+                    left = 0
+            if left and hits - left < APPROACH_FLOOR:
                 return f"bleeding, ~{left} to come at {hits}/{top}"
         if hits < self.a.heal_at * top and not self.potion_ready_soon(st):
             return f"hurt ({hits}/{top}) with no heal potion ready"
@@ -9966,6 +10164,8 @@ class Team:
                     return self.use(SKILL_PROVO, first, next((s for s in others if s != first), serial))
             if self.a.peace and fx.get("calm", 0) <= now and fx.get("immune", 0) <= now \
                     and (SKILL_PEACE, kind) not in self.beyond:
+                if CALM_HITS_LAST and kind in CALM_HITS and self.bard_others(st, serial, now):
+                    return True           # its hit goes on pacified: the song at another on the pets first
                 return self.use(SKILL_PEACE, serial)
         beyond = [SKILL_NAMES[sid] for sid, on in ((SKILL_DISCORD, self.a.discord), (SKILL_PEACE, self.a.peace))
                   if on and (sid, kind) in self.beyond]
@@ -10733,9 +10933,10 @@ class Team:
     def strikes_us(self, st, serial: int) -> bool:
         """`serial` is awake and we stand in the reach of its hit on everyone near it (area_r)."""
         mob = st["world"]["mobiles"].get(f"0x{serial:08X}") or {}
-        if mob.get("x") is None or not (mob.get("flags") or 0) & aggro.WAR:
+        kind = type_key((st["world"].get("labels") or {}).get(f"0x{serial:08X}") or mob.get("name"))
+        if mob.get("x") is None or not self.still_hits(serial, mob, kind):
             return False
-        r = self.area_r.get(type_key((st["world"].get("labels") or {}).get(f"0x{serial:08X}") or mob.get("name")))
+        r = self.area_r.get(kind)
         return r is not None and cheb(self.h.pos(st), (mob["x"], mob["y"])) < r
 
     def their_strike(self, st, serial: int) -> bool:
@@ -10806,7 +11007,7 @@ class Team:
         if not self._aim(cur, serial, combat.VIEW_RANGE, player=player):
             return
         self.count("kill_commands")
-        if not settle or type_key(mob.get("name")) in SPRAY_ORDER:    # a sprayer: out of its cone at once (sprayers)
+        if not settle or self.order_cover or type_key(mob.get("name")) in SPRAY_ORDER:   # out of its cone, its shot at once
             self.kill_order, self.kill_mark = serial, (mark, time.monotonic())
             self.kill_slept = not (mob.get("flags") or 0) & aggro.WAR
             self.kill_seen = (serial, (mob["x"], mob["y"]), time.monotonic()) if mob.get("x") is not None else None
