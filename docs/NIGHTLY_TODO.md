@@ -94,7 +94,11 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   than what wakes it on Logan; no such tile within ~8 steps: as now. The first wave's direction by the pets' own tiles.
   Keep: the replay well under 16 of 18, and 192 or more Winterlands pairs with no more runs with a Logan death and the
   points level.
-- **Evidence so far**: 2026-12-25: 13 hits in 21 orders over 101 sessions, about one in eight sessions.
+- **Evidence so far**: 2026-12-25: 13 hits in 21 orders over 101 sessions, about one in eight sessions. And one with no
+  order of ours: hunt-20261225-190814-f004 19:15:15, on a walk (reindeer, then off an arachnid's web) with the black ice
+  at (6792, 278), its first cue with Logan 9-12 off, the way out of the cone 5 steps, the shards 0.87 s after the cue:
+  -68 at (6801, 285), 100 -> 32. Look at what woke it, and whether the walks keep out of an idle black ice's sight as
+  they do for other area hitters.
 
 ### gift-recheck-price: can Logan open more of the gifts the look again refuses, as safely?
 
