@@ -6368,6 +6368,11 @@ not a miner. Everything below is wiki/community/client-file evidence until a dem
     steps)" at 135 ore. So 2 circled forge walks in about 16 runs on 2026-11-11. Both legs ended safely and the ore was
     smelted at home, so this is only time lost (a recall pair and the 60-min rest). The known remedy (count the steps
     already walked against the cap) only ends the walk sooner, with the same outcome. Not changed.
+    A fifth on 2026-12-26 02:34:03-02:34:55 (mining-20261226-015317-ce92, forge_1279_1149): a 50-step route from
+    (1329, 1190), an escape from a zombie at (1289, 1152), then replans of 112-200 steps round the far side to "going
+    round in circles (stood on (1256, 1246) 3 times in 311 steps)" at 133 ore, 52 s. In mining-20261226-005419-7124
+    (01:00:52) an escaped shadowguard and zombie by the same approach had cut this forge off, without circling. The ore
+    was smelted at home both times. Not changed.
   - **A forge cut off by creatures set no cooldown (live 2026-11-10, mining-20261110-175224-31a4 →
     mining-20261110-180344-c370, forge_2426_413).** Leg 3 of the first run: a weight smelt's walk to the forge met an air
     elemental (escape 2/8) after a cougar earlier; at 18:03:20 "the forge can't be reached (to the forge: every way
