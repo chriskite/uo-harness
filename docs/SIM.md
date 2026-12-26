@@ -5066,10 +5066,10 @@ test_sim.py:
   voidfin's strike and spin, its dive, and `dip` back to 1 off the dive tile: -28 more, 29 left. A number of 16 or more on
   Logan with a diver within 3 marks it; from its dive, for 5 s, no dip and no walk to a pet that ends within its swim and
   strike (7 + 2) of the dive tile, and a walk of up to 12 steps out of that (`diver_off`). `test_diver_struck`: 11 off the
-  tile when it can be up again, 4 without. `sim/fight1210.py` seeds 25-120, off -> on: runs with a death 49 -> 39, the
-  voidfin's damage on Logan 18,681 -> 16,245 (seeds 1-24: 10 -> 13 and 5,025 -> 3,845). The refusals without the walk
-  (`DIVER_STEPS=0`): 51 deaths, 18,851: the walk is the gain. `dip` got no check of Logan's own hits: with the dive tile
-  kept off, the live step in wasn't taken.
+  tile when it can be up again, 4 without. `sim/fight1210.py` seeds 1-120, off -> on: the voidfin's damage on Logan
+  24,420 -> 20,258, all damage 30,449 -> 26,261, runs with a death 59 -> 57. An earlier build, seeds 25-120: the refusals
+  without the walk (`DIVER_STEPS=0`) 18,851 against 18,681 off and 16,245 with it: the walk is the gain. `dip` got no
+  check of Logan's own hits: with the dive tile kept off, the live step in wasn't taken.
 - **No loot walk with no pet to hold the fight** (`LOOT_PETS_LOST`). Live 18:49:24 (hunt-20261225-180559-ba32 finding 4):
   "lasts 1 s; no walk" for a pet at 3 % and "to the corpse" in the same second, 88 on Logan. Held while a monster is awake
   within 12 and every live pet was just given up on by `pet_too_late` or is under 20 % and losing hits; a pet's death with
@@ -5080,6 +5080,10 @@ test_sim.py:
   Barding Break, after 0.1-19 s (median 2.7), the next spin a median 1.6 s after that. `test_pinned_peace`, 24 seeds of
   20 s: 1,458 -> 1,110 on Logan; with breaks as quick as live's (`break_x` peace 12), 48 seeds: 4,492 -> 4,175. So it
   mostly delays the spin; the simulator's breaks are too rare for fins the pets are hitting.
+- **All four, Tidal Tomb 3**, 48 runs, seed 17, off -> on: runs with a death 5 -> 4, banked an hour 577k -> 591k, kills an
+  hour 405 -> 413, damage on Logan an hour 137 -> 150, pet deaths 14 -> 24. Kept on: the value is up with no more deaths,
+  both within noise; the damage on him is not shown to fall in the batch, only in the replays. In the 48 runs the walk off
+  a diver went 33 times and the first Peacemaking 18; no walk with no live pet and no loot stopped on level 3.
 
 ### The ghost run home (2026-11-29)
 
