@@ -6398,6 +6398,9 @@ not a miner. Everything below is wiki/community/client-file evidence until a dem
     was smelted at home both times. A sixth the same night, 02:54:19-02:54:49 (mining-20261226-024744-01ae,
     forge_1396_1206): a 200-step route from (1233, 1127), replans of 172-276 steps, "stood on (1240, 1191) 3 times in
     234 steps" at 289 ore, 30 s. So 2 circled forge walks in the 8 runs of that shift. Not changed.
+    A seventh on 2026-12-26 21:39:10-34 (mining-20261226-205953-d06b, forge_2497_708): a 163-step route from (2631, 600),
+    replans of 231, 306 and 166 steps, "stood on (2621, 614) 3 times in 215 steps" at 1704 ore of the leg, 24 s; the
+    246 ore still raw was smelted at home. Not changed.
   - **A forge cut off by creatures set no cooldown (live 2026-11-10, mining-20261110-175224-31a4 →
     mining-20261110-180344-c370, forge_2426_413).** Leg 3 of the first run: a weight smelt's walk to the forge met an air
     elemental (escape 2/8) after a cougar earlier; at 18:03:20 "the forge can't be reached (to the forge: every way
