@@ -2228,6 +2228,24 @@ def test_shelf_flow():
         out = shelf.resupply(ShelfIO(missing=(), adds=False), human, timeout=0.3)
         check("nothing to give: 'Unable to resupply: no items available.' -> none_available, nothing added",
               out["ok"] and out["none_available"] and out["added"] == [] and out["missing"] == [], str(out)[:300])
+        # live 2026-12-26 20:51:46 and 20:58:22 (mining-20261226-205143-eaca): the shelf's click refused with 500119,
+        # the second one queued through a world save; read as "the shelf didn't open"
+        io = BusyShelfIO(refusals=2)
+        out = shelf.resupply(io, human, io.OPEN, timeout=0.3)
+        check("refused twice with 'You must wait to perform another action.': clicked again, resupplied",
+              out["ok"] and io.sent[:3] == [actions.dclick(io.OPEN)] * 3 and io.replies() == [(0x601, 7), (0x602, 0)],
+              str(out)[:300])
+        io = BusyShelfIO(refusals=1, save_s=0.8)
+        out = shelf.resupply(io, human, io.OPEN, timeout=0.3)
+        check("a click inside a world save longer than the wait: its refusal after the save waited for, clicked again",
+              out["ok"] and io.sent[:2] == [actions.dclick(io.OPEN)] * 2, str(out)[:300])
+        io = BusyShelfIO(refusals=99)
+        try:
+            shelf.resupply(io, human, io.OPEN, timeout=0.3)
+            check("refused every time raises", False)
+        except shelf.ShelfError as e:
+            check(f"refused every time: {shelf.BUSY_TRIES} clicks, then the error",
+                  len(io.sent) == shelf.BUSY_TRIES and "didn't open" in str(e), str(e))
         io = ShelfIO()
         io.state["movement"]["pos"] = [4140, 1429, 6]
         try:
@@ -2237,6 +2255,33 @@ def test_shelf_flow():
             check("a shelf beyond reach without a walker raises, nothing sent", io.sent == [], str(e))
     finally:
         shelf._tile_name = tile_name
+
+
+class BusyShelfIO(ShelfIO):
+    """The server refuses the first `refusals` double-clicks of the shelf with 500119; with `save_s` a world save
+    starts at the first click and everything is answered when it's done."""
+
+    def __init__(self, refusals: int, save_s: float = 0.0):
+        super().__init__()
+        self.refusals, self.save_s, self.save_end = refusals, save_s, None
+
+    def send(self, pkt: bytes):
+        if pkt != actions.dclick(self.OPEN) or not self.refusals:
+            return super().send(pkt)
+        self.sent.append(pkt)
+        self.refusals -= 1
+        if self.save_s and self.save_end is None:
+            self.save_end = time.monotonic() + self.save_s
+            self.pending.append({"ev": "speech_heard", "text": "The world is saving, please wait."})
+        else:
+            self.pending.append({"ev": "cliloc", "cliloc": 500119})
+
+    def poll(self):
+        if self.save_end and time.monotonic() >= self.save_end:
+            self.save_end = 0.0
+            self.pending += [{"ev": "speech_heard", "text": "World save complete. The entire process took 0.8 seconds."},
+                             {"ev": "cliloc", "cliloc": 500119}]
+        return super().poll()
 
 
 class RestockIO(ShelfIO):

@@ -741,6 +741,13 @@ Wiki: [Storage Shelf](https://wiki.uooutlands.com/Storage_Shelf). Fixtures:
   pouch went into the room chest: the room shelf said "Unable to resupply: no items available.",
   the DTF shelf gave it back. `act resupply` took 4.9 s at the DTF shelf (no walk); the shelf's
   answer is its lines, then the shelf's gump again (closed with 0).
+- **A refused click is clicked again (2026-12-26).** Live (mining-20261226-205143-eaca, session_20261226_201841): "resupply
+  (home): the shelf 0x6CEB65CD didn't open within 4 s" twice. Both clicks got cliloc 500119 "You must wait to perform another
+  action.": 20:51:46.13, 0.4 s after the runebook's double-click, and 20:58:20.34 inside a world save (19.48-22.63, the
+  refusal at 22.72). `shelf._Flow.use` now clicks again `BUSY_RETRY_S` 0.6 s after a 500119, `BUSY_TRIES` 4 in all, and a
+  save doesn't use up the shelf's waits. test_ctl.py test_shelf_flow. The same runs log "harvest aspect: armor Artisan
+  tier 0, None/None xp" since 14:52:57: only the menu's armor section stands on another aspect; the suit is worn in
+  Harvest's hue and 30-33 % of the successes still gave 2 ore, as before.
 - **The lumber runner resupplies itself (since 2026-10-05):** before every trip at home, the room's
   shelf, then (it lacked something) out of the room and the landing's shelf (LUMBER_LOOP §13 "Trip"
   1a). Live 10:07 (task `lumber-20261005-100749-ece4`): the room's shelf "nothing to give" (3.2 s),

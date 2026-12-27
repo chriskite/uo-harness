@@ -20,7 +20,8 @@ import time
 
 import actions
 import escape
-from agent_link import cheb
+from agent_link import Deadline, cheb
+from combat import CLILOC_ACTION_WAIT
 from room import labelled_button
 from uo import gumps
 
@@ -38,6 +39,8 @@ SHELF_RANGE = 2                       # tiles: the DTF shelf opened from 2 (live
 SECURE_CLILOC = 501647                # "That is secure." (a shelf this character may not use)
 MISSING = re.compile(r"^No resupply: (.+)$")   # one per loadout item the shelf couldn't give (live)
 NONE_AVAILABLE = "Unable to resupply: no items available."   # nothing it could give (live, both shelves)
+BUSY_RETRY_S = 0.6                    # after 500119 "You must wait to perform another action.": the click again
+BUSY_TRIES = 4                        # double-clicks in all
 EVENT_WAIT_S = 4.0
 SETTLE_S = 0.6                        # after the shelf's answer: late item packets and messages
 RETRIEVE_GUMP_ID = 0xBEC6217A         # "Retrieve Items": amount entry 1, "Retrieve" button 2 (live 20260930_123206)
@@ -124,11 +127,13 @@ class _Flow:
         self.io, self.human, self.heard = io, human, []
 
     def wait(self, done, timeout: float) -> list:
-        end, got = time.monotonic() + timeout, []
+        """The events until one is `done` or the timeout, which a world save doesn't use up (agent_link.Deadline)."""
+        deadline, got = Deadline(timeout, getattr(self.io, "save_t0", None)), []
         while True:
             _, evs = self.io.poll()
             got += evs
-            if any(done(e) for e in evs) or time.monotonic() > end:
+            deadline.see(evs)
+            if any(done(e) for e in evs) or deadline.over():
                 self.heard += [e for e in got if e.get("ev") in ("speech_heard", "cliloc")]
                 return got
             time.sleep(0.05)
@@ -140,6 +145,22 @@ class _Flow:
         except Exception as e:
             raise ShelfError(f"{what}: {e}")
         return self.wait(done, timeout)
+
+    def use(self, serial: int, done, timeout: float) -> list:
+        """Double-click the shelf and wait for `done`; refused with 500119 "You must wait to perform another action."
+        (another item use just before, or clicks queued through a world save), again after BUSY_RETRY_S. Live
+        2026-12-26 (mining-20261226-205143-eaca): 20:51:46.13, 0.4 s after the runebook's double-click, and 20:58:20.34,
+        inside a 3.2 s save: refused both times, read as "the shelf didn't open within 4 s", no resupply."""
+        def busy(e):
+            return e.get("ev") == "cliloc" and e.get("cliloc") == CLILOC_ACTION_WAIT
+        for n in range(BUSY_TRIES):
+            if n:
+                time.sleep(BUSY_RETRY_S)
+            got = self.send_wait(actions.dclick(serial), lambda e: done(e) or busy(e),
+                                 f"double-clicking the shelf 0x{serial:08X}", timeout)
+            if any(done(e) for e in got) or not any(busy(e) for e in got):
+                break
+        return got
 
     def reply(self, g: dict, button: int) -> bytes:
         return actions.gump_reply(_serial(g["serial"]), _serial(g["gump_id"]), button,
@@ -174,9 +195,8 @@ def resupply(io, human, shelf: int | None = None, *, walk=None, timeout: float =
                 raise ShelfError(f"the {name or 'shelf'} 0x{serial:08X} is {dist} tiles away and no walker was given")
             walk(serial, SHELF_RANGE)
         human.wait("use")
-        got = flow.send_wait(actions.dclick(serial),
-                             lambda e: is_shelf_gump(e) or e.get("ev") == "cliloc" and e.get("cliloc") == SECURE_CLILOC,
-                             f"double-clicking the shelf 0x{serial:08X}", timeout)
+        got = flow.use(serial, lambda e: is_shelf_gump(e) or e.get("ev") == "cliloc" and e.get("cliloc") == SECURE_CLILOC,
+                       timeout)
         g = next((e for e in reversed(got) if is_shelf_gump(e)), None)
         if g is None:
             if any(e.get("ev") == "cliloc" and e.get("cliloc") == SECURE_CLILOC for e in got):
@@ -257,7 +277,7 @@ def retrieve(io, human, shelf: int, graphic: int, amount: int, *, hue: int | Non
     didn't come. The shelf's gump is closed (0) at the end. Never presses Restock, Clear or Edit Loadout."""
     flow = _Flow(io, human)
     human.wait("use")
-    got = flow.send_wait(actions.dclick(shelf), is_shelf_gump, f"double-clicking the shelf 0x{shelf:08X}", timeout)
+    got = flow.use(shelf, is_shelf_gump, timeout)
     g = next((e for e in reversed(got) if is_shelf_gump(e)), None)
     if g is None:
         raise ShelfError(f"the shelf 0x{shelf:08X} didn't open within {timeout:g} s")
