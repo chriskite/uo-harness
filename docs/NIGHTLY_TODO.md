@@ -388,6 +388,10 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     1 off their tile at the landing and 4 off their tile at the emote (round the new tile); the other 33 had the pets
     unmoved. Firebrand 0 cases of 21 `*ignites*` (20 + 1, all with the 0xABF6 item; 15 within 2 of one of ours, the one
     nearest it unmoved between the emote and the item in each).
+  - 2026-12-27 (nightly, tag 20261226_112042, by hand with three guild members; the same aoe_scan): anubite 0 cases of 1
+    `*exhales*` (the ring on a guild pet, unmoved), firebrand 0 of 1 `*ignites*` (its item on the guild's pets' tile of the
+    emote). Level 4's anubrian says `*exhales*` too, with the same ring of 0xAC00 hue 2914 round its target's tile: 16
+    times, none round Logan, once 2 off him (14:02:06); it has no special in ossuary.json.
 
 ### deathbringer-rain-on-logan: does the deathbringer's rain land on Logan live, now he keeps off its pets?
 
@@ -413,6 +417,8 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     him once: 08:52:42); damage_review over the 10 Ossuary tasks with level 3 time (6,985 s on level 3): the
     deathbringer on Logan once, that 08:52:42 rain (96 with its ticks, hunt-20261216-084456-552f), no melee: 49 a level
     3 hour. 0 of the 3 the Decide needs.
+  - 2026-12-27 (nightly, tag 20261226_112042, 8 min on level 3 by hand): one emote (13:52:47, Logan 18 off), no throws of
+    hue 2432 seen after it. Still 0 of 3.
 
 ### cav4-tendril-pulse: whom does a winter tendril's pulse hit, and how to stand against it?
 
