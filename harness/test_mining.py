@@ -448,14 +448,22 @@ def test_next_stand_away_from_escaped():
         round_ = loop.next_stand([west, east])
         far = loop._steps[2][(32, 25)]
         clear = loop._clear_route[(32, 25)]
+        # live 2026-12-27 16:04:28-45 (mining-20261227-153549-d8b4, forge_2497_708): the zone of a ranged creature is as
+        # wide as an escape is long, Dan stood on its rim and it was no wall: three stands in a row past the same cultists
+        passed = sum("passed over" in s for s in logs)
+        open_[0] = corridor
+        loop.danger = {7: ((49, 25), 13), ("was", 7): ((49, 25), 13)}
+        loop.dry_blocks, loop._steps, loop._clear = set(), None, None
+        rim = loop.next_stand([west, east])
     finally:
         loop_mining.log = saved
+    check("standing on the rim of its zone: still the east stand, not the one past it", rim is east, rim)
     check("no escape: the west stand (4 blocks, 30 steps) over the east one (1 block, 6 steps)", before is west, before)
     check("after the escape: the east stand, its walk capped by the clear way's 6 steps", away is east
           and cap.get((68, 22)) == 6 and (32, 25) not in cap, (away, cap.get((68, 22))))
     check("a keep-away player across the way: not a wall, the west stand still", thief is west, thief)
     check("only the stand past it left: none, blocked (not dry), logged once",
-          none is None and blocked and sum("passed over" in s for s in logs) == 1, (none, blocked, logs))
+          none is None and blocked and passed == 1, (none, blocked, logs))
     check("a way round its zone: the west stand again, scored by the way round", round_ is west and clear > far + 20,
           (round_, far, clear))
 

@@ -6523,6 +6523,14 @@ not a miner. Everything below is wiki/community/client-file evidence until a dem
     him for 29 (100 -> 71), and he recalled home. The log kept saying "backing away from a troll" because the
     names were the first escape's. Fix (loop_lumber.py): `goal_met` in LUMBER_LOOP "Escapes run"; each leg's line names
     what is still following.
+  - **Three escapes from the same cultists in 11 s, then home (live 2026-12-27 16:04:28-16:04:47,
+    mining-20261227-153549-d8b4, forge_2497_708).** After each escape from the cultist of mog roith at (2534, 688) the
+    next stand, (2552, 665), (2558, 689), (2552, 665), lay past the camp and Dan walked back to 8 tiles from it; the
+    fourth time was "came back after 3 escapes" and he recalled home, unhurt. On the map every way there passes within
+    20 tiles of the cultist. `clear_steps` should have passed the stands over, as it did at 14:33:59 ("20 tiles round (2534,
+    688)"), but `escape_zones` left out a zone Dan stood in, and an escape ends `ESCAPE_RUN` 20 tiles off: on the rim of
+    a 20-tile zone (a body whose far hits are learned). Fix (loop_mining.py): that zone is cut to just inside where he
+    stands, still a wall. test_mining `test_next_stand_away_from_escaped`.
 
 ## Monster casts on the wire: 0x6E then 0xC0 then '-N' (cast_scan, 2026-10-23)
 

@@ -844,12 +844,16 @@ class MineLoop(loop_lumber.LumberLoop):
         return out
 
     def escape_zones(self, st) -> list:
-        """The escaped monsters' zones (danger_zones escaped_only), sorted, less any we stand in (that one is the
-        escape's business): the walls of clear_steps. Not the keep-away of players stepped away from: they move about,
-        and at the Time Quest Hub (live 2026-11-08 12:31-12:35, mining-20261108-122035-886c) four 4-tile zones round
-        blue players there passed 471 of 877 stands over with no monster escaped."""
+        """The escaped monsters' zones (danger_zones escaped_only), sorted, one we stand in cut to just inside where we
+        stand (no closer, as aggro_zones): the walls of clear_steps. Left out until 2026-12-27: an escape ends ESCAPE_RUN
+        (20) off, a ranged monster's zone is 20, so none was left; live 16:04:28-45 (mining-20261227-153549-d8b4,
+        forge_2497_708) three stands in a row lay past the same cultists, 8 tiles off, and the third escape sent Dan
+        home. Not the keep-away of players stepped away from: they move about, and at the Time Quest Hub (live
+        2026-11-08 12:31-12:35, mining-20261108-122035-886c) four 4-tile zones round blue players there passed 471 of
+        877 stands over with no monster escaped."""
         here = tuple(self.link.pos(st)[:2])
-        return sorted({(c, r) for c, r in self.danger_zones(escaped_only=True) if cheb(here, c) > r})
+        zones = {(c, min(r, cheb(here, c) - 1)) for c, r in self.danger_zones(escaped_only=True)}
+        return sorted((c, r) for c, r in zones if r >= 0)
 
     def avail(self, stand) -> list:
         """The stand's blocks with ore as far as we know: not ruled out (no_harvest), not dry this leg,
@@ -870,8 +874,8 @@ class MineLoop(loop_lumber.LumberLoop):
         ore but were in reach or reached only past one). On the map a stand inside the flood's box (walk_steps) that
         the walk from here doesn't reach is skipped (live 2026-10-19, forge_2599_620: the nearest stand by Chebyshev,
         51 tiles off the landing, was 137 steps round the cave). After an escape the stand must also be reached by a
-        way out of every escaped creature's zone (danger_zones, clear_steps: the zones are walls for the choice only;
-        one we stand in is left out), scored by that way's steps (user 2026-11-07: "Pick next stand away from it";
+        way out of every escaped creature's zone (escape_zones, clear_steps: the zones are walls for the choice only),
+        scored by that way's steps (user 2026-11-07: "Pick next stand away from it";
         live mining-20261107-125005-79d2 13:02:36-56 at forge_1383_1146: the stands picked after each escape lay past
         the same zombie, 4 escapes in 16 s, then "came back after 3 escapes"). When the pick lies beyond the 80-tile
         flood (an ore field's far side, scored at its Chebyshev distance), the whole area's flood from here
