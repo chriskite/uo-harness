@@ -197,6 +197,13 @@ PLANNED = ("info", "return")   # leaves with no threat behind them: the planned 
 ESSENCE_PER_KILL = 5.0        # the rate until the run has measured its own from two home readings (essence_rate)
 ESSENCE_LEAVE_KILLS = 5       # leave the dungeon below this many kills' worth (the walk out is fought and burns some)
 ESSENCE_MIN_KILLS = 10        # no trip in with less than this many kills' worth on top of the leave margin
+# Under this many trips' need at home the refill is asked for (a low_supplies juncture) and the run goes on, and the rate
+# measured is kept in the store for the next run at the same place (essence_kept): live hunt-20261225-151014-e2c3 finding
+# 5: in with 186 at "75 a trip", 142 used on 17 kills (8.4 each: Tidal Tomb 3 costs 7-8.5, Winterlands 4-5), the shift
+# stopped at home at 44, 11 min down; the next run began at 5.0 again (P0). 1: neither, as before
+ESSENCE_TRIPS = 2
+ESSENCE_KEPT_S = 14 * 86400.0  # ...the rate from this long back
+ESSENCE_KEPT_KILLS = 100       # ...its last kills, this many
 # Veterinary supplies (--pets): the pets' only heal, counted in the pack. Live hunt-20261208-175504-fd50 (Tidal Tomb 2) went
 # 140, 100, 49, 14 at its four recalls in (147 uses over 130 kills, the Mausoleum's shelf out of them) and hunted on
 # with none left at 18:55; Logan's runs since 2026-12-05 used 0.6-1.8 a kill.
@@ -355,6 +362,12 @@ GOLD_ROOM_HOME_KILLS = 0.02   # the gold-room leave keeps room for this many mor
 #                              gold. Live 84 ways home 2026-12-22 to 25: 6.3 kills, ~110 stones' worth; this keeps ~90 at
 #                              200 steps, 0.07 ~220: home at 245/450 and 128/450 on 2026-12-25, other players having
 #                              emptied the way (docs/HUNT_LOOP.md "The way home's kills")
+HOME_AGAIN_KILLS = 0          # at the hunt home's end, its reason lapsed (the way had fewer monsters than it kept room for)
+#                              and the pack with room for more than this many kills' gold: the hunt goes on, once a visit
+#                              (home_again; P0, P18; 0: the leave all the same). Live hunt-20261225-153133-56f1 finding 2:
+#                              15:40:14 and 15:57:36 out at 245 and 128 of 450 stones, 120 steps from the way out, both with
+#                              GOLD_ROOM_HOME_KILLS 0.07. Off: with 0.02 it fires on 2 of 184 trips (docs/SIM.md "Tidal
+#                              Tomb: other players on every level")
 LEAVE_OXY_MARGIN_S = 60.0     # under water the fought leg ends once the gate's route at OXY_STEP_S a step would end
 #                              less than this before the deprivation (live 2026-11-10 10:44:06-10:47:16: from 531 s
 #                              under water 2.5 min of fighting and 148-step detours, the deprivation 66 steps short)
@@ -551,6 +564,16 @@ WL_GIFT_RECHECK = True        # a switch for the simulator (both)
 # ...and none with another player within this of it: his to open, his trap's bleed on us (live 2026-12-24 14:43:57 and
 # 14:46:06, hunt-20261224-143106-ff17 finding 2: 104 and 114, "That gift has already been resolved")
 WL_GIFT_PLAYER_R = 2
+# ...nor one another player is coming for: within WL_GIFT_RIVAL_R of it, two tiles or more nearer than a second ago, there no
+# later than we could have it open (HuntLoop.gift_rival; WL_GIFT_CLICK_S for our click). One held for another player with us
+# within WL_GIFT_OFF_R - 1 of it on our walk: off it, his trap's hit takes everyone beside it; and no pause between the
+# walk's end and the double-click. Live 2026-12-25 12:45:50-51.65 (hunt-20261225-123925-8a79 finding 4) Logan 1 off a gift
+# within the second, a mounted blue player back at it in one more, -55 as the pause ended ("not opened, another player
+# within 2"), 100 -> 45, the pets hit too. Playbook P16, P1
+WL_GIFT_RIVAL = True          # a switch for the simulator
+WL_GIFT_RIVAL_R = 12
+WL_GIFT_CLICK_S = 0.5
+WL_GIFT_OFF_R = 3
 # --winterlands: no patrol sets off or goes on while no fight may be opened (Team.approach_unsafe: bleeding out, or hurt with
 # the heal potion on its cooldown): by the pets, with the vet supplies, till it is over. Live 2026-12-24 15:07:58
 # (hunt-20261224-150253-9531 finding 1) a crystal's bleed on him, 66 steps of patrol past two awake engineers, 100 -> 23, the
@@ -561,6 +584,13 @@ WL_PATROL_UNSAFE = True       # a switch for the simulator
 # the pets by then on a combustive zoa 3 from it: -32, a scorch 4 s later; 00:09:45 (hunt-20261223-232703-2cd5 finding 4) 9
 # steps to a tile a voidfin came up beside on his first: 2 s on, its spin -38
 LOOT_REJUDGE = True           # a switch for the simulator
+# The patrol runs on from waypoint to waypoint inside one tick (crawl.CHAIN, since 2026-12-19) and looked at no clock but the
+# survival rules': on a level with nothing in view the run's time, a stop asked for, a break or the budget due, the loot due
+# home and the air waited for the next monster, the pets on 'All Follow Me' for 'All Guard Me' (test_pets_stuck_off_fight:
+# 33 s and on). test_sim test_patrol_due, an empty Mausoleum 1, --timeout 60: 180 s past it, then "overall timeout (60s +
+# 180s to leave)", an error inside the dungeon (nightly 2026-12-26; six tests of test_sim ran into it from the day it was
+# built). P19: the walk stops when the next thing to do isn't the walk
+PATROL_DUE = True             # a switch for the simulator
 # --winterlands' gold (HuntLoop.wl_loot_ok): a corpse within WL_LOOT_R looted while a pet is on our target at WL_LOOT_FRAC
 # of its hits or more (a kill there takes the pets 13-19 s: the user's Normal run and the runner's), one in reach at any
 # calm moment; one WL_LOOT_DROP_R behind or WL_LOOT_STALE_S old is left
@@ -1041,6 +1071,7 @@ class HuntLoop:
         self.home_reason = None                  # the return reason a hunt home goes on for (tick: it stands till the leave)
         self.home_steps = None                   # ...the fewest route steps from the way out we have stood at in it
         self.home_over = False                   # ...done this visit: the planned leave starts where we stand
+        self.home_turned = False                 # ...and once hunted on from its end this visit (home_again)
         ox = None if args.no_oxygen else oxygen.load()
         self.oxy = oxygen.Clock(ox) if ox else None   # Tidal Tomb's oxygen clock (oxygen.py; --no-oxygen: none)
         self.oxy_site = None                     # the refill the last plan chose (oxygen_site), and when
@@ -1096,6 +1127,8 @@ class HuntLoop:
         self.run_t0 = time.time()    # the run's start (link.event_t's clock): the first scan skips older events
         self.essence = None          # the last home Arcane Essence reading {have, kills (totals' then)}: check_aspect
         self.essence_drop = [0, 0]   # essence spent and kills between consecutive home readings, pooled (essence_rate)
+        self.essence_kept = None     # the last runs' essence a kill here (essence_recall), 0.0: none in the store
+        self.essence_asked = False   # the refill is asked for (check_aspect, ESSENCE_TRIPS); again once it was refilled
         self.essence_reverted = False   # the server's revert line heard since that reading (aspects.REVERT_TEXT)
         self.essence_posted = False  # this visit's arcane-essence low_supplies juncture is posted
         self.vet_posted = False      # this visit's veterinary-supplies low_supplies juncture is posted
@@ -1549,9 +1582,9 @@ class HuntLoop:
             # no leave there for a pet's death: no patrol till the vet supplies raise it (Team.to_pet, vet; pick_target
             # pulls nothing meanwhile)
             return f"{ghost['name']}'s ghost to raise ({ghost['dist']} off)"
-        if WL_PATROL_UNSAFE and self.args.winterlands and (why := self.team.approach_unsafe(st)) is not None:
+        if WL_PATROL_UNSAFE and self.args.winterlands and (why := self.team.approach_unsafe(st, patrol=True)) is not None:
             return "bleeding out" if why.startswith("bleeding") else "hurt with no heal potion ready"
-        return self.pets_busy(st) or self.pets_lagging(st) or self.team.order_out(st)
+        return self.pets_busy(st) or self.pets_lagging(st) or self.team.stuck_wait(st) or self.team.order_out(st)
 
     def lag_watch(self, st) -> bool:
         """The lag guard (lag.LagGuard) on the proxy's round trips (movement.lag: none from a proxy that predates it):
@@ -2427,7 +2460,9 @@ class HuntLoop:
         if not pull:
             return None
         anchor = self.anchor(st)
-        near = [(s, m) for s, m in cands if cheb(anchor, (m["x"], m["y"])) <= self.args.pull_range]
+        near = [(s, m) for s, m in cands if (d := cheb(anchor, (m["x"], m["y"]))) <= self.args.pull_range
+                or (self.args.winterlands and self.team is not None and d <= self.team.kill_r(m)
+                    and self.team.shy_far(st, s, m))]
         if self.args.winterlands and near and self.team is not None:
             # --winterlands pulls at once ('All Kill', no walk up first): only one we see, or the server answers "Target
             # cannot be seen." (live 2026-12-19 23:23:18-23:24:14, hunt-20261219-231747-fc08: six 'All Kill's at
@@ -2456,6 +2491,13 @@ class HuntLoop:
         (WL_SHARED_MIN_FRAC). Not pulled, nor patrolled toward (Crawl.seek); one on us or the pets is still fought."""
         return bool(self.args.winterlands) and serial != self.engaged and serial not in self.hurt_t \
             and self.frac(mob) < under
+
+    def left_alone(self, st, serial: int, mob: dict) -> bool:
+        """`mob` is no target of ours by choice (pick_target): somebody else's leftovers (wl_leftover), an ally's or a
+        hands-off player's (leave_to_them), or in a fight with another player (Team.elsewhere)."""
+        return serial != self.engaged and (
+            self.wl_leftover(serial, mob) or self.leave_to_them(serial)
+            or (self.team is not None and self.team.elsewhere(st, mob, serial) is not None))
 
     def in_way(self, st, serial: int, mob: dict) -> bool:
         """The leave walk's rush (leave_rush): `mob` (idle, not on us or the pets) is within LEAVE_RUSH_R of a tile of
@@ -3305,13 +3347,39 @@ class HuntLoop:
         if todo:
             self.link.open_containers(todo, self.human)
 
-    def loot_next(self, st=None):
+    def loot_next(self, st=None, held=None):
         """The first queued kill to loot now: one waiting for an area hitter (Team.loot_tile) is passed over until its
-        LOOT_DEFER_S is up, so the fight goes on meanwhile; --winterlands (with `st`): only one wl_loot_ok allows. None
-        when there is none."""
+        LOOT_DEFER_S is up, so the fight goes on meanwhile; --winterlands (with `st`): only one wl_loot_ok allows; not one
+        `held(c)`. None when there is none."""
         now = time.monotonic()
         return next((c for c in list(self.corpses) if c.get("defer_until", 0.0) <= now
-                     and (st is None or not self.args.winterlands or self.wl_loot_ok(st, c))), None)
+                     and (st is None or not self.args.winterlands or self.wl_loot_ok(st, c))
+                     and not (held is not None and held(c))), None)
+
+    def stay_by(self, c: dict) -> bool:
+        """A tick stood by corpse `c`, which our vet channel holds (loot_channel). True."""
+        if not c.get("channel_said"):
+            c["channel_said"] = True
+            log(f"staying by {c['name']}'s corpse at ({c['x']}, {c['y']}): the vet channel first")
+            self.count("loot_channel_holds")
+        self.doing("vet", f"The vet channel, then {c['name']}'s corpse")
+        time.sleep(POLL_S)
+        return True
+
+    def loot_channel(self, st) -> tuple[dict | None, dict | None]:
+        """(the kill to loot now, the one that waits for our vet channel: Team.dip's, Team.vet_corpse). With
+        tamer.VET_CORPSE_AT a corpse the channel holds doesn't hold the others, and it is named so combat_step waits by
+        it; without, as before: the first corpse or none."""
+        t = self.team
+        if t is None:
+            return self.loot_next(st), None
+        if not tamer.VET_CORPSE_AT:
+            c = None if t.dipping else self.loot_next(st)
+            return (None if c is not None and t.vet_corpse(st, c) else c), None
+        if not t.dipping and (c := self.loot_next(st, lambda c: t.vet_corpse(st, c))) is not None:
+            return c, None
+        c = self.loot_next(st)
+        return None, c if c is not None and (not t.dipping or t.corpse_waits(c)) else None
 
     def wl_loot_hurry(self, st) -> str | None:
         """--winterlands, between a corpse's items after its gold: why to stop looting now (the pets' target below
@@ -3565,7 +3633,7 @@ class HuntLoop:
             items = [(k, it) for k, it in items if combat.worth_looting(it, self.loot_keep)]
             if skipped:
                 log(f"leaving {len(skipped)} item(s) of no value to us: {', '.join(sorted(set(skipped))[:6])}")
-        stop, unsafe, first = False, None, True
+        stop, unsafe, first, loot_t0 = False, None, True, time.monotonic()
         for k, it in items[: self.args.loot_max]:
             if stop:
                 break
@@ -3577,6 +3645,8 @@ class HuntLoop:
                 log("a leave rule fired while looting: leaving the rest")
                 break
             if LOOT_AWAKE_STOP and (unsafe := self.loot_unsafe(st, spot)) is not None:
+                break
+            if self.team is not None and (unsafe := self.team.pet_died_since(st, loot_t0)) is not None:
                 break
             if self.team is not None:
                 # a ground mark due with us in its reach: off it now, the rest after (live 2026-12-21 13:53:06-08,
@@ -4131,7 +4201,42 @@ class HuntLoop:
             if serial_of(k) != me and m.get("x") is not None and not m.get("dead") \
                     and cheb((m["x"], m["y"]), spot) <= WL_GIFT_PLAYER_R and threats.identify(m, labels.get(k))[1]:
                 return f"another player within {WL_GIFT_PLAYER_R} of it"
+        return self.gift_rival(st, spot)
+
+    def gift_rival(self, st, spot) -> str | None:
+        """Another player on his way to a gift at `spot`, there no later than we could have it open (WL_GIFT_RIVAL)."""
+        if not WL_GIFT_RIVAL or self.team is None:
+            return None
+        me, labels, now = self.me(st), st["world"].get("labels") or {}, time.time()
+        then = next((h for h in reversed(self.team.pos_hist) if now - h[0] >= 1.0), None)
+        if then is None or now - then[0] > 3.0:
+            return None
+        steps = max(0, cheb(tuple(self.pos(st)[:2]), spot) - 1)
+        ours = steps * (0.1 if mount_mod.mounted(st) else 0.2) + WL_GIFT_CLICK_S
+        for k, m in st["world"]["mobiles"].items():
+            s = serial_of(k)
+            if s == me or m.get("x") is None or m.get("dead") or s not in then[2]:
+                continue
+            d = cheb((m["x"], m["y"]), spot)
+            nearer = cheb(then[2][s], spot) - d
+            if d <= WL_GIFT_RIVAL_R and nearer >= 2 and (d - 1) * (now - then[0]) / nearer <= ours \
+                    and threats.identify(m, labels.get(k))[1]:
+                return "another player on his way to it"
         return None
+
+    def gift_off(self, st, spot) -> None:
+        """Off a gift at `spot` that another player opens: WL_GIFT_OFF_R from it (WL_GIFT_RIVAL)."""
+        if not WL_GIFT_RIVAL or self.team is None or cheb(tuple(self.pos(st)[:2]), spot) >= WL_GIFT_OFF_R \
+                or self.gift_player(st, spot) is None:
+            return
+        label = "off another player's gift"
+        try:
+            self.mover.walk_to(None, 0, label, goal_fn=tamer.ClearOf({tuple(spot): WL_GIFT_OFF_R}), urgent=True,
+                               max_moves=6, max_route=6, mobile_wait=0)
+        except Abort as e:
+            if not str(e).startswith(label):
+                raise
+            log(f"{label}: {e}")
 
     def lately_awake(self, s: int, m: dict) -> bool:
         """The monster `m` (serial `s`) in war mode, or in the fight still without its flag (WL_GIFT_WAR_S)."""
@@ -4399,7 +4504,8 @@ class HuntLoop:
             return why
         self.doing("gift", f"Opening a mysterious gift at {spot[0]},{spot[1]}", spot, serial_of(k))
         st = self.state()
-        if cheb(self.pos(st), spot) > 1:
+        walked = cheb(self.pos(st), spot) > 1
+        if walked:
             def stop(s):
                 if k not in s["world"]["items"]:
                     return "the gift is gone"
@@ -4410,10 +4516,13 @@ class HuntLoop:
                                      max_route=2 * cheb(self.pos(st), spot) + LOOT_DETOUR_STEPS)
             if why:
                 log(f"walk to the mysterious gift at {spot} stopped: {why}")
+                self.gift_off(self.state(), spot)
                 return
-        self.human.wait("use")
+        if not (WL_GIFT_RIVAL and walked):
+            self.human.wait("use")
         if why := unclear(self.state()):
             log(f"mysterious gift at {spot}: not opened, {why}")
+            self.gift_off(self.state(), spot)
             return
         mark = len(self.link.events)
         self.link.act(actions.dclick(serial_of(k)))
@@ -4481,9 +4590,26 @@ class HuntLoop:
 
     def essence_rate(self) -> float:
         """Arcane Essence a kill: the run's own (the drops between consecutive home readings over the kills between,
-        pooled), else ESSENCE_PER_KILL."""
+        pooled), else the last runs' here (essence_kept), else ESSENCE_PER_KILL."""
         drop, kills = self.essence_drop
-        return drop / kills if kills and drop > 0 else ESSENCE_PER_KILL
+        return drop / kills if kills and drop > 0 else self.essence_kept or ESSENCE_PER_KILL
+
+    def essence_place(self) -> str:
+        """Where the essence goes, for the rate kept between runs: the rune in, or the Winterlands."""
+        return "winterlands" if self.args.winterlands else self.args.enter_rune or ""
+
+    def essence_recall(self):
+        """The last runs' essence a kill at this place, from the store (`essence` events), into `essence_kept`; read once
+        a run."""
+        if self.essence_kept is not None or ESSENCE_TRIPS <= 1:
+            return
+        used = kills = 0
+        for e in reversed(self.memory.job_events("hunt", time.time() - ESSENCE_KEPT_S,
+                                                 char_serial=self.memory.char_serial, kinds=("essence",))):
+            d = e["data"]
+            if d.get("place") == self.essence_place() and kills < ESSENCE_KEPT_KILLS:
+                used, kills = used + d.get("used", 0), kills + d.get("kills", 0)
+        self.essence_kept = used / kills if kills and used > 0 else 0.0
 
     def essence_reading(self, have: int):
         """A home reading of the Aspect Mastery menu (check_aspect): the drop since the last one goes into the rate (a
@@ -4493,6 +4619,9 @@ class HuntLoop:
                 and (drop := self.essence["have"] - have) > 0:
             self.essence_drop[0] += drop
             self.essence_drop[1] += kills
+            if ESSENCE_TRIPS > 1:
+                self.memory.job_event("hunt", "essence", {"place": self.essence_place(), "used": drop, "kills": kills,
+                                                          "have": have})
         self.essence, self.essence_reverted = {"have": have, "kills": k}, False
 
     def essence_leave(self):
@@ -7241,7 +7370,8 @@ class HuntLoop:
         hue, and the runs went on for two hours without the Command aspect's armor and pet bonuses. The reading is
         kept (essence_reading: the rate and the dungeon's projection, essence_leave); on, but under
         ESSENCE_MIN_KILLS + ESSENCE_LEAVE_KILLS kills' worth at essence_rate: a low_supplies juncture (item
-        `arcane essence`) and the run ends at home (live hunt-20261105-185811-1dd8 went in at 20 and ran dry)."""
+        `arcane essence`) and the run ends at home (live hunt-20261105-185811-1dd8 went in at 20 and ran dry). Enough for
+        this trip but not for ESSENCE_TRIPS: the juncture once (`going_in` true), and in."""
         if not self.args.armor_aspect:
             return
         self.human.wait("read")
@@ -7255,12 +7385,24 @@ class HuntLoop:
         if res["charges"] is not None:
             self.essence_reading(res["charges"])
         if res["ok"]:
+            self.essence_recall()
             rate = self.essence_rate()
             trip = ESSENCE_MIN_KILLS + ESSENCE_LEAVE_KILLS
             need = trip * rate
             log(f"armor aspect: {res['aspect']} on {', '.join(res['aspected'])}; {res['charges']} Arcane Essence "
                 f"(a trip needs {need:.0f}: {trip} kills x {rate:.1f})")
+            if res["charges"] >= ESSENCE_TRIPS * need:
+                self.essence_asked = False
+                return
             if res["charges"] >= need:
+                if not self.essence_asked:
+                    self.essence_asked = True
+                    why = (f"Arcane Essence {res['charges']}: enough for this trip, not for the next ({need:.0f} a trip: "
+                           f"{trip} kills x {rate:.1f})")
+                    log(f"low supplies: {why}")
+                    self.memory.juncture("hunt", "low_supplies", f"{why}; going in", "attention",
+                                         {"item": "arcane essence", "have": res["charges"], "need": round(need, 1),
+                                          "rate": round(rate, 2), "going_in": True})
                 return
             why = f"Arcane Essence {res['charges']}, under the {need:.0f} a trip needs ({trip} kills x {rate:.1f})"
             self.memory.juncture("hunt", "low_supplies", f"{why}: not going in", "attention",
@@ -8731,13 +8873,17 @@ class HuntLoop:
         if self.team is None:
             return None
         pets = {p["serial"]: p for p in self.team.pets(st)}
-        r = WL_PET_LAG_R if self.args.winterlands and self.visit is not None else WALK_IN_LAG_R
+        if tamer.PET_LAG_LOOK and self.args.winterlands:
+            self.team.pet_look(st)
+        r = WL_PET_LAG_R if self.args.winterlands and self.visit is not None and not self.team.pet_waiting() \
+            else WALK_IN_LAG_R            # waiting for one on its way (Team.pet_coming): till it is near again
         for s, name in self.team.roster.items():
             p = pets.get(s)
             if p is None:
                 return f"{name} out of view"
             if p["dist"] > r:
                 return f"{name} {p['dist']} tiles off"
+        self.team.pet_wait = None         # all near: the wait is over, from here on by WL_PET_LAG_R again
         return None
 
     def pets_apart(self, st) -> list[tuple]:
@@ -9804,7 +9950,7 @@ class HuntLoop:
         if self.team is None and (lack := combat.missing_reagents(st["world"], self.me(st), self.spell)):
             log(f"{combat.MAGERY_SPELLS[self.spell - 1]}: no {', '.join(lack)} and no spellstone: melee only")
         self.home_since, self.home_steps, self.home_over = None, None, False
-        self.weight_due, self.home_reason = None, None
+        self.weight_due, self.home_reason, self.home_turned = None, None, False
         self.visit = {"loop": "hunt", "visit": self.visit_n, "t_start": round(time.time(), 1),
                       "spot": list(self.spot), "fight_spot": list(self.fight_spot),
                       **({"style": "pets"} if self.team is not None else
@@ -9983,6 +10129,25 @@ class HuntLoop:
                 f"it is spent")
         return True
 
+    def patrol_due(self, st) -> str | None:
+        """PATROL_DUE: what the tick would take up with nothing in view (the run winding down, the pets on 'All Follow Me'
+        or off guard, the loot due home, the air running out), for Crawl.chain: a patrol runs on from waypoint to waypoint
+        inside one tick."""
+        if not PATROL_DUE:
+            return None
+        if not (self.args.winterlands and self.visit is not None):     # its session ends itself (tick)
+            if self.timed_out():
+                return "the run's time is up"
+            if self.home_since is not None:
+                return None                      # hunting home for one of the rest: patrol_stop has its end
+            if self.finished() or self.break_watch(st) or self.budget_watch(st):
+                return "the run winds down"
+        if self.team is not None and (self.team.guard_needed or self.team.follow_called):
+            return "the pets are due 'All Guard Me'"
+        if self.return_reason(st) is not None:
+            return "the loot is due home"
+        return "the air is due" if self.oxygen_due(st) is not None else None
+
     def break_watch(self, st) -> bool:
         """The agent gate's break is due (its break_due_at, BREAK_GRACE_S before it starts by itself): True, logged once;
         the visit winds down to take it at home (BREAK_SOON_S' rule)."""
@@ -10069,12 +10234,28 @@ class HuntLoop:
         as it nears (home_kills). Until 2026-12-19 hunt_home wasn't asked again then, and the simulator stood near the
         way out for 40+ min (GOLD_ROOM_HOME_KILLS 0.02, three of 64 runs to --timeout)."""
         reason = self.return_reason(st)
-        if reason is None and self.home_since is not None:
+        lapsed = reason is None and self.home_since is not None
+        if lapsed:
             reason = self.home_reason
         if reason is not None and self.hunt_home(st, reason[0]):
             self.home_reason = reason
             return None
+        if lapsed and HOME_AGAIN_KILLS and self.home_again(st):
+            return None
         return reason
+
+    def home_again(self, st) -> bool:
+        """HOME_AGAIN_KILLS: the hunt home over, its reason lapsed on an emptied way, room in the pack for more than that
+        many kills' gold: the hunt goes on, once a visit (the next hunt home ends in the leave)."""
+        me = st["world"]["self"]
+        wmax, w = weight_max(me), me.get("weight") or 0
+        if not (wmax and self.gold_room) or self.home_turned \
+                or wmax - LOOT_WEIGHT_MARGIN - w <= HOME_AGAIN_KILLS * self.gold_room:
+            return False
+        self.home_turned, self.home_over, self.home_reason = True, False, None
+        self.count("home_again")
+        log(f"hunting on: the way home was empty, {w}/{wmax} stones, room for more than {HOME_AGAIN_KILLS} kills' gold")
+        return True
 
     def home_rush(self, st) -> bool:
         """HOME_WEIGHT_RUSH: hunting home (hunt_home) with the pack's weight the reason (weight_due) -> True: the crawl
@@ -10542,17 +10723,13 @@ class HuntLoop:
         if (gift := self.gift_near(st)) is not None:
             self.open_gift(*gift)          # mid-fight too: other players take a gift left 3 s
             return True
-        if not attackers and not (self.team is not None and self.team.dipping) and (c := self.loot_next(st)) is not None \
-                and not self.chase_hold(st) and not (self.lag.on and (c["x"] is None or cheb(
+        c, channel_c = self.loot_channel(st) if not attackers else (None, None)
+        if c is not None and not self.chase_hold(st) and not (self.lag.on and (c["x"] is None or cheb(
                     self.pos(st), (c["x"], c["y"])) > combat.LOOT_RANGE)):
-            if self.team is None or not self.team.vet_corpse(st, c):
-                self.loot(c)              # lagged: only a corpse in reach, no walk to one (lag_watch)
-                return True
-            if self.team.vet_calm(st) and self.pick_target(st, pull=False) is None:
-                # the channel's pets on their way to us, nothing about: not off on the patrol without the loot
-                self.doing("vet", f"Healing the pets before looting {c['name']}")
-                time.sleep(POLL_S)
-                return True
+            self.loot(c)                  # lagged: only a corpse in reach, no walk to one (lag_watch)
+            return True
+        if channel_c is not None and self.team.vet_calm(st) and self.pick_target(st, pull=False) is None:
+            return self.stay_by(channel_c)    # its pets on their way to us, nothing about: no 'All Patrol' meanwhile
         if self.team is not None and self.team.patrol_watch(st):
             return True                   # the pets on "All Patrol" at a purger: we stand, then 'All Guard Me'
         if self.team is not None and self.team.step_in_watch(st):
@@ -10586,7 +10763,7 @@ class HuntLoop:
             self.doing("hold", f"Holding: {why}")
             time.sleep(POLL_S)
             return True
-        return False
+        return channel_c is not None and self.stay_by(channel_c)
 
     def setup(self, pets_required: bool = True):
         """The run's start: our position and serial from the proxy, the weapon kept in hand, the pet roster (--pets;

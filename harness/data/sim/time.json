@@ -6,7 +6,7 @@
   "calibration": {
     "facet": 0,
     "boxes": [[7221, 1061, 7531, 1426]],
-    "tags": ["20261217_130323", "20261218_103034", "20261218_190918", "20261220_113238", "20261223_211309"],
+    "tags": ["20261217_130323", "20261218_103034", "20261218_190918", "20261220_113238", "20261223_211309", "20261224_105200"],
     "note": "sim/calibrate.py's region: level 1's flood fill padded by 5. Only the packets with Logan in the box count: the seven trips of 2026-12-17 21:09-22:19 (capture 20261217_130323, the day's Cavernam runner runs outside it); and the runner's first live run 2026-12-18 10:33-10:39 (capture 20261218_103034, its slams' reach: specials' note), in the tags since 2026-12-18; 20261218_190918 (the runner's 2026-12-18 evening runs, nightly 2026-12-19) and 20261220_113238 (the runner's 2026-12-20 18:12-18:52 runs with Clicquot and Borealish, nightly 2026-12-21); 20261223_211309 (the user's hand play 2026-12-23 22:02-22:39, nightly 2026-12-24)"
   },
   "inherit": {
@@ -851,6 +851,13 @@
       "swing_s": 1.28
     }
   },
+  "hit_marks": {
+    "note": "whose number it was, read by harness/damage_review.py alone (nightly 2026-12-26, live 2026-12-25 22:38:08-11, capture 20261224_105200): the greater air elemental's volley, its animation 18, then bolts 0x5476 hue 2498 at the tiles round its target 0.1 s apart from 0.37 s on; each that hit Logan with the effect 0x3779 hue 2823 on him and the number (-21, -22, -22) 0.46 s after it flew; its lightning 0.25 s before the number (-25), 1.46 s after its second action 6",
+    "greater air elemental": [
+      {"id": "volley", "fx_hue": 2823, "n": [12, 40], "action": 18, "lead_s": [0.6, 2.2]},
+      {"id": "lightning", "fx": [0, 0], "n": [12, 45], "action": 6, "lead_s": [1.0, 1.8]}
+    ]
+  },
   "ranged_observed": {
     "apostate scout": {
       "range": 8,
@@ -871,8 +878,9 @@
       "cast_action": 6,
       "damage": [42.0, 49.4, 43.3],
       "at_player_p": 0.0,
-      "note": "its wind volley (capture 20261217_130323 (Logan by hand, 21:09-22:31), 32 volleys of 10 elementals; know #17269) as a plain shot of the same rate: action 18 every 5.29 s (n=34), 0.35 s later up to 10 bolts 0x5476 hue 2498 round its target and 3 numbers (2-4) of 34-40 (median 35, n=80) on the target alone 0.39-1.68 s after; so one number every 1.76 s here. Bystanders 0 of 19; Logan never numbered by it; none while pacified. as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809). spare_player: the two volleys aimed at Logan's tile put no number on him and none of its 80 numbers was his (his 152 from it were its fireballs, lightnings and gusts) [INFERENCE: n=2]; with its volley on him the simulator's air elementals were the first cause of his deaths (13 of 22 runs with one, 48 runs)",
-      "spare_player": true
+      "note": "its wind volley (capture 20261217_130323 (Logan by hand, 21:09-22:31), 32 volleys of 10 elementals; know #17269) as a plain shot of the same rate: action 18 every 5.29 s (n=34), 0.35 s later up to 10 bolts 0x5476 hue 2498 round its target and 3 numbers (2-4) of 34-40 (median 35, n=80) on the target alone 0.39-1.68 s after; so one number every 1.76 s here. Bystanders 0 of 19; none while pacified. as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809). On Logan (nightly 2026-12-26: n=5 volleys centred within 1 of him with the pets 2 or more off, tags 20261217_130323, 20261218_103034, 20261218_190918, 20261224_105200): 3 of the 5 numbered him three times each, as they do a pet (2026-12-18 11:08:25 -19 -17 -18, 23:16:15.9 -20 -19 -14, 2026-12-25 22:38:09.4 -21 -22 -22, his 0x3779 hue 2823 with each number), the 2 of 2026-12-17 not: `hit_chance_player` 0.6, `damage_player` the nine numbers' p10 / p90 / median, song-corrected. It was `spare_player` (none on him) till then",
+      "hit_chance_player": 0.6,
+      "damage_player": [17.3, 27.2, 23.5]
     }
   },
   "gold_observed": {

@@ -182,7 +182,8 @@ def capture_windows(logs: str, visits: list[dict], me_serial: int) -> dict[str, 
 # by the source the simulator names, live_sources; 8: the numbers on us and the pets with Logan in `area` alone, as
 # World.hurt counts them, _on_level: a level 3 visit ends on the walk out through level 2, whose bedrocks and groupers
 # were 7 % of "level 3"'s damage on him)
-SCAN_V = 9          # 9: a number by the art or effect its monster's strike puts on him (damage_review `hit_marks`)
+SCAN_V = 10         # 9: a number by the art or effect its monster's strike puts on him (damage_review `hit_marks`); 10: a
+#                     bleed's last tick, a charge, another player's gift trap and the spells of nightly 2026-12-26 named
 HUMAN_BODIES = (400, 401, 605, 606)
 
 
@@ -198,6 +199,8 @@ def live_source(inc: dict | None, ours: set) -> str | None:
     from sim.world import WL_BLEED_TEXT
     if inc is None or inc.get("cls") == "unknown":
         return None
+    if inc.get("cls") == "gift":                     # another player's too: no line over Logan names that one
+        return "gift trap"
     d = inc.get("dot")
     if d is not None:
         src = d.get("src") or {}

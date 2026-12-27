@@ -66,6 +66,11 @@ TOWNS = {"prevalia": {"rune": "Prev Bank", "landing": (1606, 1524)},            
 GIFT = re.compile(r"\bmysterious gift\b", re.IGNORECASE)
 GIFT_GRAPHICS = frozenset((0x46A2, 0x46A7, 0x232A))
 GIFT_TRAP = "The gift is a trap!"
+# A gift trap's own signs, whoever opened it (live 2026-12-25, capture 20261224_105200: a blue player's at 12:45:51.65,
+# Logan 1 off it, -55; his own at 12:42:05.61): art (graphic, hue) one tile south-east of each it hits, with that one's
+# number, the plain hit's and the bleed's; the bleed's line
+GIFT_TRAP_ART = frozenset(((0xAC09, 2929), (0x54F7, 2227)))
+GIFT_BLEED = "Shard fragments cause you to bleed!"
 # Kinds whose kill pays no event score (no score line after it, capture 20261219_115610, ctl know get 17379; the
 # simulator scenario's score table): the broods of a slush, a wintergrip and a mirror ice. Not a target unless on us
 # (HuntLoop.pick_target), nor met on its way to us (tamer.Team.free_threats)

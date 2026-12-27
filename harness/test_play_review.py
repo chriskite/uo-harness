@@ -314,7 +314,7 @@ def test_names():
     check("a player's name becomes 'a player', the user's characters and a longer word stay",
           pv.scrub(text, {"Zed Example", "Logan"}) == "the pets on a player at 3 tiles; Logan Wolf beside Bussin; "
                                                       "Zed Examples", pv.scrub(text, {"Zed Example", "Logan"}))
-    sub = [pv.PLAYER_LINE.sub(r"\1\3", s) for s in
+    sub = [pv.dr.PLAYER_LINE.sub(r"\1\3", s) for s in
            ("LEAVING by the moongate: red player Zed Example in view at 18 tiles",
             "LEAVING by the moongate: hostile player Zed (grey) at 3 tiles",
             "LEAVING by the moongate: red player 0x20df0e in view at 18 tiles")]

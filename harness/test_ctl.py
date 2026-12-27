@@ -646,8 +646,9 @@ def test_wait(proxy):
     hb0 = time.time()
     p = c.spawn("wait", "--timeout", "20", "--poll", "0.1")
     hb1 = beat_since(hb0)
-    # the 0.4 s the heartbeat gets to advance, ended early once it has
-    hb2 = wait_for(lambda: (lambda v: v > float(hb1 or 0) and v)(float(meta(db, ctl.HEARTBEAT_KEY) or 0)), 0.4) \
+    # ended early once it has advanced; 5 s and not 0.4: beside the suite's other files a poll came later than that
+    # (the gate of 2026-12-26, twice, the merge held back for it)
+    hb2 = wait_for(lambda: (lambda v: v > float(hb1 or 0) and v)(float(meta(db, ctl.HEARTBEAT_KEY) or 0)), 5.0) \
         or float(meta(db, ctl.HEARTBEAT_KEY) or 0)
     check("heartbeat written while waiting (epoch seconds)", bool(hb1) and abs(float(hb1) - time.time()) < 5,
           str(hb1))

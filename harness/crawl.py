@@ -170,6 +170,11 @@ PASSED_KEEP_R = 3       # ...and its routes keep this far off it (observe's dang
                         # 2026-12-18 22:55:42 the patrol went on to the tile of an apostate captain another player's pet
                         # fought, the off-tank steps from there woke the room behind it; dead 22:57:08 (test_sim
                         # test_time_passed_over_patrol; off: the batch's switch)
+HIT_KEEP = True         # ...the same for an awake area hitter (Team.area_r, pacified ones of tamer.CALM_HITS too) left to other
+#                         players (HuntLoop.left_alone): its keep no-go for the patrol, which stops as one comes within it (hit_near).
+#                         Live 2026-12-25 (hunt-20261225-125526-0afa finding 2) 13:06:07 four steps of patrol past an awake
+#                         winter storm on another player, 2 off it, -14 -13; 13:10:29 at one closing from 12 off, 1 off it,
+#                         100 -> 71: neither was in HuntLoop.skip (wl_leftover). Playbook P2, P6 (a switch for the simulator)
 LEFT_R = 15             # a patrol leg to a waypoint LEFT_FAR+ from every monster we passed over or keep off within
 LEFT_FAR = 20           # this many tiles leaves them (left_behind: logged and counted `walk_aways`; live 2026-12-13
 #                         00:04:16, Maus 3, 119 steps from a corpse purger and three bound souls never fought)
@@ -730,6 +735,7 @@ class Crawl:
         self.crowd_t = {}            # waypoint -> monotonic time a player or pet was seen there
         self.danger = {}             # serial -> (tile, monotonic time, type, radius) of avoided creatures
         self.avoided = {}            # type -> why (logged once)
+        self.hits_near = set()       # serials of the area hitters whose keep the patrol was in at its last look (hit_near)
         self.tick_t = None
         self.visit_zones = collections.defaultdict(lambda: {"s": 0.0, "hits": 0, "gold": 0, "kills": 0, "leaves": 0})
         self.counts = collections.Counter()
@@ -1064,6 +1070,12 @@ class Crawl:
                     log(f"crawl: keeping out of the reach of the passed-over {type_key(name)} at {tile}")
                 self.danger[s] = (tile, now, "area", area)
                 continue
+            hit_r = self.h.team.area_r.get(type_key(name)) if HIT_KEEP and self.h.team is not None else None
+            if hit_r and self.h.team.still_hits(s, mob, type_key(name)) and self.h.left_alone(st, s, mob):
+                awake.add(s)
+                if self.danger.get(s, (None, 0, None))[2] != "hits":
+                    log(f"crawl: keeping {hit_r} off the awake {type_key(name)} at {tile}, another player's fight")
+                self.danger[s] = (tile, now, "hits", hit_r)
             why = self.type_avoided(name, hits_max)
             if why:
                 if type_key(name) not in self.avoided:
@@ -1079,7 +1091,7 @@ class Crawl:
                 self.target_t[i] = now
         for s, (tile, t, name, r) in list(self.danger.items()):
             if now - t > DANGER_S or (name == "kept" and (getattr(self.h.team, "kept_off", None) or {}).get(s, 0) <= now) \
-                    or (name in ("awake", "area") and s not in awake):
+                    or (name in ("awake", "area", "hits") and s not in awake):
                 del self.danger[s]
                 continue
             danger_zones[f"crawl:{s:08X}"] = (tile, r)
@@ -1155,6 +1167,8 @@ class Crawl:
             return "a leave rule"
         if h.pick_target(st) is not None:
             return "a target in reach"
+        if HIT_KEEP and (why := self.hit_near(st)) is not None:
+            return why
         now = time.monotonic()
         if self.goal is not None:
             return None                  # on the way to the goal (to_goal): no seeking, no waypoint looked at
@@ -1174,6 +1188,30 @@ class Crawl:
                     return None
                 return f"looked at it from {d} tiles" if d > 1 else None
         return None
+
+    def hit_near(self, st) -> str | None:
+        """An awake area hitter that isn't our target came within its keep of us on the patrol (HIT_KEEP): the walk stops
+        and the tick's stand-off takes us off it. Once a coming: standing in its keep already, the walk out goes on. Not one
+        the fight passed over (HuntLoop.skip): its zone shapes the routes (observe), and where the only way on leads by
+        it we walk past (user 2026-10-24: "We can just walk past when one is fighting someone else"; a stop there and the
+        stand-off took turns for good, test_sim test_walk_past_purger_on_another)."""
+        team, near = getattr(self.h, "team", None), set()
+        if team is None:
+            return None
+        pos, labels, why = self.h.pos(st), st["world"].get("labels") or {}, None
+        for s in team.zone_hitters(st):
+            key = f"0x{s:08X}"
+            mob = st["world"]["mobiles"].get(key) or {}
+            kind = type_key(labels.get(key) or mob.get("name"))
+            r = team.area_r.get(kind)
+            if r is None or mob.get("x") is None or s == self.h.engaged or cheb(pos, (mob["x"], mob["y"])) >= r \
+                    or getattr(self.h, "skip", {}).get(s, 0) > time.monotonic():
+                continue
+            near.add(s)
+            if s not in self.hits_near and why is None:
+                why = f"an awake {kind} {cheb(pos, (mob['x'], mob['y']))} off, its hit on everyone near it"
+        self.hits_near = near
+        return why
 
     def seek(self, st, pos):
         """A monster in view worth patrolling toward rather than away from (user 2026-10-17: "We're constantly
@@ -1489,6 +1527,8 @@ class Crawl:
         team = getattr(h, "team", None)
         if team is not None and team.spray_wait(st):
             return False                 # a sprayer's wave due beside us: the walk stops, idle waits it out
+        if (due := getattr(h, "patrol_due", None)) is not None and due(st) is not None:
+            return False                 # the tick has something to do though nothing is in view: the walk stops for it
         i, until, productive, far, looked = self.arrive(st, pos, now)
         if now < until:
             return False

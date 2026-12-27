@@ -7399,7 +7399,9 @@ mobiles within 20 of him at each. "Ours" is Logan and his named pets (other play
   period) for 24-26, 1.6x that on Logan, and a fifth of its shots at a pet sent at him (`SHOT_AT_PLAYER_P`, fitted on
   the Mausoleum's casters).
 - **The soulcatcher: a spell every 5.7 s on its target and everyone within 1 of it.** Animation 11, then 1.52-2.71 s
-  later (median 2.16, n=98) sound 0x9FE on its target's tile and 0x8E4 with a number on each victim, no projectile;
+  later (median 2.16, n=98) sound 0x9FE on its target's tile and 0x8E4 with a number on each victim; an effect marks that
+  tile 0.33 s after the animation ("no projectile" here until 2026-12-26: "Tidal Tomb: the soulcatcher marks its target's
+  tile (nightly 2026-12-26)");
   every 5.68 s (4.56-7.15, n=75 gaps). 98 of 106 of us within 1 of its target hit, 0 of 242 at 2+ (Logan 8 of 8, 0 of
   95); with one of us on the target's tile 75 of 82 took a number. Pets 23-38 (median 26, n=90), Logan 28-37 (median
   30, n=8); Logan its target 2 times in its 80 spells with him within 11 of it. Simulated before: one target every
@@ -9285,8 +9287,15 @@ sight". Throwaway replays of session_20261026_183552 and a scan of the Mausoleum
   don't have to hang out next to a reanimated demon very long"): the runner's channels 18:44-19:30 with 2-7 steps in
   them healed pets 3-4 tiles off at the finish (+140 d3 after 2 steps, +77 d3 after 6, +124 d4 after 2): a step doesn't
   cut the reach to 1, as the simulator has held since 2026-10-20 (126 of 128). The runner's "never mid-channel (a step
-  shortens its reach to 1)" gates are stale. The begin's reach for a pet farther than --vet-range is not established
-  live (the simulator lets a channel begin with a hurt pet within range + 3).
+  shortens its reach to 1)" gates are stale. **The begin needs somebody to heal in reach** (nightly 2026-12-26; 15
+  captures of 2026-10-22 to 12-23 replayed, Healer's Codex reach 5, each double-click on the supplies with Logan's hits
+  and his pets' tiles and hits at it): with Logan whole and every hurt pet 6 or more off the server answered "You or your
+  nearby followers do not require healing." 105 times of 108, 79 of them at 6-8 off, with a whole pet in reach or not (the
+  3 it began were at 6 off with the pet coming in); with a hurt pet within 5 "You begin" 2,039 of 2,046; with
+  Logan himself hurt "You begin" 319 of 319, 28 of them with every pet beyond 5, him 6 or more hits short. So a channel for
+  a pet out of reach can only be begun while he is hurt himself (`tamer.DIP_BEGIN_OUT`), or a second hurt pet is in reach
+  (the hoary wyrm's channel at its beat: `tamer.CLOCK_CAN_BEGIN`). The simulator begins one by the same rule since
+  (`World._vet`; until then with a hurt pet within range + 3).
 - **Built 2026-10-26** (the user's choice of five): the casters that stand and cast made shy (`aggro.SHY`: master
   reanimator, shadowguard, banshee, shadow minion, insane reanimator: back off from their first sight, "All Patrol"
   the pets at them, cover from their shots, the to_pet caster rule kept); `tamer.AREA_R` corpse purger 3 and master
@@ -15471,6 +15480,24 @@ with a death 3 -> 4 (four deaths in each batch; the shares of the other sources 
 tree (the storm's and the casters' new data, the pets-first kills): 78 -> 57 an hour (19 -> 13 hits in ~140 waves), points
 194,743 -> 197,708, 2 runs with a death in both. Together 38 -> 18 hits. Left: waves while he is held, hurt or walking to
 a hurt pet inside the cone (seed 36: the ice counted as on the pets 12 off, no 'All Kill').
+
+## Tidal Tomb: the soulcatcher marks its target's tile (nightly 2026-12-26)
+
+Run review hunt-20261225-153133-56f1 finding 3 (15:43:21, -34 on Logan) read over the 11 captures 20261212_135714 to
+20261224_105200 (898 casts, animation 11):
+
+- **The mark.** 0.33 s after the animation (p5-p95 0.30-0.36) a moving location effect 0x023E in hue 2073, no source and no
+  target, flies onto the tile its target stands on: 886 of the 898. Of the 814 tiles with one of ours on them 798 were a
+  pet's, 16 Logan's.
+- **The art lies one off.** Up to 0.8 s later the same graphic in hue 1366 is put down 1 east and 1 south of that tile (731 of
+  731) and is gone at the hit. The effect names the tile, not the art: marked by the art, the keep would be a tile off.
+- **The hit** 1.91 s after the effect (p5-p95 1.09-2.66) with sound 0x9FE on the marked tile, on each of us on it or beside
+  it: 999 numbers on the pets, 20 on Logan (29-36, median 34, under his Song of Discordance), 1.25-2.74 s after the effect.
+  It lands where the target stood, so two steps off it are enough and there is time for them.
+- **In the simulator** (`tidal_tomb.json` `ranged_observed.soulcatcher.mark`, `World._mark_land`): the effect at 0.33 s, the
+  spell on that tile at the cast's end wherever its target went (lost before on a target out of range or sight). Its
+  numbers on Logan [36, 44, 42], as seen / 0.81.
+- **The runner:** docs/HUNT_LOOP.md, "A spell that marks its target's tile as it is cast".
 
 ## Logan's pack weight in Tidal Tomb, and the simulator's PACK_WEIGHT (nightly 2026-12-22)
 

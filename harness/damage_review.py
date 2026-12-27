@@ -16,15 +16,21 @@ swinging and shooting, and how long he had stood on the tile. `classify` gives e
   before its timers came (a scenario special's `bleed` line first, the blood trap's pulse 0x5683 on him or its art
   0x7C69 hue 2227 by him only in Time Dungeon (Tidal Tomb's drowned buccaneer's hook sends 0x5683 too), the spike
   trap's line, a number on him up to 1 s before): "blood trap: bleed tick", whatever cue or
-  animation came near it (live 2026-12-18 21:33: four such ticks read as an earth elemental's);
-- **gift**: a mysterious gift's trap (the Winterlands), its line over him with the number;
-- **mark**: the scenario's `hit_marks`: the art the server puts on his tile with a monster's strike, its spell's effect on
-  him, before any cue (the winter storm's strikes were read as the worker's '*readies gifts*' beside it);
+  animation came near it (live 2026-12-18 21:33: four such ticks read as an earth elemental's); the last tick, which no
+  update comes with, by its timer's end on the server's clock (`DOT_DUE_MS`);
+- **gift**: a mysterious gift's trap (the Winterlands), its line over him with the number; with no such line but the trap's
+  own art or bleed line (`GIFT_TRAP_ART`), another player's beside him;
+- **charge**: the numbers a `shock` special's period apart from its emote over him (the mechanical minion's);
+- **mark**: the scenario's `hit_marks`: the art the server puts on or by his tile with a monster's strike, its spell's
+  effect on him, before any cue (the winter storm's strikes were read as the worker's '*readies gifts*' beside it), its
+  cue the animation it is cast with (`action`, `lead_s`); after the cues the spells only an effect flown to his tile
+  (`tell`, a special's `telegraph_effect`) or that animation names (`alone`);
 - **cue**: a monster's emote ("*begins rain of death*") the number follows: by the scenario's `specials` delay where it
   knows the text; else a monster's animation the scenario's `specials` name (`action`) its delay before (each `repeat`
   `repeat_s` later too), from within its reach (the boiler's cast, action 4, 1.31 s; the burning ash tree's volley,
   action 23); else the latest emote 0.3-6 s before;
-- **line**: the server's line to Logan at the number's instant ("An explosion knocks you off your feet!");
+- **line**: the server's line to Logan at the number's instant: the special's whose text it is (its debuff's, root's,
+  bleed's), whoever is nearer; else the line itself ("An explosion knocks you off your feet!");
 - **ground**: tinted art put down on three or more tiles within 2 of his 0.5 s or more before, or an effect on his
   tile at the instant;
 - **tick**: one of three or more numbers a steady period apart (a bleed, a blight); it takes the signature of the cue,
@@ -36,6 +42,8 @@ swinging and shooting, and how long he had stood on the tile. `classify` gives e
 - **melee** / **shot**: a monster within 2 swinging, or one's bolt or spell at him, with none of the above; else the
   monster that last animated within 2.5 s before, from up to 12 off (`cast (by its animation)`), else from up to 18;
 - **unknown** (its `sig` "unknown"): none of these.
+
+Another player is "a player" in every signature and timeline; no name but the user's characters' is written.
 
 `summarize` ranks the signatures by damage and flags what a fix starts from: `telegraphed` (the cue came 1 s or more
 before: time to step out), `stood` (he was on the tile from the cue to the landing), `new` (the scenario's `specials`
@@ -53,6 +61,7 @@ import datetime
 import itertools
 import json
 import os
+import re
 import statistics
 import sys
 
@@ -60,6 +69,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+
+from aggro import STATE_EMOTES  # noqa: E402  the server's emotes for a monster's state: never a cue
+from winterlands import GIFT_BLEED, GIFT_GRAPHICS, GIFT_TRAP, GIFT_TRAP_ART  # noqa: E402
 
 LOOK_S = 8.0            # what was on screen this long before a number
 CUE_S = 6.0             # an emote this long before may be the number's cue
@@ -101,12 +113,29 @@ DOT_LINES = {"You trigger a spike trap!": "spike trap"}
 # 16:08:19.65 five columns of a giant astral zoa ~20 off, -40 to -42 as he walked out at level 3's west arrival, read
 # "unknown" (nothing within CUE_R of him); others read a greater voidfin's 8-9 off (2026-12-20 12:21:09.96)
 SPELL_FX = {0x3709: (0.05, 0.7), 0x36BD: (0.0, 0.15)}   # graphic -> its number this long after
+EXPLOSION = 0x36BD      # ...in hue 0 on Logan with a player who may attack him in view: that player's (live 2026-12-25
+#                         15:19:16.23, .18.53, hunt-20261225-151014-e2c3: 0x36BD hue 0 and -28 twice, read as a bedrock's swing)
 SPELL_HUES = {1593: "astral zoa", 1590: "combustive zoa", 1917: "toxic zoa"}
 LIGHTNING_S = (0.1, 0.4)
 LIGHTNING_R = 16
+LIGHTNING_GONE_S = 5.0  # ...or one's that left the view this long before (live 2026-12-25 16:26:02.80, hunt-20261225-160834-
+#                         3511: a giant astral zoa cast at 16:26:01.57, 17 off, out of view 22 off 0.1 s later; -39)
 HOSTILE = (3, 4, 5, 6)  # notorieties of what may hurt him
 SYSTEM = (0, 0xFFFFFFFF)   # the serials the server's own lines to us come from
 WAR_FLAG = 0x40
+PLAYER_FLAG = 0x20      # a player's mobile (threats.FLAG_PLAYER_HINT)
+PLAYER = "a player"     # what every table and timeline calls another player: no name but the user's characters' is written
+PLAYER_LINE = re.compile(r"\b(player) (?!0x)(.+?)( \(| in view| at \d)")   # a name in the runner's leave lines
+OUR_PET = 2             # our pets: the mobiles with `pet` set and this notoriety
+NO_MARK = GIFT_GRAPHICS | {0x2006}   # hued items on the ground that are no mechanic's art: a gift, a corpse
+# A DoT's timer runs out with its number: the number, then up to 20 ms later the update that drops the timer; the last
+# timer's number comes with none (live 2026-12-25: 13:05:19.76, 15:11:28.46, 17:21:57.68, 20:25:57.13, the fifth ticks of a
+# gift trap's, a razorfin's, an enforcer's and an outrider's bleed, 25-100 ms after the timer's end, read as whatever was in
+# view), and the stale timer was then taken for the next stack's first hit (17:26:08.85, 266 s later)
+DOT_DUE_MS = (-200, 1000)       # a number this long after a timer's end, on the server's clock, may be its tick
+DOT_DUE_N = (0.4, 1.1)          # ...of this share of the timer's value (his resistances, his song: 8-10 of 12, 9 of 14)
+UNDER_S = 8.0           # a monster gone (0x1D) and up again within this: its dive's cue is the going under
+SHOCK_TOL_S = 0.15      # a charge's tick by its period from the emote over him
 # the emote the simulator gives a special of these kinds with no `text` of its own (sim/world.py `_specials`)
 KIND_TEXT = {"charge": "*charges*", "transfix": "*attempts to transfix*", "wail": "*wails*"}
 # a monster's arrival, never a number's cue: the nest crab's brood coming up (live 2026-12-19 21:20:54.37, a pincer
@@ -118,9 +147,7 @@ ARRIVALS = ("*emerges*",)
 OWN_LINES = ("You drink", "You begin using", "You finish using", "You play", "What do you wish", "You decide against",
              "You or your nearby", "You must wait", "You are no longer", "You have been healed", "Your ", "You feel",
              "You put", "You cannot", "You can't", "You see", "Target", "That is too far", "You fail", "You estimate",
-             "You attempt", "You successfully", "You are able to resurrect", "You receive a free", "[")
-from aggro import STATE_EMOTES  # noqa: E402  the server's emotes for a monster's state: never a cue
-from winterlands import GIFT_TRAP  # noqa: E402
+             "You attempt", "You successfully", "You are able to resurrect", "You receive a free", "You may not loot", "[")
 
 
 def cheb(a, b):
@@ -148,11 +175,11 @@ def hms(t):
 def scan(base: str, since: float, until: float) -> tuple[list[dict], dict]:
     """The incidents of one capture in [since, until) and the seconds Logan stood alive in each (scenario, level)."""
     import dungeon_day
-    from replay import timed_packets
+    from replay import ReplayRuntime, iter_packets
     from world.parsers import parse_packet
-    from world.runtime import S2C, WorldRuntime
+    from world.runtime import S2C
     now = [0.0]
-    rt = WorldRuntime(clock=lambda: now[0])
+    rt = ReplayRuntime(clock=lambda: now[0])
     st = rt.state
     seen = collections.deque(maxlen=6000)       # (t, kind, text, pos, extra): what was on screen
     trail = collections.deque(maxlen=400)       # (t, tile): where Logan stood
@@ -165,6 +192,8 @@ def scan(base: str, since: float, until: float) -> tuple[list[dict], dict]:
     dot_wait = [None]                           # a tick (a timer gone) its number has not come with yet: (t, tick)
     names = {}                                  # serial -> the last name it had: a mobile resent with none (the nest
     #                                             crab up from its dig, a brood crab just emerged) keeps its type
+    own = set()                                 # the names of Logan and his pets: a mirror ice's copies bear them
+    under = {}                                  # serial -> when the server took it off the map (a voidfin's dive)
 
     gift_t = -1e9                               # a mysterious gift's trap line over him whose number has not come yet
 
@@ -176,50 +205,78 @@ def scan(base: str, since: float, until: float) -> tuple[list[dict], dict]:
             names[s] = m.name
         return names.get(s, "")
 
+    def is_player(m, name):
+        if name and not creature(name):
+            own.update(o.name for o in (me, *st.mobiles.values()) if o.name and (o is me or o.pet and o.notoriety == OUR_PET))
+            return name not in own
+        return bool((m.flags or 0) & PLAYER_FLAG)
+
+    def kind_of(s, m):
+        """What the review calls mobile `s`: its type; another player PLAYER; one with no name yet a mark its later name
+        replaces (_late_names)."""
+        name = name_of(s, m)
+        return PLAYER if is_player(m, name) else key(name) or f"#{s:08X}"
+
+    def due(n, t):
+        """The tick of a DoT whose last timer runs out at this number (no update comes with it), or None. Its stack ends."""
+        sync = st.server_time
+        if sync is None or sync.get("t") is None:
+            return None
+        server_now = sync["ms"] + (t - sync["t"]) * 1000
+        for icon, timers in dot.items():
+            if not timers:
+                continue
+            end, value = max(timers)
+            if DOT_DUE_MS[0] <= server_now - end <= DOT_DUE_MS[1] and DOT_DUE_N[0] * value <= n <= DOT_DUE_N[1] * value + 1:
+                dot[icon] = []
+                return _dot_tick(icon, value, end)
+        return None
+
+    def _dot_tick(icon, value, end):
+        src = next((s for e2, s in dot_src if abs(e2 - end) <= DOT_END_TOL_MS), {})
+        return {"icon": icon, "what": DOT_ICONS.get(icon, "damage over time"), "text": dot_text.get(icon, ""),
+                "value": value, "src": src}
+
     def on_dot(t, e, watching):
         """A DoT buff's update or removal on Logan: a timer gone is a tick (its number's, AT_ONCE_S either side), a
         timer new a stack and what put it on (DOT_SRC_S before: the trap's effect or art, the line, a number)."""
         icon = e.get("icon_id", e.get("buff_id"))
         prev = dot.get(icon)
+        sync = st.server_time
+        if prev and sync is not None and sync.get("t") is not None:
+            # a timer dropped before its end is no tick (the buff gone with him: his death), nor one long run out
+            server_now = sync["ms"] + (t - sync["t"]) * 1000
+            ran_out = [p for p in prev if DOT_DUE_MS[0] <= server_now - p[0] <= DOT_DUE_MS[1]]
+        else:
+            ran_out = prev or [] if e["ev"] == "buff_update" else []
         if e["ev"] == "buff_remove":
             if prev is None:
                 return
             dot.pop(icon)
-            sync = st.server_time
-            if sync is None or sync.get("t") is None:
-                return
-            server_now = sync["ms"] + (t - sync["t"]) * 1000
-            timers, prev = [], [p for p in prev if p[0] <= server_now + DOT_END_TOL_MS * 4] or None
-            if prev is None:                         # its ends not come: the buff gone with him (his death)
-                return
+            timers = []
         else:
             b = st.buffs.get(me.serial, {}).get(icon) or {}
             if icon not in DOT_ICONS and not (b.get("description") or "").startswith(DOT_TEXT):
                 return
             timers = [(tm["end"], tm["value"]) for tm in b.get("timers") or ()]
             dot[icon], dot_text[icon] = timers, b.get("description") or ""
-            prev = prev or []
 
         def among(x, xs):
             return any(abs(x[0] - y[0]) <= DOT_END_TOL_MS for y in xs)
-        gone = sorted(p for p in prev if not among(p, timers))
+        gone = sorted(p for p in ran_out if not among(p, timers))
         if gone and watching:
-            src = next((s for end, s in dot_src if abs(end - gone[0][0]) <= DOT_END_TOL_MS), {})
-            tick = {"icon": icon, "what": DOT_ICONS.get(icon, "damage over time"), "text": dot_text.get(icon, ""),
-                    "value": gone[0][1], "src": src}
+            tick = _dot_tick(icon, gone[0][1], gone[0][0])
             got = next((i for i in reversed(incidents[-3:]) if 0 <= t - i["t"] <= AT_ONCE_S and "dot" not in i), None)
             if got is not None:
                 _dot_on(got, tick)
             else:
                 dot_wait[0] = (t, tick)
-        new = [n for n in timers if not among(n, prev)]
+        new = [n for n in timers if not among(n, prev or [])]
         if new:
             src = _dot_source(t, (me.x, me.y), seen, incidents) if watching else {}
             dot_src.extend((n[0], src) for n in new)
 
-    for t, d, _src, p in timed_packets(base):
-        if t >= until:
-            break
+    for t, d, _src, p in iter_packets(base, until):
         now[0] = t
         rt.feed_packet(d, p)
         me = st.self
@@ -242,19 +299,28 @@ def scan(base: str, since: float, until: float) -> tuple[list[dict], dict]:
             if f["type"] == 2:
                 seen.append((t, "fx", None, (f["x"], f["y"]), (f["graphic"], f["hue"])))
             elif f["target"] == me.serial and hostile(src):
-                seen.append((t, "shot", key(name_of(f["source"], src)), (src.x, src.y), (f["graphic"], f["hue"])))
+                seen.append((t, "shot", kind_of(f["source"], src), (src.x, src.y), (f["graphic"], f["hue"])))
             elif f["target"] == me.serial:           # an effect on him no monster sent: a trap's pulse (DOT_FX)
                 seen.append((t, "fx_me", None, at, (f["graphic"], f["hue"])))
                 bolt = f["type"] == 1
                 if bolt or f["graphic"] in SPELL_FX and f["hue"] in SPELL_HUES:    # ...a zoa's spell: its nearest in view
                     tail = "zoa" if bolt else SPELL_HUES[f["hue"]]
                     near = min(((cheb((o.x, o.y), at), k) for s, o in st.mobiles.items() if hostile(o)
-                                and (k := key(name_of(s, o))).endswith(tail)
+                                and (k := kind_of(s, o)).endswith(tail)
                                 and (not bolt or (o.flags or 0) & WAR_FLAG and cheb((o.x, o.y), at) <= LIGHTNING_R)),
                                default=None)
+                    if near is None and bolt:                # ...or one just out of view
+                        near = min(((cheb((g["x"], g["y"]), at), key(g["name"])) for g in st.last_seen.values()
+                                    if g.get("why") == "range" and g.get("x") is not None and g.get("t") is not None
+                                    and t - g["t"] <= LIGHTNING_GONE_S and key(g.get("name")).endswith(tail)), default=None)
                     if near or not bolt:
                         seen.append((t, "spell", near[1] if near else tail, None,
-                                     (near and near[0], LIGHTNING_S if bolt else SPELL_FX[f["graphic"]])))
+                                     (near and near[0], LIGHTNING_S if bolt else SPELL_FX[f["graphic"]], "spell")))
+                elif f["graphic"] == EXPLOSION and f["hue"] == 0:   # ...a player's explosion: the nearest who may attack him
+                    near = min((cheb((o.x, o.y), at) for s, o in st.mobiles.items()
+                                if hostile(o) and is_player(o, name_of(s, o))), default=None)
+                    if near is not None:
+                        seen.append((t, "spell", PLAYER, None, (near, SPELL_FX[EXPLOSION], "explosion")))
             elif f["source"] == 0 and f["target"] == 0 and f["type"] == 0:
                 seen.append((t, "fx_to", None, (f["tx"], f["ty"]), (f["graphic"], f["hue"])))
         for e in rt.drain_events():
@@ -274,11 +340,13 @@ def scan(base: str, since: float, until: float) -> tuple[list[dict], dict]:
                         gift_t = t
                 if e["serial"] == me.serial and number:
                     if since <= t and place is not None:
-                        incidents.append(_incident(t, int(text[1:]), me, st, place, seen, trail, hostile, names))
+                        incidents.append(_incident(t, int(text[1:]), me, st, place, seen, trail, hostile, kind_of))
                         if t - gift_t <= AT_ONCE_S:
                             incidents[-1]["gift"], gift_t = True, -1e9
                         if dot_wait[0] is not None and t - dot_wait[0][0] <= AT_ONCE_S:
                             _dot_on(incidents[-1], dot_wait[0][1])
+                        elif (tick := due(int(text[1:]), t)) is not None:
+                            _dot_on(incidents[-1], tick)
                         dot_wait[0] = None
                 elif number and m is not None and m.pet and m.x is not None:   # a pet's: whose feed it is (_incident)
                     seen.append((t, "pet_hit", text, (m.x, m.y), (e["serial"], m.name or "a pet")))
@@ -295,8 +363,11 @@ def scan(base: str, since: float, until: float) -> tuple[list[dict], dict]:
                                "dist": cheb((o.x, o.y) if o is not None and o.x is not None else got[3], at)}
                     seen.append((t, "ill", text, None, {"line": said[1] if t - said[0] <= AT_ONCE_S else None,
                                                         "cue": cue}))
+                elif e["serial"] == me.serial and text.startswith("*") and text.endswith("*"):
+                    seen.append((t, "over_me", text, at, None))
                 elif hostile(m) and creature(name_of(e["serial"], m)) and text.startswith("*") and text.endswith("*") \
-                        and text not in STATE_EMOTES:
+                        and text not in STATE_EMOTES and not any(c.isdigit() for c in text):
+                    # (one with a digit is a timer of our songs, '*discord 48s*': live 2026-12-25 12:41:43, a wintergrip's -23)
                     seen.append((t, "emote", text, (m.x, m.y), (e["serial"], key(names[e["serial"]]))))
                 elif e["serial"] in SYSTEM and text:
                     said = (t, text)                     # a disease's line may read as his own ("Your body begins")
@@ -308,16 +379,37 @@ def scan(base: str, since: float, until: float) -> tuple[list[dict], dict]:
             elif ev == "item_seen":
                 it = st.items.get(e.get("serial"))
                 if it is not None and getattr(it, "x", None) is not None and getattr(it, "container", None) in (None, 0) \
-                        and (getattr(it, "hue", 0) or 0) != 0:
+                        and (getattr(it, "hue", 0) or 0) != 0 and e.get("graphic") not in NO_MARK:
                     seen.append((t, "art", None, (it.x, it.y), (e.get("graphic") or 0, it.hue)))
             elif ev == "animation" and e["serial"] != me.serial:
                 m = st.mobiles.get(e["serial"])
                 if hostile(m):
-                    seen.append((t, "anim", key(name_of(e["serial"], m)), (m.x, m.y),
-                                 (e["action"], e.get("frames"), e["serial"])))
+                    down = under.pop(e["serial"], None)      # its first since it came up again
+                    seen.append((t, "anim", kind_of(e["serial"], m), (m.x, m.y),
+                                 (e["action"], e.get("frames"), e["serial"],
+                                  round(t - down, 2) if down is not None and t - down <= UNDER_S else None)))
+            elif ev == "delete" and creature(names.get(e["serial"])):
+                under[e["serial"]] = t
             elif ev in ("buff_update", "buff_remove") and e["serial"] == me.serial:
                 on_dot(t, e, True)
-    return incidents, dict(seconds)
+    late = {}                                    # the types of those that had no name yet when they were read
+    for i in incidents:
+        for m in NAMELESS.findall(json.dumps(i)):
+            s = int(m[1:], 16)
+            late[m] = key(names.get(s) or getattr(st.mobiles.get(s), "name", None)) or "a nameless monster"
+    return [_late_names(i, late) for i in incidents] if late else incidents, dict(seconds)
+
+
+NAMELESS = re.compile(r"#[0-9A-F]{8}\b")
+
+
+def _late_names(x, late: dict):
+    """`x` with each nameless mobile's mark (scan kind_of) replaced by its type `late` gives."""
+    if isinstance(x, str):
+        return NAMELESS.sub(lambda m: late.get(m.group(), m.group()), x)
+    if isinstance(x, dict):
+        return {k: _late_names(v, late) for k, v in x.items()}
+    return [_late_names(v, late) for v in x] if isinstance(x, (list, tuple)) else x
 
 
 def _dot_source(t, at, seen, incidents) -> dict:
@@ -349,14 +441,13 @@ def _dot_on(inc: dict, tick: dict) -> None:
                                  f"{tick['value']:g} a tick), its stack put on{lead} by {by}"])
 
 
-def _incident(t, n, me, st, place, seen, trail, hostile, names=None) -> dict:
+def _incident(t, n, me, st, place, seen, trail, hostile, kind_of) -> dict:
     at = (me.x, me.y)
     still_s = t - trail[-1][0] if trail else 0.0
-    names = names or {}
-    near = sorted((cheb((o.x, o.y), at), key(o.name or names.get(s, "")), bool((o.flags or 0) & WAR_FLAG))
+    near = sorted((cheb((o.x, o.y), at), kind_of(s, o), bool((o.flags or 0) & WAR_FLAG))
                   for s, o in st.mobiles.items() if hostile(o) and cheb((o.x, o.y), at) <= CUE_R)
     cues, lines, art, fx, melee, shots, casts, acts, ill, said, timeline = [], [], [], [], [], [], [], [], [], [], []
-    spells = []
+    spells, over, tells = [], [], []
     emotes, anims, pet_hits = [], [], []         # (t, serial, cue) / (t, serial) / (t, pet, number): whose feed
     marks = []                                   # [what, graphic, hue]: art on his tile at once, a spell's effect on him
     flying = collections.defaultdict(list)      # (what, hue) -> [(lead, tiles off, graphic)]: many effects, one line
@@ -376,6 +467,9 @@ def _incident(t, n, me, st, place, seen, trail, hostile, names=None) -> dict:
         elif kind == "ill":
             ill.append({"lead": round(lead, 2), **extra})
             timeline.append((lead, f"on Logan: {text}" + (f" ({extra['line']})" if extra["line"] else "")))
+        elif kind == "over_me":
+            over.append({"lead": round(lead, 2), "text": text})
+            timeline.append((lead, f"on Logan: {text}"))
         elif kind == "line":
             if lead <= AT_ONCE_S:
                 lines.append(text)
@@ -385,18 +479,22 @@ def _incident(t, n, me, st, place, seen, trail, hostile, names=None) -> dict:
             art.append((round(lead, 2), extra, pos))
             if dist == 0 and lead <= AT_ONCE_S:
                 marks.append(["art", *extra])
+            elif (pos[0] - at[0], pos[1] - at[1]) == (1, 1) and lead <= AT_ONCE_S:   # where most strikes' art lands
+                marks.append(["art_se", *extra])
         elif kind == "fx" and dist is not None and dist <= 1 and lead <= 0.3:
             fx.append(extra)
         elif kind == "fx" and dist is not None and dist <= GROUND_R + 2:
             flying[("on", extra[1], round(lead))].append((lead, dist, extra[0]))
         elif kind == "fx_to" and dist is not None and dist <= GROUND_R + 3:
+            tells.append([round(lead, 2), *extra, [pos[0] - at[0], pos[1] - at[1]]])
             flying[("flying to", extra[1], round(lead))].append((lead, dist, extra[0]))
         elif kind == "fx_me" and lead <= MARK_FX_S:
             marks.append(["fx", *extra])
         elif kind == "spell":
             if extra[1][0] <= lead <= extra[1][1]:
-                spells.append({"lead": round(lead, 2), "kind": text, "dist": extra[0]})
-            timeline.append((lead, f"{text}'s spell on Logan" + (f" from {extra[0]} tiles" if extra[0] is not None else "")))
+                spells.append({"lead": round(lead, 2), "kind": text, "dist": extra[0], "id": extra[2]})
+            timeline.append((lead, f"{text}'s {extra[2]} on Logan" + (f" from {extra[0]} tiles" if extra[0] is not None
+                                                                      else "")))
         elif kind == "shot" and lead <= SHOT_S:
             if lead <= MARK_FX_S:
                 marks.append(["fx", *extra])
@@ -406,6 +504,9 @@ def _incident(t, n, me, st, place, seen, trail, hostile, names=None) -> dict:
             anims.append((a, extra[2]))
         if kind == "anim" and dist is not None and dist <= ACT_R:
             acts.append({"lead": round(lead, 2), "kind": text, "action": extra[0], "frames": extra[1], "dist": dist})
+            if len(extra) > 3 and extra[3] is not None:
+                acts[-1]["under"] = extra[3]
+                timeline.append((lead + extra[3], f"{text} goes under (off the map {extra[3]:g} s)"))
         if kind == "anim" and dist is not None and dist <= MELEE_R and lead <= MELEE_S:
             melee.append({"lead": round(lead, 2), "kind": text})
             timeline.append((lead, f"{text} animates (action {extra[0]}) {dist} off"))
@@ -443,7 +544,7 @@ def _incident(t, n, me, st, place, seen, trail, hostile, names=None) -> dict:
     return {"t": t, "n": n, "at": list(at), "hits": me.hits, "scenario": place[0] or place[1], "level": place[2] or "-",
             "still_s": round(still_s, 2), "hostiles": [list(x) for x in near[:6]], "cues": cues, "lines": lines,
             "ground": ground, "fx": [list(x) for x in fx[:1]], "melee": melee, "shots": shots, "casts": casts,
-            "spells": spells, "acts": acts, "ill": ill, "said": said, "marks": marks,
+            "spells": spells, "acts": acts, "ill": ill, "said": said, "marks": marks, "over": over, "tells": tells,
             "timeline": [[round(a, 2), s] for a, s in sorted(timeline, reverse=True)][-40:]}
 
 
@@ -459,10 +560,12 @@ def specials_of(scenario: str | None) -> dict:
     hunt-20261216-210157-0554, tools: its hits read "not telegraphed")."""
     path = os.path.join(HERE, "data", "sim", f"{scenario}.json")
     if not scenario or not os.path.exists(path):
-        return {"texts": {}, "owner_texts": {}, "actions": {}, "owners": set(), "bleeds": {}, "arts": {}, "marks": {}}
+        return {"texts": {}, "owner_texts": {}, "actions": {}, "owners": set(), "bleeds": {}, "arts": {}, "marks": {},
+                "lines": {}, "shocks": {}, "tells": []}
     with open(path, encoding="utf-8") as f:
         sc = json.load(f)
     texts, owner_texts, actions, owners, bleeds, arts = {}, {}, {}, set(), {}, {}
+    lines, shocks, tells = collections.defaultdict(list), {}, []
     for owner, sps in (sc.get("specials") or {}).items():
         for sp in sps if isinstance(sps, list) else ():
             if not isinstance(sp, dict):
@@ -485,6 +588,18 @@ def specials_of(scenario: str | None) -> dict:
             act = {**k, "id": sp.get("id") or sp.get("kind"), "reach": sp.get("reach"),
                    "repeat": sp.get("repeat", sp.get("bursts", 1)), "repeat_s": sp.get("repeat_s", sp.get("burst_s", 0.0)),
                    "frames": sp.get("frames") if sp.get("frames_only") else None, "strike_r": sp.get("strike_r")}
+            # the server's lines to one it strikes: the special's debuff's, its root's, its roll's, its bleed's; a swing's bleed
+            for part, line in (("debuff", "text"), ("root", "text"), ("roll", "line"), ("bleed", "text")):
+                if isinstance(sp.get(part), dict) and sp[part].get(line) \
+                        and (part == "debuff" or sp.get("damage_player") is not None):
+                    lines[sp[part][line]].append(act)
+            if sp.get("kind") == "bleed" and sp.get("text"):
+                lines[sp["text"]].append({**act, "id": "melee"})
+                bleeds.setdefault(sp["text"], {**act, "action": None, "number": True})
+            if sp.get("kind") == "shock" and sp.get("text"):
+                shocks[sp["text"]] = {**act, "ticks": sp["ticks"], "every_s": sp["every_s"]}
+            if (fx := sp.get("telegraph_effect")) and sp.get("telegraph_s") is not None and sp.get("radius") is not None:
+                tells.append({**act, "effect": [fx["graphic"], fx["hue"]], "off": sp.get("telegraph_off", [1, 1])})
             if text := sp.get("text") or KIND_TEXT.get(sp.get("kind")):
                 texts[text] = owner_texts[(owner, text)] = k
             elif sp.get("action") is not None and delay is not None:
@@ -497,20 +612,65 @@ def specials_of(scenario: str | None) -> dict:
                 # hunt-20261219-182310-3522, its worst unknown -34 1.88 s after two of them landed beside Logan)
                 arts[(sp["graphic"], sp["hue"])] = {**act, "delay_s": sp["lifetime_s"], "center": "art"}
     return {"texts": texts, "owner_texts": owner_texts, "actions": actions, "owners": owners, "bleeds": bleeds,
-            "arts": arts, "marks": sc.get("hit_marks") or {}}
+            "arts": arts, "marks": {o: ms for o, ms in (sc.get("hit_marks") or {}).items() if o != "note"},
+            "lines": dict(lines), "shocks": shocks, "tells": tells}
 
 
-def _mark_owner(inc: dict, marks: dict):
+def _nearest(inc: dict, owners) -> tuple[str | None, int | None]:
+    """(kind, distance) of the nearest of the types `owners` in the number's view, (None, None) with none there."""
+    return next(((h[1], h[0]) for h in inc["hostiles"] if h[1] in owners), (None, None))
+
+
+def _mark_owner(inc: dict, marks: dict, whats: tuple = ("art", "fx")):
     """(owner, its mark) of the scenario's `hit_marks` for a number: what the server puts on Logan's tile with that monster's
-    strike (`art` [graphic, hue]) or on him with its spell (`fx_hue`), the number within the mark's `n`; else None. The
-    Winterlands' winter storm strikes with no cue of its own beside three other animating monsters: live 404 strikes were
-    read as thirteen owners' (docs/SIM.md "Winterlands: whose number it was (nightly 2026-12-24)")."""
-    for owner, ms in marks.items():
-        for mk in ms:
-            if mk["n"][0] <= inc["n"] <= mk["n"][1] and any(
-                    what == "art" and [g, hue] == mk.get("art") or what == "fx" and hue == mk.get("fx_hue")
-                    for what, g, hue in inc.get("marks") or ()):
-                return owner, mk
+    strike (`art` [graphic, hue]; `art_se`: one tile south-east of him) or on him with its spell (`fx_hue`, or `fx` [graphic,
+    hue], which many cast: only with that monster's own `action` before it, _cast), the number within
+    the mark's `n`, the marks of the kinds `whats` only; of several types with one mark the nearest in view; else None. The
+    Winterlands' winter storm strikes
+    with no cue of its own beside three other animating monsters: live 404 strikes were read as thirteen owners'
+    (docs/SIM.md "Winterlands: whose number it was (nightly 2026-12-24)")."""
+    got = [(owner, mk) for owner, ms in marks.items() for mk in ms
+           if mk["n"][0] <= inc["n"] <= mk["n"][1] and any(what in whats and (
+               what == "fx" and hue == mk.get("fx_hue")
+               or [g, hue] == mk.get(what) and (what != "fx" or _cast(inc, owner, mk) is not None))
+               for what, g, hue in inc.get("marks") or ())]
+    near, _ = _nearest(inc, {o for o, _ in got})
+    return next((g for g in got if g[0] == near), got[0] if got else None)
+
+
+def _cast(inc: dict, owner: str, mk: dict) -> dict | None:
+    """The animation a `hit_marks` spell is cast with (its `action`), `lead_s` before the number: the cue, or None."""
+    lo, hi = mk.get("lead_s") or (0.0, 0.0)
+    return next((a for a in reversed(inc.get("acts") or ()) if a["kind"] == owner and a["action"] == mk.get("action")
+                 and lo <= a["lead"] <= hi), None) if "action" in mk else None
+
+
+def _told(inc: dict, tells: list[dict], marks: dict):
+    """(a special or a hit mark, its owner, the lead) of a spell told by an effect flying to the tile it lands on: a special's
+    `telegraph_effect` its `telegraph_s` before the number with that tile within its radius of Logan, or a hit mark's
+    `tell` (`lead_s`, `radius`). The effect's tile is `off` from the one struck (1, 1 for the zoas' wind-ups)."""
+    rows = [(t, t["owner"], t["effect"], _delays(t), t["radius"] or 0, t["off"]) for t in tells] + \
+        [(mk, o, mk["tell"], mk["lead_s"], mk["radius"], (0, 0)) for o, ms in marks.items() for mk in ms if "tell" in mk]
+    got = []
+    for k, owner, effect, (lo, hi), r, off in rows:
+        late = KNOWN_LATE_S if k.get("n") is None else 0.0
+        for lead, g, hue, (dx, dy) in inc.get("tells") or ():
+            if [g, hue] == list(effect) and lo - late <= lead <= hi + late and max(abs(dx - off[0]), abs(dy - off[1])) <= r \
+                    and (k.get("n") is None or k["n"][0] <= inc["n"] <= k["n"][1]):
+                got.append((k, owner, lead))
+    near, _ = _nearest(inc, {o for _, o, _ in got})
+    return next((g for g in got if g[1] == near), got[0] if got else None)
+
+
+def _shock(inc: dict, shocks: dict):
+    """(the special, which of its ticks, the lead) of a charge running on him: its emote over Logan, then `ticks` numbers
+    `every_s` apart from that instant (the mechanical minion's, live 2026-12-25 12:47:50.45: -16, -17, -18, -18)."""
+    for o in reversed(inc.get("over") or ()):
+        k = shocks.get(o["text"])
+        if k is not None:
+            i = round(o["lead"] / k["every_s"])
+            if i < k["ticks"] and abs(o["lead"] - i * k["every_s"]) <= SHOCK_TOL_S:
+                return k, i, o["lead"]
     return None
 
 
@@ -561,14 +721,27 @@ def classify(incidents: list[dict], known=specials_of) -> list[dict]:
             continue
         if inc.get("spells"):                            # a zoa's column on him half a second before: its spell
             c = inc["spells"][-1]
-            inc.update(sig=f"{c['kind']}: spell", cls="shot", lead=c["lead"], owner=c["kind"], dist=c["dist"], firm=True)
+            inc.update(sig=f"{c['kind']}: {c.get('id', 'spell')}", cls="shot", lead=c["lead"], owner=c["kind"],
+                       dist=c["dist"], firm=True)
             continue
         if inc.get("gift"):
             inc.update(sig="mysterious gift: trap", cls="gift", owner=None, dist=None, firm=True)
             continue
-        if (mk := _mark_owner(inc, sp.get("marks") or {})) is not None:
-            d = next((h[0] for h in inc["hostiles"] if h[1] == mk[0]), None)
-            inc.update(sig=f"{mk[0]}: {mk[1]['id']}", cls="shot", owner=mk[0], dist=d, firm=True)
+        if inc["scenario"] == "winterlands" and (GIFT_BLEED in inc["lines"] or any(
+                what == "art_se" and (g, hue) in GIFT_TRAP_ART for what, g, hue in inc.get("marks") or ())):
+            # no line over him: another player opened it beside him
+            inc.update(sig="mysterious gift: another player's trap", cls="gift", owner=None, dist=None, firm=True)
+            continue
+        if (sh := _shock(inc, sp.get("shocks") or {})) is not None:
+            k, i, lead = sh
+            inc.update(sig=f"{k['owner']}: {k['id']}", cls="tick" if i else "cue", lead=lead if i == 0 else 0.0,
+                       owner=k["owner"], dist=_nearest(inc, {k["owner"]})[1], known=k, firm=True, tick_of=inc["t"] - lead)
+            continue
+        marks = sp.get("marks") or {}
+        if (mk := _mark_owner(inc, marks)) is not None:
+            a = _cast(inc, *mk)
+            inc.update(sig=f"{mk[0]}: {mk[1]['id']}", cls="cue" if a else "shot", lead=a["lead"] if a else 0.0, owner=mk[0],
+                       dist=_nearest(inc, {mk[0]})[1], known={"owner": mk[0]}, firm=True, single=True)
             continue
         matched = None
         for c in inc["cues"]:                           # the nearest in time first (seen is in time order)
@@ -576,13 +749,47 @@ def classify(incidents: list[dict], known=specials_of) -> list[dict]:
             if k is not None and k.get("delay_s") is not None \
                     and _delays(k)[0] - KNOWN_EARLY_S <= c["lead"] <= _delays(k)[1] + KNOWN_LATE_S:
                 matched = (c, k)
+        ks = [k for x in inc["lines"] for k in (sp.get("lines") or {}).get(x, ())]     # the specials the server's lines name
+        near, d = _nearest(inc, {k["owner"] for k in ks})
+        if matched is not None and near is not None and matched[0]["kind"] not in {k["owner"] for k in ks}:
+            matched = None                               # a cue timed so, but the line names another beside him (live 2026-12-25
+            #                                              17:39:02.97: a tree spirit's vines 0.19 s after a wolfrider's volley)
+        if matched is None and (mk := _mark_owner(inc, marks, ("art_se",))) is not None:
+            # the splash of a spin on him (live 2026-12-25 16:40:23.93, a voidfin's -28, read as its melee)
+            inc.update(sig=f"{mk[0]}: {mk[1]['id']}", cls="shot", owner=mk[0], dist=_nearest(inc, {mk[0]})[1],
+                       known={"owner": mk[0]}, firm=True)
+            continue
         act = _act_match(inc, sp.get("actions") or {}) if matched is None else None
         if act is not None:                              # a known special by its animation: the boiler's cast
             a, k = act
-            inc.update(sig=f"{a['kind']}: {k['id']} (action {a['action']})", cls="cue", lead=a["lead"],
-                       owner=a["kind"], dist=a["dist"], known=k, firm=True,
-                       strike=k.get("strike_r") is not None and a["lead"] <= AT_ONCE_S)   # a swing, for play_review
+            strike = k.get("strike_r") is not None and a["lead"] <= AT_ONCE_S             # a swing, for play_review
+            # a dive's strike is told by its going under (live 2026-12-25 16:40:24.14 the voidfin off the map with sound
+            # 0x657, up at 27.20: -28; hunt-20261225-160834-3511)
+            inc.update(sig=f"{a['kind']}: {k['id']} (action {a['action']})", cls="cue",
+                       lead=a.get("under") or a["lead"] if strike else a["lead"],
+                       owner=a["kind"], dist=a["dist"], known=k, firm=True, strike=strike)
             continue
+        if matched is None:                              # the server's own line names the special that struck him
+            k = next((k for k in ks if k["owner"] == near), ks[0] if len({k["owner"] for k in ks}) == 1 else None)
+            if k is not None:
+                own = [c for c in inc["cues"] if c["kind"] == k["owner"] and not c.get("on")]
+                inc.update(sig=f"{k['owner']}: {k['id']}", cls="melee" if k["id"] == "melee" else "line",
+                           lead=own[-1]["lead"] if own else 0.0, owner=k["owner"], dist=d, known=k, firm=True)
+                continue
+            if (tl := _told(inc, sp.get("tells") or [], marks)) is not None:
+                k, owner, lead = tl
+                inc.update(sig=f"{owner}: {k['id']}", cls="cue", lead=lead, owner=owner, dist=_nearest(inc, {owner})[1],
+                           known={"owner": owner}, firm=True, single="tell" in k)
+                continue
+            # ...or a spell's animation its delay before, with no effect of its own on him (the wintergrip's lightning, its
+            # bare numbers: live 2026-12-25 12:41:43.38 -23, its action 6 1.45 s before, read as a storm's)
+            cast = next(((o, mk, a) for o, ms in marks.items() for mk in ms if mk.get("alone")
+                         and mk["alone"][0] <= inc["n"] <= mk["alone"][1] and (a := _cast(inc, o, mk))), None)
+            if cast is not None:
+                o, mk, a = cast
+                inc.update(sig=f"{o}: {mk['id']}", cls="cue", lead=a["lead"], owner=o, dist=a["dist"], known={"owner": o},
+                           firm=True, single=True)
+                continue
         g = inc["ground"]
         k = (sp.get("arts") or {}).get(tuple(g["art"])) if g and matched is None else None
         if k is not None and _delays(k)[0] - KNOWN_EARLY_S <= g["lead"] <= _delays(k)[1] + KNOWN_LATE_S:
@@ -648,6 +855,8 @@ def _dot_reading(inc: dict, incidents: list[dict], sp: dict) -> dict:
         name = src["trap"][0]                    # a trap's effect only where its scenario has that trap
     if name:
         return {"sig": f"{name}: {what} tick", "owner": name, "dist": None, "known": None, "tick_of": tick_of}
+    if src.get("line") == GIFT_BLEED:
+        return {"sig": f"mysterious gift: {what} tick", "owner": None, "dist": None, "known": None, "tick_of": tick_of}
     if src.get("line"):
         return {"sig": f"line: {src['line']}: {what} tick", "known": None, "tick_of": tick_of}
     hit = next((i for i in incidents if i["t"] == src.get("hit") and i.get("sig")), None)
@@ -726,7 +935,7 @@ def _ticks(incidents: list[dict], sp_of) -> None:
                 head = _start(start, first, sp_of(first["scenario"]))
         else:
             owner = next((i for i in reversed(incidents) if i["t"] < first["t"] and first["t"] - i["t"] <= period + 0.6
-                          and id(i) not in ids and i["cls"] in ("cue", "line", "ground")), None)
+                          and id(i) not in ids and i["cls"] in ("cue", "line", "ground") and not i.get("single")), None)
         sigs = collections.Counter(i["sig"] for i in chain if i["sig"])
         own = sigs.most_common(1)[0][0] if sigs else f"a number every {period:.0f} s"
         for n, i in enumerate(chain):
@@ -785,7 +994,8 @@ def summarize(incidents: list[dict], seconds: dict) -> dict:
 
 
 def task_log(logs: str, task_id: str, start: float) -> list[tuple[float, str]]:
-    """(epoch, line) of the run's log (logs/tasks/<id>.log, "HH:MM:SS text" lines), the day from the task's start."""
+    """(epoch, line) of the run's log (logs/tasks/<id>.log, "HH:MM:SS text" lines), the day from the task's start, with
+    the name gone from its 'red player <name> in view' lines."""
     out, day, last = [], datetime.datetime.fromtimestamp(start).replace(hour=0, minute=0, second=0, microsecond=0), 0.0
     try:
         with open(os.path.join(logs, "tasks", task_id + ".log"), encoding="utf-8", errors="replace") as f:
@@ -799,7 +1009,7 @@ def task_log(logs: str, task_id: str, start: float) -> list[tuple[float, str]]:
                     day += datetime.timedelta(days=1)
                     t += 86400
                 last = t
-                out.append((t, ln[9:].rstrip()))
+                out.append((t, PLAYER_LINE.sub(r"\1\3", ln[9:].rstrip())))
     except OSError:
         pass
     return out

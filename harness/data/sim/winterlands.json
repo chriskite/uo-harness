@@ -2172,7 +2172,17 @@
         "n": [
           12,
           36
-        ]
+        ],
+        "action": 6,
+        "lead_s": [
+          1.0,
+          1.8
+        ],
+        "alone": [
+          20,
+          27
+        ],
+        "cue_note": "nightly 2026-12-26 (capture 20261224_105200, 2026-12-24 11:22 to 12-25 23:01): 60 numbers on Logan with an action 6 of it in the 3 s before and no strike's art on him: 20-27 fifty-three times, 51 of them 1.0-1.8 s after an action 6 (its second: 1.71-1.77 s with the effect 0x3709 on him, 1.5 s with a lightning, else 1.0-1.5 s with nothing on him); under 20 seven, others': `alone`, the numbers its action names by itself"
       }
     ],
     "tundra shaman": [

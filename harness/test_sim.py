@@ -447,9 +447,21 @@ def test_bard_and_vet():
     clock.advance(1.0)
     mark = len(link.events)
     link.send(actions.dclick(vet))
+    clock.advance(1.0)
+    said = [e.get("text") for e in link.events[mark:]]
+    check("a hurt pet 2 tiles beyond the supplies' reach at the click, Logan whole: no channel, '... do not require "
+          "healing.'", tamer.TEXT_VET_NEEDLESS in said and tamer.TEXT_VET_BEGIN not in said and w.vet_end is None, str(said))
+    for p in w.pets():
+        p.x = w.player.x + w.sc["vet"]["range"]
+    mark = len(link.events)
+    link.send(actions.dclick(vet))
+    clock.advance(1.0)
+    begun = w.vet_end is not None
+    for p in w.pets():
+        p.x += 2
     until((tamer.TEXT_VET_FINISH, tamer.TEXT_VET_FAR))
-    check("a pet 2 tiles beyond the supplies' reach at the finish: 'You are too far away ...'",
-          any(e.get("text") == tamer.TEXT_VET_FAR for e in link.events[mark:]))
+    check("in reach at the click, 2 tiles beyond it at the finish: 'You are too far away ...'",
+          begun and any(e.get("text") == tamer.TEXT_VET_FAR for e in link.events[mark:]))
     mark = len(w.metrics["violations"])
     link.send(actions.say_unicode("GraveRobber release"))
     check("a release phrase reaches the sim only as a recorded violation (nothing released)",
@@ -1030,6 +1042,30 @@ def hurt_loop(w, hits, extra=(), pets_at=None):
     return loop, clock, store, patched
 
 
+def ticks_for(loop, clock, seconds, each=None, until=None, step=0.5):
+    """The hunt's ticks for `seconds` of the simulated clock, `step` between them, or till `until()`; a patrol under way then
+    stops there. One tick's patrol runs on from waypoint to waypoint while nothing comes up (crawl.CHAIN), minutes on an
+    empty level: a count of ticks is no length of time. `each` runs after every tick and before every step of a patrol."""
+    end, stop = clock.monotonic() + seconds, loop.patrol_stop
+
+    def over():
+        return clock.monotonic() >= end or until is not None and until()
+
+    def patrol_stop(st):
+        if each is not None:
+            each()
+        return "the test's time is up" if over() else stop(st)
+    loop.patrol_stop = patrol_stop
+    try:
+        while not over():
+            clock.advance(step)
+            loop.tick()
+            if each is not None:
+                each()
+    finally:
+        loop.patrol_stop = stop
+
+
 def test_gate_dash():
     print("== attacked on a planned walk out within GATE_DASH_R of the gate: through it at once, no stand ==")
     import loop_hunt
@@ -1193,7 +1229,7 @@ def test_standoff_sight():
     gb = next(p for p in w.pets() if p.name == "GraveRobber")
     ns.target, ns.threat = gb.serial, {gb.serial: 1e9}
     w._warm(ns, True)
-    knight = {"kind": "reanimated knight", "pos": kn.pos, "weight": 1.2}
+    knight = {"serial": kn.serial, "kind": "reanimated knight", "pos": kn.pos, "weight": 1.2}
     score, first = aggro.View.stand_score, aggro.View.first_on_us
     aggro.View.stand_score = lambda self, t, ignore=(): 12.0
     aggro.View.first_on_us = lambda self, t, margin=1: [knight]
@@ -2303,10 +2339,7 @@ def test_walk_past_purger_on_another():
             gbm["flags"] = (gbm.get("flags") or 0) | threats.FLAG_WARMODE
             busy = loop.pets_busy(st)
             c.wp = min(range(len(c.wps)), key=lambda i: sim_cheb(c.wps[i], (5243, 716)))
-            for _ in range(80):                           # 40 s
-                clock.advance(0.5)
-                loop.tick()
-                south.append(w.player.pos[1])
+            ticks_for(loop, clock, 40, each=lambda: south.append(w.player.pos[1]))
             covers = out.getvalue().count("cover: the corpse purger shoots us here")
     finally:
         store.close()
@@ -2315,6 +2348,41 @@ def test_walk_past_purger_on_another():
           and "waiting out of it" not in out.getvalue() and max(south) >= 700,
           f"covers {covers}, southmost y {max(south) if south else None}")
     check("...a guarding pet beside it isn't 'fighting' it (it is on Gix's)", busy is None, str(busy))
+
+
+def test_patrol_due():
+    print("== a patrol on an empty level, on from waypoint to waypoint in one tick: it ends when the run's time is up, or the "
+          "air is due, not at the next monster ==")
+    import crawl
+    import loop_hunt
+
+    def run(on, air=False):
+        w = world_with([], seed=7, start=(5253, 653))
+        loop, clock, store, patched = hurt_loop(w, 100, () if air else ("--timeout", "60"))
+        was, loop_hunt.PATROL_DUE = loop_hunt.PATROL_DUE, on
+        t0, left = clock.monotonic(), []
+        loop.leave = lambda st, why, severity: left.append((why, clock.monotonic() - loop.t0))
+        if air:
+            loop.oxygen_due = lambda st: {"steps": 20} if clock.monotonic() - t0 >= 30 else None
+            loop.oxygen_leg = lambda st, site: left.append(("the air", clock.monotonic() - t0))
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
+                c.setup(loop.state())
+                ticks_for(loop, clock, 200, until=lambda: left)
+        except loop_hunt.Abort as e:
+            left.append((str(e), clock.monotonic() - t0))
+        finally:
+            loop_hunt.PATROL_DUE = was
+            store.close()
+            simclock.uninstall(patched)
+        return left[0] if left else (None, 200)
+    why, t = run(True)
+    check("--timeout 60: the leave within 20 s of it", why == "time is up" and t <= 80, f"{why} after {t:.0f} s")
+    why, t = run(True, air=True)
+    check("the air due at 30 s: the refill's leg within 20 s", why == "the air" and t <= 50, f"{why} after {t:.0f} s")
+    old = run(False)
+    check("...before: the patrol goes on past both", old[1] >= 150 and run(False, air=True)[1] >= 150, str(old))
 
 
 def test_pets_stuck_off_fight():
@@ -2354,9 +2422,7 @@ def test_pets_stuck_off_fight():
             loop.skip[m.serial] = now + 1e6                       # passed over, as live
             loop.team.guard_needed, loop.team.guard_t = False, now   # 'All Guard Me' just said
             f0, g0 = w.metrics["follow_commands"], w.metrics["guard_commands"]
-            for _ in range(120):                                  # 60 s
-                clock.advance(0.5)
-                loop.tick()
+            ticks_for(loop, clock, 60)
             follows = w.metrics["follow_commands"] - f0
             guards = w.metrics["guard_commands"] - g0
             rejoins = out.getvalue().count("back to the pets: route")
@@ -2405,9 +2471,7 @@ def test_pets_locked_off_floor():
             loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
             c.setup(loop.state())
             f0 = w.metrics["follow_commands"]
-            for _ in range(120):                                  # 60 s
-                clock.advance(0.5)
-                loop.tick()
+            ticks_for(loop, clock, 60)
             follows = w.metrics["follow_commands"] - f0
     finally:
         store.close()
@@ -2892,9 +2956,9 @@ def test_essence():
         finally:
             store.close()
             simclock.uninstall(patched)
-    check("home: 20 refused (under the 75 a trip needs, one low_supplies), 116 goes in",
+    check("home: 20 refused (under the 75 a trip needs, one low_supplies), 116 goes in (the refill asked for: under two)",
           out[20][0] == "Arcane Essence 20, under the 75 a trip needs (15 kills x 5.0): not going in "
-                        "(--no-armor-aspect to go without)" and out[20][1] == 1 and out[116] == (None, 0), str(out))
+                        "(--no-armor-aspect to go without)" and out[20][1] == 1 and out[116] == (None, 1), str(out))
 
     w = world_with([], seed=7)
     loop, clock, store, patched = hurt_loop(w, 100, extra=("--armor-aspect",))
@@ -2942,10 +3006,11 @@ def test_essence():
 def test_essence_sim():
     print("== a simulated hunt: the essence drains a kill, the runner leaves before it runs out ==")
     import loop_hunt
-    w = world_with([{"key": "shade wolf", "at": [5262 + 2 * i, 652, 0]} for i in range(5)], seed=7)
+    # in his room, in sight of his spot: with no crawl he stays there, and two of the five behind the wall south of it
+    # (5262-5270, 652), where they stood till 2026-12-26, never came into anyone's sight, passed over till the time was up
+    w = world_with([{"key": "shade wolf", "at": [5264 + i, 645, 0]} for i in range(5)], seed=7)
     w.essence = {"charges": 40.0, "per_kill": 5.0}        # the scenario's player.essence
-    # the four left behind the wall are a pack worth more than the default --pull-budget 3: the loot walk no longer
-    # steps into their sight ahead of the pets (Team.front_stop), so a budget that lets front take them together
+    # the five together are worth more than the default --pull-budget 3: a budget that lets front take them
     loop, clock, store, patched = hurt_loop(w, 100, extra=("--armor-aspect", "--pull-budget", "6"))
     buf, err = io.StringIO(), None
     try:
@@ -4504,19 +4569,19 @@ def test_to_pet_not_into_shot():
 
 def test_to_pet_into_caster_shot():
     print("== the same layout with an awake master reanimator, not a disease shooter: the walk in to vet the pet; from 13 "
-          "off and out of its reach at 90 %, held by TO_PET_CASTER_AT and no 'going in' said ==")
+          "off and out of its reach at 78 %, held by TO_PET_CASTER_AT and no 'going in' said ==")
     # live 2026-11-06 22:37:05-21 (hunt-20261106-221743-9644): "LayMore (44%) is only in reach from the lich magus's
     # shot; staying out of it" held Logan at 100/100 off it 44 -> 20 %, vetted at 8 %, dead (user 2026-11-06: the hold
     # only for the corpse purger and the blightmare). Live 2026-11-07 23:32:31 (hunt-20261107-224027-f81b): "Borealish
     # (93%) in reach from the lich magus's shot, not a disease shooter: going in", then on the same tick "... is only in
     # reach 5 from the awake lich magus, out of its sight 13 off here (80% or more); staying out of it"
     res = {}
-    for start, frac in (((5229, 729), 0.7), ((5228, 724), 0.9)):
+    for start, frac in (((5229, 729), 0.7), ((5228, 724), 0.74)):
         w = world_with([{"key": "master reanimator", "at": [5228, 737, 0]}], seed=7, start=start)
         mr = next(m for m in w.mobs.values() if m.key == "master reanimator")
         loop, clock, store, patched = hurt_loop(w, 100)
         gr = next(p for p in w.pets() if p.name == "GraveRobber")
-        for p, xy in zip(w.pets(), ((5230, 736), (5226, 729) if frac < 0.8 else (5229, 735))):
+        for p, xy in zip(w.pets(), ((5230, 736), (5226, 729) if frac < 0.72 else (5229, 735))):
             p.x, p.y = xy
         gr.hits = int(gr.hits_max * frac)
         mr.target, mr.threat = gr.serial, {gr.serial: 50}
@@ -4536,10 +4601,10 @@ def test_to_pet_into_caster_shot():
     check("walked toward GraveRobber, 'not a disease shooter: going in', no 'staying out of it'",
           walked and moved and any("not a disease shooter: going in" in ln for ln in said)
           and not any("staying out of it" in ln for ln in said), f"{res[0.7]}")
-    walked, moved, said = res[0.9]
-    check("at 90 % from 13 off: no walk, 'out of its sight ... staying out of it', no 'going in'",
+    walked, moved, said = res[0.74]          # its bar at 78 % by then; live at 93 %, over TO_PET_WALK_AT now
+    check("at 78 % from 13 off: no walk, 'out of its sight ... staying out of it', no 'going in'",
           not walked and not moved and any("out of its sight" in ln and "staying out of it" in ln for ln in said)
-          and not any("going in" in ln for ln in said), f"{res[0.9]}")
+          and not any("going in" in ln for ln in said), f"{res[0.74]}")
 
 
 def test_to_pet_not_into_caster_reach():
@@ -7834,12 +7899,13 @@ def test_parity_on_level():
           (10.0, P.login(me, 0x190, *l2, -126)), (10.1, P.mobile(bed, 0x50, l2[0] + 2, l2[1], -126, flags=0x40)),
           (10.1, P.name(bed, "an ocean bedrock")), (10.2, P.mobile(pet, 0xF3, l2[0] + 1, l2[1], -126, noto=2)),
           (11.0, P.says(me, "Logan Wolf", "-31")), (11.0, P.says(pet, "Widow", "-37"))]
-    orig = replay.timed_packets
-    replay.timed_packets = lambda base: [(t0 + t, S2C, "server", p) for t, p in pk]
+    orig = replay.timed_packets, replay.iter_packets          # parity's own pass, and the damage review's
+    replay.timed_packets = lambda base, until=None: [(t0 + t, S2C, "server", p) for t, p in pk]
+    replay.iter_packets = replay.timed_packets
     try:
         w = parity._scan(("none", [[t0, t0 + 20.0]], me, {pet: "Widow"}, [7047, 1906, 7257, 2223], set()))[0]
     finally:
-        replay.timed_packets = orig
+        replay.timed_packets, replay.iter_packets = orig
     check("the zoa's 41 and the Pressure's 13 on level 3, nothing of level 2's bedrock; the pet's 20, not its 37",
           w["us_by"] == {"giant astral zoa": 41, "pressure": 13} and w["pets"] == {"Widow": 20}, str(w))
 
@@ -8204,7 +8270,7 @@ TIDAL_L3 = (7162, 2221)       # ...level 3's arrival, 11 tiles from its Recovery
 def tidal_world(start, spawns=(), seed=1, z=None, team=None, others=False):
     sc = load("tidal_tomb")
     if others:                           # the block on, nobody on the level but whom a test adds (add_other)
-        sc["others"] = {**sc["others"], "enabled": True, "arrive_per_h": 1e-9}
+        sc["others"] = {**sc["others"], "enabled": True, "arrive_per_h": 1e-9, "by_level": {}}
     if team:
         from sim import pets
         pets.select(sc, team, None)
@@ -10429,6 +10495,7 @@ def test_wipe_regroup_followed():
     finally:
         store.close()
         simclock.uninstall(patched)
+    log_at_up = min(log_at_up, max(text.find("is alive again"), 0))      # the raise, its 'All Guard Me' in the same tick
     after = text[log_at_up:].splitlines()
     fell = sum("pets wiped twice: falling back to" in ln for ln in text.splitlines())
     bad = [ln for ln in after if "falling back to" in ln or "LEAVING" in ln or "leaving a losing fight" in ln]
@@ -10770,6 +10837,211 @@ def test_no_pet_flee():
           f"{[(r[0], round(r[1], 2), r[2], r[3]) for r in after]} {walks[:1]}")
 
 
+def test_no_pet_near_side():
+    print("== both pets just dead at a frenzyfin, a drowned mariner and a soulcatcher gone idle (live 2026-12-25 18:48:59, "
+          "Tidal Tomb level 2): back round the wall to the landing's side, not 27 steps past them; a pet raised ends it ==")
+    from agent_link import cheb
+    from sim import packets as P
+    start = (6837, 2085)
+
+    def scene(fought_s, raise_after=None):
+        w = tidal_world(start, [{"key": "frenzyfin", "at": [6841, 2087, -48]}, {"key": "drowned mariner", "at": [6847, 2089, -68]},
+                                {"key": "soulcatcher", "at": [6839, 2096, -28]}, {"key": "biolumen shellpod", "at": [6850, 2091, -108]}],
+                        z=-28, team="FlUOrencePugh, ScarletUOhansson")
+        mobs = {o.key: o for o in w.mobs.values() if o.kind == "monster"}
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace",), pets_at=((6838, 2085), (6838, 2086)))
+        was, out, tiles = tamer.NO_PET_FOUGHT_S, io.StringIO(), []
+        tamer.NO_PET_FOUGHT_S = fought_s
+        try:
+            with contextlib.redirect_stdout(out):
+                for p in w.pets():
+                    w.die(p, mobs["frenzyfin"])
+                for k, o in mobs.items():
+                    o.hits = o.hits_max = 10 ** 6
+                    o.next_step, o.spec = 1e9, {**o.spec, "step_s": 999.0, "specials": [{"kind": "hold"}], "melee": None}
+                    if k != "frenzyfin":
+                        o.calm_until, o.target, o.threat = 1e9, None, {}       # just idle
+                fin = mobs["frenzyfin"]
+                fin.target, fin.threat = w.player.serial, {w.player.serial: 1e9}
+                w._warm(fin, True)
+                clock.advance(0.3)
+                loop.team.update(loop.state())
+                for k in ("drowned mariner", "soulcatcher"):
+                    loop.team.war_seen[mobs[k].serial] = tamer.time.monotonic() - 3.0
+                tick, t0 = clock.on_advance, w.t
+
+                def watch(now):
+                    tick(now)
+                    tiles.append(tuple(w.player.pos[:2]))
+                    if raise_after is not None and w.t - t0 >= raise_after and w.pets()[0].ghost:
+                        p = w.pets()[0]
+                        p.ghost, p.mode, p.hits = False, "follow", p.hits_max * 0.33
+                        w.send(P.pet_dead(p.serial, False), P.hits(p.serial, p.pct(), 100))
+                clock.on_advance = watch
+                loop.team.no_pet_flee(loop.state())
+        finally:
+            tamer.NO_PET_FOUGHT_S = was
+            store.close()
+            simclock.uninstall(patched)
+        near = {k: min([cheb(o.pos, start)] + [cheb(o.pos, t) for t in tiles]) for k, o in mobs.items()}
+        return near, tuple(w.player.pos[:2]), cheb(fin.pos, w.player.pos), [x for x in out.getvalue().splitlines() if "reach" in x]
+    near, at, off, log = scene(30.0)
+    check("never nearer than 8 to the mariner, 9 to the soulcatcher, 11 to the shellpod; twice as far off the frenzyfin at "
+          "the end, on the landing's side", near["drowned mariner"] >= 8 and near["soulcatcher"] >= 9
+          and near["biolumen shellpod"] >= 11 and off >= 8 and at[0] <= 6836, f"{near} {at} {off} {log}")
+    near, at, off, log = scene(0)
+    check("...the rule off: past them, as live", near["drowned mariner"] <= 4 and at[0] >= 6850, f"{near} {at} {log}")
+    near, at, off, log = scene(30.0, raise_after=1.0)
+    check("a pet raised a second in: the walk ends there", any("stopped (" in x and "raised" in x for x in log)
+          and not any("arrived" in x for x in log), f"{at} {log}")
+
+
+def test_diver_struck():
+    print("== a voidfin that just struck Logan under 3 off him, a channel running for a pet at 81 % (live 2026-12-25 "
+          "16:40:24-27, Tidal Tomb level 2): off its dive tile, no step back in, no walk to the pet by it ==")
+    from agent_link import cheb
+    z, dive = -100, (6907, 2056)
+
+    def scene(on, seed):
+        w = tidal_world((6910, 2055), [{"key": "voidfin", "at": [*dive, z]}, {"key": "scourgeon", "at": [6901, 2048, z]}],
+                        z=z, seed=seed, team="FlUOrencePugh, ScarletUOhansson")
+        fin, sco = (next(o for o in w.mobs.values() if o.key == k) for k in ("voidfin", "scourgeon"))
+        loop, clock, store, patched = hurt_loop(w, 85, ("--no-peace", "--no-discord"))
+        was, out, hits, hurt = tamer.DIVER_STRUCK, io.StringIO(), [], w.hurt
+        tamer.DIVER_STRUCK = on
+
+        def counted(victim, n, by=None, *a, **k):
+            if victim is w.player and by is fin:
+                hits.append(n)
+            return hurt(victim, n, by, *a, **k)
+        try:
+            for p, at in zip(w.pets(), ((6904, 2051), (6903, 2051))):
+                w._place(p, (*at, z), d=0)
+            pugh = w.pets()[0]
+            pugh.hits = int(pugh.hits_max * 0.81)
+            sco.hits = sco.hits_max = fin.hits = fin.hits_max = 10 ** 6
+            sco.target, sco.threat = pugh.serial, {pugh.serial: 1e9}
+            fin.target, fin.threat = w.player.serial, {w.player.serial: 1e9}
+            for o in (sco, fin):
+                w._warm(o, True)
+            with contextlib.redirect_stdout(out):
+                w.hurt(w.player, 28, fin)                      # its spin, then under
+                clock.advance(0.05)
+                loop.team.update(loop.state())
+                w.hurt = counted
+                fin.dive_at = (w.t, next(s for s in fin.spec["specials"] if s["kind"] == "dive"))
+                clock.advance(0.1)
+                t0, near = w.t, []
+                while w.t < t0 + 2.6:                          # before it can be up again (2.8 s)
+                    st = loop.state()
+                    if not loop.combat_step(st, loop.attackers(st), False):
+                        clock.advance(0.1)
+                    near.append((round(w.t - t0, 1), cheb(w.player.pos, dive)))
+        finally:
+            tamer.DIVER_STRUCK = was
+            store.close()
+            simclock.uninstall(patched)
+        return near[-1][1], [x for x in out.getvalue().splitlines() if "under at" in x or "hurt pet" in x or "dip:" in x]
+    on, off = [scene(True, s) for s in range(1, 5)], [scene(False, s) for s in range(1, 5)]
+    check("10 off the dive tile before it can be up again, 'the voidfin that struck us is under'",
+          all(r[0] >= 10 and any("that struck us is under at" in x for x in r[1]) for r in on), str(on))
+    check("...the rule off: within its swim and strike in every one", all(r[0] <= 9 for r in off), str(off))
+
+
+def test_loot_pets_lost():
+    print("== no walk to a corpse with a monster awake and both pets at 3 % (live 2026-12-25 18:49:24, Tidal Tomb level 2), "
+          "nor on with its items once a pet died ==")
+    from sim import packets as P
+    spot = (6855, 2084)
+
+    def scene(on, fracs):
+        w = tidal_world((6851, 2077), [{"key": "biolumen shellpod", "at": [6849, 2084, -87]},
+                                       {"key": "drowned mariner", "at": [6845, 2088, -68]}], z=-108,
+                        team="FlUOrencePugh, ScarletUOhansson")
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace", "--no-discord"))
+        was = tamer.LOOT_PETS_LOST
+        tamer.LOOT_PETS_LOST = on
+        try:
+            pets = w.pets()
+            for p, at in zip(pets, ((6848, 2084), (6848, 2085))):
+                p.mode, p.next_step = "stay", 1e9
+                w._place(p, (*at, w.stand_z(*at, -87)), d=0)
+            for o in [o for o in w.mobs.values() if o.kind == "monster"]:
+                o.spec = {**o.spec, "specials": [{"kind": "hold"}], "ranged": None, "melee": None, "step_s": 1e9}
+                o.hits, o.next_step = 10 ** 6, 1e9
+                o.target, o.threat = pets[0].serial, {pets[0].serial: 1e9}
+                w._warm(o, True)
+            with contextlib.redirect_stdout(io.StringIO()):
+                for f in fracs:
+                    clock.advance(1.0)
+                    for p in pets:
+                        p.hits = max(1, int(p.hits_max * f))
+                        w.send(P.hits(p.serial, p.pct(), 100))
+                    clock.advance(0.05)
+                    loop.team.update(loop.state())
+                lost = loop.team.loot_pets_lost(loop.state())
+                tile, why = loop.team.loot_tile(loop.state(), spot)
+                t0 = tamer.time.monotonic()
+                w.die(pets[0], None)
+                clock.advance(0.2)
+                loop.team.update(loop.state())
+                died = loop.team.pet_died_since(loop.state(), t0)
+        finally:
+            tamer.LOOT_PETS_LOST = was
+            store.close()
+            simclock.uninstall(patched)
+        return lost, tile, why, died
+    dying = (0.35, 0.2, 0.12, 0.03)
+    lost, tile, why, died = scene(True, dying)
+    check("both at 3 %: no walk, 'no pet will hold it'; a pet dead between items stops the loot",
+          lost is not None and tile is None and why is not None and "no pet will hold it" in why and died is not None
+          and "died with the" in died, f"{lost} {tile} {why} {died}")
+    _, tile, why, died = scene(False, dying)
+    check("...the rule off: the walk, as live, and no stop", tile is not None and why is None and died is None,
+          f"{tile} {why} {died}")
+    lost, tile, why, _ = scene(True, (0.7, 0.68, 0.66, 0.65))
+    check("...at 65 %: the walk", lost is None and tile is not None, f"{tile} {why}")
+
+
+def test_pinned_peace():
+    print("== Tidal Tomb level 2's arrival, a razorfin awake in the pocket's mouth 2 off (live 2026-12-25 15:11:08-13): "
+          "Peacemaking before Discordance, fewer spins on Logan ==")
+
+    def scene(on, seed):
+        w = tidal_world((6834, 2079), [{"key": "razorfin", "at": [6835, 2081, -10]}], z=-10, seed=seed,
+                        team="FlUOrencePugh, ScarletUOhansson")
+        fin = next(o for o in w.mobs.values() if o.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100, (), pets_at=((6834, 2080), (6833, 2080)))
+        was, out, taken, hurt = tamer.PINNED_PEACE, io.StringIO(), [], w.hurt
+        tamer.PINNED_PEACE = on
+
+        def counted(victim, n, *a, **k):
+            if victim is w.player:
+                taken.append(n)
+            return hurt(victim, n, *a, **k)
+        w.hurt = counted
+        try:
+            pet = w.pets()[0].serial
+            fin.target, fin.threat = pet, {pet: 50}
+            w._warm(fin, True)
+            with contextlib.redirect_stdout(out):
+                t0 = w.t
+                while w.t < t0 + 15 and fin.alive and w.player.alive:
+                    st = loop.state()
+                    if not loop.combat_step(st, loop.attackers(st), False):
+                        clock.advance(0.1)
+        finally:
+            tamer.PINNED_PEACE = was
+            store.close()
+            simclock.uninstall(patched)
+        first = next((x.split()[1] for x in out.getvalue().splitlines() if " on a razorfin: " in x), None)
+        return sum(taken), first
+    on, off = [scene(True, s) for s in range(1, 9)], [scene(False, s) for s in range(1, 9)]
+    check("Peacemaking first in each, less damage on him over the seeds than with Discordance first",
+          all(r[1] == "Peacemaking" for r in on) and all(r[1] == "Discordance" for r in off)
+          and sum(r[0] for r in on) < sum(r[0] for r in off), f"on {on} off {off}")
+
+
 ZOA_3522 = (7152, 2144)
 
 
@@ -11032,6 +11304,225 @@ def test_standoff_loose_shooter():
     check("a pet of ours in war mode beside the mariner: not counted", not loose, str(loose))
 
 
+def _wl_scene(ms, logan, pets, more=(), switches=(), z=40):
+    """wl_fight's layout (`ms` its first arguments' key and tile, `more` idle ones) with Logan of 100 hits on `logan` and his
+    two pets on `pets`, tamer's `switches` ((name, value), ...) set -> (world, monster, loop, clock, end())."""
+    w, m = wl_fight(ms[0], logan, at=(*ms[1], z), pets=pets[0], idle=more)
+    w.player.hits_max = 100
+    loop, clock, store, patched = hurt_loop(w, 100, ("--winterlands", "normal"), pets_at=pets)
+    for p, at in zip(w.pets(), pets):
+        w._teleport(p, (*at, w.stand_z(*at, z)))
+        w._moved(p)
+    was = [(n, getattr(tamer, n)) for n, _ in switches]
+    for n, v in switches:
+        setattr(tamer, n, v)
+
+    def end():
+        for n, v in was:
+            setattr(tamer, n, v)
+        store.close()
+        simclock.uninstall(patched)
+    return w, m, loop, clock, end
+
+
+def test_pet_lag():
+    print("== Winterlands: a pet standing 13 off is walked back to once and called with 'All Follow Me'; one on its way is "
+          "waited for (run review hunt-20261225-164730-17c5 finding 1: 15 walks in 34 s; hunt-20261225-190814-f004 finding "
+          "2: 130 stops) ==")
+    # live 2026-12-25 17:52:13: both pets on (6701, 238), the patrol west to (6668, 230) stopped at (6688, 238)
+
+    def run(rule, stuck, seconds, start, wp, pets):
+        w, m, loop, clock, end = _wl_scene(("tree spirit", (6760, 300)), start, (pets, pets), switches=(("PET_LAG_LOOK", rule),))
+        held, step, last = {p.serial for p in w.pets()} if stuck else set(), w._pet, {}
+
+        def pet(p):
+            if p.mode == "follow":
+                held.discard(p.serial)
+            if p.serial in held or (not stuck and w.t - last.get(p.serial, -1e9) < 0.3):
+                return None                              # (half Logan's pace: he rode a reindeer)
+            at = p.pos
+            step(p)
+            if p.pos != at:
+                last[p.serial] = w.t
+        w._pet = pet
+        for p in w.pets():
+            p.mode, p.rooted_until, p.next_step = "guard", 0, 0.0
+        f0, out = w.metrics["follow_commands"], io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                for _ in range(4):
+                    clock.advance(0.3)
+                    loop.patrol_hold(loop.state())
+                t0 = tamer.time.monotonic()
+                while tamer.time.monotonic() - t0 < seconds and sim_cheb(w.player.pos, wp) > 1:
+                    st = loop.state()                    # as Crawl.idle
+                    if loop.team.care(st):
+                        continue
+                    if loop.patrol_hold(st):
+                        loop.team.rejoin(st) or clock.advance(0.4)
+                    else:
+                        loop.mover.walk_to(lambda: wp, 1, "patrol", stop=loop.patrol_hold)
+                    clock.advance(0.05)
+        finally:
+            end()
+        log = out.getvalue()
+        return (log.count("back to the pets: arrived"), w.metrics["follow_commands"] - f0, len(held),
+                sim_cheb(w.player.pos, wp), log)
+    now = run(True, True, 25, (6688, 238), (6668, 230), (6701, 238))
+    was = run(False, True, 25, (6688, 238), (6668, 230), (6701, 238))
+    check("one walk back, 'All Follow Me', the pets off the tile", now[:3] == (1, 1, 0), f"{now[:4]} {now[4][-1500:]}")
+    check("...before: to and fro, no command", was[0] >= 4 and was[1] == 0 and was[2] == 2, f"{was[:4]}")
+    # 19:32:40: the patrol from (6735, 255) to (6712, 297), the pets behind him
+    now = run(True, False, 60, (6735, 255), (6712, 297), (6736, 255))
+    was = run(False, False, 60, (6735, 255), (6712, 297), (6736, 255))
+    check("pets on their way: no walk back, no command, the patrol goes on with them", now[:2] == (0, 0) and now[3] <= 1,
+          f"{now[:4]} {now[4][-1500:]}")
+    check("...before: walks back to them", was[0] >= 2, f"{was[:4]}")
+
+
+def test_sight_coming():
+    print("== Winterlands: no step nor wait 'so the pets see' a monster coming at Logan; a wait ends on a number on him "
+          "(run review hunt-20261225-123925-8a79 finding 1: 2 s in a mechanical minion's charge, 100 -> 11) ==")
+    # live 2026-12-25 12:47:49: Logan on (6703, 232), the minion 3 off on (6700, 229), the pets behind the workshop's wall
+
+    def run(rule, war=True):
+        w, m, loop, clock, end = _wl_scene(("mechanical minion", (6700, 229)), (6703, 232), ((6701, 233), (6701, 233)),
+                                           switches=(("SIGHT_COMING", rule),))
+        hurts, sp, out = _log_hurts(w), m.spec["specials"][0], io.StringIO()
+        m.spec, w.player.hits_max = {**m.spec, "specials": []}, 100
+        m.target, m.threat = (w.player.serial, {w.player.serial: 1e6}) if war else (None, {})
+        w._warm(m, war)
+        t0, on, tick = w.t, [], clock.on_advance
+
+        def charge(now):
+            tick(now)
+            if not on and w.t >= t0 + 1.2:
+                on.append(w.t)
+                w._shock(w.player, sp)
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.3)
+                loop.state()
+                loop.team.guard_t = tamer.time.monotonic() - 1.0
+                clock.on_advance = charge
+                loop.team.all_kill(m.serial)
+                took = w.t - t0
+                while w.t < t0 + 5:
+                    loop.tick()
+        finally:
+            end()
+        return len([n for _t, v, k, n in hurts if k == "shock" and v is w.player]), round(took, 1), out.getvalue()
+    now, was = run(True), run(False)
+    check("coming at him: one or two of the charge's numbers", now[0] <= 2 and "stepping to" not in now[2].split("mechanical charge")[0],
+          f"{now[:2]} {now[2][-1500:]}")
+    check("...before: waiting there, 3 or more", was[0] >= 3, f"{was[:2]} {was[2][-1500:]}")
+    now, was = run(True, war=False), run(False, war=False)
+    check("one idle, the charge from another: the wait ends on it", now[0] <= 2 and now[1] < was[1], f"{now[:2]} {was[:2]} {now[2][-900:]}")
+
+
+def test_approach_detour():
+    print("== a target whose way round is longer than twice its distance + APPROACH_DETOUR_STEPS is passed over (run review "
+          "hunt-20261225-190814-f004 finding 4: the first 10 of 36 steps, 14 off the pets into a tree spirit) ==")
+    # live 2026-12-25 20:01:24: Logan on (6799, 154), a mirror ice across the ridge on (6811, 153)
+
+    def run(most, at=(6811, 153)):
+        w, m, loop, clock, end = _wl_scene(("mirror ice", at), (6799, 154), ((6800, 153), (6799, 153)),
+                                           switches=(("APPROACH_DETOUR_STEPS", most),))
+        m.target, m.threat, out = None, {}, io.StringIO()
+        w._warm(m, False)
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.3)
+                loop.team.a.hold_first_sight = False
+                mob, _ = loop.live_target(loop.state(), m.serial)
+                loop.engage(loop.state(), m.serial, mob)
+                loop.team.approach(m.serial, mob)
+        finally:
+            end()
+        return tuple(w.player.pos[:2]), m.serial in loop.skip, out.getvalue()
+    now, was = run(tamer.APPROACH_DETOUR_STEPS), run(0)
+    check("not a step, passed over", now[0] == (6799, 154) and now[1], f"{now[:2]} {now[2][-600:]}")
+    check("...before: off along it", sim_cheb(was[0], (6799, 154)) >= 8 and not was[1], f"{was[:2]} {was[2][-600:]}")
+    near = run(tamer.APPROACH_DETOUR_STEPS, at=(6799, 145))
+    check("one with a straight way: walked up to", not near[1] and near[0] != (6799, 154), f"{near[:2]} {near[2][-600:]}")
+
+
+def test_standoff_route():
+    print("== a stand-off's way there: none past an idle monster's eyes nor twice the straight distance, and the duck steps "
+          "before it orders (run review hunt-20261225-125526-0afa finding 4: 22 steps by an idle wolfrider, 100 -> 42) ==")
+    # live 2026-12-25 13:15:17: Logan on (6778, 268), the pets on (6776, 267), the black ice on (6790, 277), awake by the
+    # order, an idle winter wolfrider on (6776, 257), coming nearer
+
+    def run(rule):
+        w, m, loop, clock, end = _wl_scene(("black ice", (6790, 277)), (6778, 268), ((6776, 267), (6776, 267)),
+                                           more=(("winter wolfrider", (6776, 257, 40)),), switches=(("STANDOFF_ROUTE", rule),))
+        rider, out = next(o for o in w.mobs.values() if o.key == "winter wolfrider"), io.StringIO()
+        m.target, m.threat = None, {}
+        w._warm(m, False)
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.3)
+                loop.state()
+                tiles, walk = [w.player.pos[:2]], w._walk
+                w._walk = lambda p: (walk(p), tiles.append(w.player.pos[:2]))[0]
+                loop.team.guard_needed = False
+                loop.team.all_kill(m.serial)
+                w._warm(m, True)
+                w._face(m, w.pets()[0])
+                w._moved(m)
+                clock.advance(0.1)
+                loop.team.stand_off(loop.state())
+        finally:
+            end()
+        return min(sim_cheb(t, rider.pos) for t in tiles), out.getvalue()
+    now, was = run(True), run(False)
+    check("not toward the wolfrider", now[0] >= 11, f"{now[0]} {now[1][-900:]}")
+    check("...before: 22 steps, to 3 off it", was[0] <= 4 and "route 22 steps" in was[1], f"{was[0]} {was[1][-900:]}")
+
+    def refused():
+        # every way refused, 1 off an awake area hitter that isn't a black ice: out of its reach all the same
+        w = world_with([{"key": "nightstalker", "at": [5268, 649, 0]}], seed=7, start=(5268, 648))
+        ns = next(m for m in w.mobs.values() if m.key == "nightstalker")
+        loop, clock, store, patched = hurt_loop(w, 100)
+        ns.target, ns.threat = w.pets()[0].serial, {w.pets()[0].serial: 1e9}
+        w._warm(ns, True)
+        way, tamer.Team.standoff_way = tamer.Team.standoff_way, lambda self, st, to, far, eyes=True: "too long"
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.3)
+                st = loop.state()
+                deep = loop.team.zone_depth(loop.team.area_zone(st), loop.pos(st))
+                walked = loop.team.stand_off(st)
+        finally:
+            tamer.Team.standoff_way = way
+            store.close()
+            simclock.uninstall(patched)
+        return deep, walked, sim_cheb(w.player.pos, (5268, 648))
+    deep, walked, off = refused()
+    check("in an awake hitter's reach with no way that passes: the long one, never staying in it", deep > 0 and walked and off >= 2,
+          f"depth {deep} walked {walked} {off} tiles")
+
+    def duck(rule):
+        # 13:15:19: Logan on (6778, 264), the pets on the ice, the wolfrider idle 5 off
+        w, m, loop, clock, end = _wl_scene(("black ice", (6789, 276)), (6778, 264), ((6788, 275), (6788, 276)),
+                                           more=(("winter wolfrider", (6776, 259, 40)),), switches=(("DUCK_STEP_FIRST", rule),))
+        rider, at = next(o for o in w.mobs.values() if o.key == "winter wolfrider"), []
+        say = loop.team.say
+        loop.team.say = lambda text, *a, **k: (at.append((text, sim_cheb(w.player.pos, rider.pos))), say(text, *a, **k))[1]
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.3)
+                loop.state()
+                loop.team.guard_needed, loop.team.kill_order = False, m.serial
+                loop.team.duck(loop.state())
+        finally:
+            end()
+        return [d for text, d in at if text == "all kill"]
+    now, was = duck(True), duck(False)
+    check("the order at the wolfrider from the tile he stepped to (before: from 5 off it)", now and now[0] > 5 and was == [5],
+          f"{now} {was}")
+
+
 def test_to_pet_too_late():
     print("== no walk to a hurt pet that it doesn't outlive at the rate it loses hits, and none on once it died (live "
           "2026-12-25 02:30:49-55, Tidal Tomb level 2: 21 steps round the fight for a pet at 13 %) ==")
@@ -11092,6 +11583,323 @@ def test_to_pet_too_late():
     before = scene(False, held, dies=True)[1]
     check("...it dies a second into the walk: the walk ends there (before: on round the fight)",
           cheb(at, start) <= 5 and cheb(before, start) >= 9, f"{at} before {before}")
+
+
+def _to_pet_scene(w, pets_at, fracs, rules, hurt_ago=None, extra=("--no-peace", "--no-discord"), step=1.0, vet=False):
+    """The walk to a hurt pet judged in a still layout: the first pet's hits go through `fracs`, `step` s apart, the last as
+    Team.to_pet is asked; every monster in war mode at it, no hits of theirs. `rules`: {tamer name: value} meanwhile;
+    `hurt_ago`: a number on Logan that long ago; `vet`: the vet supplies tried after the walk. -> (walked, Logan's tile,
+    the log's 'hurt pet' and 'vet supplies' lines)."""
+    from sim import packets as P
+    loop, clock, store, patched = hurt_loop(w, 100, extra)
+    was, out = {k: getattr(tamer, k) for k in rules}, io.StringIO()
+    for k, x in rules.items():
+        setattr(tamer, k, x)
+    try:
+        pets = sorted(w.pets(), key=lambda p: p.serial not in loop.team.roster)
+        z = w.player.pos[2]
+        for o in [o for o in w.mobs.values() if o.kind == "monster"]:
+            o.spec = {**o.spec, "specials": [{"kind": "hold"}], "ranged": None, "melee": None, "step_s": 1e9}
+            o.hits = o.hits_max = 10 ** 6
+            o.next_step = 1e9
+            o.target, o.threat = pets[0].serial, {pets[0].serial: 1e9}
+            w._warm(o, True)
+        for p, at in zip(pets, pets_at):
+            p.mode, p.next_step = "stay", 1e9
+            w._place(p, (*at, w.stand_z(*at, z)), d=0)
+            w._warm(p, True)
+        with contextlib.redirect_stdout(out):
+            for f in fracs:
+                clock.advance(step)
+                pets[0].hits = int(pets[0].hits_max * f)
+                w.send(P.hits(pets[0].serial, pets[0].pct(), 100))
+                clock.advance(0.05)
+                loop.team.update(loop.state())
+            if hurt_ago is not None:
+                loop.hurt_t[loop.me(loop.state())] = tamer.time.monotonic() - hurt_ago
+            walked = loop.team.to_pet(loop.state())
+            if walked and vet:
+                loop.team.vet(loop.state())
+    finally:
+        for k, x in was.items():
+            setattr(tamer, k, x)
+        store.close()
+        simclock.uninstall(patched)
+    return walked, tuple(w.player.pos[:2]), [x for x in out.getvalue().splitlines()
+                                             if "hurt pet" in x or "vet supplies (" in x]
+
+
+def test_to_pet_guessed():
+    print("== the live 18:48:40 layout (Tidal Tomb level 2): a number on Logan 3 s ago, 100/100, the drowned mariner 12 off "
+          "and the others on the pets don't see him: the walk to the pet at 65 % goes (tamer.TO_PET_GUESSED) ==")
+    # run review hunt-20261225-180559-ba32 finding 3: from 78 to 38 % in 10 s with no walk, both pets dead 10 s later
+    spawns = (("drowned mariner", (6847, 2089)), ("astral zoa", (6842, 2087)), ("soulcatcher", (6839, 2096)),
+              ("frenzyfin", (6847, 2085)))
+    start = (6835, 2083)
+
+    def scene(rule, hits=100, me=start):
+        w = tidal_world(me, [{"key": k, "at": [*at, -18]} for k, at in spawns], z=-18,
+                        team="ScarletUOhansson, FlUOrencePugh")
+        w.player.hits = hits
+        return _to_pet_scene(w, ((6842, 2088), (6842, 2088)), (0.65,), {"TO_PET_GUESSED": rule}, hurt_ago=3.0)
+    walked, at, log = scene(True)
+    check("he walks to her", walked and at != start, f"{at} {log}")
+    walked, at, log = scene(False)
+    check("...before: held by the mariner on us, said once now", not walked and at == start
+          and any("not with the" in x and "on us" in x for x in log), f"{at} {log}")
+    seen = (6838, 2081)                      # where the astral zoa, and the mariner, see him
+    walked, at, log = scene(True, me=seen)
+    check("...and in a shooter's shot still held", not walked and at == seen, f"{at} {log}")
+
+
+def test_to_pet_ahead():
+    print("== the live 15:15:14-24 layout (Tidal Tomb level 3): the giant astral zoa's casts 5 s apart, the pets 11 steps "
+          "off (live 21): the walk begins at 72 % (tamer.TO_PET_AHEAD), and at 54 % it isn't 'too late' "
+          "(tamer.PET_RATE_S 10) ==")
+    # run review hunt-20261225-151014-e2c3 finding 3: nothing at 72 %, "it lasts 8 s ...; no walk" at 55 %, 21 steps after
+    # all 5 s later; vetted first at 10 and 22 %
+    start = (7169, 2200)
+
+    def scene(fracs, **rules):
+        w = tidal_world(start, [{"key": "giant astral zoa", "at": [7156, 2193, -50]}], z=-50,
+                        team="ScarletUOhansson, FlUOrencePugh")
+        return _to_pet_scene(w, ((7155, 2193), (7155, 2194)), fracs, rules, vet=True)
+    early = (1.0, 0.89, 0.89, 0.89, 0.89, 0.72)
+    late = early + (0.72, 0.72, 0.72, 0.54)       # live the hits' packets came just within the 5 s
+    walked, at, log = scene(early)
+    check("72 %: the walk, and the channel on arrival", walked and at != start and "vet supplies (" in log[-1],
+          f"{at} {log}")
+    walked, at, log = scene(early, TO_PET_AHEAD=False)
+    check("...before: none above --standoff-vet-at", not walked and at == start and not log, f"{at} {log}")
+    walked, at, log = scene(late)
+    check("54 %, a cast every 5 s: in time, the walk", walked and at != start, f"{at} {log}")
+    walked, at, log = scene(late, PET_RATE_S=5.0)
+    check("...before: 'too late' with two in the 5 s", not walked and any("no walk" in x for x in log), f"{at} {log}")
+    walked, at, log = scene((0.72,) * 13)
+    check("72 % and losing none for 10 s: no walk yet", not walked and at == start, f"{at} {log}")
+
+
+def test_to_pet_walk_at():
+    print("== the live 16:40:20 layout (Tidal Tomb level 2): out of the scourgeon's sight, a pet at 94 % 6 off: no walk to "
+          "it with the fight on (tamer.TO_PET_WALK_AT), at 78 % the walk ==")
+    # run review hunt-20261225-160834-3511 finding 4 (and the start of its finding 1)
+    start = (6909, 2055)
+
+    def scene(frac, **rules):
+        w = tidal_world(start, [{"key": "scourgeon", "at": [6901, 2048, -90]}], z=-90,
+                        team="FlUOrencePugh, ScarletUOhansson")
+        return _to_pet_scene(w, ((6903, 2050), (6903, 2051)), (frac,), rules)
+    walked, at, log = scene(0.94)
+    check("94 %: he stays", not walked and at == start, f"{at} {log}")
+    walked, at, log = scene(0.94, TO_PET_WALK_AT=1.0)
+    check("...before: the walk", walked and at != start, f"{at} {log}")
+    walked, at, log = scene(0.78)
+    check("78 %: the walk", walked and at != start, f"{at} {log}")
+
+
+def test_to_pet_no_nearer():
+    print("== the live 17:09:48 layout (Winterlands): in a wintergrip's shot 13 off, a pet at 94 %: no walk to 5 off it "
+          "(tamer.TO_PET_NO_NEARER), at 60 % the walk ==")
+    # run review hunt-20261225-164730-17c5 finding 2: its spell -38 at 5 off, a serpent -22 on the way out
+    start = (6729, 158)
+
+    def scene(frac, **rules):
+        w, _m = wl_fight("wintergrip", start, at=(6732, 171, 1), pets=(6730, 169))
+        return _to_pet_scene(w, ((6730, 169), (6731, 169)), (frac,), {"TO_PET_WALK_AT": 1.0, **rules},
+                             extra=("--winterlands", "normal"))
+    walked, at, log = scene(0.94)
+    check("94 %: no nearer it", not walked and at == start and any("no nearer it" in x for x in log), f"{at} {log}")
+    walked, at, log = scene(0.94, TO_PET_NO_NEARER=False)
+    check("...before: 'going in', to near it", walked and sim_cheb(at, (6732, 171)) <= 8, f"{at} {log}")
+    walked, at, log = scene(0.60)
+    check("60 %: the walk", walked and at != start, f"{at} {log}")
+
+
+def test_dip_begin_out():
+    print("== the live 15:17:50 layout (Tidal Tomb level 3) with Logan at 88/100 (live 100), 11 off the pet at 60 % the giant "
+          "combustive zoa targets, out of its volley's reach: the channel begins there and he steps in for the finish "
+          "(tamer.DIP_BEGIN_OUT); at 100/100, which the server refuses, the walk first as before ==")
+    # run review hunt-20261225-151014-e2c3 finding 1: 14 s of channels 5 off her, -31. The server's answers: docs/NOTES.md
+    # "Vet channels and steps" (the simulator's own takes a hurt pet to 8 off; she is 11 off)
+    from sim import packets as P
+    zoa, pet, me = (7151, 2146), (7152, 2146), (7163, 2148)
+
+    def scene(rule, hits):
+        w = tidal_world(me, [{"key": "giant combustive zoa", "at": [*zoa, -50]}], seed=3, z=-50,
+                        team="ScarletUOhansson, FlUOrencePugh")
+        loop, clock, store, patched = hurt_loop(w, hits, ("--no-peace", "--no-discord"))
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        pets = w.pets()
+        for p in pets:
+            w._teleport(p, (*pet, w.stand_z(*pet, -50)))
+            w._moved(p)
+            p.mode, p.next_step = "stay", 1e9
+        _hold_on(w, m, pets[0])
+        m.spec = {**m.spec, "step_s": 1e9, "specials": []}
+        m.next_step = 1e9
+        w._warm(m, True)
+        was0 = pets[0].hits = int(pets[0].hits_max * 0.6)
+        w.send(P.hits(pets[0].serial, pets[0].pct(), 100))
+        was, tamer.DIP_BEGIN_OUT = tamer.DIP_BEGIN_OUT, rule
+        out, team, inside, begun, healed = io.StringIO(), loop.team, 0.0, None, None
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.3)
+                t0 = last = w.t
+                while w.t - t0 < 15.0 and healed is None:
+                    st = loop.state()
+                    if not (team.stand_off(st) or team.vet(st) or team.to_pet(st)):
+                        clock.advance(0.1)
+                    if begun is None and w.metrics["vet_uses"]:
+                        begun = sim_cheb(w.player.pos, pet)
+                    if sim_cheb(w.player.pos, pet) <= 6:
+                        inside += w.t - last
+                    last = w.t
+                    if pets[0].hits - was0 >= 50:
+                        healed = round(w.t - t0, 1)
+        finally:
+            tamer.DIP_BEGIN_OUT = was
+            store.close()
+            simclock.uninstall(patched)
+        return {"begun": begun, "inside": round(inside, 1), "healed": healed}
+    now, was, full = scene(True, 88), scene(False, 88), scene(True, 100)
+    check("begun 11 off her, in the volley's reach 3 s with the walk in, healed", now["begun"] == 11
+          and now["inside"] <= 3.2 and now["healed"], str(now))
+    check("...before: begun 5 off her, longer in it, healed no sooner", was["begun"] == 5
+          and was["inside"] > now["inside"] and was["healed"] >= now["healed"], str(was))
+    check("...at full hits begun in reach of her", full["begun"] == 5 and full["healed"], str(full))
+
+
+def test_vet_begin_reach():
+    print("== the server's begin of a vet channel (World._vet): with Logan whole a hurt pet within the supplies' 5 at the "
+          "click, else 'You or your nearby followers do not require healing.'; with him hurt at any distance ==")
+    # live, 15 captures of 2026-10-22 to 12-23: docs/NOTES.md "Vet channels and steps"
+    def click(off, hits, frac=0.5):
+        w = tidal_world((6899, 2019), [], seed=3, z=-90, team="phoenix_incubus")
+        w.player.hits = hits
+        said, sys_ = [], w._sys
+        w._sys = lambda text: (said.append(text), sys_(text))
+        for p in w.pets():
+            p.hits = int(p.hits_max * frac)
+            w._teleport(p, (6899 + off, 2019, w.stand_z(6899 + off, 2019, -90)))
+        vet = next(s for s, it in w.items.items() if it.get("kind") == "vet")
+        n = w.items[vet]["amount"]
+        w._vet(vet)
+        return said[-1:], w.vet_end is not None, n - w.items[vet]["amount"]
+    begun, refused = ([tamer.TEXT_VET_BEGIN], True, 1), ([tamer.TEXT_VET_NEEDLESS], False, 0)
+    whole = tidal_world((6899, 2019), [], seed=3, z=-90, team="phoenix_incubus").player.hits_max
+    got = {d: click(d, whole) for d in (5, 6, 8)}
+    check("Logan whole: begun with the hurt pets 5 off, refused at 6 and 8, no supplies used (before: begun at 8)",
+          got == {5: begun, 6: refused, 8: refused}, str(got))
+    check("...88 hits: begun with them 8 off", click(8, 88) == begun, str(click(8, 88)))
+    check("...everybody whole: refused", click(2, whole, 1.0) == refused, str(click(2, whole, 1.0)))
+
+
+def test_clock_can_begin():
+    print("== a hoary wyrm's winter storm just over, the pets in its reach at 50 %, Logan 12+ off it out of the supplies' "
+          "reach: whole he presses nothing the server refuses (tamer.CLOCK_CAN_BEGIN); at 80 hits the channel begins ==")
+    import json
+    from sim import packets as P
+    from sim import scenario as simsc
+
+    def run(on, hits):
+        sc = load("winterlands")
+        sc.pop("event", None)
+        kb = json.load(open(os.path.join(simsc.DATA, sc["evidence"]["kb"]), encoding="utf-8"))
+        sc["creatures"]["hoary wyrm"] = simsc.creature_spec("hoary wyrm", kb["creatures"]["hoary wyrm"], None, sc)
+        sc["spawns"] = [{"key": "hoary wyrm", "at": list(WL_ICE), "respawn_s": [9999, 9999]}]
+        sc["defaults"]["spawn_spread"] = sc["defaults"]["wander_per_s"] = 0
+        sc["others"] = {**sc["others"], "enabled": False}
+        logan = (WL_ICE[0] - 12, WL_ICE[1] - 4)
+        sc["player"]["start"] = [*logan, 40]
+        w = World(sc, seed=1)
+        m = next(o for o in w.mobs.values() if o.key == "hoary wyrm")
+        w._teleport(w.player, (*logan, w.stand_z(*logan, 40)))
+        loop, clock, store, patched = hurt_loop(w, hits, ("--winterlands", "normal"))
+        was, tamer.CLOCK_CAN_BEGIN = tamer.CLOCK_CAN_BEGIN, on
+        said, sys_ = [], w._sys
+        w._sys = lambda text: (said.append(text), sys_(text))
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                team = loop.team
+                _hold_on(w, m, w.pets()[0])
+                m.spec = {**m.spec, "step_s": 1e9, "specials": []}
+                m.next_step = 1e9
+                team.roster = {p.serial: p.name for p in w.pets()}
+                for p in w.pets():
+                    p.mode, p.rooted_until = "stay", 1e9
+                    w._teleport(p, (*WL_ICE_PETS, w.stand_z(*WL_ICE_PETS, WL_ICE[2])))
+                    w._moved(p)
+                    p.hits_max, p.hits = 1000, 500
+                    w.send(P.hits(p.serial, p.pct(), 100))
+                w._warm(m, True)
+                clock.advance(0.3)
+                team.clock_t[m.serial] = tamer.time.monotonic() - tamer.CLOCK_AREA["hoary wyrm"][3] - 0.1
+                st = loop.state()
+                dist = min(p["dist"] for p in team.pets(st))
+                pressed = team.vet(st)
+        finally:
+            tamer.CLOCK_CAN_BEGIN = was
+            store.close()
+            simclock.uninstall(patched)
+        return dist, pressed, w.vet_end is not None, tamer.TEXT_VET_NEEDLESS in said
+    whole, before, hurt = run(True, 100), run(False, 100), run(True, 80)
+    check("whole: nothing pressed", 5 < whole[0] <= 13 and whole[1:] == (False, False, False), str(whole))
+    check("...before: pressed and refused", before[1:] == (True, False, True), str(before))
+    check("80 hits: the channel begins from there", hurt[1:] == (True, True, False), str(hurt))
+
+
+def test_dip_out_volley():
+    print("== the live 15:17:53 and 16:32:19 channels at a giant zoa (Tidal Tomb level 3), begun 5 off the pet in its "
+          "volley's reach, the clear tile 5-6 steps off: out for the wait and back for the finish (tamer.DIP_OUT_STEPS 6); "
+          "a stand-off is logged only when walked ==")
+    # run reviews hunt-20261225-151014-e2c3 finding 1 (-31) and hunt-20261225-160834-3511 finding 2 (-36)
+    from sim import packets as P
+
+    def scene(kind, zoa, pet, me, steps):
+        w = tidal_world(me, [{"key": kind, "at": [*zoa, -50]}], seed=3, z=-50, team="ScarletUOhansson, FlUOrencePugh")
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace", "--no-discord"))
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        pets = w.pets()
+        for p in pets:
+            w._teleport(p, (*pet, w.stand_z(*pet, -50)))
+            w._moved(p)
+            p.mode, p.next_step = "stay", 1e9
+        _hold_on(w, m, pets[0])
+        m.spec = {**m.spec, "step_s": 1e9, "specials": []}
+        m.next_step = 1e9
+        w._warm(m, True)
+        hits = pets[0].hits = int(pets[0].hits_max * 0.6)
+        w.send(P.hits(pets[0].serial, pets[0].pct(), 100))
+        was, tamer.DIP_OUT_STEPS = tamer.DIP_OUT_STEPS, steps
+        out, team, inside = io.StringIO(), loop.team, 0.0
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.3)
+                begun, t0 = team.vet(loop.state()), w.t
+                last = w.t
+                while w.t - t0 < 5.4:
+                    if not team.stand_off(loop.state()):
+                        clock.advance(0.1)
+                    if sim_cheb(w.player.pos, pet) <= 6:
+                        inside += w.t - last
+                    last = w.t
+        finally:
+            tamer.DIP_OUT_STEPS = was
+            store.close()
+            simclock.uninstall(patched)
+        log = out.getvalue().splitlines()
+        return {"begun": begun, "inside": round(inside, 1), "healed": pets[0].hits - hits >= 50,
+                "said": sum("stand-off to" in x for x in log), "walks": sum("out of charge reach: route" in x for x in log),
+                "lost": sum("too far from every pet" in x for x in log)}
+    for name, *at in (("giant combustive zoa", (7151, 2146), (7152, 2146), (7157, 2147)),
+                      ("giant astral zoa", (7165, 2207), (7165, 2208), (7164, 2213))):
+        now, was = scene(name, *at, 6), scene(name, *at, 4)
+        check(f"{name}: out of it for most of the channel, which heals", now["begun"] and now["inside"] <= 3.2
+              and now["healed"] and not now["lost"], str(now))
+        check("...a stand-off logged for each walk, no more", now["said"] <= now["walks"], str(now))
+        check("...before: in it throughout", was["inside"] >= 4.5, str(was))
+        check("...with no stand-off logged that wasn't walked", was["said"] <= was["walks"], str(was))
 
 
 def test_loot_walk_awake():
@@ -11573,8 +12381,7 @@ def test_lag_guard():
 
     def ticks(loop, clock, until, most):
         t0 = clock.monotonic()
-        while not until() and clock.monotonic() - t0 < most:
-            loop.tick()
+        ticks_for(loop, clock, most, until=until, step=0)
         return clock.monotonic() - t0
 
     w = world_with([], seed=7, start=(5253, 653))
@@ -11753,8 +12560,9 @@ def test_zoa_volley():
         return orig(victim, amount, by, kind, *a, **kw)
     w.hurt = hurt
     w._burst(pod, next(s for s in pod.spec["specials"] if s.get("id") == "barrage"), w.player)
-    check("...the shellpod's barrage on Logan 4 off: two numbers of 14-25 and a festering stack",
-          len(nums) == 2 and all(14 <= n <= 25 for n in nums) and len(w.player.festering) == 1,
+    # (since 2026-12-26 17-22 of 26 live numbers under his Song of Discordance, / 0.81 here without it)
+    check("...the shellpod's barrage on Logan 4 off: two numbers of 20-28 and a festering stack",
+          len(nums) == 2 and all(20 <= n <= 28 for n in nums) and len(w.player.festering) == 1,
           f"{nums} festering {w.player.festering}")
 
 
@@ -11977,9 +12785,9 @@ def test_shooter_hits():
     # live (docs/NOTES.md "Tidal Tomb: the zoas' lightning, the scorch's susceptibility, the shooters' hits"): the mariner
     # 202 shots 4.0 s apart, 112 hitting, 159 of 161 of us within 1 of its target hit, 0 of 132 at 2+, Logan 15-39; the
     # soulcatcher 98 of 106 within 1, 0 of 242 at 2+, Logan 28-37. Before: one target, the mariner every 1.57 s (38-42
-    # on Logan), the soulcatcher every 2.73 s (37-48)
+    # on Logan), the soulcatcher every 2.73 s (37-48); his own from it 29-36 under his song since 2026-12-12, / 0.81 here
     for key, every, lo, hi, share in (("drowned mariner", 4.0, 15, 39, (0.35, 0.75)),
-                                       ("soulcatcher", 5.7, 28, 37, (0.75, 1.0))):
+                                       ("soulcatcher", 5.7, 36, 44, (0.75, 1.0))):
         out = {}
         for d in (1, 2):
             w, m, hits, _ = _shooter_case(key, (PETS_L2[0] - d, PETS_L2[1] + d))
@@ -12006,6 +12814,167 @@ def test_shooter_hits():
               and not any(v.kind == "player" for _, v, _ in out[2][1]) and out[2][1],
               f"casts {len(casts)} lands {len(lands)} Logan {logan[:6]} at 2: "
               f"{sum(1 for _, v, _ in out[2][1] if v.kind == 'player')} of {len(out[2][1])}")
+
+
+def test_soulcatcher_mark():
+    print("== the soulcatcher marks its target's tile, 1.1-2.7 s before its spell lands there on each of us within 1 (live "
+          "2026-12-25 15:43:21, Tidal Tomb level 2): Logan 2+ off it in time, the cover no tile in it (tamer.CAST_MARK) ==")
+    # run review hunt-20261225-153133-56f1 finding 3: "cover: the soulcatcher shoots us here; to (6849, 2084), 1 steps, out
+    # of its shot", 1 off the mark on (6848, 2084), -34
+    from agent_link import cheb
+    tile = (6848, 2084)
+
+    def scene(on, cover=False, seed=1):
+        w = tidal_world(tile, [{"key": "soulcatcher", "at": [6847, 2089, -60]}], z=-60, seed=seed,
+                        team="FlUOrencePugh, ScarletUOhansson")
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace", "--no-discord"))
+        was, tamer.CAST_MARK = tamer.CAST_MARK, on
+        hurts = _log_hurts(w)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                m.hits = m.hits_max = 100000
+                m.spec = {**m.spec, "step_s": 1e9, "melee": None, "ranged": {**m.spec["ranged"], "hit_chance": 1.0}}
+                m.next_step = m.next_swing = 1e9
+                w._place(m, (6847, 2089, w.stand_z(6847, 2089, -60)), d=0)
+                for p in w.pets():
+                    w._place(p, (6851, 2081, w.stand_z(6851, 2081, -60)), d=0)
+                    p.mode, p.next_step, p.hits_max, p.hits = "stay", 1e9, 1000, 940
+                w._warm(m, True)
+                m.target, m.threat = w.pets()[0].serial, {w.pets()[0].serial: 1e9}
+                clock.advance(0.3)
+                w._cast(m, w.player, m.spec["ranged"])
+                land, marked = m.cast[0], m.cast[3]
+                clock.advance(0.5)                       # the effect 0.33 s after its animation
+                if cover:
+                    loop.team.update(loop.state())
+                    loop.team.cover(loop.state())
+                else:
+                    for _ in range(200):
+                        if w.t >= land - 0.05:
+                            break
+                        loop.tick()
+                at = tuple(w.player.pos[:2])
+                w.run_until(max(w.t, land + 0.3))
+        finally:
+            tamer.CAST_MARK = was
+            store.close()
+            simclock.uninstall(patched)
+        return at, [round(n) for _t, v, _k, n in hurts if v is w.player], marked, out.getvalue()[-600:]
+    rows = [scene(True, seed=s) for s in range(1, 4)]
+    check("three seeds: 2+ off the marked tile as it lands, no number on him",
+          all(r[2] == tile and cheb(r[0], tile) >= 2 and not r[1] for r in rows), str([r[:3] for r in rows]) + rows[0][3])
+    rows = [scene(False, seed=s) for s in range(1, 4)]
+    check("...before: the cover to (6849, 2084) and its spell on him there, as live",
+          all(r[0] == (6849, 2084) and len(r[1]) == 1 and 35 <= r[1][0] <= 45 for r in rows),
+          str([r[:3] for r in rows]) + rows[0][3])
+    at = scene(True, cover=True)[0]
+    check("the cover alone: no tile within 1 of the mark but the one he stands on", at == tile or cheb(at, tile) >= 2, str(at))
+
+
+def test_shellpod_reach():
+    print("== a shellpod hits its target from 8 off (live 2026-12-25 18:51:39-44, Tidal Tomb level 2, 20 + 20 on Logan with "
+          "both pets at 100 %): not let come like a crab, the pets sent at it as it wakes (tamer.FAR_HIT_KEEP, off: worse "
+          "over whole runs) ==")
+    # run review hunt-20261225-180559-ba32 finding 2: "holding here: lighthouse shellpod in sight at 10 tiles: letting it
+    # come", then "an awake lighthouse shellpod coming on at 9 tiles: letting it come", awake 8 off, its barrage
+    check("FAR_HITS: the two shellpods, 8 tiles, nothing with a cue, no caster or shooter",
+          tamer.FAR_HITS == {"biolumen shellpod": 8, "lighthouse shellpod": 8}, str(tamer.FAR_HITS))
+
+    def scene(on, act, me, pod, pets_at, war=True, seed=1):
+        w = tidal_world(me, [{"key": "lighthouse shellpod", "at": [*pod, -70]}], z=-90, seed=seed,
+                        team="FlUOrencePugh, ScarletUOhansson")
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace", "--no-discord"))
+        was, tamer.FAR_HIT_KEEP = tamer.FAR_HIT_KEEP, on
+        hurts = _log_hurts(w)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                w._place(m, (*pod, w.stand_z(*pod, -70)), d=0)
+                for p, xy in zip(w.pets(), pets_at):
+                    w._place(p, (*xy, w.stand_z(*xy, -90)), d=0)
+                if war:
+                    m.target, m.threat = w.player.serial, {w.player.serial: 100}
+                    w._warm(m, True)
+                clock.advance(0.3)
+                got = act(w, loop, clock, m)
+        finally:
+            tamer.FAR_HIT_KEEP = was
+            store.close()
+            simclock.uninstall(patched)
+        return got, sum(n for _t, v, _k, n in hurts if v is w.player), out.getvalue()
+
+    def hold(w, loop, clock, m):
+        return loop.team.hold_reason(loop.state())
+    on, off = (scene(k, hold, (6876, 2025), (6866, 2023), ((6875, 2021), (6871, 2028)), False)[0] for k in (True, False))
+    check("idle 10 off: no hold for it (before: 'letting it come')",
+          on is None and off is not None and "letting it come" in off, f"{on} / {off}")
+
+    def fight(w, loop, clock, m):
+        t0 = w.t
+        while w.t - t0 < 14 and m.alive:
+            loop.spot = loop.fight_spot = tuple(w.player.pos[:2])     # no walk back to where the layout began
+            loop.tick()
+    dmg = {}
+    for on in (True, False):
+        rows = [scene(on, fight, (6877, 2024), (6869, 2023), ((6875, 2021), (6871, 2028)), seed=s) for s in range(1, 13)]
+        dmg[on] = sum(r[1] for r in rows) / len(rows)
+        said = sum("no pet on it: 'All Kill' at it" in r[2] for r in rows)
+        check(f"awake 8 off, {'the pets sent at it at once' if on else 'before: not sent'}",
+              said == (len(rows) if on else 0), str(said))
+    check("14 s, 12 seeds: its barrages on Logan a fifth fewer at least", dmg[True] <= 0.8 * dmg[False], str(dmg))
+
+    def vet(w, loop, clock, m):
+        p, st = w.pets()[0], loop.state()
+        to = loop.team.vet_tile(st, [(p.x, p.y)], 6)
+        v = loop.team.view(st)
+        return None if to is None else (to[:2], sim_cheb(to, m.pos), v.sees(v.mobs[0], to, 8))
+    on, off = (scene(k, vet, (6876, 2027), (6869, 2023), ((6874, 2020), (6874, 2020)))[0] for k in (True, False))
+    check("the vet tile for a pet 5 off it: out of its 8 tiles' reach (before: 6 off it in its sight)",
+          on is not None and not on[2] and off is not None and off[2], f"{on} / {off}")
+
+
+def test_loot_tile_volley():
+    print("== the live 16:38:20 loot walk (2026-12-25, Tidal Tomb level 2): the corpse 5 off a pet fighting an awake astral "
+          "zoa: every tile by it in the volley's 6, it waits (tamer.LOOT_FAR); the zoa dead, it is looted ==")
+    # run review hunt-20261225-160834-3511 finding 3: "to the corpse: looting from (6839, 2081), 1 from it, out of the area
+    # hits' reach", the volley at both pets and Logan 1.4 s later, -27
+    from agent_link import cheb
+    corpse, pets_at = (6839, 2082), ((6842, 2086), (6845, 2089))
+
+    def scene(on, war=True):
+        w = tidal_world((6834, 2082), [{"key": "astral zoa", "at": [6842, 2087, -60]}], z=-22,
+                        team="FlUOrencePugh, ScarletUOhansson")
+        zoa = next(o for o in w.mobs.values() if o.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace", "--no-discord"))
+        was, tamer.LOOT_FAR = tamer.LOOT_FAR, on
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                _hold_on(w, zoa, w.pets()[0])
+                zoa.spec = {**zoa.spec, "step_s": 1e9, "specials": []}
+                for p, xy in zip(w.pets(), pets_at):
+                    w._place(p, (*xy, w.stand_z(*xy, -60)), d=0)
+                    p.mode, p.next_step = "stay", 1e9
+                if war:
+                    w._warm(zoa, True)
+                    w.hurt(w.pets()[0], 1, zoa, "melee")
+                else:
+                    w.die(zoa, None)
+                clock.advance(0.5)
+                st = loop.state()
+                to, why = loop.team.loot_tile(st, corpse)
+                there = loop.team.loot_reached(st, (6839, 2081))
+        finally:
+            tamer.LOOT_FAR = was
+            store.close()
+            simclock.uninstall(patched)
+        return to, why, there, out.getvalue()[-300:]
+    on, off, dead = scene(True), scene(False), scene(True, war=False)
+    check("the zoa on the pets: the corpse waits, and the walk to (6839, 2081) would stop",
+          on[0] is None and on[1] is not None and "into an area hit's reach" in on[1] and on[2] is not None, str(on))
+    check("...before: a tile within 6 of the pet it fights, as live",
+          off[1] is None and off[0] is not None and cheb(off[0], pets_at[0]) <= 6 and off[2] is None, str(off))
+    check("...the zoa dead: looted", dead[1] is None and dead[2] is None, str(dead))
 
 
 def test_shooter_stand_off():
@@ -12268,6 +13237,9 @@ def test_patrol_purger_cluster():
                        team="phoenix_incubus")
         cluster = [m for m in w.mobs.values() if m.kind == "monster"]
         loop, clock, store, patched = hurt_loop(w, 100, pets_at=((5255, 653), (5255, 653)))
+        # the songs up, as they are here since 2026-12-20 (sung before the visit or on the walk in); sung in the fight they
+        # moved its draws, and 2 of 12 seeds lost the cluster after one kill (12 of 12 with them up: 4-5 killed, 12 off)
+        loop.team.songs = {k: tamer.time.monotonic() + tamer.SONG_S for k in tamer.SONG_NAMES}
         far = [0]
         world_tick = clock.on_advance
 
@@ -13653,7 +14625,8 @@ def test_approach_short_of_consort():
         w, mob = consort_layout(seed=1)
         loop, clock, store, patched = hurt_loop(w, 100, pets_at=((5245, 638), (5245, 638)))
         bites, near, out = [], [99], io.StringIO()
-        orig, world_tick = w.hurt, clock.on_advance
+        orig, world_tick, soul, took = w.hurt, clock.on_advance, next(o for o in w.mobs.values()
+                                                                      if o.key == "forgotten soul"), []
 
         def hurt(victim, amount, by, kind="melee", *a, **kw):
             if victim is w.player and by is not None and by.key == "vampiric consort":
@@ -13664,6 +14637,8 @@ def test_approach_short_of_consort():
         def watch(now):
             world_tick(now)
             near[0] = min(near[0], sim_cheb(w.player.pos, (5243, 633)))
+            if soul.target is not None and (not took or took[-1] != w.mobs[soul.target].name):
+                took.append(w.mobs[soul.target].name)              # whom the soul goes for, in turn
         clock.on_advance = watch
         was, tamer.FRONT = tamer.FRONT, front
         try:
@@ -13676,17 +14651,17 @@ def test_approach_short_of_consort():
             clock.on_advance = world_tick
             store.close()
             simclock.uninstall(patched)
-        return bites, near[0], out.getvalue().splitlines()
-    bites, near, log_ = run(False)
+        return bites, near[0], out.getvalue().splitlines(), took, {p.name for p in w.pets()}
+    bites, near, log_, _, _ = run(False)
     stop = [ln for ln in log_ if "toward a target: stopping at" in ln]
     check("'toward a target: stopping at ...' the consort's spot; never within 3 of it, no bite in 10 s (before: within "
           "2, bitten 1.5 s in)", stop and "is 3 from the vampiric consort's spawn spot (5243, 633) with no pet beside us"
           in stop[0] and near >= 4 and not bites, f"stops {stop[:1]}, nearest {near}, bites {bites}")
-    bites, near, log_ = run(True)
-    took = [ln for ln in log_ if "step-in: the forgotten soul" in ln and " took " in ln]
-    check("...with the pets in front (Team.front): the soul takes a pet, Logan never within 3 of the spot, no bite",
-          bool(took) and near >= 4 and not bites,
-          f"took {took[:1]}, nearest {near}, bites {bites}, {[ln for ln in log_ if 'front' in ln][:2]}")
+    bites, near, log_, took, pets = run(True)
+    front = [ln for ln in log_ if "front at the forgotten soul" in ln]
+    check("...with the pets in front (Team.front): the soul takes a pet, never Logan, him never within 3 of the spot, no "
+          "bite", bool(front) and bool(took) and set(took) <= pets and near >= 4 and not bites,
+          f"took {took}, nearest {near}, bites {bites}, {front[:2]}")
 
 
 def test_consort_spot_open_after_death():
@@ -14142,6 +15117,9 @@ def test_cover_leg_shuttle():
     lost = simworld.LOST_S
     simworld.LOST_S = 1e9
     rounds = {}
+    # the cover and the walk's stop alone, each round from the same tile: in a tick the stand-off is off the spell's mark
+    # on it first (test_soulcatcher_mark)
+    mark, tamer.CAST_MARK = tamer.CAST_MARK, False
     try:
         for leg in ("oxygen: to the teleporter up at 6943,2004", None):
             w = tidal_world(COVERED_L2, [{"key": "soulcatcher", "at": list(COVERED_SOUL)}], z=-126,
@@ -14175,7 +15153,7 @@ def test_cover_leg_shuttle():
                 simclock.uninstall(patched)
             rounds[leg is not None] = (seen, buf.getvalue().count("going on past it with the pets on guard"))
     finally:
-        simworld.LOST_S = lost
+        simworld.LOST_S, tamer.CAST_MARK = lost, mark
     n = tamer.COVER_LEG_REPEAT
     check("in the leg: stopped and covered COVER_LEG_REPEAT times, then 'going on past it' once and neither again; "
           "outside a leg: stopped and covered every round (before: the leg too)",
@@ -14561,12 +15539,13 @@ def test_target_tile():
     x, y = OSS_L3
     check("the table: the idols' volley, the earth dragon's breath; not the hierarch's channel (radius 2: TARGET_AREA's, "
           "reach 12, 3+ off), not a melee one (the jackal spirit's ritual strike, the executioner's execution: reach 1), "
-          "not one with no number on Logan (the lighthouse shellpod's barrage, the lichenid's vines), none of "
-          "TARGET_AREA's",
+          "the lighthouse shellpod's barrage (its numbers on Logan since 2026-12-26) as the biolumen one's, not one with "
+          "no number on him (the lichenid's vines), none of TARGET_AREA's",
           "hierarch" not in tamer.TARGET_TILE and tamer.TARGET_AREA.get("hierarch") == (12, 3)
           and tamer.TARGET_TILE.get("watcher idol") == 12
           and tamer.TARGET_TILE.get("earth dragon") == 12
-          and not {"jackal spirit", "ossuarian executioner", "lighthouse shellpod", "lichenid"} & set(tamer.TARGET_TILE)
+          and tamer.TARGET_TILE.get("lighthouse shellpod") == tamer.TARGET_TILE.get("biolumen shellpod") == 8
+          and not {"jackal spirit", "ossuarian executioner", "lichenid"} & set(tamer.TARGET_TILE)
           and not set(tamer.TARGET_TILE) & set(tamer.TARGET_AREA), str(tamer.TARGET_TILE))
 
     def scene(on, hits):
@@ -14947,11 +15926,16 @@ def test_firebrand_bomb_step():
     # 'An explosion knocks you off your feet!' on Logan (0 off where it burst) and the pets 1 off: -40, -31, -28
     from agent_link import cheb
     x, y = OSS_L3
-    check("the table: the anubite's '*exhales*', the deathbringer's rain and the hierarch's channel (`emote_step` true; "
+    # since then the packed snow's roll (Winterlands) and the greater water elemental's tide (Time Dungeon), measured and
+    # marked `emote_step` too
+    check("the table: the anubite's '*exhales*', the deathbringer's rain, the hierarch's channel, the packed snow's roll and "
+          "the greater water elemental's tide (`emote_step` true; "
           "the anubite reach 12, 2+ off; the hierarch 3+ off till its sixth tick, 1.0 + 5 x 0.5 s): not the firebrand's, "
           "not Petram's or Shadowspire's, not the nets",
           sorted(k for k in tamer.TARGET_EMOTES if isinstance(k, str))
-          == ["*begins rain of death*", "*channels ancient fire*", "*exhales*"]
+          == ["*begins rain of death*", "*channels ancient fire*", "*draws in a surging tide*", "*exhales*", "*packs snow*"]
+          and list(tamer.TARGET_EMOTES["*packs snow*"]) == ["packed snow"]
+          and list(tamer.TARGET_EMOTES["*draws in a surging tide*"]) == ["greater water elemental"]
           and list(tamer.TARGET_EMOTES["*exhales*"]) == ["anubite"]
           and tamer.TARGET_EMOTES["*exhales*"]["anubite"][:2] == (12, 2)
           and tamer.TARGET_EMOTES["*channels ancient fire*"]
@@ -16407,13 +17391,14 @@ def test_cavernam_shards_p24():
           f"crashes on Logan at {after}, ends {at}, {n} counted: {said}")
 
 
-def _cav_shards_on_logan(logan, caster, pets, awake_s, lag, off=(), bard_gaps=None):
+def _cav_shards_on_logan(logan, caster, pets, awake_s, lag, off=(), bard_gaps=None, hold=True):
     """A live cast of the silicite's shards on Logan rebuilt from capture 20261217_130323 (the nightly 2026-12-18
     replay): Logan, the pets (rooted) and the silicite (held on Logan, still) on their (x, y, z), its war flag
     `awake_s` before its first frame as live, the --crawl runner from the war flag, one live lag draw `lag` for its
     animations and war flag (sim.link.ANIM_LAG_S, WAR_LAG_S), the tamer switches in `off` off. `bard_gaps`: the live
     hotkey waits {kind: s} and a Discordance at it sent 0.02 s after its first frame (its cue unread then), as live
-    19:13:39.72. -> (seconds after its first frame of each crash on Logan, his tile at the end)."""
+    19:13:39.72. `hold` off: the pets' fight doesn't hold the patrol (HuntLoop.patrol_hold). -> (seconds after its first
+    frame of each crash on Logan, his tile at the end)."""
     import crawl
     from sim import link as simlink
     w = cavernam_world(logan[:2], [{"key": "silicite", "at": list(caster)}], z=logan[2])
@@ -16441,6 +17426,8 @@ def _cav_shards_on_logan(logan, caster, pets, awake_s, lag, off=(), bard_gaps=No
                 loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
                 c.setup(loop.state())
                 c.wp = min(range(len(c.wps)), key=lambda i: sim_cheb(c.wps[i], caster[:2]))
+                if not hold:
+                    loop.patrol_hold = lambda st: None
                 w._warm(m, True)
                 cue = w.t + awake_s
                 m.cd["shards"] = cue
@@ -16488,12 +17475,16 @@ def test_cavernam_shards_cue_wait():
     # (a Song of Discordance in hand at the cue), then the crawl's patrol toward the silicite stepped back within 2 and
     # the stand-off out again, every 0.8 s: the second and third crashes on him at the patrol's end tile
     at = ((6019, 1039, 42), (6025, 1039, 19), (6016, 1041, 43), 3.41, 0.05)
-    before, end = _cav_shards_on_logan(*at, off=("CUE_WAIT",))
+    # since 2026-12-19 the pets' fight with it (rooted 9 off here) holds the patrol before this rule is asked: that hold off
+    # in both arms, so the rule stands alone, then the runner as it plays now
+    before, end = _cav_shards_on_logan(*at, off=("CUE_WAIT",), hold=False)
     check("before (tamer.CUE_WAIT off): the patrol back in, three crashes on him", len(before) == 3,
           f"crashes on Logan at {before}, ends {end}")
-    after, end = _cav_shards_on_logan(*at)
-    check("now: no walk within 3 of the tiles it holds till its crashes are past; the first crash only",
-          len(after) <= 1 and all(t < 2.0 for t in after), f"crashes on Logan at {after}, ends {end}")
+    for hold in (False, True):
+        after, end = _cav_shards_on_logan(*at, hold=hold)
+        check(f"now{'' if hold else ', the patrol not held by the pets fight'}: no walk within 3 of the tiles it holds till "
+              "its crashes are past; the first crash only", len(after) <= 1 and all(t < 2.0 for t in after),
+              f"crashes on Logan at {after}, ends {end}")
 
 
 def test_cavernam_shards_bard_cursor():
@@ -17016,10 +18007,8 @@ def test_cavernam_theirs_silicite():
             loop.skip[m.serial] = time.monotonic() + 1e6          # passed over, as live
             # the patrol's next waypoint (5999, 1027): its route from (5984, 1039) goes by the silicite's north side
             c.wp = min(range(len(c.wps)), key=lambda i: sim_cheb(c.wps[i], (5999, 1027)))
-            t0 = tamer.time.monotonic()
-            while tamer.time.monotonic() - t0 < 30:
-                loop.tick()
-                near.append(min(sim_cheb(w.player.pos, m.pos), sim_cheb(w.player.pos, other.pos)))
+            ticks_for(loop, clock, 30, step=0, each=lambda: near.append(
+                min(sim_cheb(w.player.pos, m.pos), sim_cheb(w.player.pos, other.pos))))
     finally:
         store.close()
         simclock.uninstall(patched)
@@ -17357,9 +18346,7 @@ def test_cavernam_patrol_pace():
         with contextlib.redirect_stdout(io.StringIO()):
             loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
             c.setup(loop.state())
-            t0 = clock.elapsed
-            while clock.elapsed - t0 <= 60:
-                loop.tick()
+            ticks_for(loop, clock, 60, step=0)
     finally:
         clock.on_advance = tick
         store.close()
@@ -17779,8 +18766,9 @@ def test_ssc_hunt():
     # main 69780ea, 1 and 8 merged), seed 2 lives on both; seed 2 lost Bussin on level 2 (not going back in) after
     # 2026-12-16's charge steps (bc4793a), seed 1 lives again (of seeds 1, 3, 4, 6, 7, 9: 3 and 6 die on the walk out);
     # seed 1 died on level 2 after the nightlies of 2026-12-19 to 12-25 were joined (48 runs with the widows, main ->
-    # joined: runs with a death 8 -> 7, value 145k -> 168k an hour), seed 4 lives
-    for level, minutes, seed in ((None, 10, 1), ("2", 20, 4)):  # level 2's fought leg across level 1 takes 6-8 minutes
+    # joined: runs with a death 8 -> 7, value 145k -> 168k an hour), seed 4 lives. Level 1: seed 1 died there to a gargan
+    # flamekin after the rules of 2026-12-26 (seeds 1-12: that one of the 12 dies with them, none without), seed 2 lives
+    for level, minutes, seed in ((None, 10, 2), ("2", 20, 4)):  # level 2's fought leg across level 1 takes 6-8 minutes
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             r = simrun.run_once(seed, [], scenario="ssc", minutes=minutes, team="phoenix_incubus", dungeon_level=level)
         gates = [e.get("gate") for e in r["leave_events"] if e.get("ok")]
@@ -18042,7 +19030,7 @@ def test_petram_idols_strip():
 
 def test_petram_dash_melee():
     print("== Mount Petram level 1, attacked by an amber elemental 4 steps from the north strip (sim/fight2133.py, the "
-          "21:33 layout, Challenger week, the idols woken as live): the dash's potion on the move, no stop beside it, "
+          "21:33 layout, Challenger week, the idols woken as live): the walk's potion on the move, no stop beside it, "
           "the strip's firing move at once; seeds 31 and 35 ==")
     # live 2026-12-14 21:33:55-58 (hunt-20261214-212535-2d8f): its swing -23 beside Logan, the dash's potion stop at 77
     # there, 1.52 s beside it in its shards (-32) and a broken idol's volley, dead on the strip by 1 hit (docs/NOTES.md
@@ -18056,13 +19044,17 @@ def test_petram_dash_melee():
     check("alive and through the strip on level 2, each seed", all(not r["dead"] and r["through"] for r in rows),
           " | ".join(f"seed {r['seed']}: dead {r['dead']} low {r['low']} by {r['by']}" for r in rows))
 
+    # since 2026-12-15 (ee5341c3) the pets guard on the walk to the strip, no dash: the walk under fire, a stop for 'All
+    # Follow Me' 6 steps from it, the last steps
     def dash(r):
-        i = next(i for i, ln in enumerate(r["log"]) if "through it now" in ln)
-        j = next(j for j, ln in enumerate(r["log"]) if j > i and ": arrived at" in ln)
-        return r["log"][i + 1:j]
-    check("...the potion drunk on the dash, which planned its route once (no stop for it), each seed",
-          all(any("heal potion: " in ln for ln in dash(r)) and sum(": route " in ln for ln in dash(r)) == 1
-              for r in rows), " | ".join(f"seed {r['seed']}: {dash(r)}" for r in rows))
+        i = next((i for i, ln in enumerate(r["log"]) if "shooting at us on the way in; the pets guard, walking on" in ln), None)
+        j = next((j for j, ln in enumerate(r["log"]) if i is not None and j > i and ": arrived at" in ln), None)
+        return r["log"][i + 1:j] if j is not None else []
+    check("...the potion drunk on the walk under fire, which planned its route for its start and after 'All Follow Me' "
+          "alone (no stop for the potion), under 1 s beside the elemental (live 1.52), each seed",
+          all(any("heal potion: " in ln for ln in dash(r)) and sum(": route " in ln for ln in dash(r)) == 2
+              and r["beside_s"] < 1.0 for r in rows),
+          " | ".join(f"seed {r['seed']}: beside {r['beside_s']} s {dash(r)}" for r in rows))
 
 
 def test_petram_brood_alone():
@@ -19279,6 +20271,117 @@ def test_loot_rejudge():
     check("...before: on into its reach", near < r, f"{near} {queued} {log}")
 
 
+def test_essence_two_trips():
+    print("== Arcane Essence enough for this trip, not for the next, at the last run's rate: the refill asked for once, the "
+          "run goes in (live hunt-20261225-151014-e2c3: in with 186 at 5.0 a kill, 8.4 used, home at 44) ==")
+    import loop_hunt
+
+    def run(trips, have, before=((142, 17, "Tidal Tomb"),)):
+        w = world_with([], seed=7)
+        loop, clock, store, patched = hurt_loop(w, 100, extra=("--armor-aspect",))
+        was, loop_hunt.ESSENCE_TRIPS = loop_hunt.ESSENCE_TRIPS, trips
+        try:
+            loop.args.enter_rune = "Tidal Tomb"
+            for used, kills, place in before:
+                store.job_event("hunt", "essence", {"place": place, "used": used, "kills": kills, "have": have})
+            with contextlib.redirect_stdout(io.StringIO()), aspect_menu(have):
+                loop.check_aspect()
+                loop.check_aspect()
+            low = [j[0] for j in store.con.execute("SELECT data FROM junctures WHERE kind = 'low_supplies'").fetchall()]
+            return round(loop.essence_rate(), 1), len(low), all('"going_in": true' in j for j in low)
+        finally:
+            loop_hunt.ESSENCE_TRIPS = was
+            store.close()
+            simclock.uninstall(patched)
+    on = loop_hunt.ESSENCE_TRIPS
+    got = run(on, 186)
+    check("186 at 8.4 a kill (125 a trip): in, asked for once", got == (8.4, 1, True), str(got))
+    got = run(on, 260)
+    check("260: two trips' worth, nothing asked", got == (8.4, 0, True), str(got))
+    got = run(on, 186, before=((400, 100, "Ossuary"),))
+    check("another place's rate isn't this one's: 5.0, 186 is two trips'", got == (5.0, 0, True), str(got))
+    got = run(1, 186)
+    check("...before: nothing said, 5.0 again", got == (5.0, 0, True), str(got))
+
+    w = world_with([], seed=7)
+    loop, clock, store, patched = hurt_loop(w, 100, extra=("--armor-aspect",))
+    try:
+        loop.args.enter_rune = "Tidal Tomb"
+        with contextlib.redirect_stdout(io.StringIO()):
+            loop.essence_reading(186)
+            loop.totals["kills"] += 17
+            loop.essence_reading(44)
+        kept = [e["data"] for e in store.job_events("hunt", kinds=("essence",))]
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    check("a trip's drop is kept for the next run", kept == [{"place": "Tidal Tomb", "used": 142, "kills": 17, "have": 44}],
+          str(kept))
+
+
+def test_loot_channel_hold():
+    print("== no walk off from our own kill while a vet channel runs (live 2026-12-25 15:34:24, Tidal Tomb level 2, run review "
+          "hunt-20261225-153133-56f1 finding 1): the pet at 79 % waits, one at 40 % is healed first and Logan by the corpse ==")
+    from sim import packets as P
+
+    def scene(at, frac, corpses, stuck=False, seconds=8.0):
+        """(when each corpse was looted, ticks he was free to walk off before it, the hold's log lines); without the pets
+        coming along (tamer.VET_CORPSE_COME: test_vet_corpse_company)."""
+        w = tidal_world((6852, 2062), [{"key": "aquamarine smallshell", "at": [6700 + 3 * i, 2040, -18]}
+                                       for i in range(len(corpses))], z=-18, team="FlUOrencePugh, ScarletUOhansson")
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace", "--no-discord"))
+        was, tamer.VET_CORPSE_AT, tamer.VET_CORPSE_COME = (tamer.VET_CORPSE_AT, tamer.VET_CORPSE_COME), at, 0
+        out, looted, free = io.StringIO(), {}, 0
+        try:
+            with contextlib.redirect_stdout(out):
+                pugh, other = w.pets()
+                for p, t in ((pugh, (6851, 2063)), (other, (6853, 2063))):
+                    p.mode, p.next_step = "stay", 1e9
+                    w._place(p, (*t, w.stand_z(*t, -18)), d=0)
+                pugh.hits = int(pugh.hits_max * frac)
+                w.send(P.hits(pugh.serial, pugh.pct(), 100))
+                clock.advance(0.3)
+                now, team = tamer.time.monotonic(), loop.team
+                team.vet_t, team.vet_busy_until, team.vet_for = now - 0.4, now + tamer.VET_BUSY_S, {pugh.serial}
+                team.guard_needed = False
+                for i, xy in enumerate(corpses):
+                    loop.corpses.append({"mob": 0x700 + i, "name": f"corpse {i}", "x": xy[0], "y": xy[1], "t": now})
+
+                def loot(c):
+                    looted[c["name"]] = round(tamer.time.monotonic() - now, 1)
+                    loop.corpses.remove(c)
+                loop.loot = loot
+                while loop.corpses and tamer.time.monotonic() - now < seconds:
+                    if stuck:                                # the channels go on, the pet never better
+                        team.vet_t = tamer.time.monotonic() - 1.0
+                        team.vet_busy_until = team.vet_t + tamer.VET_BUSY_S
+                    if not loop.combat_step(loop.state(), {}, False):
+                        free += 1
+                        clock.advance(0.4)
+        finally:
+            tamer.VET_CORPSE_AT, tamer.VET_CORPSE_COME = was
+            store.close()
+            simclock.uninstall(patched)
+        return looted, free, sum("the vet channel first" in ln for ln in out.getvalue().splitlines())
+    here = [(6856, 2055), (6849, 2055)]
+    on = tamer.VET_CORPSE_AT
+    looted, free, held = scene(on, 0.79, here)
+    check("the pet at 79 %: both corpses 7 off looted at once, never free to walk off",
+          len(looted) == 2 and max(looted.values()) < 1.5 and not free and not held, f"{looted} {free} {held}")
+    looted, free, held = scene(on, 0.40, here[:1])
+    check("at 40 %: he stays by it till the channel is over, said once, then the corpse",
+          3.0 < looted.get("corpse 0", 0) < 8.0 and not free and held == 1, f"{looted} {free} {held}")
+    looted, free, held = scene(on, 0.40, [here[0], (6853, 2061)])
+    check("...one in reach is looted meanwhile", looted.get("corpse 1", 9) < 1.0 and looted.get("corpse 0", 0) > 3.0
+          and not free, f"{looted} {free} {held}")
+    looted, free, held = scene(on, 0.40, here[:1], stuck=True, seconds=30.0)
+    check("channel after channel: the corpse after 12 s", 11.0 < looted.get("corpse 0", 99) < 14.0 and not free,
+          f"{looted} {free} {held}")
+    for frac in (0.79, 0.40):
+        looted, free, held = scene(0, frac, [here[0], (6853, 2061)], seconds=3.0)
+        check(f"...before, at {frac:.0%}: nothing looted, free to walk off", not looted and free > 2, f"{looted} {free}")
+
+
 def test_loot_idle_near():
     print("== Tidal Tomb level 2 (live 2026-12-25 00:41:59): no loot walk to 3 off an idle drowned mariner our sight model "
           "has blind, no pet as near (run review hunt-20261225-001254-9dd0 finding 3: its first cast -48) ==")
@@ -19421,6 +20524,78 @@ def test_bard_step_held_zoa():
     moved, why, at, d, said = scene((7166, 2194), "cover", False)
     check("...without COVER_NO_NEARER (before) the cover by the pets nearer it, as live (to (7161, 2189), 5 off)",
           moved and d < 10, f"{at} {d} off {said}")
+
+
+def test_bard_step_safe():
+    print("== a bard step isn't worth a shot (tamer.BARD_STEP_SAFE): live 2026-12-25 15:11:43-45 the cover out of a drowned "
+          "mariner's shot, then the step back into it for a Provocation, -32; 15:34:02 out of the stand-off for a "
+          "Peacemaking on a discorded scourgeon, a combustive zoa's volley -35 ==")
+    # run reviews hunt-20261225-151014-e2c3 finding 2, hunt-20261225-153133-56f1 finding 4
+    from agent_link import cheb
+    from sim import packets as P
+
+    def scene(me, z, spawns, pets_at, target, act, on, pet_frac=0.92):
+        w = tidal_world(me, [{"key": k, "at": [*xy, z]} for k, xy in spawns], z=z, seed=7,
+                        team="FlUOrencePugh, ScarletUOhansson")
+        mobs = {o.key: o for o in w.mobs.values() if o.kind == "monster"}
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-reposition",))
+        was, tamer.BARD_STEP_SAFE = tamer.BARD_STEP_SAFE, on
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                for m in mobs.values():
+                    _hold_on(w, m, w.pets()[0])
+                    m.spec = {**m.spec, "step_s": 1e9, "specials": []}
+                    m.next_step = 1e9
+                    w._place(m, (*m.pos[:2], w.stand_z(*m.pos[:2], z)), d=0)
+                    w._warm(m, True)
+                for p in w.pets():
+                    w._place(p, (*pets_at, w.stand_z(*pets_at, z)), d=0)
+                    p.mode, p.next_step = "stay", 1e9
+                    p.hits_max, p.hits = 1000, int(1000 * pet_frac)
+                    w.hurt(p, 1, mobs[target], "melee")
+                clock.advance(0.5)
+                team, m = loop.team, mobs[target]
+                team.update(loop.state())
+                act(w, loop, m)
+                clock.advance(0.5)
+                st, at = loop.state(), tuple(w.player.pos[:2])
+                moved = team.bard_step(st, m.serial, peek=True)
+        finally:
+            tamer.BARD_STEP_SAFE = was
+            store.close()
+            simclock.uninstall(patched)
+        end = tuple(w.player.pos[:2])
+        return moved, team.step_why, at, end, cheb(end, pets_at), out.getvalue()[-500:]
+
+    def covered(w, loop, m):
+        loop.team.cover(loop.state())
+
+    def discorded(frac):
+        def act(w, loop, m):
+            m.hits, m.hits_max = int(8000 * frac), 8000
+            w.send(P.hits(m.serial, m.pct(), 100))
+            loop.team.effects.setdefault(m.serial, {})["discord"] = tamer.time.monotonic() + 75.0
+        return act
+
+    mariner = ((6845, 2084), -60, [("drowned mariner", (6846, 2088))], (6846, 2087), "drowned mariner", covered)
+    on = scene(*mariner, True)
+    check("the cover out of the mariner's shot to (6849, 2084), then no step back into it ('left')",
+          not on[0] and on[1] is not None and "left" in on[1][0] and on[2] == on[3] == (6849, 2084), str(on))
+    off = scene(*mariner, False)
+    check("...before: the step back into its sight, as live", off[0] and off[3] != off[2], str(off))
+    low = scene(*mariner, True, pet_frac=0.45)
+    check("...a pet at 45 %: the step (the song may save it)", low[0], str(low))
+    both = [("scourgeon", (6856, 2055)), ("combustive zoa", (6849, 2055))]
+    room = ((6864, 2055), -71)
+    on = scene(*room, both, (6857, 2055), "scourgeon", discorded(0.59), True)
+    check("7 off the pets, the scourgeon discorded at 59 %, the zoa awake: never into its volley's 6 round them",
+          on[4] >= 7, str(on))
+    off = scene(*room, both, (6857, 2055), "scourgeon", discorded(0.59), False)
+    check("...before: the step to (6863, 2053), 6 off them, as live", off[0] and off[3] == (6863, 2053), str(off))
+    down = scene(*room, both[:1], (6857, 2055), "scourgeon", discorded(0.3), True)
+    check("...the zoa gone, at 30 %: no step for one nearly down", not down[0] and down[1][0] == "down", str(down))
+    new = scene(*room, both[:1], (6857, 2055), "scourgeon", lambda *_: None, True)
+    check("...the zoa gone, not discorded yet: the step for its Discordance", new[0], str(new))
 
 
 def test_rejoin_shot_zoa():
@@ -19720,7 +20895,7 @@ def test_vet_corpse_company():
     got = scene(on, 1, busy=True)
     check("...in a fight: the corpse waits as before", got[:3] == (True, True, False), str(got))
     got = scene(0, 1)
-    check("before: held, and the tick goes on to the patrol", got == (True, True, False, False), str(got))
+    check("before: held", got == (True, True, False, True), str(got))
 
 
 def test_escape_gate_fight():
@@ -20432,6 +21607,29 @@ def test_time_storm_cadence():
     on_us = [t for t, v, k, _ in hurts if k == "burst" and v is w.player]
     check("2-3 storms on Logan in 100 s with it awake and him 5 off it in its sight (live one in 38 s)",
           2 <= len(on_us) <= 3, f"{on_us}")
+
+
+def test_time_air_volley_on_logan():
+    print("== Time Dungeon: a greater air elemental on Logan numbers him with its volley, as live ==")
+    # live, volleys aimed at Logan alone: 3 of 5 numbered him, 14-22 each (2026-12-25 22:38:09.4, capture
+    # 20261224_105200: -21 -22 -22 at (7392, 1244), the elemental 9 off, both pets 3-4 off him); none on him before
+    w = time_world((7391, 1207), [{"key": "greater air elemental", "at": [7386, 1207, -18]}], z=-12)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    volley = m.spec["ranged"]
+    _hold_on(w, m, w.player)
+    m.spec = {**m.spec, "step_s": 1e9, "specials": [], "ranged": volley}
+    m.next_step = 1e9
+    for p in w.pets():
+        p.mode = "stay"
+        p.rooted_until = 1e9
+        w._teleport(p, (7380, 1207, -14))
+    w._warm(m, True)
+    w.player.hits = w.player.hits_max = 100000
+    hurts = _log_hurts(w)
+    w.run_until(w.t + 60.0)
+    on_us = [n for _, v, k, n in hurts if k == "spell" and v is w.player]
+    check("10-30 numbers on Logan in 60 s (a cast every 1.76 s, 0.6 of them)", 10 <= len(on_us) <= 30, f"{len(on_us)}")
+    check("each 13-23 under his song or 17-28 without it", all(13 <= abs(n) <= 28 for n in on_us), f"{on_us}")
 
 
 def test_time_live_spawns_in_view():
@@ -22356,6 +23554,23 @@ def test_winterlands_black_ice_order():
           f"{hits} {waves}")
 
 
+def test_winterlands_ice_near():
+    print("== Winterlands: 'All Kill' at a black ice asleep 11 off from 7 off instead: out of its cone by its first wave (run "
+          "review hunt-20261225-190814-f004 finding 1; the TODO black-ice-order-from-the-edge) ==")
+    # live 2026-12-22 21:09:09 (-63) and 16:55:36: Logan, the ice, the pets as they stood at the order
+    scenes = (((6778, 268), (6789, 277), (6773, 266)), ((6778, 269), (6789, 278), (6776, 268)))
+
+    def run(r):
+        was, tamer.ICE_ORDER_R = tamer.ICE_ORDER_R, r
+        try:
+            return [_ice_moment(*s, seconds=6)[0] for s in scenes]
+        finally:
+            tamer.ICE_ORDER_R = was
+    now, was = run(tamer.ICE_ORDER_R), run(0)
+    check("no shard on him", now == [[], []], str(now))
+    check("...before: hit in both, as live", all(was), str(was))
+
+
 def test_winterlands_black_ice_second_wave():
     print("== live 2026-12-24 22:22:29 (Winterlands): the step out of a black ice's first wave ended 19 off it, still in "
           "its ice (22 long) and out of our view; webbed there, the second wave took 75 ==")
@@ -22948,6 +24163,310 @@ def test_winterlands_patrol_unsafe():
     check("...before: on with it", run(5, False) is None, str(run(5, False)))
 
 
+def _wl_run(w, m, hits, pets_at, switch, on, seconds, each=None, before=None):
+    """Tick a Winterlands layout `seconds` with the switch (module, name) at `on` -> (the loop's world w's hurts on Logan,
+    the log). `before`(loop) once ahead of the first tick, `each`(loop, t) after every tick (t: seconds since)."""
+    loop, clock, store, patched = hurt_loop(w, hits, ("--winterlands", "normal"), pets_at=pets_at)
+    mod, name = switch
+    was = getattr(mod, name)
+    setattr(mod, name, on)
+    hurts, out = _log_hurts(w), io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            clock.advance(0.3)
+            if before is not None:
+                before(loop)
+            t0 = tamer.time.monotonic()
+            while tamer.time.monotonic() - t0 < seconds and w.player.alive:
+                loop.tick()
+                clock.advance(0.1)
+                if each is not None:
+                    each(loop, tamer.time.monotonic() - t0)
+    finally:
+        setattr(mod, name, was)
+        store.close()
+        simclock.uninstall(patched)
+    return sum(n for _, v, _k, n in hurts if v is w.player), out.getvalue()
+
+
+def test_winterlands_storm_stay():
+    print("== Winterlands: a winter storm shifts from 5 to 4 off Logan's vet channel for a pet at 93 %: he steps out of its "
+          "strikes, not after the channel (run review hunt-20261225-125526-0afa finding 1, 13:20:21-27: -13 -13 -18 -14) ==")
+    # live: Logan on (6692, 292), the storm on (6688, 287), ScarletUOhansson 5 off him; for a pet at 40 % he stays
+    from sim import packets as P
+
+    def run(on, frac):
+        w, m = wl_fight("winter storm", (6692, 292), at=(6688, 288, 40), pets=(6688, 289))
+        for sp in m.spec.get("specials", []):
+            m.cd[sp.get("id", sp["kind"])] = w.t + 1.5
+        w.player.hits_max = 100
+        for p in w.pets():
+            p.hits = int(p.hits_max * frac)
+
+        def channel(loop):
+            loop.team.roster.update({p.serial: p.name for p in w.pets()})
+            for p in w.pets():
+                w._teleport(p, (6688, 289, w.stand_z(6688, 289, 40)))
+                w._moved(p)
+                w.send(P.hits(p.serial, p.pct(), 100))
+            loop.engaged = m.serial
+            loop.team.vet_busy_until = tamer.time.monotonic() + 5.0      # the channel begun as it stood 5 off
+        return _wl_run(w, m, 100, ((6692, 291), (6691, 292)), (tamer, "STAY_STRUCK"), on, 5.0, before=channel)
+    (now, log), (was, _), (low, low_log) = run(True, 0.93), run(False, 0.93), run(True, 0.40)
+    check("one strike at most", now <= 20 and now < was, f"{now}, before {was}: {log[-500:]}")
+    check("...before: struck till the channel's end", was >= 25, str(was))
+    check("...for a pet at 40 % he stays", "out of the hit's reach" not in low_log, low_log[-300:])
+
+
+def test_winterlands_calm_zone():
+    print("== Winterlands: a pacified winter storm keeps its zone (its strike goes on without the war flag) and the pets on it; "
+          "a pacified enforcer has none (run review hunt-20261225-123925-8a79 finding 3, 12:51:22-29) ==")
+    # live: Logan on (6695, 284), the storm 5 off, the corpse at (6697, 290), a worker 12 off him in war mode
+    import aggro
+
+    def run(on):
+        w, m = wl_fight("winter storm", (6695, 284), at=(6699, 289, 40), pets=(6699, 288),
+                        idle=(("winterlands worker", (6696, 291, 40)),))
+        worker = next(o for o in w.mobs.values() if o.key == "winterlands worker")
+        m.target, m.threat, m.spec = None, {}, {**m.spec, "aggro_range": 0}
+        w._warm(m, False)
+        w._warm(worker, True)
+        got, was = {}, tamer.CALM_ZONE
+        loop, clock, store, patched = hurt_loop(w, 100, ("--winterlands", "normal"), pets_at=((6699, 288), (6699, 288)))
+        tamer.CALM_ZONE = on
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.3)
+                team, now = loop.team, tamer.time.monotonic()
+                for p in w.pets():
+                    p.mode = "stay"
+                    w._teleport(p, (6699, 288, w.stand_z(6699, 288, 40)))
+                    w._moved(p)
+                clock.advance(0.1)
+                st = loop.state()
+                st["world"]["mobiles"][f"0x{worker.serial:08X}"]["flags"] = aggro.WAR
+                got["idle"] = m.serial in team.zone_hitters(st)
+                team.effects[m.serial] = {"calm": now + 48}
+                got["zone"] = team.zone_depth(team.area_zone(st), (6696, 286))
+                got["hits"] = team.still_hits(m.serial, {"flags": 0}, "winter storm")
+                got["other"] = team.still_hits(m.serial, {"flags": 0}, "winterlands enforcer")
+                sent = []
+                team.all_kill = lambda s, *a, **k: sent.append(s)
+                got["why"] = team.loot_past(st, team.view(st), None, (6697, 290))
+                got["sent"] = sent
+                team.effects[m.serial] = {}
+                team.war_seen[m.serial] = now - 2.0
+                got["lately"] = m.serial in team.zone_hitters(st)
+        finally:
+            tamer.CALM_ZONE = was
+            store.close()
+            simclock.uninstall(patched)
+        return got
+    now, was = run(True), run(False)
+    check("its keep over the loot tile 3 off it; a sleeping one's not, one in war mode 2 s ago's yes", now["zone"] >= 2
+          and not now["idle"] and now["lately"] and now["hits"] and not now["other"], str(now))
+    check("...no 'All Kill' at the worker by the corpse", now["why"] is not None and not now["sent"], str(now))
+    check("...before: no zone, the pets sent off the storm", was["zone"] == 0 and not was["lately"] and was["sent"], str(was))
+
+
+def test_winterlands_calm_song():
+    print("== Winterlands: Peacemaking at a second monster on the pets before the winter storm, whose strike goes on pacified "
+          "(run review hunt-20261225-125526-0afa finding 5); alone, still at the storm ==")
+    def run(on, second=True):
+        w, m = wl_fight("winter storm", (6692, 292), at=(6688, 287, 40), pets=(6688, 288),
+                        idle=(("winterlands enforcer", (6689, 288, 40)),) if second else ())
+        loop, clock, store, patched = hurt_loop(w, 100, ("--winterlands", "normal"), pets_at=((6688, 288), (6688, 288)))
+        used, was = [], tamer.CALM_HITS_LAST
+        tamer.CALM_HITS_LAST = on
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.3)
+                team, now = loop.team, tamer.time.monotonic()
+                team.a.provoke = False
+                mobs = [o for o in w.mobs.values() if o.kind == "monster"]
+                for o in mobs:
+                    w._warm(o, True)
+                    loop.hurt_t[o.serial] = now
+                    team.fought[o.serial] = ({}, now)
+                    team.effects[o.serial] = {"discord": now + 60}
+                for p in w.pets():
+                    loop.hurt_t[p.serial] = now
+                team.use = lambda sid, s, *a: used.append((sid, w.mobs[s].key)) or True
+                st = loop.state()
+                team.bard_target(st, m.serial, st["world"]["mobiles"][f"0x{m.serial:08X}"], now)
+        finally:
+            tamer.CALM_HITS_LAST = was
+            store.close()
+            simclock.uninstall(patched)
+        return used
+    peace = tamer.SKILL_PEACE
+    check("at the enforcer", run(True) == [(peace, "winterlands enforcer")], str(run(True)))
+    check("...before: at the storm; alone: at the storm", run(False) == [(peace, "winter storm")]
+          and run(True, False) == [(peace, "winter storm")], str((run(False), run(True, False))))
+
+
+def test_winterlands_hit_keep():
+    print("== Winterlands: the patrol keeps off an awake winter storm another player has worn down (run review "
+          "hunt-20261225-125526-0afa finding 2, 13:06:07: four steps to 2 off it, -14 -13) and stops as one closes in ==")
+    # live: Logan on (6700, 286), the storm 6 off, "patrol to (6712, 297): route 16 steps"
+    import aggro
+    import crawl
+    from sim import packets as P
+
+    def run(on):
+        w, m = wl_fight("winter storm", (6700, 286), at=(6706, 292, 40), pets=(6699, 285))
+        m.target, m.threat, m.hits = None, {}, 40000
+        loop, clock, store, patched = hurt_loop(w, 100, ("--winterlands", "normal"), pets_at=((6699, 285), (6700, 285)))
+        loop.args.pull_range = 12
+        was, crawl.HIT_KEEP = crawl.HIT_KEEP, on
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.3)
+                loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
+                c.setup(loop.state())
+                loop.team.roster.update({p.serial: p.name for p in w.pets()})
+                w.send(P.hits(m.serial, 40, 100))
+
+                def look():
+                    clock.advance(0.3)
+                    st = loop.state()                      # in war mode on somebody out of our view
+                    st["world"]["mobiles"][f"0x{m.serial:08X}"]["flags"] = aggro.WAR
+                    return st
+                st = look()
+                c.observe(st, loop.pos(st), tamer.time.monotonic())
+                zone = loop.mover.danger.get(f"crawl:{m.serial:08X}")
+                target = loop.pick_target(st)
+                far = c.interrupt(st)
+                w._teleport(m, (6704, 288, w.stand_z(6704, 288, 40)))       # it comes on: 4 off
+                w._moved(m)
+                st = look()
+                return target, zone, far, c.interrupt(st), c.interrupt(st)
+        finally:
+            crawl.HIT_KEEP = was
+            store.close()
+            simclock.uninstall(patched)
+    target, zone, far, near, again = run(True)
+    check("no target of ours, its keep of 6 a danger zone of the patrol", target is None and zone is not None
+          and zone[1] == 6, str((target, zone)))
+    check("...6 off: on; 4 off: the walk stops, once", "winter storm" not in (far or "") and "winter storm" in (near or "")
+          and "winter storm" not in (again or ""), str((far, near, again)))
+    old = run(False)
+    check("...before: neither", old[1] is None and "winter storm" not in (old[3] or ""), str(old))
+
+
+def test_winterlands_shy_order():
+    print("== Winterlands: an idle wintergrip 12 off, inside its shot of 13: back out of it first, then 'All Kill' from there; "
+          "one 15 off is taken as it is (run reviews hunt-20261225-190814-f004 finding 3, -123925-8a79 finding 2) ==")
+    # live 2026-12-25 19:47:54: 'All Kill' from (6671, 250), the wintergrip on (6674, 262), its bolt -27 at 19:47:57
+
+    def run(on, logan, owed=False):
+        w, m = wl_fight("wintergrip", logan, at=(6674, 262, 1), pets=(logan[0], logan[1] - 1))
+        m.spec = {**m.spec, "ranged": {**load("winterlands")["creatures"]["wintergrip"]["ranged"], "land_p": 1.0}}
+        m.target, m.threat = None, {}
+        w._warm(m, False)
+        w.player.hits_max = 100
+        at, shot = [], []
+        real = w._warm
+
+        def each(loop, t):
+            if not at and w.metrics["kill_commands"] > k0:
+                at.append(sim_cheb(m.pos, w.player.pos))
+                real(m, True)                             # the order wakes it, its spell at whoever stands in its reach
+            v = loop.team.view(loop.state())
+            shot.append(bool(at) and any(cheb_(w.player, m) <= tamer.shot_r(o) for o in v.mobs
+                                         if o["serial"] == m.serial))
+        k0 = w.metrics["kill_commands"]
+
+        def ready(loop):
+            loop.args.pull_range = 12
+            # `owed`: the last kill's guard still to say, its repeat gap over 2 s in, once the order is out
+            loop.team.guard_needed, loop.team.guard_t = owed, tamer.time.monotonic() - 6.0 if owed else -1e9
+        took, log = _wl_run(w, m, 100, ((logan[0], logan[1] - 1), (logan[0] + 1, logan[1] - 1)), (tamer, "SHY_ORDER"), on,
+                            5.0, each=each, before=ready)
+        return at, sum(shot) + took, log
+    (at, shot, log), (was, was_shot, was_log) = run(True, (6671, 250)), run(False, (6671, 250))
+    check("ordered from 14-16 off, never in its shot after", at and 14 <= at[0] <= 16 and shot == 0,
+          f"{at} {shot} {log[-700:]}")
+    check("...before: from 12-13, in its shot", was and was[0] <= 13 and was_shot > 0, f"{was} {was_shot} {was_log[-400:]}")
+    (at, shot, log), (was, _, _) = run(True, (6671, 247)), run(False, (6671, 247))
+    check("15 off: ordered from there; before: no target", at == [15] and not was, f"{at} {was} {log[-500:]}")
+    at, shot, log = run(True, (6671, 250), owed=True)
+    check("a guard owed from the last kill doesn't call the pets back off the order, nor is it passed over", at and shot == 0
+          and 'said "All Guard Me"' not in log.split('said "All Kill"')[-1] and "passing over" not in log, log[-700:])
+
+
+def test_winterlands_gift_rival():
+    print("== Winterlands: a gift another rider is coming for is left to him, Logan off it; one walking off, or far, isn't "
+          "(run review hunt-20261225-123925-8a79 finding 4, 12:45:50: -55 from his trap) ==")
+    # live: Logan on (6766, 248), the gift at (6767, 249), a mounted blue player on his way back to it
+    import loop_hunt
+
+    def run(path, on=True):
+        w, m = wl_fight("winter storm", (6766, 248), at=(6720, 267, 40), pets=(6765, 247))
+        w._warm(m, False)
+        m.target, m.threat, m.spec = None, {}, {**m.spec, "aggro_range": 0}
+        loop, clock, store, patched = hurt_loop(w, 100, ("--winterlands", "normal"), pets_at=((6765, 247), (6765, 247)))
+        was, loop_hunt.WL_GIFT_RIVAL = loop_hunt.WL_GIFT_RIVAL, on
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.3)
+                loop.potion_count = lambda st: 5
+                w.event = load("winterlands")["event"]
+                w.gift(6767, 249, until=w.t + 60)
+                for x, y in path:
+                    clock.advance(1.1)
+                    st = loop.state()
+                    st["world"]["mobiles"]["0x00012345"] = {"x": x, "y": y, "z": 40, "graphic": 400, "notoriety": 1,
+                                                            "flags": 0, "name": "Ann"}
+                    loop.team.update(st)
+                loop.state = lambda: st
+                near = loop.gift_near(st) is not None
+                loop.gift_off(st, (6767, 249))
+                return near, sim_cheb(w.player.pos, (6767, 249))
+        finally:
+            loop_hunt.WL_GIFT_RIVAL = was
+            store.close()
+            simclock.uninstall(patched)
+    came, left, far = [(6779, 249), (6770, 249)], [(6770, 249), (6779, 249)], [(6779, 249), (6777, 249)]
+    now = run(came)
+    check("he comes, 3 off it: left to him, Logan 3+ off", not now[0] and now[1] >= 3, str(now))
+    check("...he rides off, or is 10 off at 2 tiles a second: ours", run(left) == (True, 1) and run(far) == (True, 1),
+          str((run(left), run(far))))
+    check("...before: ours with him 3 off", run(came, False) == (True, 1), str(run(came, False)))
+
+
+def test_winterlands_patrol_bleed():
+    print("== Winterlands: on a gift trap's ticks of 17 with nothing awake near the patrol goes on, by the ticks seen and the "
+          "potion to come (run review hunt-20261225-125526-0afa finding 6, 13:18:16-33: 17 s standing); a target still "
+          "waits ==")
+    def run(on, tick=17, awake=False, left=3):
+        w, m = wl_fight("tree spirit", (6674, 253), at=(6682, 253, 40) if awake else (6720, 300, 1), pets=(6675, 254))
+        loop, clock, store, patched = hurt_loop(w, 90, ("--winterlands", "normal"), pets_at=((6675, 254), (6675, 254)))
+        was, tamer.PATROL_BLEED = tamer.PATROL_BLEED, on
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.3)
+                for _ in range(3):                       # the trap's hit and two ticks, 3 s apart
+                    w._overhead(w.player, f"-{tick}")
+                    clock.advance(0.05)
+                    loop.state()
+                    clock.advance(2.95)
+                st = loop.state()
+                end = tamer.time.time() + 3.0 * (left - 1) + 0.01
+                st["world"]["buffs"] = {f"0x{w.player.serial:08X}": {"21": {"ends_t": end}}}
+                return loop.team.approach_unsafe(st, patrol=True), loop.team.approach_unsafe(st), \
+                    loop.team.bleed_tick(end)
+        finally:
+            tamer.PATROL_BLEED = was
+            store.close()
+            simclock.uninstall(patched)
+    now = run(True)
+    check("three ticks of 17 at 90 hits: patrols on, no pull", now[0] is None and now[1] is not None and now[2] == 17, str(now))
+    check("...with one awake 8 off, or ticks of 30: held", run(True, awake=True)[0] is not None
+          and run(True, 30, left=4)[0] is not None, str((run(True, awake=True), run(True, 30, left=4))))
+    check("...before: held", run(False)[0] is not None, str(run(False)))
+
+
 def test_winterlands_burrow_item():
     print("== Winterlands: a snow serpent's '*submerges*' is said by a snow item on its tile, not the serpent (live 2026-12-24 "
           "23:12:03, no rule heard it: -54 at 23:12:10): each of ours a ground mark till it comes up ==")
@@ -23239,6 +24758,50 @@ def test_tidal_spawn_fill():
     check("a spawn at each of the six places level 3's monsters were seen most without one", not none, f"{none}")
 
 
+def test_tidal_crowd_levels():
+    print("== Tidal Tomb's other players level by level (`others.by_level`; live 2026-12-22 to 12-25: one in view 14, 26 and "
+          "18 % of the time on levels 1, 2 and 3): Logan's level has its own crowd, the last one's is gone, the kills out of view stay "
+          "the spawns' `fill` ==")
+    places = {"1": (6660, 2040, -16), "2": (6884, 2010, -38), "3": (7150, 2150, -50)}
+
+    def scene(seed, by_level=True):
+        sc = load_scenario("tidal_tomb")
+        select_level(sc, "3")
+        sc["others"] = {**sc["others"], "enabled": True, **({} if by_level else {"by_level": {}})}
+        sc["unseen_on"] = True
+        sc["player"]["start"] = list(places["2"])
+        w, got = World(sc, seed=seed), {}
+        for lv in ("2", "3", "1"):
+            if lv != "2":
+                w._teleport(w.player, places[lv])
+                if w.crowds:
+                    w._crowd_level()
+            a = sc["others"]["by_level"][lv]["area"] if by_level else sc["area"]
+            on = [m for m in w.mobs.of("other").values()]
+            got[lv] = (len(on), all(a[0] <= m.x <= a[2] and a[1] <= m.y <= a[3] for m in on))
+        return w, got
+    from sim.scenario import select_level
+    rows = [scene(seed)[1] for seed in range(1, 25)]
+    n = {lv: sum(r[lv][0] for r in rows) / len(rows) for lv in places}
+    check("every one on Logan's level, 3 to 10 of them on each (one in view 14-26 % of the time)",
+          all(r[lv][1] for r in rows for lv in places) and all(3 <= n[lv] <= 10 for lv in places), str(n))
+    old = [scene(seed, by_level=False)[1] for seed in range(1, 25)]
+    check("...without by_level: level 1's few, all on level 3 while he crosses 2",
+          sum(r["2"][0] for r in old) / len(old) < 2 and all(r["2"][1] for r in old), str(old[:4]))
+    # out of our view another player leaves a spawn with a `fill` alone, in view he takes it
+    w, _ = scene(3)
+    i, sp = next((i, s) for i, s in enumerate(w.spawns) if s.get("fill") is not None and w.mobs.get(s["mob"]) is not None
+                 and 6606 <= s["at"][0] <= 6740 and sim_cheb(s["at"], w.player.pos) > 25)
+    mob = w.mobs[sp["mob"]]
+    him = w.add_other(mob.x, mob.y, mob.z, stay=1e6)
+    w._other_think(him)
+    far = him.target
+    w._teleport(w.player, (mob.x, mob.y, mob.z))
+    w._other_think(him)
+    check("a monster out of our view is left to its spawn's share, in view it is his", far is None and him.target is not None,
+          f"{far} {him.target}")
+
+
 def test_winterlands_spawn_fill():
     print("== Winterlands: a spawn's `fill`, the share of its time it is up (the level's other hunters take it the rest) ==")
     sc = load("winterlands")
@@ -23526,6 +25089,8 @@ def main():
               test_ledge_attacker,
               test_caster_at_12, test_blightmare_reach, test_cover, test_cover_route_clear, test_cover_not_onto_monster,
               test_cover_by_pets, test_cover_disease_not_held, test_to_pet_not_into_shot, test_to_pet_into_caster_shot,
+              test_to_pet_guessed, test_to_pet_ahead, test_to_pet_walk_at, test_to_pet_no_nearer,
+              test_dip_out_volley, test_dip_begin_out, test_vet_begin_reach, test_clock_can_begin,
               test_to_pet_not_into_caster_reach, test_blightmare_first_sight,
               test_blightmare_awake_patrol, test_seek_by_kill_value, test_guard_after_dropped_kill,
               test_purger_back_off, test_purger_no_ping_pong, test_caster_room_pets_first, test_patrol_pull, test_patrol_after_back_off,
@@ -23542,7 +25107,8 @@ def main():
               test_loot_bag, test_loot_bag_popped,
               test_loot_off_area_hitter, test_loot_chased, test_ally_left_alone, test_kill_unseen_once,
               test_theirs_passed_over, test_theirs_from_range,
-              test_patrol_off_passed_over_area_hitter, test_walk_past_purger_on_another, test_pets_stuck_off_fight,
+              test_patrol_off_passed_over_area_hitter, test_walk_past_purger_on_another, test_patrol_due,
+              test_pets_stuck_off_fight,
               test_pets_locked_off_floor, test_to_pets_floor, test_passed_over_then_on_us,
               test_others_corpse_not_looted,
               test_area_peace, test_audit_mechanics, test_blink_stepoff,
@@ -23586,6 +25152,7 @@ def main():
               test_leave_short_of_air,
               test_tidal_voidfin_dive,
               test_no_pet_flee,
+              test_no_pet_near_side, test_diver_struck, test_loot_pets_lost, test_pinned_peace,
               test_tidal_large_swing,
               test_tidal_scorch, test_scorch_telegraph, test_scorch_stand_off, test_standoff_war_sight,
               test_scorch_mid_dip,
@@ -23599,18 +25166,19 @@ def main():
               test_standoff_follow_hops,
               test_standoff_shallow_gain,
               test_standoff_scorch_hit_only, test_standoff_no_route_scorch, test_shot_tile_left,
-              test_standoff_loose_shooter, test_to_pet_too_late,
+              test_standoff_loose_shooter, test_pet_lag, test_sight_coming, test_approach_detour, test_standoff_route, test_to_pet_too_late,
               test_scorch_windup_step,
               test_potion_after_vet, test_drink_on_the_move, test_patrol_refused_hold, test_lag_guard,
               test_zoa_lightning, test_scorch_susceptible, test_zoa_volley, test_zoa_on_pets_vet, test_zoa_dip,
               test_loot_tile_zoa_per_tile, test_to_pet_detour, test_rejoin_detour, test_shooter_hits,
+              test_soulcatcher_mark, test_shellpod_reach, test_loot_tile_volley,
               test_shooter_stand_off, test_loose_on_us, test_frenzyfin_reach, test_frenzyfin_on_pet,
               test_patrol_spot_ranged_pet, test_patrol_purger_cluster, test_pets_fight_from_range,
               test_patrol_far_back, test_vet_walk_off_melee, test_war_flicker_awake, test_loot_off_melee, test_pets_fighting_hold,
               test_tidal_bedrock_spray, test_spray_stand_off,
               test_spray_windup_fewest_steps, test_spray_loot_wait, test_spray_hold_awake,
               test_tidal_bubbles, test_tidal_marinerbane, test_bubbles_step_off, test_tidal_level3_bursts,
-              test_tidal_spawn_fill, test_tidal_zoa_first_single,
+              test_tidal_spawn_fill, test_tidal_crowd_levels, test_tidal_zoa_first_single,
               test_tidal_level3_reach, test_tidal_gcz_spell_on_logan,
               test_tidal_recall_rule, test_tidal_backlash, test_tidal_pressure, test_tidal_specials5, test_avoid_backlash,
               test_area_hitters, test_shy_by_ai, test_backspawn_on_arrival, test_retreat_by_the_pets, test_wail_far_reach,
@@ -23665,8 +25233,9 @@ def main():
               test_inferno_ash_tree_volley, test_inferno_ash_tree_cover, test_inferno_boiler_cast,
               test_inferno_boiler_keep_off, test_inferno_boiler_loot, test_far_shot, test_inferno_area_casts,
               test_vet_channel_drift, test_vet_corpse_company,
-              test_loot_awake_stop, test_loot_rejudge, test_loot_idle_near,
-              test_tele_dash_idle_gripper, test_bard_step_shot, test_bard_step_held_zoa, test_rejoin_shot_zoa,
+              test_loot_awake_stop, test_loot_rejudge, test_loot_channel_hold, test_essence_two_trips, test_loot_idle_near,
+              test_tele_dash_idle_gripper, test_bard_step_shot, test_bard_step_held_zoa, test_bard_step_safe,
+              test_rejoin_shot_zoa,
               test_dip_margin_zoa, test_giant_zoa_volley_keep,
               test_escape_gate_fight,
               test_inferno_hunt,
@@ -23674,7 +25243,7 @@ def main():
               test_time_blood_trap, test_time_earth_slam_reach, test_time_earth_slam_front,
               test_time_headless_slam_round, test_time_headless_slam_beside, test_time_headless_slam_apart,
               test_time_earth_never_pulled,
-              test_time_storm_keep, test_time_storm_cadence, test_time_live_spawns_in_view, test_time_rare_spawns,
+              test_time_storm_keep, test_time_storm_cadence, test_time_air_volley_on_logan, test_time_live_spawns_in_view, test_time_rare_spawns,
               test_time_corpser_fumes, test_time_scout_uphill_fight, test_time_scout_lone_kill,
               test_time_locked_cells_known,
               test_time_leave_gate_switch,
@@ -23689,10 +25258,12 @@ def main():
               test_winterlands_mechanical_charge,
               test_winterlands_black_ice_far_cone, test_winterlands_black_ice_order, test_winterlands_crystal_rejoin,
               test_winterlands_black_ice_second_wave,
-              test_winterlands_black_ice_pulled, test_winterlands_pets_unseen_no_spin, test_winterlands_duck_kill,
-              test_winterlands_pets_unheard,
+              test_winterlands_black_ice_pulled, test_winterlands_ice_near, test_winterlands_pets_unseen_no_spin,
+              test_winterlands_duck_kill, test_winterlands_pets_unheard,
               test_winterlands_on_us_first, test_winterlands_their_storms, test_winterlands_finish_ours,
-              test_winterlands_kill_wait, test_winterlands_mark_ahead, test_winterlands_gift_recheck,
+              test_winterlands_kill_wait, test_winterlands_storm_stay, test_winterlands_calm_zone,
+              test_winterlands_calm_song, test_winterlands_hit_keep, test_winterlands_shy_order,
+              test_winterlands_gift_rival, test_winterlands_patrol_bleed, test_winterlands_mark_ahead, test_winterlands_gift_recheck,
               test_winterlands_closing, test_winterlands_patrol_unsafe,
               test_winterlands_burrow_item, test_winterlands_hail_known,
               test_raised_mid_walk_guard,

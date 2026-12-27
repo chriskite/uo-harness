@@ -121,7 +121,6 @@ CHANNEL_END = ("You finish using veterinary supplies", "You finish applying")
 LEAVE_LINE = re.compile(r"\bLEAVING\b|\bred\b")       # the runner's answer to a red in its log
 KILL_LINE = re.compile(r"^killed (.+?) 0x[0-9A-Fa-f]+")
 LOOT_LINE = re.compile(r"^(looted |leaving \d+ item)")
-PLAYER_LINE = re.compile(r"\b(player) (?!0x)(.+?)( \(| in view| at \d)")   # a name in the runner's leave lines
 PET_SAY = re.compile(r"^all (kill|follow|guard|patrol|stay|stop|come)", re.I)   # his speech that is safe to print
 SKILLS = {9: "Peacemaking", 15: "Discordance", 22: "Provocation", 21: "Hiding", 35: "Animal Taming", 39: "Veterinary",
           46: "Meditation"}                   # the skills his 0x12 packets name by number
@@ -230,12 +229,12 @@ def scan(base: str, windows: list[tuple[float, float]], letters: dict | None = N
     import aggro
     import dungeon_day
     import threats
-    from replay import timed_packets
+    from replay import ReplayRuntime, iter_packets
     from world.parsers import parse_packet
-    from world.runtime import C2S, S2C, WorldRuntime
+    from world.runtime import C2S, S2C
     letters = {} if letters is None else letters
     now = [0.0]
-    rt = WorldRuntime(clock=lambda: now[0])
+    rt = ReplayRuntime(clock=lambda: now[0])
     st = rt.state
     out = {k: [] for k in ("frames", "vitals", "numbers", "signs", "wakes", "acts", "lines", "deaths", "kills",
                            "sightings", "timeline", "snaps")}
@@ -344,9 +343,7 @@ def scan(base: str, windows: list[tuple[float, float]], letters: dict | None = N
                 "level": place[1], "still_s": round(t - tile_t, 2), "hostiles": hostiles, "pets": pets}
 
     shots = collections.deque(maxlen=64)        # (t, source, target): moving effects from a hostile at one of us
-    for t, d, _src, p in timed_packets(base):
-        if t >= stop:
-            break
+    for t, d, _src, p in iter_packets(base, stop):
         while snap_t <= min(t, m_hi):            # the world as it stood on the second, before this packet
             if place is not None:
                 out["snaps"].append({**frame(snap_t), "t": snap_t})
@@ -1072,11 +1069,6 @@ def by_hand(logs: str, db: str, since: float, days: int, places: set, letters: d
                   f"stretch(es))")
 
 
-def task_lines(logs: str, task_id: str, start: float) -> list[tuple[float, str]]:
-    """The run's log (damage_review.task_log) with the name gone from its 'red player <name> in view' lines."""
-    return [(t, PLAYER_LINE.sub(r"\1\3", ln)) for t, ln in dr.task_log(logs, task_id, start)]
-
-
 def scrub(text: str, names) -> str:
     """`text` with every player's name of `names` replaced by 'a player': no player but the user's characters is
     ever named."""
@@ -1324,7 +1316,7 @@ def main(argv=None) -> int:
         since = dungeon_day.task_start(a.task)
         if since is None:
             ap.error(f"{a.task!r} is no task id")
-        log = task_lines(a.logs, a.task, since)
+        log = dr.task_log(a.logs, a.task, since)
         if not log:
             ap.error(f"no log for {a.task} under {os.path.join(a.logs, 'tasks')}")
         until = log[-1][0] + 2.0
@@ -1341,7 +1333,9 @@ def main(argv=None) -> int:
     letters = {}
     if at is not None:
         from concurrent.futures import ProcessPoolExecutor
-        with ProcessPoolExecutor(1, initializer=cpu_budget.worker_init) as pool:
+        # below normal like this one, not idle: beside a batch of simulator runs an idle one never got a turn (the nightly of
+        # 2026-12-26: the moment done here in 78 s, still waiting for the other's 72 s of work after 15 min)
+        with ProcessPoolExecutor(1, initializer=cpu_budget.worker_init, initargs=(False,)) as pool:
             fut = pool.submit(dr.review, a.logs, since, until, tags)
             rows = collect(a.logs, [(since, until, tag) for tag in tags], letters, moment=at)
             dmg, incidents = fut.result()

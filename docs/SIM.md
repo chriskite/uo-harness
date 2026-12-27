@@ -61,7 +61,7 @@ python harness/sim/run.py --scenario tidal_tomb --runs 8 --compare     # Tidal T
                                                                        # `-- --leave-gate 6652 2095` the arrival's alone)
 python harness/sim/run.py --scenario tidal_tomb --level 2               # ... its level 2, under water (the scenario's
                                                                        # runner `levels`: area, arrival, ways in and out)
-python harness/sim/run.py --scenario tidal_tomb --level 3               # ... its level 3, level 2 fought through
+python harness/sim/run.py --scenario tidal_tomb --level 3 --others      # ... its level 3, level 2 fought through, each level's crowd
 python harness/sim/run.py --scenario tidal_tomb --level marinerbane     # ... Marinerbane's room, by level 3's west entrance
 python harness/sim/run.py --scenario tidal_tomb --runs 8 --compare --instrument "eminently melodious"
                                                                        # ... with another instrument quality (+15 barding)
@@ -908,6 +908,8 @@ parameter's evidence is in `mausoleum.json`'s `others.note`.
   503, no deaths either way. That is much less than the gap to the runner's first live visits (241 kills, 90.7k
   gold an hour, "The runner live on level 1 against the sim"). Hunters out of our view clearing spawns (the
   Mausoleum's `unseen`) aren't modelled here: no Tidal Tomb measure of idle monsters at our approach yet.
+  Since 2026-12-26 each of the three levels has its own rates ("Tidal Tomb: other players on every level"): pass
+  `--others` to every Tidal Tomb batch.
 
 ## Red players (2026-10-21; a batch option since 2026-10-23)
 
@@ -1081,6 +1083,12 @@ What was off, and the changes:
   it [INFERENCE then]; live, 126 of 128 channels with steps of ours in them finished and healed, 44 of them with the
   nearest pet 2-8 tiles off. The simulator's runner had "too far from every pet at the finish" 30 times an hour
   (live 0.6). Removed (`test_bard_and_vet`).
+- **Where a vet channel begins** (`World._vet`, nightly 2026-12-26): with Logan whole only for a hurt pet within the
+  supplies' reach at the click, else "You or your nearby followers do not require healing." and no supplies used (live 105
+  of 108 clicks with every hurt pet 6+ off); with him hurt himself at any distance (319 of 319: docs/NOTES.md "Vet channels
+  and steps"). Until then a hurt pet up to 3 tiles beyond the reach did. The runner no longer presses for a pet in a
+  hoary wyrm's reach where that is refused (`tamer.CLOCK_CAN_BEGIN`): Logan whole and out of reach, such a pet waits
+  until he is hurt or another hurt pet is in reach (`test_vet_begin_reach`, `test_clock_can_begin`). Not batched apart.
 - **The phoenix's shot** (`World._step_to_shot`): blind to its target, the simulated phoenix stepped only straight at
   it and stood 25 % of its targeting time behind a pillar or the gravebug in a gap, 2 tiles off, without an attack
   (527 s an hour; one bound soul fight lasted 100 s on the gravebug alone). Live it went 10+ s without an attack in
@@ -4637,6 +4645,105 @@ single 2.5-24 s after the wake; the batch with it is not run. Unexplained too: t
 hour, live 29). The buccaneer's live numbers came by the box (274 of its 333 damage), as 252 of the voidfin's 311: runs
 without it. Most of these rest on ten live numbers or fewer.
 
+### Tidal Tomb: he stays by his own kill while a vet channel runs (nightly 2026-12-26)
+
+Run review hunt-20261225-153133-56f1 finding 1 (15:34:24, 15:56:24): a corpse held back for a channel did not hold the walk,
+so he left his own kills for a leg of 139 steps and a patrol of 118. `tamer.VET_CORPSE_AT` 0.75 (docs/HUNT_LOOP.md "For a pet
+that went out of reach in mid-channel too"). Level 3 with its crowd (`--others`), 48 paired seeds from 17, before (0) -> after:
+corpses "too far to loot" 29 -> 10, "no corpse seen" 83 -> 36, channels ended out of every pet's reach 74 of 6,848 -> 86 of
+6,947; value banked 179,425 -> 180,909 an hour (paired +3,235 +- 4,936), runs with a Logan death 2 -> 0, damage on Logan
+116 -> 81 an hour, pet deaths 11 -> 9. On. Test `test_loot_channel_hold`.
+
+### Tidal Tomb and Winterlands: the night's rules together (nightly 2026-12-26)
+
+Every rule of the night at once against none of them (`--set` of each switch), the same tree, data and seeds in both arms,
+96 runs an arm, normal week, the widows, the live restock (and the pack weight on Tidal Tomb 3):
+
+| batch | runs with a Logan death | value banked an hour (Winterlands: points) | damage on Logan an hour | pet deaths |
+|---|---|---|---|---|
+| Winterlands normal, seed 17 | 9 -> 3 | 189,564 -> 188,734 (-405 +- 813 a run) | 1,417 -> 1,288 (-63 +- 32 a run) | 9 -> 12 |
+| Tidal Tomb 3, no other players, seed 17 | 2 -> 7 | 192,919 -> 195,903 (-3,376 +- 4,099 a run) | 137 -> 146 | 39 -> 18 |
+| Tidal Tomb 3, `--others` (the crowd as live), seed 17 | 6 -> 3 | 176,137 -> 180,362 (+5,259 +- 3,256 a run) | 156 -> 143 | 24 -> 11 |
+| the same, seed 113, with 51385cc4 | 4 -> 4 | 177,065 -> 179,803 (+2,050 +- 2,122 a run) | 128 -> 168 | 20 -> 17 |
+| the same, seed 113, with aad7e37d too | 4 -> 8 | 177,065 -> 181,082 (-2,844 +- 3,279 a run) | 128 -> 180 | 20 -> 45 |
+
+The 2 -> 7 was looked into: without the five rules on stuck pets and long ways round (`SIGHT_COMING`, `PET_LAG_LOOK`,
+`STANDOFF_ROUTE`, `DUCK_STEP_FIRST`, `APPROACH_DETOUR_STEPS`) 5, without the three on shots and marks (`BARD_STEP_SAFE`,
+`CAST_MARK`, `LOOT_FAR`) 6, before the night 4; the seeds that die differ from arm to arm, and five of the seven lived
+when run again alone. Two faults came out of the look, both corrected after these batches: `STANDOFF_ROUTE` kept him in an
+awake hitter's reach where every way out was long (51385cc4), and `SIGHT_COMING` cut the wait for an 'All Kill''s answer
+short in the dungeons too, where no live moment asks for it and an executioner's wind-up got no step
+(`test_ossuary_execution_step`): in the Winterlands alone now.
+
+**What ships.** On Tidal Tomb 3 the four `on` arms have a Logan death in 22 of 384 runs, the arms without the rules (the
+night's start among them) in 16 of 384, the value level: not the gain AGENTS.md asks for. So a rule with no batch of its own that meets it
+is off there: `PET_LAG_LOOK`, `STANDOFF_ROUTE` and `APPROACH_DETOUR_STEPS` act in the Winterlands alone (`Team.on_event`),
+`BARD_STEP_SAFE` and `LOOT_FAR` are off. On stay those whose own pair met it (the walks to a hurt pet and the zoa's
+channel, the four with the pets down, `VET_CORPSE_AT`), the soulcatcher's mark (its damage on Logan -7 a run, 95 % -13
+to -2) and `PATROL_DUE`, a bug's fix (level).
+
+### Tidal Tomb: other players on every level (nightly 2026-12-26)
+
+`docs/NIGHTLY_TODO.md` tt3-crowd: the scenario's other players were level 1's of October, put on the hunted level alone.
+
+- **Live** (a `WorldRuntime` replay of captures 20261221_154232, 20261223_174557, 20261223_211309 and 20261224_105200, one
+  sample a second, blue and green players within 18 of Logan; one out of view, or last heard of 17 or more off over 2 s
+  ago, is gone till its next packet; in 20261224_105200 no counted player was over 40 s without a packet). Since 2026-12-22:
+
+  | one or more players in view | live (h) | by day | sim, level 1's crowd (2026-12-25) | sim now (48 runs, 41.6 h) |
+  |---|---|---|---|---|
+  | level 1 | 13.7 % (2.1) | 10-18 % | - | 17.7 % |
+  | level 2 | 26.1 % (8.8) | 20-33 % | none there | 24.8 % |
+  | level 3 | 17.6 % (9.7) | 15-22 % | 2 % | 17.2 % |
+
+  More than the 15 % and 7 % the item had from five runs of 2026-12-24/25; the lowest hour on level 3 had 4 %, the highest
+  38 %. In-view stays, all levels: simulated median 7 s, p90 21, live 6-11 and 33-67 (his players pass, more of the live ones
+  fight beside him). Monsters dying beside them in view: live 14 (level 3) to 27 (level 2) an hour, simulated 19 over all.
+- **The simulator:** `others.by_level` {level: its `area` and own numbers over the block's}: the level Logan stands on has
+  its crowd from the moment he comes onto it, the one he left none (`World._crowd_level`); `view_by_level` in the batch's
+  `others` summary. With the scenario's `unseen_fill` a player kills only what Logan has in view: out of it each spawn's
+  `fill` already counts what they take, and `--others` no longer switches that `fill` off after the start (it did:
+  `_unseen_tick`). An idle monster no longer counts as on a player without a pet (`_other_think`; he took it through walls).
+  Test `test_tidal_crowd_levels`.
+- **What the crowd costs:** the night's base batch without it against the same 48 seeds with it (the runner of 42a4443b in
+  the second): kills an hour 137 -> 106, value banked 192,349 -> 180,909 an hour (paired -11,129 +- 4,819), damage on Logan
+  49 -> 81.
+- **Pass `--others` to every Tidal Tomb batch**, both arms, the nightly's too (the skill's command doesn't have it). Off
+  by default still: a batch without it compares with the tables before this one only.
+- **Still off live:** the way home. Live 6.3 kills from the turn to the visit's end (84 trips since 2026-12-22, 3.2 per 100
+  route steps), simulated 4.5 (115 trips, 2.2). The simulated way home is emptier than live's, so it judges room kept for it
+  too harshly, not too kindly.
+- **`GOLD_ROOM_HOME_KILLS` on that crowd** (level 3, normal week, RESUPPLY 140/45, PACK_WEIGHT (60, 450), 48 paired seeds from
+  17):
+
+  | kills a step | runs with a death | value banked / h | paired to 0.02 | damage on Logan / h | trips | leaves under 300/450 | stones at the leave, quartiles |
+  |---|---|---|---|---|---|---|---|
+  | **0.02** | 0 | 180,909 | | 81 | 185 | 2 | 408 / 421 / 429 |
+  | 0.045 | 2 | 182,276 | -1,864 +- 7,583 | 66 | 188 | 25 | 332 / 411 / 424 |
+  | 0.07 | 1 | 182,365 | +1,689 +- 3,352 | 63 | 201 | 42 | 308 / 394 / 425 |
+
+  The gain of a fifth that 0.07 had in the empty simulator is gone (it is level now), and it leaves under 300/450 on one trip
+  in five, as live. 0.02 stays.
+- **`HOME_AGAIN_KILLS` 3** (run review hunt-20261225-153133-56f1 finding 2: the hunt home's reason lapsed on an empty way, the
+  hunt goes on, once a visit) fired 2 times in 184 trips at 0.02, both at 340-343/450: value -148 +- 458 an hour, no death
+  either way. Nothing to gain with 0.02, so built and **off** (0). Both live leaves under 300/450 since 2026-12-22 (245 and
+  128) were at 0.07. Test: test_crawl.py `test_hunt_home`.
+- **Earlier Tidal Tomb 3 choices that rest on the empty level** (no other players, or level 1's few on level 3): anything kept
+  or left for its value or kills an hour. To run again with `--others` before one is leaned on:
+  - `GOLD_ROOM_HOME_KILLS`, `HOME_WEIGHT_RUSH`, `OXY_WEIGHT_BAIL` ("room in the pack for one kill's gold", 192 runs: +6 % value);
+  - `ELSEWHERE_RANGED` and `IDLE_PETS_GUARD` ("other players shoot from range"): about other players, and one was in view 2 %
+    of the time in their batch, which showed no gain; `BARD_STEP_HELD` (off for -0.8 % value);
+  - `LOOT_PETS_CLEAR` and `PATROL_HOLD` (off for level 2's -1.8 % value), the regroup's value (+5 to +8 %), `STANDOFF_LOOSE` and
+    `TO_PET_LASTS` (value level, then +20 % on level 3 in the 384 pairs);
+  - the calibration's kills an hour, 98.7 against live's 85.7 ("the kill time"): the crowd takes a fifth of them.
+  Kept for damage on Logan or his deaths, with every spawn up or no crowd: more monsters a visit than live, so a harder level,
+  not an easier one [INFERENCE].
+- **Not built: round an idle monster with the pack full** (run review hunt-20261225-180559-ba32 finding 5, 18:58:37-19:00:01).
+  On that ground the least the route from the teleporter to the gate can keep from the five is 3-5 tiles at its 64 steps
+  (162 steps for no more); they wake at 10. Rebuilt with those five, routes kept 3 off them: the same 230-249 s to the second
+  over 4 seeds, the step-in takes each at 10-11 before the route turns. Only the pets on follow would pass them, which the
+  user ruled out for a leave without a red (2026-11-03: "it sure seems like we should just fight as normal to the gate").
+
 ### Tidal Tomb: the smallshell's Defense Reduction (nightly 2026-12-25)
 
 'A watery strike lowers your defense!' (the aquamarine smallshell's Water Claw, level 1) puts buff 3 on each of ours it
@@ -4688,6 +4795,39 @@ All 48 runs of the `on` arm: 3 with a Logan death, 239,699 an hour, 437 damage a
 The simulator loses 2.0 % of its channels without the rule, live 6.9 %, so it understates the case. No Winterlands batch
 was run. Test: `test_vet_channel_drift` (a pet at 50 % from 4 to 6 off in mid-channel: one step in, healed; a corpse 8 off
 her waits; both fail with the switch off).
+
+### Tidal Tomb: the walk to a hurt pet and the channel at a giant zoa (nightly 2026-12-26)
+
+Four run reviews of 2026-12-25 (hunt-20261225-151014-e2c3 findings 1 and 3, -160834-3511 findings 2 and 4, -180559-ba32
+finding 3, -164730-17c5 finding 2). Each live moment rebuilt in test_sim, with the rule and without it:
+
+| live | rule (`tamer.`) | before -> after in the replay |
+|---|---|---|
+| 15:17:53, 16:32:19: channels stood out 5 off the pet in a giant zoa's volley, the clear tile 6 and 5 steps off: -31, -36 | `DIP_OUT_STEPS` 4 -> 6 | in the volley's reach 5.5 of the channel's 5.5 s -> 2.9 and 2.3 s, the pet healed in both |
+| the same zoa with Logan short of hits himself (at the live moments he was whole) | `DIP_BEGIN_OUT` | begun 5 off the pet, 5.1 s in reach, healed after 7.3 s -> begun 11 off, 3.0 s, 5.3 s |
+| 18:48:37-47: one spell on Logan, 100/100 again within the second, no walk to pets at 78 -> 38 % for 10 s | `TO_PET_GUESSED` | no walk -> the walk |
+| 15:15:14-24: pets at 72 %, then "it lasts 8 s ...; no walk" at 55 %, the walk 5 s later; vetted at 10 % | `TO_PET_AHEAD`, `PET_RATE_S` 5 -> 10 | no walk at 72 % nor at 54 % -> the walk at both |
+| 17:09:48 (Winterlands): from 13 off a wintergrip to 5 off for a pet at 94 %: -38 | `TO_PET_NO_NEARER` | the walk -> none; at 60 % the walk |
+| 16:40:20: from out of a scourgeon's sight for a pet at 94 % | `TO_PET_WALK_AT` 0.80 | the walk -> none; at 78 % the walk |
+
+What the reviews asked first for the zoas, a channel begun out of the volley's reach with Logan whole, the server refuses:
+105 of 108 clicks (docs/NOTES.md "Vet channels and steps"). The 16:32:25 volley came 0.05 s after the finish, so a step in
+for the finish would have met it too.
+
+Batch, all the rules together (level 3, normal week, the live restock, 32 runs each from one snapshot of the commit, seed
+17, the same seeds):
+
+| | off | on |
+|---|---|---|
+| value banked / game h | 196,708 | 196,209 |
+| damage on Logan / game h, every level | 503 | 436 |
+| ...from zoas | 150 | 111 |
+| runs with a Logan death | 1 | 1 |
+| pet deaths | 8 | 3 |
+
+Kept: value and deaths level, less damage. Paired by seed the zoas' part is -35 a run (standard error 18), the value
+-1,400 a run (4,223): the zoas' gain is near the draw's edge, the value's change well inside it. No rule was batched alone,
+`TO_PET_WALK_AT` (the one the review called unmeasured) neither, and no Winterlands batch was run.
 
 ### Tidal Tomb: the nest crab's dig read after it went under (nightly 2026-12-20)
 
@@ -4868,6 +5008,38 @@ see the ones the monster had walked up to. `World._other` now sends an arrow (0x
   Kept for the live moment it fixes, not for the value.
   The with arm ran 48 seeds; the before arm's 48 were cut off by a time limit and 32 of them run again.
 
+### Tidal Tomb: four run-review rules (nightly 2026-12-26)
+
+Findings of the runs of 2026-12-25, each behind a switch in tamer.py, each with the live tiles as a test_sim test that
+plays as live with the switch off.
+
+| switch | live | the test, off -> on |
+|---|---|---|
+| `BARD_STEP_SAFE` | 15:11:45 a drowned mariner -32, 15:34:04 a combustive zoa's volley -35 | the step back into the shot the cover left -> none; to 6 off the pets -> sung from 7 |
+| `FAR_HIT_KEEP`, **off** | shellpods' barrages 18:21:52 -44, 18:49:43 -34, 18:51:44 -40 | awake 8 off, 14 s, 30 seeds: 39 on Logan a fight -> 24; whole runs: worse (below) |
+| `CAST_MARK` | 15:43:23 a soulcatcher -34 | beside the mark as it lands, hit in 3 seeds of 3 -> 2 off it, in none |
+| `LOOT_FAR` | 16:38:22 an astral zoa's volley -27 | looted 5-6 off the pet it fights -> the corpse waits till it is dead |
+
+- **All four together, off -> on**: Tidal Tomb 3 with level 2 on the way, 48 paired seeds from 17. Shellpods' damage on Logan
+  +44 a run (95 % +22 to +66; an hour off level 3: 71 -> 152, their barrages 1,327 -> 2,917 in all), all damage on him +70
+  (+5 to +136), runs with a death 3 -> 4 (one of the 4 to a shellpod), pet deaths 11 -> 24, gold banked level (-2,310 a run,
+  -16,088 to +11,047). So `FAR_HIT_KEEP` ships off: what the arena halves, the whole run doubles. Which part does it (no
+  hold any more, 383 early 'All Kill's, 274 steps out) isn't separated. The other three stay on: without the shellpods the
+  damage is level (+26 a run, -34 to +87), the soulcatchers' is down 7 a run (-13 to -2; 19 -> 6 an hour), no corpse was left
+  as held too long, kills are level. They have no batch of their own without `FAR_HIT_KEEP`.
+- **The zoa of 15:34 was 14 off Logan**, past its reach of 12: its volley goes at the pets and at each of ours within 6 of
+  them, so a rule by the distance to the zoa would not have caught it; the one by the pets does. The scourgeon was at about
+  59 % (3,255 of its 8,000 hits dealt), not nearly down.
+- **Shellpods, in the arena.** The kill order does the work. The step out of the 8 tiles, for when the pets can't be sent (something else
+  awake), alone, 50 seeds, on Logan a fight (95 %): with the pets behind him 36 +-14 -> 19 +-8, beside him 37 +-10 -> 40
+  +-8, at the live tiles 30 +-8 -> 35 +-11: a gain only where it draws the shellpod past the pets. For the vet tile of
+  18:21:52 the room has no other: every tile in reach within 5 of the pet lies in the shellpod's 8. 18:49:43 (four
+  monsters, both pets just raised) is not replayed.
+- **Data.** Their barrage on Logan, 13 of each kind in 20261212_135714 to 20261224_105200, two numbers each (a fourteenth of the
+  biolumen one's a single 22): the lighthouse one's 16-23 (median 19; the file had none), the biolumen one's 16-23 (median 21; the file held them as seen). Both / 0.81
+  for his Song of Discordance: [20, 28, 24] and [20, 28, 25]. The soulcatcher's: docs/NOTES.md "Tidal Tomb: the
+  soulcatcher marks its target's tile (nightly 2026-12-26)".
+
 ### Tidal Tomb level 2: dead with both pets down (2026-12-19 21:15)
 
 Live 2026-12-19 21:15:06-16.70 (hunt-20261219-203304-a3c8, run review findings 1 and 3): both pets dead at the moongate
@@ -4915,6 +5087,42 @@ docs/HUNT_LOOP.md "No live pet and a melee monster coming on").
   build leaves at once with no supplies to raise them and takes no walks off a leave's own walk. Kept, **on by
   default**: level 2 the same run for run, level 3 one run fewer with a death (seed 63: dead without it, 152,478 banked
   with it), value +0.3 %, damage the same.
+
+### Tidal Tomb: the pets down, a diver under, no way off a fin (nightly 2026-12-26)
+
+Four run-review findings of 2026-12-25 on level 2, each a switch in tamer.py and a replay of the live tiles in
+test_sim.py:
+
+- **The walk with no live pet stays on this side of the pack** (`NO_PET_FOUGHT_S` 30; 0: as before). Live 18:48:59
+  (hunt-20261225-180559-ba32 finding 1): the mariner and the soulcatcher had just gone idle, so `no_pet_tile` saw only the
+  frenzyfin and walked 27 steps past both and a shellpod, the raised pets behind him: 140 on Logan and two more pet
+  deaths. Now every monster seen in war mode within 30 s counts, and no step goes nearer one in its reach or an idle one
+  in its sight (`no_pet_near`, `side_way`); with no such way, one of at most 12 steps that comes up to 2 nearer, never
+  beside one; the farthest tile when none is 12 off; the old choice when neither gets us 2 farther off. A pet raised ends
+  the walk. `test_no_pet_near_side`: nearest to the mariner 1 -> 8, the soulcatcher 4 -> 9, the shellpod 3 -> 11, 27 steps
+  -> 12. The landing's side can only be reached round a wall end 2 off the frenzyfin.
+- **Off a diver that just struck Logan** (`DIVER_STRUCK`). Live 16:40:22-27 (hunt-20261225-160834-3511 finding 1): a
+  voidfin's strike and spin, its dive, and `dip` back to 1 off the dive tile: -28 more, 29 left. A number of 16 or more on
+  Logan with a diver within 3 marks it; from its dive, for 5 s, no dip and no walk to a pet that ends within its swim and
+  strike (7 + 2) of the dive tile, and a walk of up to 12 steps out of that (`diver_off`). `test_diver_struck`: 11 off the
+  tile when it can be up again, 4 without. `sim/fight1210.py` seeds 1-120, off -> on: the voidfin's damage on Logan
+  24,420 -> 20,258, all damage 30,449 -> 26,261, runs with a death 59 -> 57. An earlier build, seeds 25-120: the refusals
+  without the walk (`DIVER_STEPS=0`) 18,851 against 18,681 off and 16,245 with it: the walk is the gain. `dip` got no
+  check of Logan's own hits: with the dive tile kept off, the live step in wasn't taken.
+- **No loot walk with no pet to hold the fight** (`LOOT_PETS_LOST`). Live 18:49:24 (hunt-20261225-180559-ba32 finding 4):
+  "lasts 1 s; no walk" for a pet at 3 % and "to the corpse" in the same second, 88 on Logan. Held while a monster is awake
+  within 12 and every live pet was just given up on by `pet_too_late` or is under 20 % and losing hits; a pet's death with
+  a monster awake stops the loot between items. `test_loot_pets_lost`.
+- **Peacemaking first where Logan can't leave a fin's reach** (`PINNED_PEACE`). Live 15:11:08-13
+  (hunt-20261225-151014-e2c3 finding 4): a razorfin in the mouth of the arrival's pocket, Discordance, its spin and bleed
+  62. Capture 20261224_105200: 0 spins in the 639 s that 110 Peacemakings held a fin (one every 7.7 s else); 41 ended in a
+  Barding Break, after 0.1-19 s (median 2.7), the next spin a median 1.6 s after that. `test_pinned_peace`, 24 seeds of
+  20 s: 1,458 -> 1,110 on Logan; with breaks as quick as live's (`break_x` peace 12), 48 seeds: 4,492 -> 4,175. So it
+  mostly delays the spin; the simulator's breaks are too rare for fins the pets are hitting.
+- **All four, Tidal Tomb 3**, 48 runs, seed 17, off -> on: runs with a death 5 -> 4, banked an hour 577k -> 591k, kills an
+  hour 405 -> 413, damage on Logan an hour 137 -> 150, pet deaths 14 -> 24. Kept on: the value is up with no more deaths,
+  both within noise; the damage on him is not shown to fall in the batch, only in the replays. In the 48 runs the walk off
+  a diver went 33 times and the first Peacemaking 18; no walk with no live pet and no loot stopped on level 3.
 
 ### The ghost run home (2026-11-29)
 
@@ -9586,8 +9794,8 @@ docs/NOTES.md "Time Dungeon: level 1 by hand (2026-12-17)"). The skill `time-shi
   - A spray's `alt` (the headless's cleave), `frames`, `text`, `near_r` (the earth elemental's own ring); the spray
     cooldown keyed by its `id` (before, two sprays of one type shared one cooldown by kind: a bug for every scenario
     with an `id`'d spray).
-  - `ranged.spare_player`: the air elemental's volley puts no number on Logan (0 of 2 aimed at him live, none of its
-    80 numbers his [INFERENCE: n=2]). With it on him its volleys were the first cause of his deaths (13 of 22 runs).
+  - `ranged.hit_chance_player`: the share of the air elemental's volleys at Logan that number him, 0.6 (3 of 5 live;
+    `spare_player`, none on him, until "The air elemental's volley on Logan (nightly 2026-12-26)" below).
 - **Runner** (docs/HUNT_LOOP.md "Pets", "Time Dungeon's slams, gusts and traps"): the headless's cone (`SPRAY_R` 4,
   kept as Cavernam's crag daemon's band before it wakes, `SPRAY_WAKE`) and the earth elemental's (`SPRAY_R` 12,
   `SPRAY_CUE_ONLY`: its whole cone only from its cue until its wave is past, else its first 7 tiles,
@@ -10049,6 +10257,22 @@ batches' spread; the lost value decided it. So a way to run from it exists (8 se
 with), its price in the crawl is the open part. Never pulling it (P25) costs two thirds of
 the value and four times the runs with a Logan death: it is 39 of the crawl's 68 kills an hour, and the rest of the boxes
 hurts him more.
+
+### Time Dungeon: the air elemental's volley on Logan (nightly 2026-12-26)
+
+32 minutes by hand with the widows on 2026-12-25 (22:20-22:53, capture 20261224_105200, now in `calibration.tags`), 1,382
+on Logan (3,330 an hour): the greater earth elemental 814 of it (its slam 724), the scout's bolts 149, spike traps and
+their bleeds 321. The death 22:23:05: a spike trap's bleed (45, 20, 20, 20 from 22:22:57) and then the earth elemental's
+slam from 11 off (-71) with the pets down to it. Every part of it is in the scenario; the runner never pulls that elemental
+(`aggro.NEVER_AGGRO`).
+
+NIGHTLY_TODO `time-air-volley-logan`: the volley (animation 18, bolts 0x5476 hue 2498) had put no number on Logan
+(`spare_player`, n=2). With 22:38:09 (-21 -22 -22 on him alone, the pets 3-4 off the volley's centre) five were aimed at
+him, and three numbered him three times each. Now `hit_chance_player` 0.6 (`World._impact`) and his own `damage_player`.
+Test `test_time_air_volley_on_logan` (none in 60 s before). The recalibration moved the scout's swing 2.04 -> 1.54 s and the
+air elemental's 1.80 -> 1.50 s, neither used (both shoot). Both together, 96 runs seed 17, the widows, `--heal-in-place
+--vet-range 5 --until-amulet`: runs with a Logan death 15 -> 15, on Logan 419 -> 416 an hour, value 161,187 -> 161,086:
+it seldom goes for him while the pets hold it.
 
 ### Time Dungeon: a locked cell's door is no tile to step onto (nightly 2026-12-25)
 
@@ -10815,7 +11039,7 @@ All within the noise; kept on the principle (no pull with no pet to take it) and
 session in three.
 
 The same day, after the run reviews: the walk back waits while he is hurt with no potion ready (`approach_unsafe` first),
-and that rule counts a bleed's own ticks (`tamer.dot_left`: a timer a tick, its value) instead of 30 each. The same 288
+and that rule counts a bleed's own ticks (`tamer.dot_ticks`: a timer a tick, its value) instead of 30 each. The same 288
 seeds: 2 runs differ, points +17 +- 28, runs with a death 14 -> 15 (seed 85, a black ice and a slush, no bleed in it). The
 simulator sends no timers, so the ticks' values are proven by `test_winterlands.py` `test_approach_unsafe` alone.
 
@@ -10833,3 +11057,104 @@ simulator sends no timers, so the ticks' values are proven by `test_winterlands.
 | pet deaths an hour | 2.22 | 2.25 |
 
 Most of the gain is the loot of the runs that no longer end in a death; the looted value alone is within the noise.
+
+### Winterlands: pets behind, waits and ways round (nightly 2026-12-26)
+
+Run reviews of 2026-12-25 (hunt-20261225-123925-8a79, -125526-0afa, -164730-17c5, -190814-f004): 4-7 % of the time inside
+went on running back for pets 13 tiles off, and three of the runs' lowest hits came from a wait or a way taken without a
+look at what stood by it. Each rule has its switch in `tamer`; the tests in test_sim stand on the live tiles.
+
+- **A pet left behind** (`PET_LAG_LOOK`). 17:52:13-48 ScarletUOhansson stood on (6701, 238) and Logan ran 15 times to and
+  fro: `rejoin`'s 'All Follow Me' asks for 12 tiles before the walk, the patrol stops only at 13. Now one walk back and the
+  call on arrival. Pets on their way are waited for in place, so a mounted Logan goes at their pace; he ran 6-9 steps back
+  to them 130 times in the 19:08 run. `test_pet_lag`: stuck, 25 s: 6 walks back and no command -> 1 and one; pets at half
+  his pace over 117 steps: 3 walks back -> 0. The simulator has no reindeer.
+- **No standing still for the pets' sight under a charge** (`SIGHT_COMING`). 12:47:49-52 a mechanical minion came at Logan;
+  he stepped 3 off the pets and waited 2 s so that they would see it, 100 -> 11. For one coming at him: 'All Guard Me' and
+  a step to the pets' far side. Any other such wait, and those of an 'All Kill' for its cursor and answer, ends on a
+  number on him, a charge, or the target awake within 3. `test_sight_coming`: 4 of the charge's numbers -> 0, and
+  4 -> 1 with the charge from elsewhere. The simulator's pets take an order without sight.
+- **No walk the long way round to a target** (`APPROACH_DETOUR_STEPS`). 20:01:24 a mirror ice 12 off by 36 steps: 10 of
+  them, into a tree spirit's vines, 42 damage and 39 s. A way over twice the distance + 4 passes the target over.
+  `test_approach_detour`.
+- **The stand-off's way, not its tile alone** (`STANDOFF_ROUTE`), and **the duck's step before its order**
+  (`DUCK_STEP_FIRST`). 13:15:17 the way to a tile 11 off a black ice's cone was 22 steps, toward an idle wolfrider: 100 ->
+  42. Longer than 1.5 x the straight distance + 3, or by an idle monster's eyes: the next best tile, else the first one all
+  the same; in a sprayer's cone only the length counts, and in a black ice's he stays (`Team.standoff_stays`). The first
+  build stayed in any hitter's reach, 106 times in 96 Tidal Tomb level 3 runs, for want of a good way.
+  `test_standoff_route` rebuilds the 22 steps. That moment in 20 seeded replays (ice and
+  wolfrider both live): 78 -> 69 damage; staying in the cone still costs the wave (docs/NIGHTLY_TODO.md
+  black-ice-order-from-the-edge). Out of it past the wolfrider's eyes: 71, not kept.
+- **'All Kill' at a black ice asleep from 7 off, not 12** (`ICE_ORDER_R`, `Team.ice_near`). 19:32:06 ordered from 12 off,
+  -69, 100 -> 31. With nothing awake about he first walks to a tile 6-7 off it (up to 8 steps) with the shortest way out of
+  its cone: 3-4 steps, not 9-12, and the pets are on it by its first wave. The 18 live layouts
+  (`logs/nightly/ice_order/scenes.json`): hit in 16 -> 9, 1,339 -> 690 damage; from 8 off 10 and 760.
+  `test_winterlands_ice_near`.
+
+Winterlands normal, 40 runs each, seed 17, `--heal-in-place --vet-range 5`:
+
+| | runs with a Logan death | points a session | on Logan an hour | shards a run |
+|---|---|---|---|---|
+| all six off | 2 | 46,396 | 1,401 | 30.4 |
+| `ICE_ORDER_R=0` | 2 | 46,180 | 1,384 | 33.0 |
+| on | 1 | 46,275 | 1,352 | 16.4 |
+
+Paired, the first five are level (points -216 +- 1,276, damage a run -8 +- 82); the order from 7 off takes 16.6 +- 14.4 off
+the shards a run, points +96 +- 724. Both deaths of the middle row are a gift trap's bleed with a black ice's wave on top.
+
+### Winterlands: storms, the wintergrip's pull, other players' gifts (nightly 2026-12-26)
+
+Run reviews of 2026-12-25 (hunt-20261225-123925-8a79, -125526-0afa, -164730-17c5, -190814-f004): the winter storm's strikes
+cost Logan up to 199 an hour in a run, the wintergrip's bolt 107-331, one gift another player opened 55. Each rule goes by
+the scenario's data (`radius`, `while_calm`, `ranged_observed`) or a type's class, not by name, and has its own switch; each
+test in test_sim is built on the live moment's tiles.
+
+- **Struck while healing a pet that can wait** (`tamer.STAY_STRUCK`, `Team.struck_here`). A keep wider than --vet-range (the
+  storm's 6, the supplies' 5) made him stay to heal inside the hit, and mid-channel take no step at all: 13:20:21-27 four
+  strikes for a pet at 93 %. Inside the hit itself (its `radius`, not the keep) and the pet at 75 % or more he steps to a
+  tile in the supplies' reach out of it, the channel going on, else out of the zone. `test_winterlands_storm_stay`: 50 -> 0
+  damage in 5 s; for a pet at 40 % he stays, as before.
+- **A pacified storm strikes on** (`tamer.CALM_ZONE`, `CALM_HITS`: the types with a `while_calm` hit round themselves; the
+  winter storm, the rage daemon, the sanguine effigy). Its zone went with the war flag Peacemaking takes: the pets sent off
+  it, the loot walk 3 off it, 41 damage. The zone stays while our song holds it and 5 s past its last war flag, and the pets
+  stay on it. `test_winterlands_calm_zone`.
+- **Peacemaking at another monster on the pets first** (`tamer.CALM_HITS_LAST`): 18 of 32 tries had gone at storms. Alone on
+  the pets the storm still gets it (its swings [INFERENCE: the song stops those]). `test_winterlands_calm_song`.
+- **The patrol round an awake area hitter left to other players** (`crawl.HIT_KEEP`, `HuntLoop.left_alone`,
+  `Crawl.hit_near`): its keep is no-go and the walk stops as one comes within it. 13:06:07 and 13:10:29 the patrol walked to
+  2 and 1 off a storm that was no target of ours, and nothing told the patrol. `test_winterlands_hit_keep`. The simulator has
+  no such storm (its other players fight out of view).
+- **The wintergrip ordered from outside its shot: built, off** (`tamer.SHY_ORDER`, `Team.shy_back`, `kill_r`). 'All Kill' goes
+  from 12 off, inside its 13; the order wakes it, its spell begins within a second and lands up to 17 off. On, a shy target is taken
+  from 16 off, and from inside its shot he first steps back past its reach (up to 5 steps), or orders and steps out of its
+  sight (2 steps) at once. An 'All Kill' was taken at 13-18 tiles in 101 of 133 live tries, none of them in this event.
+  `test_winterlands_shy_order`, the tiles of 19:47:54: ordered from 14 off and no bolt, before from 12 and a bolt of 33.
+- **A gift another player is riding for** (`loop_hunt.WL_GIFT_RIVAL`, `gift_rival`, `gift_off`): left to him when he is there
+  no later than we could open it, and Logan 3 off it, since the trap takes everyone beside it; no pause before the click after
+  a walk. `test_winterlands_gift_rival`. The simulator shows no such rider, so no batch prices it.
+- **The patrol on a bleed** (`tamer.PATROL_BLEED`, `Team.bleed_tick`): with nothing awake within 14, by the ticks seen (16-18
+  for a gift's, 30 believed) and the potions to come; an 'All Kill' keeps the strict figure. `test_winterlands_patrol_bleed`.
+
+48 runs, Winterlands normal, seed 17 (in brackets the change a run against "off" and its standard error):
+
+| | off | all seven | all seven, the order's call-back fixed |
+|---|---|---|---|
+| runs with a Logan death | 6 | 4 | 7 |
+| event points an hour | 191,009 | 190,000 (+574, 1,790) | 189,681 (+284, 1,782) |
+| damage on Logan an hour | 1,455 | 1,504 (+33, 52) | 1,556 (+57, 45) |
+| the winter storm on him an hour | 83 | 54 (-14, 9) | 84 (+1, 9) |
+| the wintergrip on him an hour | 51 | 91 (+20, 7) | 97 (+23, 6) |
+| value banked an hour | 21,409 | 18,147 (-1,487, 677) | 20,185 (-497, 616) |
+
+**`SHY_ORDER` is off**: its replay is mended and the wintergrip still hurts him nearly twice as much. In the first batch the
+order was called back a second later by an 'All Guard Me' owed from the last kill and the target passed over beside him
+(seed 47); fixed (`test_winterlands_shy_order`, its last check), it changed nothing: back-offs 2 -> 38 -> 41, patrol stops
+41 -> 196 -> 195 in the three batches. Something else keeps him about an idle or half-woken wintergrip; not found.
+**The other six alone, as shipped** (`SHY_ORDER` off, the same seeds), level with "off": runs with a Logan death 6 -> 5, event
+points an hour 191,009 -> 194,809 (+1,990 a run, standard error 1,986), damage on him 1,455 -> 1,471 (+9, 44), the storm on
+him 83 -> 76 (-3, 9), the wintergrip 51 -> 68 (+9, 5), value banked 21,409 -> 21,110 (-131, 725). No gain shown; they are on
+for the live moments they mend. The gold the first batch lost went with `SHY_ORDER` or was chance.
+
+Logan's death at 12:29:12 (hunt-20261225-113638-d3eb) was two storms an ally had fought, brought onto him by the pets called
+off them and put back on guard, 13 strikes in 10 s: 7e285558 (`THEIRS_STRIKE_S`) is the rule for it, and
+`test_winterlands_their_storms` replays it (249 -> 56 damage).
