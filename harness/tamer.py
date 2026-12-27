@@ -474,7 +474,7 @@ NO_PET_PEACE = True           # ...Peacemaking on the nearest first (P26), once 
 # Winterlands (Team.heard). Live 2026-12-26 07:26:12-19 (hunt-20261226-071931-1884, run review finding 2) both pets fought
 # 23 tiles off, out of view, no pet was dead so no rule fired, and the monster that woke on him took 100 -> 0 in 5 s with
 # no skill tried and no step made. PET_AWAY_S: a pet trailing on a walk or through a teleporter is back by then.
-# Off: docs/NIGHTLY_TODO.md reviews-20261226-morning (c) has its batches
+# Off: 192 runs of Tidal Tomb 3 never had it fire (docs/NIGHTLY_TODO.md reviews-20261226-morning), so nothing shows its worth
 PET_AWAY = False
 PET_AWAY_R = 14               # sim.world.COMMAND_R, the farthest a pet takes a command (WL_UNHEARD_R)
 PET_AWAY_S = 3.0

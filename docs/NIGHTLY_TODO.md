@@ -524,6 +524,19 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   2 s clock is one for all monsters; `pull_check` walks on past one at the same distance in its sight), finding 3 (the 5 s
   `--crawl-depleted-s` stood out with nothing in view), and hunt-20261226-075135-c3cb finding 2 (`target_zone` keeps us off
   our own pets for a zoa that fights another player; a corpse put out of reach by our own stand-off is dropped for good).
+  2026-12-27 (nightly): all of those built and on (`VET_ON_PATROL`, `BACK_OFF_EACH`, `WAY_OUT`, `LEG_ROUND`, `STAY_OVER`,
+  `THEIRS_PETS_FREE`, `LOOT_BACK_STEPS`; docs/SIM.md "Tidal Tomb: the run reviews of 2026-12-26"), and (b)'s first half
+  (`TO_PET_TILE_ROUND`: the walk's cap goes as far as the way it plans). Batched together, not one at a time.
+  (a), (c) and (d) built, each with its switch and test, and **off**, Tidal Tomb 3 with its crowd, 192 paired seeds from 17:
+  - all three on: runs with a Logan death 6 -> 5, value +1,207 +- 2,037 a run (173,078 -> 172,111 an hour), damage on Logan
+    +13.3 +- 6.2 a run (191 -> 217 an hour), pet deaths 79 -> 89: not kept.
+  - (c) `tamer.PET_AWAY` alone: the same to the point as without, all 192 runs: it never fired there. A batch can't judge
+    it; the day's only death (07:26:19, Winterlands, which it leaves to `Team.heard`) is the kind it is for. Left: a scene or
+    a level where the pets do get left alive, or a live moment in a dungeon.
+  - (a) `loop_hunt.LOST_HOLD_S` 3 and (d) `tamer.DIP_LATE_S` 0.4: not batched apart; one or both cost the damage. (a)'s example
+    is wrong: the tree spirit does blink (354 of 360 named again in December's logs, most after 3-8 s), so its 8 s were right;
+    about 96 % of the named targets that left the view were kinds that come back, so little is left to win there.
+  Left besides: (b)'s second half, an awake area hitter judged where it is going.
 
 ## Done
 

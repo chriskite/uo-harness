@@ -2612,6 +2612,14 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
      and the stand-off's 4-6 step walks kept Logan 1-3 off the voidfin, then a second one: their strikes as they came
      up and their spins, 83 -> 0 in 1.6 s (docs/NOTES.md "Tidal Tomb: dead on level 2 with both pets down"). Simulator:
      docs/SIM.md "Tidal Tomb level 2: dead with both pets down (2026-12-19 21:15)"; test_sim `test_no_pet_flee`.
+   - **The pets alive, but none in hearing** (`tamer.PET_AWAY`, `Team.away_flee`; built 2026-12-27, **off**:
+     docs/NIGHTLY_TODO.md reviews-20261226-morning; playbook P7, P26; run review hunt-20261226-071931-1884 finding 2). With
+     no live pet within `PET_AWAY_R` (14, a command's reach) for `PET_AWAY_S` (3 s), an awake melee monster of nobody
+     else's on Logan (its reach + 2) or coming at him within 10: Peacemaking on it when it is on him, then the walk to the
+     nearest live pet, in view or where last seen, till one is within 12, when the way goes no nearer an awake monster and
+     through no idle one's sight; else out of its reach as above. 3 walks at most till a pet hears him again; it never
+     calls a leave. Not on a leave's walk, nor in the Winterlands. Live 2026-12-26 07:26:12-19 both pets fought 23 tiles off
+     out of view, none dead, so the rule above did nothing: 100 -> 0. test_sim `test_pets_out_of_hearing`.
 8. **Kills**: the engaged target, and any mob the pets fought (in war mode next to a pet that was
    hurt, or engaged) that dies within 60 s; their corpses are looted like the mage's. A target that
    leaves the view alive (0x1D without the 0xAF of a death) is no kill: a shade wolf's stealth
