@@ -2350,6 +2350,11 @@ schema v7. Offline-proven (`test_loop_mining.py`, `harness/test_mining.py`); run
   a break, a stop, the daily cap or the field time never sets `dry`, though it may leave little. The 0.25 is a guess
   [INFERENCE: ~0.5-0.7 ore per stand left at forge_3537_1948, so a quarter of 877 is ~150 ore, a few minutes against a
   recall pair]. Rows before this have no `stands`: no rule. test_mining `test_plan`, `test_stands_left`.
+- *The threat checks go on while the stands' flood runs* (2026-12-27, Dan's death at the landing by forge_1383_1146:
+  docs/NOTES.md "Dead at the landing: no threat check for 8 s"). `MineLoop.walk_steps` and `clear_steps` pass
+  `look` as `localmap.steps`' `tick`. Rejected: the flood on a second thread (it shares the map's `Walk`, which the
+  escape's own walk changes); flooding at home before the recall (the stands' floods in the field have the same gap,
+  and an escape starts a new one anyway). test_mining `test_threat_during_flood`.
 - *A speaker gone from view is judged by its last_seen record* (2026-11-10, docs/NOTES.md "A false staff alarm on a
   Time Quest Hub NPC"). `speech_guard.speaker`: an NPC or creature the client dropped after it spoke (the scan can
   come tens of seconds after the line) is no speaker. Only a speaker the client never had, or a character it had,

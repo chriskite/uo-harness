@@ -299,6 +299,56 @@ def test_reachable_stands():
           zoned and (45, 45) not in zoned, zoned)
 
 
+def test_threat_during_flood():
+    print("a creature closing in while the stands' flood runs: its Escape comes out at once, no flood is kept")
+    import loop_mining
+    import ore_nodes
+
+    class Walk:
+        m = SimpleNamespace(tiledata=None)
+
+        def can_walk(self, x, y, z, d):
+            return x + (0, 1, 1, 1, 0, -1, -1, -1)[d], y + (-1, -1, 0, 1, 1, 1, 0, -1)[d], 0
+    looks = []
+
+    def look(st=None):
+        looks.append(1)
+        if len(looks) == 2:
+            raise loop_mining.Escape([], {})
+    saved = ore_nodes.area_stands, ore_nodes.exclusions, ore_nodes.Tiles, loop_mining.log
+    ore_nodes.area_stands = lambda *a, **k: [{"x": 250, "y": 200, "n": 1, "blocks": [[31, 25]]}]
+    ore_nodes.exclusions = lambda facet, db: ([], [], [])
+    ore_nodes.Tiles = lambda td: None
+    loop_mining.log = lambda s: None
+    try:
+        loop = object.__new__(MineLoop)
+        loop.k = {"harvest": {"area": {"center": [200, 200], "radius": 100}, "stands": []}, "spot": {"id": "t"}}
+        loop.facet, loop._ore_tiles, loop.dry_blocks, loop._steps, loop._clear = 0, None, set(), None, None
+        loop.args = SimpleNamespace(memory=":memory:", regrow_min=60)
+        loop.memory = SimpleNamespace(mine_blocks_state=lambda facet, blocks: {})
+        loop.mover = SimpleNamespace(walk_map=lambda st: Walk(), danger={})
+        loop.link = SimpleNamespace(pos=lambda st: [200, 200, 0, 4])
+        loop.look = look
+
+        def escapes(fn):
+            looks.clear()
+            try:
+                fn()
+            except loop_mining.Escape:
+                return True
+            return False
+        arrival = escapes(lambda: loop.candidate_stands({}))
+        kept = loop._steps
+        round_zone = escapes(lambda: loop.clear_steps({}, (50, 50, 350, 350), [((230, 200), 10)]))
+        looks[:] = [1, 1]                           # nothing near now: the flood runs to its end
+        cands = loop.candidate_stands({})
+    finally:
+        ore_nodes.area_stands, ore_nodes.exclusions, ore_nodes.Tiles, loop_mining.log = saved
+    check("the arrival's flood stops at the threat", arrival and kept is None, (arrival, kept is None))
+    check("the flood round the escaped creatures' zones too", round_zone and loop._clear is None, round_zone)
+    check("run again after the escape, it finds the stand", [(s["x"], s["y"]) for s in cands] == [(250, 200)], cands)
+
+
 def test_field_stands():
     print("an ore field: only its cells' stands; one beyond the per-stand flood is still picked when it's the one left")
     import loop_mining
@@ -1411,7 +1461,8 @@ def test_smelt_busy():
 
 def main():
     for t in (test_outcome, test_plan, test_dashboard_plan, test_hop_choice, test_death_events, test_memory,
-              test_reachable_stands, test_field_stands, test_next_stand_away_from_escaped, test_run_past,
+              test_reachable_stands, test_threat_during_flood, test_field_stands, test_next_stand_away_from_escaped,
+              test_run_past,
               test_forge_unreachable, test_stalled_leg,
               test_cut_off_level, test_fall_hit, test_in_guards, test_red_flight_zones, test_smelt_busy,
               test_teleported_away, test_gate_out, test_lawless_notices, test_lawless_recall, test_lawless_stand,

@@ -5997,6 +5997,18 @@ not a miner. Everything below is wiki/community/client-file evidence until a dem
     gate wait (`LumberLoop.forget_baselines`, `Ledger.forget`): a pack the user empties during one would have read as our
     death ("mass vanish"), a pouch he pops as a thief's, hits he loses as "hit points dropped". A theft during a pause or
     break therefore goes unreported. test_mining.py test_pause_baselines.
+  - **Dead at the landing: no threat check for 8 s (2026-12-27).** Live 00:37:48-57 (mining-20261227-003728-e5eb,
+    forge_1383_1146, DTF rune '272' at (1367, 1172), capture session_20261226_235028): three ratman gutterrunners, a
+    clanrat leader, another ratman, a wolf and a mongbat stood 9-16 tiles from the landing as the recall landed. The
+    wolf was 8 tiles off after 0.9 s, the first gutterrunner after 2.5 s and beside Dan after 5.0 s; -20 at 5.4 s, then
+    poison, -30 and -28 at 7.9-8.0 s and -23 at 8.8 s: dead. The runner looked at none of it: `candidate_stands` floods the
+    walk rules over the ore field's whole box (150,000 nodes, 5.8 s alone at a desk, in one call), and its first state
+    read came at 22 hits. The large fields all had the gap (landing to the "map stands" log line: forge_1524_2698
+    6 s, forge_2497_708 4 s, the 40-tile spots 1 s), and `next_stand`'s whole flood stood Dan still the same way
+    between stands. Now both floods (`walk_steps`, `clear_steps`) run the threat checks every
+    `localmap.FLOOD_TICK_EVERY` nodes (~0.2 s; `localmap.steps(tick=)`), as the walk planner already did, and an
+    Escape comes straight out of them. test_mining.py test_threat_during_flood. [INFERENCE: with the checks on, the
+    wolf at 8 tiles starts the escape ~1 s after the landing, on the horse.] Lumber's tree list takes under 1 s.
   - **Antlions dig across 12 tiles: reach 14.** Live 2026-11-03 16:41 (mining-20261103-160706-cc7d at forge_2551_665,
     capture session_20261103_134648): an antlion (body 787) came into view 13 tiles off at 16:41:35.7 while Dan walked
     to the stand (2537, 623); it stood ~10 tiles off at z 59-60 (Dan z 48) and went to war mode (0x20 flags 0x40) at

@@ -809,7 +809,9 @@ class MineLoop(loop_lumber.LumberLoop):
         and danger zones aside), within STAND_MARGIN of the box around the spot's area and us, cut to
         STAND_FLOOD tiles around us unless `whole`; None without a map. Kept while we stand on the same tile at
         the same spot (a no-route stand, a dry one at once); a kept flood over a box that holds the one asked
-        for serves it. self._steps: (key, box, steps)."""
+        for serves it. self._steps: (key, box, steps). The threat checks go on during the flood (look): over a
+        whole ore field it takes ~6 s, right after the recall lands (live 2026-12-27 00:37:48-56,
+        mining-20261227-003728-e5eb: no check for 8 s, and the ratmen at the landing killed Dan)."""
         x, y, z = (int(v) for v in self.link.pos(st)[:3])
         key = (self.k["spot"]["id"], x, y, z)
         walk = self.mover.walk_map(st)
@@ -824,7 +826,7 @@ class MineLoop(loop_lumber.LumberLoop):
                    min(box[2], x + STAND_FLOOD), min(box[3], y + STAND_FLOOD))
         if self._steps is not None and self._steps[0] == key and _holds(self._steps[1], box):
             return self._steps[2]
-        out = localmap.steps(walk, (x, y, z), box=box)
+        out = localmap.steps(walk, (x, y, z), box=box, tick=self.look)
         self._steps = (key, box, out)
         return out
 
@@ -837,7 +839,7 @@ class MineLoop(loop_lumber.LumberLoop):
         if self._clear is not None and self._clear[0] == key and _holds(self._clear[1], box):
             return self._clear[2]
         avoid = {(cx + dx, cy + dy) for (cx, cy), r in zones for dx in range(-r, r + 1) for dy in range(-r, r + 1)}
-        out = localmap.steps(self.mover.walk_map(st), (x, y, z), box=box, avoid=avoid)
+        out = localmap.steps(self.mover.walk_map(st), (x, y, z), box=box, avoid=avoid, tick=self.look)
         self._clear = (key, box, out)
         return out
 

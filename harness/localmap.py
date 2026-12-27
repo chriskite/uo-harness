@@ -33,6 +33,7 @@ import pathfind
 import uomap
 
 LEVEL_DZ = 5
+FLOOD_TICK_EVERY = 5000      # steps(): nodes between tick() calls (~0.2 s: 150,000 nodes took 5.8 s, 2026-12-27)
 DOOR_GRAPHICS = range(0x0675, 0x06F5)
 MOBILE_KEYS = string.ascii_lowercase
 
@@ -87,13 +88,16 @@ def reachable(walk, start, radius: int | None = None, box=None) -> dict:
     return {k: sorted(v) for k, v in out.items()}
 
 
-def steps(walk, start, radius: int | None = None, box=None, avoid=None) -> dict:
+def steps(walk, start, radius: int | None = None, box=None, avoid=None, tick=None) -> dict:
     """{(x, y): the fewest steps from start (x, y, z) to it at any z} by the walk rules, within the
     square of `radius` around start or `box` (reachable's bounds), never through an `avoid` (x, y)
-    tile. Mobiles and learned denies aren't walls here (the Mover's A* goes round them)."""
+    tile. Mobiles and learned denies aren't walls here (the Mover's A* goes round them). `tick` is called
+    every FLOOD_TICK_EVERY nodes (pathfind.plan's: a threat raises out of a long flood)."""
     out = {}
-    for x, y, _z, n in _flood(walk, start, radius, box, avoid):
+    for i, (x, y, _z, n) in enumerate(_flood(walk, start, radius, box, avoid), 1):
         out.setdefault((x, y), n)
+        if tick is not None and i % FLOOD_TICK_EVERY == 0:
+            tick()
     return out
 
 
