@@ -4753,6 +4753,79 @@ in melee, a tenth more from poison and disease. The claw's `debuff` "cripple" no
 Logan 0.86 -> 0.95 for 30 s. The blood curdler's scream puts the same buff on him with 0.25 a stack (know #17347), not
 modelled yet (docs/NIGHTLY_TODO.md `aegis-curdler-defense`). Test `test_tidal_smallshell_cripple`; not in a batch.
 
+### Tidal Tomb: what the pets take on level 3 (nightly 2026-12-27)
+
+The widows lost 0.55-0.75 of live's damage an hour on level 3 in every batch since 2026-12-24, though one monster in an
+empty arena took the right amount off them. Both sides were read with the same recorder: the packets through a
+`WorldRuntime`, on the simulator's side its own link's; one sample a second, the numbers, animations and buffs between. Live:
+11 captures, 20261218_190918 to 20261226_071252, 18.3 h of the widows on the level. Simulated: 16 runs a batch, seed 17, on
+the night's snapshot of the runner as it played those of 12-26.
+
+**Where the damage was missing.** Little of it in the packs: two or more on the pets is 3.4 % of live's time (0.7 %
+simulated) and 8 % of its damage. A single awake monster within 3 of them stood there 39.4 % of the time live, 33.8 % simulated, and took
+29.2 a second off them against 18.6. Seven causes, each measured
+live on its own (their shares of the gap were not taken apart batch by batch):
+
+| | live | the simulator before | now |
+|---|---|---|---|
+| a discorded monster's number on a pet, over one not discorded | 0.996 (0.982-1.008) | 0.83 | 1 for level 3's types (`bard.discord_dealt_pets`) |
+| a number during a vet channel, over one without | 1.011 (0.999-1.025) | 0.79 (Triage) | 1 (`pets.TRIAGE_ON_PETS` False, every dungeon) |
+| a Peacemaking at a monster the pets are on: its war flag back after | 2.7 s (median, 965 of 1,121) | at a Barding Break, ~4 % a second | 0.32 a landed pet hit (`bard.peace_struck_break`) |
+| the first spin, sweep or slam after the war flag (median by type) | 1.3-1.8 s | 1.9-5.5 s | 1.0-1.4 s (serpent, scourgeon; a Web's delay on top) |
+| a zoa's first tile spell lands after it, a pet by it | 3.6-3.7 s | 7-11 s | 4.0-4.6 s |
+| the widows' swings that land | 0.69 | 0.95 | 0.76 (`defaults.pet_hit_x`) |
+| the colossal pincer crab's pinch | a second number of 39-43 with 0.58 of its hits, a Pressure stack of 69 | none | the same (`specials`) |
+
+- **Discord and Triage.** The scenario's numbers were live's medians, seen on discorded monsters and in channels, / 0.81 for
+  his song; the world took the discord's 17 % and Triage's 21 % off them again, which the arena (no song, no discord, no
+  channel) never showed. The hit bars agree with the numbers in all four states (673-687 hits for FlUOrencePugh, 462-474 for
+  ScarletUOhansson), so they are what was lost. Off level 3 a discord does cut a monster's numbers (0.88, 0.86-0.91, five
+  types), so `discord_dealt` stays there; why level 3's are spared is unknown. The discorded ones do take more (the widows'
+  numbers x 1.27-1.29). On Logan neither was measured: both stay.
+- **Peacemaking.** Back at war it strikes on (21 a second on the pets; one beside them, calmed or not, 29). Elsewhere in four of those
+  captures (levels 1 and 2, Winterlands, Aegis Keep) the same: 0.38 of 900 struck seconds, 1 of 29 not struck. Set for Tidal
+  Tomb alone: **open for the other scenarios** (`peace_struck_break` in their `bard`).
+- **The widows' swings.** 0.72 of 3,589 lone attack animations had a number, 0.11 of the quiet moments: 0.69 land. With 0.95
+  the disease ticks piled up to 3.0 numbers a second by 10 s into a fight, live 2.1-2.2 throughout. 0.69 gave 665 a second
+  beside one monster to live's 732, so 0.76 is fitted to that. Off level 3 0.67-0.73 land by a rougher count, not set.
+- **Their numbers.** The bursts without a `ref` were October's pets' as seen: now the widows' / 0.81 (the scourgeon's sweep
+  62-72, the frenzyfin's spin and frenzies 52-62, the razorfin's spin 68-78, the voidfin's 92-111, the toxic zoa's spell 69-78,
+  the scorch 82-113). The bleed's 18 and the toxic zoa's 41 / 0.81 too, Pressure as seen (no song on it twice). The serpent's
+  slam lands every time, and 23 of 783 bring Pressure (each before). The kelpdweller's swing had another monster's numbers in
+  it, the swashbuckler's its riposte's.
+
+**Batches** (`b.sh`'s `tt` with `--others`: 16 runs, seed 17; the live window as in the night's parity table, 7 visits, 0.67 h,
+and all 18.3 h by the recorder):
+
+| per hour on the level | live, 2026-12-26 | live, 18.3 h | before | after |
+|---|---|---|---|---|
+| damage on FlUOrencePugh | 32,910 (25,030-37,949) | 37,189 | 20,913 | 33,050 |
+| damage on ScarletUOhansson | 17,010 (14,218-19,928) | 20,204 | 10,017 | 16,445 |
+| one or more awake within 3 of them, share of the time | | 0.428 | 0.346 | 0.438 |
+| off them a second beside one | | 29.2 | 18.6 | 25.3 |
+| the widows' damage a second beside one | | 732 | 921 | 764 |
+| vet uses | 226 (191-265) | | 174 | 232 |
+| kills | 93.6 (72-120) | | 86.3 | 78.5 |
+| damage on Logan | 54 (0-159) | | 150 | 183 |
+| stand-offs | 29.7 (18-46) | | 70.2 | 77.1 |
+| time to kill, sim / live by the runner's fight clock | | | 0.97 (0.88-1.07) | 1.24 (1.13-1.38) |
+| pet deaths, Logan's deaths (16 runs) | | | 2, 1 | 5, 0 |
+
+- **Time to kill is the price, and open.** The runner's clock now reads 1.24 on 49 live kills, and kills an hour fell from
+  86.3 to 78.5. By the hit bars, from a monster's first loss to 15 %, the six commonest types take 0.9-1.1 x live's (0.7-0.9
+  before; n=124-286 live), the kelpdweller 0.6, and the time beside the pets agrees; the two clocks disagree and which part
+  of the runner's differs was not found.
+- **Still short**: the scourgeon (18.7 a second alone to live's 26.3), the voidfin (31.5 to 42.1), the giant zoas (29-34 to
+  36-45); the frenzyfin and the razorfin are killed half as often an hour as live (4.8 and 4.5 to 8.6), the toxic zoa 3 x.
+- **Stand-offs**: no simulator cause found. By the runner's own lines ("stand-off to") inside the visits there are 38 live
+  (56 an hour) and 41 in two simulated runs of a middle state (39 an hour on the level), the same reasons on both sides:
+  beyond the vet supplies' reach, idle eyes. The visits' counter reads 20 live and 69 there: live the same line repeats
+  2-6 times in 3 s and is counted less often than logged, simulated a counted one often has no line. So the 2.3-2.6 x is the
+  counter's, not the lines'; why the two part was not followed into the runner.
+- **Tests**: `test_tidal_level3_pets_take` (all of the above in an arena with the song, a discord and a channel on; every part
+  fails on the data of the night before), `test_tidal_level3_pet_rates`, `test_perk_conditions`, `test_tidal_specials5`,
+  `test_zoa_dip`. Batches on Tidal Tomb older than this fought pets that lost ~0.6 of what they do.
+
 ### Tidal Tomb: the giant zoas' volley against the evening of 2026-12-24 (nightly 2026-12-25)
 
 NIGHTLY_TODO `astral-volley-keep` (run review hunt-20261224-202436-f8d4 finding 1): Logan stood 4-5 off the pets by a giant
@@ -7993,8 +8066,8 @@ the gravebug's Tank tab adds 6 % resistance at one attacker, Aggression, Surviva
 Specialist 40 % + Without Borders 10 %) x the pet's healing perks (Mending, Swarm, Menagerie): one patient 134-201
 before the perks. Overheal adds 40 % of it in 3 ticks a second apart (live: a '+4' over the gravebug 1.06 s after a
 finish, 2026-10-14 22:35:56.17). Triage: patients in the reach resist 15 % more during a channel, 30 % below 33 % hits
-(Logan too). The reach is 2 + Without Borders 3 = 5 (`sc["vet"]["range"]`; run.py gives the runner `--vet-range 5`
-unless given). A resurrection: `res_hits` 0.10 + Critical Care's 7/21/35 % (the one live res, the gravebug at 31 %,
+(Logan; the pets no longer, `pets.TRIAGE_ON_PETS`: "Tidal Tomb: what the pets take on level 3"). The reach is 2 +
+Without Borders 3 = 5 (`sc["vet"]["range"]`; run.py gives the runner `--vet-range 5` unless given). A resurrection: `res_hits` 0.10 + Critical Care's 7/21/35 % (the one live res, the gravebug at 31 %,
 had Critical Care rank 2).
 
 **Choosing** (`run.py --team`, `--bestiary`; the Sim page's two selects): a preset (`widows` the default since

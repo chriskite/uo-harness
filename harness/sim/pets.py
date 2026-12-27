@@ -73,6 +73,11 @@ DOMINANCE_HITS = 5
 DOMINANCE_RESET_S = 15.0
 SWOOP_S = 10.0
 TRIAGE_LOW = 0.33
+# the codex's Triage (15 % more resistance during a channel) shows its buff on the widows (icon 250) and takes nothing off
+# the numbers on them: with a channel over without 1.011 (0.999-1.025) on Tidal Tomb level 3 (11 captures 20261218_190918 to
+# 20261226_071252), 0.998 (0.961-1.033) elsewhere in four of them; the model had 0.79. Their hits fall by the numbers in both
+# (docs/SIM.md "Tidal Tomb: what the pets take on level 3 (nightly 2026-12-27)"). True: as before
+TRIAGE_ON_PETS = False
 ANCHOR_N = 20000
 OPPORTUNITY_S = 10.0                # Opportunity: a hinder of this pet's on the target within this
 DEBUFF_FROM, DEBUFF_SPAN, DEBUFF_CUT, DEBUFF_MIN = 100, 900, 0.7, 0.3   # debuffs on a creature of difficulty >= 100 (#5947)
@@ -571,7 +576,7 @@ def dr(spec: dict, ctx: HitCtx, attacker_aggroed: bool = False) -> float:
     channel and Combat Medic after one; at most DR_CAP."""
     d = spec["dr_static"] + sum(_dr_perk(n, v, spec, ctx, attacker_aggroed) for n, v in spec["pv"].items())
     cx = spec["codex"]
-    if ctx.channel and cx["triage"]:
+    if TRIAGE_ON_PETS and ctx.channel and cx["triage"]:
         d += cx["triage"] * (2 if ctx.hp_frac < TRIAGE_LOW else 1)
     if ctx.medic:
         d += cx["combat_medic"]

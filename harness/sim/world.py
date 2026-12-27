@@ -1427,7 +1427,11 @@ class World:
         if by is not None and by.provoke and victim.kind == "monster":
             amount *= self.sc["bard"].get("provoke_x", 1.0)
         if by is not None and by.discord_until > self.t:
-            amount *= 1 - self.sc["bard"]["discord_dealt"]
+            # `discord_dealt_pets` {type: share}: what a discord takes off a type's numbers on a pet where live shows another
+            # than the wiki's (Tidal Tomb level 3's: nothing)
+            bard = self.sc["bard"]
+            amount *= 1 - (bard.get("discord_dealt_pets", {}).get(by.key, bard["discord_dealt"]) if victim.kind == "pet"
+                           else bard["discord_dealt"])
         if victim.kind in ("player", "pet") and (by is None or by.kind == "monster") \
                 and (song_pets or victim.kind == "player") and kind not in UNPREVENTABLE:
             amount *= 1 - self.song("discord")      # also on bleeds and area hits (patch 2022-08-26)
@@ -1461,6 +1465,9 @@ class World:
         victim.last_hurt_t = self.t
         if victim.kind == "pet" and by is not None and by.kind == "monster":
             victim.hurt_by[by.serial] = self.t       # Cornered, Aggression
+        if victim.calm_until > self.t and by is not None and by.kind == "pet" and kind == "melee" \
+                and self.rng.random() < self.sc["bard"].get("peace_struck_break", 0.0):
+            victim.calm_until = 0.0                  # pacified and struck: back at its target, no Barding Break of its own
         if by is not None:
             victim.damage_by[by.serial] = victim.damage_by.get(by.serial, 0) + n
             if victim.kind == "monster":
@@ -2127,7 +2134,8 @@ class World:
             hits, m.pressure = m.pressure["hits"], None
             for n in hits:
                 if m.alive and not m.ghost:
-                    self.hurt(m, n, None, "pressure")
+                    # `damage_pet` as seen live, under his Song of Discordance: not cut by it again
+                    self.hurt(m, n, None, "pressure", song_pets=False)
         if m.kind == "player":
             self._poison_flag()
             self._pool_tick(m)
@@ -2916,7 +2924,7 @@ class World:
         with its end (a TimeSync first: the runner's Mover.held reads the end, as live) and every step refused."""
         if not o.alive or o.ghost or o.kind not in ("player", "pet"):
             return
-        self.hurt(o, self.roll(sp["damage_player" if o.kind == "player" else "damage_pet"]), m, "pinch")
+        self.hurt(o, self.roll(sp["damage_player" if o.kind == "player" else "damage_pet"]), m, "pinch", ref=sp.get("ref"))
         if not o.alive or o.ghost:
             return
         self._root(o, sp["hold_s"], sp["text"])
@@ -3602,7 +3610,9 @@ class World:
                 # an oozing noughtilus (Tidal Tomb scenario note): its Ooze Aura, 4 bursts 0.3 s apart on
                 # everyone within 2 tiles, every ~7-12 s from a while into the fight
                 if kind not in m.cd:
-                    m.cd[kind] = t + self.rng.uniform(*sp["first_s"])
+                    early = sp.get("first_early")        # as a burst's (the greater frenzyfin's '*frenzies*')
+                    m.cd[kind] = t + self.rng.uniform(*(early["s"] if early and self.rng.random() < early["p"]
+                                                        else sp["first_s"]))
                     continue
                 if m.pulse is not None or not any(cheb(o.pos, m.pos) <= sp["radius"] for o in self.team()):
                     continue
@@ -4063,7 +4073,7 @@ class World:
                     break
             if not o.alive or o.ghost:
                 continue
-            if sp.get("pressure"):
+            if sp.get("pressure") and ("chance" not in sp["pressure"] or self.rng.random() < sp["pressure"]["chance"]):
                 self._pressure(o, sp["pressure"])
             if sp.get("bleed") and self.rng.random() < sp["bleed"].get("chance", 1.0):
                 self._bleed_stack(o, sp["bleed"], m.key)
@@ -4548,8 +4558,10 @@ class World:
                 m.next_swing = self._due(m.next_swing, spec["swing_s"] * self.rng.uniform(0.9, 1.1))
                 ctx = self._pet_ctx(m, tgt)
                 m.accuracy = [a for a in m.accuracy if a[0] > t]       # a soldier's bash: its Accuracy Reduction
+                # `defaults.pet_hit_x` {type: x}: the share of that chance a type leaves a melee pet, where live shows less
+                # than the model's 0.95 (Tidal Tomb level 3's)
                 hit = self.rng.random() < pet_rules.hit_chance(spec, ctx, tgt.target == m.serial) \
-                    * (1.0 - sum(a[1] for a in m.accuracy))
+                    * (1.0 - sum(a[1] for a in m.accuracy)) * self.sc["defaults"].get("pet_hit_x", {}).get(tgt.key, 1.0)
                 self._ev("swing", by=m.serial, v=tgt.serial, hit=hit)
                 if hit:
                     self._pet_melee(m, tgt, ctx)
