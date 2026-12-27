@@ -5003,6 +5003,61 @@ def unit_escape_walkable():
           and goals[0] == (80, 100), str(goals))
 
 
+def unit_escape_met():
+    """Live 2026-12-27 13:18 (mining-20261227-131426-1432, forge_1439_2436): fleeing a troll, Dan ran up to three idle
+    ettins that came into view by each leg's goal, and one hit him for 29. A leg aims elsewhere once a creature it
+    doesn't flee holds its goal; the ones it flees don't turn it."""
+    print("\n== an escape leg whose goal turns out to have a creature by it aims elsewhere ==")
+    import types
+    import loop_lumber
+    cheb = loop_lumber.cheb
+    troll, ettin = 0x5E25A3, 0x91A5
+
+    def leg(ettin_at, troll_zone=False):
+        """A walk from (100, 100), the troll 8 east: tiles walked, goals. The ettin shows within 17 tiles of us."""
+        pos, trail, goals = [100, 100, 0, 0], [], []
+        st = {"movement": {"pos": pos}, "world": {"self": {"map": 0}, "mobiles": {
+            f"0x{troll:08X}": {"x": 108, "y": 100}}}}
+        mover = SimpleNamespace(danger={}, steps=0)
+
+        class Open:
+            def can_walk(self, x, y, z, d):
+                nx, ny = x + (0, 1, 1, 1, 0, -1, -1, -1)[d], y + (-1, -1, 0, 1, 1, 1, 0, -1)[d]
+                return (nx, ny, 0) if 40 <= nx <= 160 and 40 <= ny <= 160 else None
+
+        def walk_to(center, radius, label, max_moves=None, stop=None, **kw):
+            goals.append(center())
+            while cheb(pos[:2], center()) > radius:
+                if why := stop(st):
+                    return why
+                for i in (0, 1):
+                    pos[i] += (center()[i] > pos[i]) - (center()[i] < pos[i])
+                mover.steps += 1
+                trail.append(tuple(pos[:2]))
+                if cheb(pos[:2], ettin_at) <= 17:
+                    mover.danger[("seen", ettin)] = (ettin_at, 13)
+                if troll_zone:
+                    mover.danger[("seen", troll)] = (tuple(goals[0]), 13)
+            return None
+        mover.walk_to, mover.walk_map = walk_to, lambda s: Open()
+        fake = SimpleNamespace(mover=mover, danger={}, link=SimpleNamespace(state=lambda: st), doing=lambda *a: None)
+        for m in ("escape_leg", "escape_tiles", "goal_met"):
+            setattr(fake, m, types.MethodType(getattr(loop_lumber.LumberLoop, m), fake))
+        fled = {troll: (108, 100)}
+        fake.escape_leg(st, fake.escape_tiles(st, list(fled.values())), "a troll", None, fled)
+        return trail, goals
+    clear_trail, clear_goals = leg((300, 300))
+    goal = clear_goals[0]
+    by = (goal[0] - 6, goal[1])                       # idle, 6 tiles past the first goal, out of view at the start
+    trail, goals = leg(by)
+    check("no creature by the goal: one goal, reached", len(clear_goals) == 1 and cheb(clear_trail[-1], goal) <= 1,
+          str(clear_goals))
+    check("an ettin comes into view by it: another goal, out of its zone and ESCAPE_RUN from the troll, reached",
+          len(goals) == 2 and cheb(goals[1], by) > 13 and cheb(goals[1], (108, 100)) >= loop_lumber.ESCAPE_RUN
+          and cheb(trail[-1], goals[1]) <= 1, f"{by} {goals} {trail}")
+    check("the fled troll's own zone over the goal doesn't turn the leg", len(leg((300, 300), True)[1]) == 1)
+
+
 def unit_escape_crowd():
     """Live 2026-10-20 13:14 (Prevalia Cemetary Crypt, a death): the run out of reach steered away from the 2 cursed
     remnants after us only and went into 2 more; then, one remnant keeping its distance, the runner stood to cast
@@ -5659,7 +5714,7 @@ if __name__ == "__main__":
             hop,
             unit_hatchet, unit_hit_verdict, unit_recall_reagents, unit_tree_rethink, unit_smart_range,
             unit_run_and_recall, unit_escape_heal, unit_dispel_field, unit_guard_route, unit_escape_direction,
-            unit_escape_walkable, unit_escape_crowd,
+            unit_escape_walkable, unit_escape_met, unit_escape_crowd,
             unit_hop_salvage, unit_hop_hatchets_out, unit_named_attacker, unit_no_harvest,
             unit_thief_out, unit_boxed_in,
             unit_death_cause, unit_local_trees_spin, unit_zone_stall, unit_tree_walk_circles,

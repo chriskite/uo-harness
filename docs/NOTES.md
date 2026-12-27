@@ -6514,6 +6514,15 @@ not a miner. Everything below is wiki/community/client-file evidence until a dem
     is within `RESURRECT_CLEAR_R` 12 as he rises, before the death robe, to the nearest tile 18 off every one
     (`_flight_tile`; an idle monster not known to be passive counts), and `act recall` tells a ghost it is one. The hunt
     runner's `res_clear` waits for monsters a ghost can't see [INFERENCE: not checked in the Winterlands]. test_ctl.
+  - **Fleeing a troll into three ettins (live 2026-12-27 13:17:59-13:18:17, mining-20261227-131426-1432, forge_1439_2436,
+    capture session_20261227_122059).** The escape from a troll at (1615, 2301) ran in legs to (1605, 2281), (1622, 2265),
+    (1622, 2243) and (1625, 2216). Each leg's goal was clear of what was in view when it was picked, and each time an idle
+    ettin came into view 16-17 tiles ahead beside it, at (1602, 2274), (1622, 2263), (1618, 2236) and (1625, 2217). The
+    walk logged "danger ahead changed; replanning", bent round the ettin and went on to the goal next to it: Dan ended
+    the legs 8, 3, 8 and 1 tiles from them. He woke three. Turning back from the last he ran past the third, which hit
+    him for 29 (100 -> 71), and he recalled home. The log kept saying "backing away from a troll" because the
+    names were the first escape's. Fix (loop_lumber.py): `goal_met` in LUMBER_LOOP "Escapes run"; each leg's line names
+    what is still following.
 
 ## Monster casts on the wire: 0x6E then 0xC0 then '-N' (cast_scan, 2026-10-23)
 

@@ -316,6 +316,7 @@ ESCAPE_RUN = 20
 # (CHASE_LEGS_MAX) ran out in 31 steps, short of where a leashed creature gives up (test_loop_lumber leash after
 # 35e37a9's straighter, unjittered walks; the same user rule: a few steps don't break aggro)
 ESCAPE_LEG_MIN = 8
+ESCAPE_LEG_MOVES = 80         # steps of one leg at most
 # Escape goals on the map: tiles the walk rules reach from us within this many tiles (escape_tiles). Straight-away
 # tiles alone can be rock: live 2026-10-20 10:35 at Desert Outpost all three were unstandable, no route within the
 # bound, and a horse archer shot Dan from 100 to 20 hits through six disturbed recalls; the way out was 18 steps west
@@ -2461,7 +2462,9 @@ class LumberLoop:
                     # snow elemental took 72 hits (live 2026-10-06 witcher_23), then offered 161 steps
                     max_route = max(ESCAPE_ROUTE_MIN, ESCAPE_DETOUR * cheb(here, goal))
                     try:
-                        self.mover.walk_to(lambda: goal, 1, "out of reach", max_moves=left, urgent=True, stop=clear,
+                        self.mover.walk_to(lambda: goal, 1, "out of reach", max_moves=left, urgent=True,
+                                           stop=lambda s: clear(s) or (self.mover.steps > before
+                                                                       and self.goal_met(goal, foes)),
                                            max_route=max_route)
                         break
                     except Abort as x:
@@ -4209,7 +4212,8 @@ class LumberLoop:
                                       e.monsters[0], {}, "nowhere clear to run to")
                 legs += 1
                 log(f"escape leg {legs}: backing away from {names} to {goals[0]}")
-                self.escape_leg(st, goals, names, e.monsters[0])
+                self.escape_leg(st, goals, names, e.monsters[0],
+                                last if legs == 1 else {t.serial: last[t.serial] for t in following if t.serial in last})
                 st = self.link.state()
                 a = self.watch.update(st, recall_s=RECALL_S, margin_s=THREAT_MARGIN_S)
                 kept, following, gone = self.chase_check(st, a, fled, dist, last)
@@ -4228,6 +4232,7 @@ class LumberLoop:
                     self.monster_stop(st, a, following[0], {}, f"still after us after {legs} escape legs "
                                                                 f"({steps} steps)")
                 run_from = [last[t.serial] for t in following if t.serial in last]
+                names = ", ".join(self.threat_name(t) for t in following)
                 for t in following:
                     if t.serial in last:
                         zone = (last[t.serial], self.zone_r(t))
@@ -4260,29 +4265,60 @@ class LumberLoop:
                 "escape": self.escaped_from.get(s), "trip": self.trip_n, "spot": self.k["spot"]["id"]},
                 **self._where(st))
         self.run_arrived = time.time()
+        names = ", ".join(self.threat_name(t) for t in fled.values())
         log(f"escaped to {here}: shook off {names} after {legs} leg(s), {steps} steps, {secs} s "
             f"({'; '.join(gone.values())}); carrying on")
 
-    def escape_leg(self, st, goals, names, worst):
-        """One escape leg: the first of `goals` with a short way there (no pauses: user, 2026-10-05);
-        no goal reachable: home ('no short way out of its reach')."""
-        here = tuple(st["movement"]["pos"][:2])
-        for i, goal in enumerate(goals):
-            self.doing("escape", f"Backing away from {names}", goal)
-            # live 2026-10-05 (witcher_149, a death): a goal 4 tiles away took a 36-step route round a
-            # building and through a door; the hoarfrost caught us on it
-            max_route = max(ESCAPE_ROUTE_MIN, ESCAPE_DETOUR * cheb(here, goal))
-            try:
-                self.mover.walk_to(lambda: goal, 1, "escape", max_moves=80, max_route=max_route, urgent=True)
+    def goal_met(self, goal, fled) -> str | None:
+        """Why a flight to `goal` must aim elsewhere: a creature not in `fled` (what we run from) keeps it in its
+        aggro zone (the Mover's "seen" ones). They come into view on the way; the goal was clear of what was in view
+        when it was picked. Live 2026-12-27 13:18 (forge_1439_2436): running from a troll, three idle ettins came into
+        view 16-17 tiles ahead, each by the leg's goal; the walk replanned round them and went on to it, 3, 4 and 1
+        tiles from them, and the woken second one hit Dan for 29."""
+        for key, (xy, r) in self.mover.danger.items():
+            if isinstance(key, tuple) and key[0] == "seen" and key[1] not in fled and cheb(goal, xy) <= r:
+                return f"a creature by it at {tuple(xy)}"
+        return None
+
+    def escape_leg(self, st, goals, names, worst, fled: dict):
+        """One escape leg, away from `fled` ({serial: its last tile}): the first of `goals` with a short way there (no
+        pauses: user, 2026-10-05); no goal reachable: home ('no short way out of its reach'). A creature that comes
+        into view by the goal (goal_met): new goals from where we are, the same leg, ESCAPE_LEG_MOVES steps in all."""
+        start = self.mover.steps
+        while True:
+            here, step0 = tuple(st["movement"]["pos"][:2]), self.mover.steps
+            met = None
+            for i, goal in enumerate(goals):
+                self.doing("escape", f"Backing away from {names}", goal)
+                # live 2026-10-05 (witcher_149, a death): a goal 4 tiles away took a 36-step route round a
+                # building and through a door; the hoarfrost caught us on it
+                max_route = max(ESCAPE_ROUTE_MIN, ESCAPE_DETOUR * cheb(here, goal))
+                try:
+                    # (after a step at least, so each new aim is nearer the leg's end)
+                    met = self.mover.walk_to(lambda: goal, 1, "escape",
+                                             max_moves=ESCAPE_LEG_MOVES - (step0 - start), max_route=max_route,
+                                             urgent=True,
+                                             stop=lambda s: self.mover.steps > step0 and self.goal_met(goal, fled))
+                    break
+                except Abort as x:
+                    if "no route" not in str(x) and "detour" not in str(x):
+                        raise
+                    if i == len(goals) - 1:
+                        st = self.link.state()
+                        a = self.watch.update(st, recall_s=RECALL_S, margin_s=THREAT_MARGIN_S)
+                        self.monster_stop(st, a, worst, {}, "no short way out of its reach")
+                    log(f"escape: {str(x).split(': ', 1)[-1]}; trying another way")
+            if not met or self.mover.steps - start >= ESCAPE_LEG_MOVES:
                 return
-            except Abort as x:
-                if "no route" not in str(x) and "detour" not in str(x):
-                    raise
-                if i == len(goals) - 1:
-                    st = self.link.state()
-                    a = self.watch.update(st, recall_s=RECALL_S, margin_s=THREAT_MARGIN_S)
-                    self.monster_stop(st, a, worst, {}, "no short way out of its reach")
-                log(f"escape: {str(x).split(': ', 1)[-1]}; trying another way")
+            st = self.link.state()
+            mobs = st["world"]["mobiles"]
+            run_from = [(m["x"], m["y"]) if (m := mobs.get(f"0x{s:08X}") or {}).get("x") is not None else xy
+                        for s, xy in fled.items()]
+            goals = self.escape_tiles(st, run_from, ESCAPE_LEG_MIN) or self.escape_tiles(st, run_from)
+            if not goals:
+                a = self.watch.update(st, recall_s=RECALL_S, margin_s=THREAT_MARGIN_S)
+                self.monster_stop(st, a, worst, {}, "nowhere clear to run to")
+            log(f"escape: {met}; backing away from {names} to {goals[0]} instead")
 
     def chase_check(self, st, a, fled: dict, dist: dict, last: dict):
         """After an escape leg: (kept, following, gone). `kept`: creatures we fled still in flee range,

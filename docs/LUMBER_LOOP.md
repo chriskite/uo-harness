@@ -1144,6 +1144,12 @@ Shared plumbing moved to `harness/agent_link.py`: `Link` (control + state ports,
       within 60° of away, the fewest anywhere.
     - Replayed at that spot: (1487,2598) in 15 steps, (1483,2605) in 22, (1486,2598) in 15
       (test_loop_lumber.py `unit_escape_walkable`).
+    - **A creature that comes into view by the goal: another goal** (`goal_met`, since 2026-12-27). The goal is
+      clear of the creatures in view when it is picked; the walk only replanned round one met on the way and went on to
+      the goal beside it (NOTES "Fleeing a troll into three ettins"). Now the leg stops as soon as an aggro zone
+      of a creature we aren't fleeing covers its goal, and picks new goals from there, the same leg
+      (`ESCAPE_LEG_MOVES` 80 steps in all); the run before a recall (`gain_distance`) does the same
+      (test_loop_lumber.py `unit_escape_met`).
   - **A creature we already ran from that comes back into flee range ends the trip** (`check_threats`:
     its serial is in `self.danger`): it hunts us, and another escape only brings it along (the same
     air dragon followed two escapes).
