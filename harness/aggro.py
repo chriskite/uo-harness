@@ -382,6 +382,20 @@ def stealthy(kind: str) -> bool:
     return bool((creatures().get(kind) or {}).get("stealth"))
 
 
+_VANISHES = None
+
+
+def comes_back(kind: str) -> bool:
+    """A kind that goes out of the client's world in a fight and comes back into it: the wiki's stealthers (stealthy), and
+    those a scenario gives a special that hides it (`hidden_s`: a vanish, a blink, a dive, a dematerialize) or a dig. One no
+    wiki file knows counts as one."""
+    global _VANISHES
+    if _VANISHES is None:
+        _VANISHES = {k for sc in scenarios() for k, sps in (sc.get("specials") or {}).items()
+                     for sp in (sps if isinstance(sps, list) else ()) if "hidden_s" in sp or sp.get("dig")}
+    return kind in _VANISHES or stealthy(kind) or kind not in creatures()
+
+
 # Backspawn (user 2026-10-15: "We know nightstalkers spawn in that room though. When a mob respawns behind you we
 # call it backspawn. A human knows not to stand out in the open when stealth mobs are going to respawn there";
 # live 20261015_171928 18:40:10 an unseen nightstalker hit Logan -58 from 2 tiles, the side away from the pets):
@@ -596,15 +610,16 @@ class View:
             best = (spot, kind, d)
         return best
 
-    def overpull(self, budget: float) -> str | None:
-        """Why advancing from here pulls too much (module docstring), else None. Nothing fighting: idle
+    def overpull(self, budget: float, theirs=()) -> str | None:
+        """Why advancing from here pulls too much (module docstring; `theirs`: serials in someone else's fight, none of
+        what we fight), else None. Nothing fighting: idle
         monsters worth more than the budget that would all wake to us here ("at once": the crawl then
         patrols elsewhere; sim fight1949: two apparitions, or two banshees, seeing the same tile woke together
         and the second cast at or blinked onto Logan while the pets held the first)."""
         never = self.never_near(self.pos)
         if never:
             return f"a {never[0]['kind']} would see us"
-        fighting = self.engaged()
+        fighting = [m for m in self.engaged() if m["serial"] not in theirs]
         w = sum(m["weight"] for m in self.wakes(self.pos))
         if not fighting:
             n = len(self.wakes(self.pos))

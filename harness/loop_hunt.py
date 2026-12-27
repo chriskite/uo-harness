@@ -534,6 +534,14 @@ CONTAINER_WAIT_S = 3.0
 # CONTAINER_WAIT_S wait: ~4-5 s a corpse, live 22:08:47-22:08:56)
 EMPTY_CORPSES = frozenset({"pincer crab"})
 LOOT_DETOUR_STEPS = 8         # a loot walk round an area hit's reach: at most twice the distance plus this many steps
+# A corpse of ours beyond the loot range (the pull range + LOOT_RANGE, twice it on the crawl), most often by our own
+# stand-off or step aside, is walked back to while the way there is at most this many route steps, LOOT_BACK_TRIES walks;
+# kept queued while an awake hitter would reach the pets by it (HuntLoop.loot_back). 0: left for good, as before. Live
+# 2026-12-26 07:53:46 (hunt-20261226-075135-c3cb, run review finding 2) "corpse at (6859, 2066) is too far (15 tiles) to
+# loot; leaving it", 4 s after our stand-off led Logan off it from 3 tiles. 19 left so 2026-12-23 to -26, all 11-17 off.
+# ~1,040 gold a corpse against ~10 s there and back at 24 (playbook P0).
+LOOT_BACK_STEPS = 24
+LOOT_BACK_TRIES = 2
 # --winterlands: a reindeer is walked to only with no awake monster's swing or area hit (tamer.Team.no_pet_reach) + this
 # many tiles over its spot, and not while Team.approach_unsafe holds (reindeer_near; live 2026-12-21 21:11:20 death)
 REINDEER_CLEAR_X = 1
@@ -591,6 +599,20 @@ LOOT_REJUDGE = True           # a switch for the simulator
 # 180s to leave)", an error inside the dungeon (nightly 2026-12-26; six tests of test_sim ran into it from the day it was
 # built). P19: the walk stops when the next thing to do isn't the walk
 PATROL_DUE = True             # a switch for the simulator
+# A target gone from the client's world alive (lost_alive) holds the next patrol tamer.FIGHT_LINGER_S 8 s when its kind
+# comes back (aggro.comes_back: a blink, a vanish, a dive, a dig), any other this long, or while the pets fight (vanish_wait);
+# tamer.FIGHT_LINGER_S: 8 s for every kind, as before. Live 2026-12-25 19:54:21-29 (hunt-20261225-190814-f004,
+# Winterlands): a winterlands enforcer walked off out of view, 8 s stood on (6708, 240); 17:00:11 a worker the same. Of the
+# month's 53 such targets of these kinds 25 were named again within 3 s, 9 later, 19 never. The tree spirit of run review
+# hunt-20261226-072755-35ad finding 4 does blink (354 of 360 back, most in 3-8 s) and keeps the 8 s. Playbook P19. Off, as
+# tamer.DIP_LATE_S; built for 3.0
+LOST_HOLD_S = tamer.FIGHT_LINGER_S
+# A vet channel begun between the steps of a crawl patrol or a fought leg, the walk going on, for a pet in the supplies'
+# reach under the standing care's share with no fight on (tamer.CALM_HEAL_AT) and nothing awake near (playbook P3, P17: they
+# don't root him). Live 2026-12-26 08:23:04 (hunt-20261226-081758-9dad finding 1, Tidal Tomb 3) the colossal scourgeon's
+# Pressure let go on the patrol, 3 x 67 on each pet: 56 and 70 %, 6 s of running with both 1-2 behind him and no channel, the
+# first heal 16 s after; 08:25:41 again, 6.5 s, then 5 s of standing for it
+VET_ON_PATROL = True          # a switch for the simulator
 # --winterlands' gold (HuntLoop.wl_loot_ok): a corpse within WL_LOOT_R looted while a pet is on our target at WL_LOOT_FRAC
 # of its hits or more (a kill there takes the pets 13-19 s: the user's Normal run and the runner's), one in reach at any
 # calm moment; one WL_LOOT_DROP_R behind or WL_LOOT_STALE_S old is left
@@ -1282,6 +1304,7 @@ class HuntLoop:
         self.sip_tick()
         self.pop_pouch(st)                  # a Paralyze first: nothing else moves us while it holds
         self.drink_on_the_move(st)          # before drink_on_the_run's cure and vet supplies: the heal potion first
+        self.vet_on_the_move(st)
         return self.drink_on_the_run(st)
 
     def paralyzed(self, st) -> bool:
@@ -1347,6 +1370,24 @@ class HuntLoop:
         self.sip = Sip(serial_of(pots[0][0]), me.get("hits"), me.get("hits_max"),
                        now + self.human.reaction("hotkey"), self.potions.last)
         self.potions.started(now)
+
+    def vet_on_the_move(self, st):
+        """A crawl patrol's walk or a fought leg's (not its stand to fight), between steps: a vet channel for a pet in the
+        supplies' reach below tamer.CALM_HEAL_AT, dead or poisoned, with nothing awake near (aggro.View.engaged), without
+        stopping the walk (VET_ON_PATROL; Team.vet `moving`). The pets keep up on guard, and patrol_hold stops the walk for
+        one left behind, as on every patrol."""
+        team = self.team
+        if team is None:
+            return
+        if team.vet_press is not None:
+            team.vet_press_tick(st)
+            return
+        if not VET_ON_PATROL or not self.mover.walks or self.pk_flight or time.monotonic() < team.vet_busy_until \
+                or not (self.patrolling or (team.leg is not None and not self.walk_fighting)):
+            return
+        if any(p["dist"] <= team.a.vet_range and (p["dead"] or p["poisoned"] or p["frac"] < tamer.CALM_HEAL_AT)
+               for p in team.pets(st)) and not team.view(st).engaged():
+            team.vet(st, calm=True, moving=True)
 
     def sip_tick(self) -> bool | None:
         """The pending Sip's step: its double-click once due; its answer once heard (or DRINK_ANSWER_S without one), as
@@ -1561,7 +1602,7 @@ class HuntLoop:
             steps = self.crawl.route_steps(self.pos(st))
             if steps is not None and steps <= crawl.HOME_R:
                 return f"hunting home: {steps} route steps from the way out"
-        if why := self.crawl.interrupt(st) or (self.team.pull_check(st) or self.patrol_hold(st)
+        if why := self.crawl.interrupt(st) or (self.team.pull_check(st) or self.patrol_hold(st) or self.loot_back_due(st)
                                                if self.team is not None else None):
             return why
         if self.args.winterlands and (self.reindeer_near(st) is not None or self.gift_near(st) is not None):
@@ -3436,6 +3477,42 @@ class HuntLoop:
         return any(not p["dead"] and cheb((p["x"], p["y"]), (mob["x"], mob["y"])) <= tamer.ALONE_R
                    for p in self.team.pets(st))
 
+    def loot_back(self, st, c, spot) -> str | None:
+        """LOOT_BACK_STEPS, for the corpse `c` at `spot` beyond the loot range: "go" (walk back to it), "wait" (kept
+        queued: an awake hitter would reach the pets by it, Team.hitter_there), None: left. Only where the range is
+        measured from us (the crawl, a fought leg), with no leave rule on, not on an oxygen leg nor in Winterlands."""
+        t = self.team
+        if not LOOT_BACK_STEPS or t is None or self.args.winterlands \
+                or (self.crawl is None and self.fight_spot is not None) or self.walk_rush \
+                or (self.crawl is not None and self.crawl.rush) or (t.leg or "").startswith("oxygen") \
+                or c.get("backs", 0) >= LOOT_BACK_TRIES or self.leave_reason(st) is not None:
+            return None
+        path, _ = self.mover.plan(st, nav.within(spot, combat.LOOT_RANGE), mobiles=False, max_steps=LOOT_BACK_STEPS)
+        if path is None or len(path) - 1 > LOOT_BACK_STEPS:
+            return None
+        if (kind := t.hitter_there(st, spot)) is not None:
+            now = time.monotonic()
+            if now - c.setdefault("deferred_t", now) >= LOOT_HELD_MAX_S:
+                return None
+            c["back_wait"] = True
+            if c.get("deferred") != kind:
+                log(f"not looting {c['name']} yet: {len(path) - 1} steps back to the corpse at {spot}, the awake {kind} "
+                    f"would reach the pets by it")
+            c["deferred"] = kind
+            return "wait"
+        c["backs"] = c.get("backs", 0) + 1
+        self.count("loot_backs")
+        log(f"back to the corpse of {c['name']} at {spot}: {len(path) - 1} steps")
+        return "go"
+
+    def loot_back_due(self, st) -> str | None:
+        """A walk's stop for a corpse loot_back keeps queued: no awake hitter by it any more (dead, gone or out of view), so
+        loot takes it up, or leaves it with the way back too long."""
+        now = time.monotonic()
+        c = next((c for c in self.corpses if c.get("back_wait") and c.get("defer_until", 0.0) <= now
+                  and self.team.hitter_there(st, (c["x"], c["y"])) is None), None)
+        return None if c is None else f"the corpse of {c['name']} at {(c['x'], c['y'])} is clear"
+
     def loot(self, c) -> None:
         """Loot one corpse like `ctl act loot`: refuse human corpses and blue ones (another
         player's kill: loot rights go to the most damage), walk within LOOT_RANGE (--pets, an area hitter in war mode
@@ -3473,6 +3550,11 @@ class HuntLoop:
             return
         self.overweight = False
         corpse = st["world"]["items"].get(key_of(c["corpse"])) if c["corpse"] is not None else None
+        if corpse is None and c.get("back_wait"):
+            log(f"the corpse of {c['name']} at {(c['x'], c['y'])} is out of view; leaving it")
+            self.corpses.remove(c)
+            return
+        c.pop("back_wait", None)              # loot_back's again if it still waits
         if corpse is None:
             if time.monotonic() - c["t"] > CORPSE_WAIT_S:
                 log(f"no corpse seen for {c['name']}; nothing to loot")
@@ -3512,7 +3594,7 @@ class HuntLoop:
                            else "; waiting for the area hitter to die or go"))
                 c["deferred"], c["defer_until"] = why, now + LOOT_DEFER_S
                 return
-        c.pop("deferred", None)
+        deferred = c.pop("deferred", None)
         self.corpses.remove(c)
         self.looted.add(c["corpse"])
         if corpse.get("graphic") != combat.CORPSE_GRAPHIC or corpse.get("container") is not None:
@@ -3539,9 +3621,18 @@ class HuntLoop:
         # stand (spells reach 10 tiles, mobs flee), so it walks up to twice the pull range for
         # its own kill (live 14:26:37: a mongbat dead 12 tiles away was left with its gold).
         reach = self.args.pull_range * (2 if self.crawl is not None else 1) + combat.LOOT_RANGE
-        if cheb(self.anchor(st), spot) > reach:
-            log(f"corpse at {spot} is too far ({cheb(self.anchor(st), spot)} tiles) to loot; leaving it")
-            return
+        far = cheb(self.anchor(st), spot) > reach
+        if far:
+            c["deferred"] = deferred
+            back = self.loot_back(st, c, spot)
+            if back == "wait":
+                self.looted.discard(c["corpse"])
+                c["defer_until"] = time.monotonic() + LOOT_DEFER_S
+                self.corpses.append(c)
+                return
+            if back is None:
+                log(f"corpse at {spot} is too far ({cheb(self.anchor(st), spot)} tiles) to loot; leaving it")
+                return
         self.doing("loot", f"Looting {name}", spot, c["corpse"])
         if loot_at is not None or cheb(self.pos(st), spot) > combat.LOOT_RANGE:
             goal, r = (loot_at[:2], 0) if loot_at is not None else (spot, 1)
@@ -3566,6 +3657,8 @@ class HuntLoop:
                     return f"hit on the way, {hits0} -> {h} hits"
                 if judged and (now_in := self.team.loot_reached(s, goal)) is not None:
                     return f"{now_in} the tile we'd loot from"
+                if far and (now_in := self.team.pull_check(s)) is not None:
+                    return now_in             # the longer way back: an advance's stops
                 return (self.team.spray_stop(s) or self.team.front_stop(s)) if self.team is not None else None
             try:
                 try:
@@ -9479,7 +9572,9 @@ class HuntLoop:
             return "under attack"
         if self.pick_target(st) is not None:
             return "a target in reach"
-        return self.team.pull_check(st) or self.patrol_hold(st) if self.team is not None else None
+        if self.team is None:
+            return None
+        return self.team.pull_check(st) or self.patrol_hold(st) or self.loot_back_due(st)
 
     def walk_in_fought(self, label, near, kind: str | None = None, bail=None, follow_wait=None, walk_stop=None,
                        shut_out: bool = False, goal=None) -> bool:
@@ -9507,6 +9602,7 @@ class HuntLoop:
             self.team.guard_t = -1e9
             self.team.guard()
         end = self.fought_end = time.monotonic() + WALK_FOUGHT_S
+        held = None                                    # the tile the last walk stopped on, out of a shot (Team.shot_ahead)
         try:
             while True:
                 if time.monotonic() > end:
@@ -9539,8 +9635,16 @@ class HuntLoop:
                 self.doing(kind or ("enter" if label.startswith("to the teleporter") else "leave"),
                            f"Fighting through, {label}", goal())
                 stop = lambda s: (walk_stop is not None and walk_stop(s)) or self.fought_stop(s)  # noqa: E731
+                if self.team is not None:
+                    if why := self.team.shot_hold_on(st, held):
+                        self.doing("hold", f"Holding: {why}", tuple(self.pos(st)[:2]))
+                        time.sleep(POLL_S)
+                        continue
+                    held = self.team.shot_held = None
+                    self.team.leg_round(st)            # the routes round the shy ones backed off from
                 try:
                     self.mover.walk_to(goal, 0, label, stop=stop)
+                    held = self.team.shot_held if self.team is not None else None
                 except WalkShut as e:
                     self.shut_wait(label, e, shut_out, stop)       # the round's fighting again on its stop
                     continue
@@ -9552,6 +9656,7 @@ class HuntLoop:
             if self.team is not None:
                 self.team.leg, self.team.backed, self.team.faced, self.team.passing = None, {}, {}, None
                 self.team.covered = {}
+                self.mover.avoid.pop("leg_kept", None)
                 # no wait for the pets when a leave rule fires (a bail for it: its own 'All Follow Me' and pace)
                 st = self.link.state()
                 self.team.follow(wait=follow_wait(st) if follow_wait is not None else self.leave_reason(st) is None)
@@ -10129,6 +10234,15 @@ class HuntLoop:
                 f"it is spent")
         return True
 
+    def vanish_wait(self, st) -> bool:
+        """A target that left the client's world alive (lost_alive) and isn't back may still come back at us or the pets: for
+        tamer.FIGHT_LINGER_S when its kind does (aggro.comes_back) or the pets fight on, else for LOST_HOLD_S."""
+        now, world = time.monotonic(), st["world"]["mobiles"]
+        gone = [(now - t, mob) for s, (mob, t) in self.lost_alive.items()
+                if now - t < tamer.FIGHT_LINGER_S and key_of(s) not in world]
+        return any(age < LOST_HOLD_S or aggro.comes_back(aggro.type_key(mob.get("name"))) for age, mob in gone) \
+            or bool(gone) and self.pets_busy(st) is not None
+
     def patrol_due(self, st) -> str | None:
         """PATROL_DUE: what the tick would take up with nothing in view (the run winding down, the pets on 'All Follow Me'
         or off guard, the loot due home, the air running out), for Crawl.chain: a patrol runs on from waypoint to waypoint
@@ -10625,9 +10739,7 @@ class HuntLoop:
             self.doing("vet", "Healing up before moving on")
             time.sleep(POLL_S)
             return False
-        if self.team is not None and self.crawl is not None \
-                and any(time.monotonic() - t < tamer.FIGHT_LINGER_S and key_of(s) not in st["world"]["mobiles"]
-                        for s, (_, t) in self.lost_alive.items()):
+        if self.team is not None and self.crawl is not None and self.vanish_wait(st):
             # live 20261015_115604 12:08:53: the patrol walked on toward the gravebug the moment an apparition
             # blinked out; it came back on the gravebug's tile 0.6 s later and hit Logan. Once it is back in view the
             # fight takes it up (pick_target) and there's nothing left to wait for (simulator 2026-10-24: the full

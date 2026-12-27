@@ -4682,6 +4682,38 @@ is off there: `PET_LAG_LOOK`, `STANDOFF_ROUTE` and `APPROACH_DETOUR_STEPS` act i
 channel, the four with the pets down, `VET_CORPSE_AT`), the soulcatcher's mark (its damage on Logan -7 a run, 95 % -13
 to -2) and `PATROL_DUE`, a bug's fix (level).
 
+### Tidal Tomb: the run reviews of 2026-12-26 (nightly 2026-12-27)
+
+That branch reached `main` a day late, with the findings of the four Tidal Tomb runs of 2026-12-26 on top (each with its
+switch, its live moment as a test_sim test and its paragraph in docs/HUNT_LOOP.md):
+
+| rule | live moment |
+|---|---|
+| `crawl.HOME_DROP`: the hunt home drops a waypoint out of its reach | 09:55:37, 111 s away from home with a full pack |
+| `crawl.STAY_OVER`: no 5 s stood out with nothing left to wait for | 08:22:12, 08:23:01 |
+| `tamer.REPOSITION_AT_PETS`, `_NO_DEEPER`, `_NO_NEARER`: no step from a zoa that aims at the pets, none into a volley or toward a loose shooter | 09:10:08 -31, 09:07:16 |
+| `tamer.TO_PET_TILE_ROUND`: the vet tile looked for as far round as the walk may go | 09:11:24-47 a pet dead at the 13th step of 12 |
+| `tamer.BACK_OFF_EACH`, `WAY_OUT`, `LEG_ROUND`: the back-off's clock is each monster's, no way on through the same sight | 08:19:58 -16, 09:48:51 |
+| `tamer.THEIRS_SIGHT`, `SHOT_STOP`, `REJOIN_WAY`: another player's zoa known at first sight, the stop a tile before a shot, the walk back out of one | 09:47:39 -33, 09:48:55 -29 |
+| `tamer.THEIRS_PETS_FREE`, `loop_hunt.LOOT_BACK_STEPS`: no keep round our pets for his zoa, the way back to a corpse we were put off | 07:53:42 a corpse left 3 off |
+| `loop_hunt.VET_ON_PATROL`: a vet channel begun between two steps of a patrol | 08:23:04 pets at 56 and 70 %, 16 s |
+
+`b.sh`'s `tt` with `--others`, 192 paired seeds from 17 an arm. "main": the runner of f5812306 (the live hours' within a
+commit or two) on the same simulator and data as the arm beside it. The first two pairs on the simulator before "what the
+pets take on level 3", the third with it:
+
+| | main | with nightly/20261226 | ...and the first six rows | main | all of the table |
+|---|---|---|---|---|---|
+| runs with a Logan death | 7 | 9 | 9 | 12 | 6 |
+| value banked an hour | 179,414 | 182,529 | 185,396 | 169,748 | 173,078 |
+| ...a run, paired to main | | +427 +- 2,413 | +5,762 +- 2,203 | | +3,736 +- 2,639 |
+| damage on Logan an hour on the level | 155 | 157 | 155 | 218 | 191 |
+| ...a run, paired | | -2.3 +- 7.0 | -3.0 +- 7.0 | | -13.5 +- 7.5 |
+| pet deaths | 47 | 49 | 35 | 131 | 79 |
+
+The carried branch alone is level, its two deaths more within chance; with the night's rules the last pair, on the
+simulator nearest live, has fewer deaths, more value and less damage. No rule was batched alone.
+
 ### Tidal Tomb: other players on every level (nightly 2026-12-26)
 
 `docs/NIGHTLY_TODO.md` tt3-crowd: the scenario's other players were level 1's of October, put on the hunted level alone.

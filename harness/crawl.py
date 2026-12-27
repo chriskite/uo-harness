@@ -47,7 +47,8 @@ human pace, fighting what it meets within --pull-range of where it stands.
   the nearest waypoint nearer the way out.
 - **At a waypoint**: a glance of about `dwell` s when nothing showed up; while targets
   keep coming, stay until none for `depleted_s` (then the area is depleted). LOOK_ON: one
-  looked at from SEEN_R with no monster in view, neither: on at once.
+  looked at from SEEN_R with no monster in view, neither: on at once. STAY_OVER: no wait for
+  `depleted_s` either once nothing may still come of the stay.
 
 Run: python harness/crawl.py floor [--spot X Y]   (the NPD floor graph from the map)
      python harness/crawl.py priors              (the per-creature and per-zone priors)
@@ -164,6 +165,17 @@ LOOK_ON = True          # a waypoint looked at from SEEN_R (interrupt's stop) wi
 #                         Simulator, 32 runs a seed, off -> on: Aegis 3 (seeds 17, 117) value banked 141.3k -> 143.5k an
 #                         hour, no Logan death in either; Aegis 4 163.2k -> 163.0k, 13 -> 13 runs with one; Ossuary 3
 #                         176.2k -> 183.1k, 3 -> 2 (docs/SIM.md "Aegis Keep")
+STAY_OVER = True        # --pets: ...and a productive waypoint stood on is left as depleted at once, --crawl-depleted-s not
+#                         stood out, when nothing may still come of the stay (Crawl.stay_over: nothing in view, no corpse
+#                         queued, nothing gone alive, no channel running or needed). Live 2026-12-26 08:23:01-08:23:04
+#                         (hunt-20261226-081758-9dad finding 3, Tidal Tomb 3; 08:22:12 the same): the corpse looted, both
+#                         pets at 100 %, nothing within 14, 2-3 s stood to the clock's end; ~140 such stops in 30 hunts.
+#                         Playbook P19, P0
+HOME_DROP = True        # the waypoint held from before is dropped once it is out of the reach the next choice is put to
+#                         (Crawl.in_reach: hunting home, a --timeout bound; idle). Live 2026-12-26 09:55:37-09:57:28
+#                         (hunt-20261226-093631-e5ea finding 1, Tidal Tomb 3): hunting home from (7153, 2146) he went on
+#                         toward (7113, 1986), picked a minute before, a route of 164 steps away from the way out, 111 s;
+#                         8 of 158 hunts home since 2026-12-19. Playbook P12, P0
 PASSED_KEEP = True      # a monster the fight passed over (HuntLoop.skip) while awake: the patrol drops a goal at it (idle)
 PASSED_NEAR_R = 10      # ...and no monster this near it is sought (seek: aggro.AGGRO, the room round their fight)
 PASSED_KEEP_R = 3       # ...and its routes keep this far off it (observe's danger zone; an area hitter: its area). Live
@@ -1490,13 +1502,26 @@ class Crawl:
         # so on at once (LOOK_ON); one in view keeps the glance or the wait for more as before
         far = cheb(pos, self.wps[i])
         looked = LOOK_ON and far > 1 and not self.in_view(st)
-        if self.a.crawl_loop or self.rush or looked:
+        if self.a.crawl_loop or self.rush or looked or (productive and self.stay_over(st, now)):
             until = now
         else:
             until = (self.target_t[i] + self.a.crawl_depleted_s) if productive else self.arrived_t + self.glance_s
         self.visited[i] = now
         self.seen.add(i)
         return i, until, productive, far, looked
+
+    def stay_over(self, st, now: float) -> bool:
+        """STAY_OVER: nothing may still come of the stay at a productive waypoint, so --crawl-depleted-s isn't stood out:
+        no monster in view (in_view), no corpse queued, no monster gone alive within that clock (HuntLoop.lost_alive) or
+        under the ground (Team.digs, divers), no vet channel running, no pet that needs one (Team.busy_healing). Without
+        the pets the clock is a wait for the respawn, and stays."""
+        h, team = self.h, getattr(self.h, "team", None)
+        if not STAY_OVER or team is None or h.corpses or now < team.vet_busy_until or team.digs:
+            return False
+        if any(now - t < self.a.crawl_depleted_s for _, t in h.lost_alive.values()) \
+                or any(d["under"] is not None for d in team.divers.values()):
+            return False
+        return not self.in_view(st) and not team.busy_healing(st)
 
     def move_on(self, i, productive: bool, far: int, looked: bool, now: float):
         """The stay at waypoint `i` is over: rested if it was productive (PREFER_REST_S in a --crawl-prefer box, else
@@ -1509,7 +1534,7 @@ class Crawl:
                                                  f"depleted ({self.kills_at[i]} kill(s), looked at from {far} tiles "
                                                  f"with nothing in view); moving on" if looked else
                                                  f"depleted ({self.kills_at[i]} kill(s), no target for "
-                                                 f"{self.a.crawl_depleted_s:.0f} s); moving on"))
+                                                 f"{now - self.target_t[i]:.0f} s); moving on"))
         self.wp, self.arrived_t, self.seek_for, self.looked = None, None, None, None
 
     def chain(self, st, pos, now: float) -> bool:
@@ -1595,6 +1620,13 @@ class Crawl:
         if self.wp is not None and self.dangerous(self.wp):
             log(f"crawl: {self.wps[self.wp]} is near a creature we avoid now; choosing another")
             self.wp, self.arrived_t = None, None
+        if HOME_DROP and self.wp is not None and self.bound is not None and not self.a.crawl_loop \
+                and not self.in_reach(self.wp, self.homeward(self.floor.nearest(pos))):
+            # picked before the hunt home began, or before the time left shrank the reach (the tour of --crawl-loop has no
+            # such test)
+            log(f"crawl: {self.wps[self.wp]} is out of reach of the way out now "
+                f"({self.dist_out.get(self.wps[self.wp])} route steps from it); choosing another")
+            self.wp, self.arrived_t, self.seek_for = None, None, None
         if self.wp is None:
             shot, kinds, shooters = self.shot_tiles(st)
             kept, keepers = self.kept_tiles(st)

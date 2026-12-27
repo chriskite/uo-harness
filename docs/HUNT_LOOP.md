@@ -1418,12 +1418,25 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    his fight), one on Logan or that shot at him in those 8 s (its reach round the other player is kept all the same),
    and every stranger's ranged fight in Winterlands (P16: fair game there). How common: docs/SIM.md "Tidal Tomb: other
    players shoot from range". test_sim `test_theirs_from_range`.
+   **From the first sight** (`tamer.THEIRS_SIGHT`, `Team.their_sight`, since 2026-12-27; playbook P16, P2; run review
+   hunt-20261226-093631-e5ea finding 2): an awake monster with a hit round its target (`TARGET_AREA_FAR`: the zoas,
+   the drowned mariner) that our pets neither fight nor are sent at is another player's before any blow is seen, when he
+   (or a pet not ours) is in its reach and sight and nearer it than Logan and each of our pets; it stays his while he is in
+   its reach, until it takes one of us. And what is on someone else no longer counts as our fight against the pull budget
+   (`Team.theirs_near`, `aggro.View.overpull`). Live 09:47:37-50 an astral zoa 4 off a blue player was "ours" till its
+   volley hit him and Logan, 6 off him, held by "would wake 0.4 more onto 5.3", both monsters that player's. Not in
+   Winterlands. test_sim `test_their_zoa_first_sight`, `test_their_zoa_ours`.
    **What their monster throws is kept off** (since 2026-12-17, playbook P16; run review hunt-20261216-213850-725a
    finding 3): a monster in war mode on another player whose type has a hit round its target (any scenario `burst`
    with `center` "target", `TARGET_AREA_FAR`, however rare) makes the one it fights and its own tile zones of that
    radius + 1 (`Team.target_zone`, `THEIRS_KEEP`): the routes bend round them, the stand-off and the step off the
    tank keep off them. Live 22:38:50-52 the patrol and the step off the tank took Logan 2 off a silicite Beattleguise
-   fought, its shards -19 and the bleed. test_sim `test_cavernam_theirs_silicite`.
+   fought, its shards -19 and the bleed. test_sim `test_cavernam_theirs_silicite`. **And no keep round our own pets for
+   it** (`tamer.THEIRS_PETS_FREE`, `Team.theirs_alone`, since 2026-12-27; playbook P16, P0; run review
+   hunt-20261226-075135-c3cb finding 2) while no pet of ours fights it, it isn't on us and no shot of its went at one of
+   ours within `RANGED_S` 8 s. Live 2026-12-26 07:53:42-46 a combustive zoa on a blue player, 12 off our pets, stopped
+   the loot walk 3 tiles short, and three steps off our own pets, who follow, took Logan 15 off the corpse. test_sim
+   `test_their_zoa_corpse`.
    **An ally's fight is left alone** (since 2026-10-28; user: "detect when a player already killing a mob is an ally
    (member of DTF or an allied guild, a 'green' player) and not attack that mob. Goal is to avoid 'kill stealing'
    allies or looting their kills"): a monster in war mode within `ELSEWHERE_R` 2 of an ally (`threats.ally`: notoriety
@@ -1750,8 +1763,14 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    `MELEE_MARGIN` (2): 4 off a greater frenzyfin (reach 2), 3 off one that swings from 1; the walks to the pets and the
    dip's walk route round it (`around_melee`). Log "awake melee monster: the ... swings from R; keeping K+ off it ...",
    once a monster, and "to a hurt pet: (x, y), ..., N off the awake ...". No tile in the supplies' reach of the pet out
-   of it: no walk ("to a hurt pet: <pet> (P%): no tile in the vet supplies' reach of it K+ off the awake ...; staying out
-   of it"; the dip: "dip: no tile ... out of the awake ...'s keep (K+ off it); the channel finishes without it"). Live
+   of it: no walk ("to a hurt pet: <pet> (P%): no tile in the vet supplies' reach of it K+ off the awake ... within N
+   steps; staying out of it"; the dip: "dip: no tile ... out of the awake ...'s keep (K+ off it); the channel finishes
+   without it"). The tile is looked for within the pet's distance + 3 steps, and, with none there, by a way round of up to
+   2 x the distance + 10 (`TO_PET_TILE_ROUND`, since 2026-12-27): of the tiles within 3 steps of the nearest such one, the
+   walk's moves allowed as far (18 before), whether the pet lasts that long judged by `Team.pet_too_late`. Live 2026-12-26
+   09:11:24-47 (hunt-20261226-084514-34cc) FlUOrencePugh 9 off at 60 %, the tile 13 steps round and 12 looked at: 23 s
+   unvetted, dead; 09:39:20 (hunt-20261226-093631-e5ea) the same at 62 %, vetted at 26 % (test_sim
+   `test_to_pet_tile_round`). Live
    2026-12-12 16:24:43-16:25:16 the vet walks and dips stood Logan 7, 5, 5 and 3 off a greater frenzyfin on the pets;
    LayMore died and it killed him from 3 in 2.7 s (docs/NOTES.md "Tidal Tomb level 3: first live run"; test_sim
    `test_vet_walk_off_melee`). No
@@ -2308,7 +2327,12 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    to him, every 1.5 s, before looting (user: "stepping off the tank repeatedly when there are no monsters around";
    simulator 170 such steps a game hour, now 92, all in fights; test_sim `test_no_spacing_after_fight`). The crawl
    doesn't walk on meanwhile after a target left the view alive, until it is back in view or `FIGHT_LINGER_S` is up
-   (until 2026-10-24 always the full 8 s).
+   (until 2026-10-24 always the full 8 s). Since 2026-12-27 those 8 s are for a kind that comes back
+   (`aggro.comes_back`: a scenario special that hides it or digs, the wiki's stealthers, a kind no wiki file knows) or
+   while the pets fight; any other kind can hold him `loop_hunt.LOST_HOLD_S` 3 s (`HuntLoop.vanish_wait`; built, **off**:
+   8 s, docs/NIGHTLY_TODO.md reviews-20261226-morning; playbook P19;
+   live 2026-12-25 19:54:21, hunt-20261225-190814-f004: 8 s for a winterlands enforcer). A tree spirit blinks (with no
+   emote) and keeps the 8 s.
    - It steps in only to heal that pet: below `--standoff-vet-at` (0.7) instead of `--pet-heal-at`.
    - `--vet-range` 3+ (the Healer's Codex "Without Borders") heals from outside, so no step-in is
      needed.
@@ -2391,7 +2415,11 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
      combustive zoa, out of its shot, ended at (6853, 2059), 5 off it and 1 off her: its scorch -34. Simulator, Tidal
      Tomb level 3, 80 runs: runs with a death 33 -> 25, value an hour +20 %, damage on Logan 419 -> 396 an hour
      (docs/SIM.md "Tidal Tomb: the walk back to the pets out of a zoa's shot (2026-12-19)"). test_sim
-     `test_rejoin_shot_zoa`.
+     `test_rejoin_shot_zoa`. **The way there too** (`REJOIN_WAY`, since 2026-12-27; run review hunt-20261226-093631-e5ea
+     finding 3): the pet out of the shot but a tile of the walk to it in it, the same tile search, and the routes keep out
+     of the shot for the walk; no such tile: "the way runs through the combustive zoa's shot, ...; 'All Follow Me' instead"
+     at once with no fight of theirs. Live 2026-12-26 09:48:55 the walk back to the idle pets crossed an awake zoa's line:
+     -29. test_sim `test_rejoin_way_zoa`.
    - **No approach while the pets fight** (`Team.fight`, `HuntLoop.pets_busy`, `PETS_BUSY_HOLD`, since 2026-12-12): a
      target they haven't engaged isn't walked to ("toward a target"), nor passed over, while they fight another; we hold
      with them (a skill at what they fight meanwhile). Live 2026-12-12 19:48:16 (hunt-20261212-192913-259c) after 'All
@@ -2740,6 +2768,17 @@ on past it with the pets on guard ("oxygen: to the teleporter up at 6943,2004: o
 times with no kill; going on past it with the pets on guard"; `Team.cover_leg_over`, `faced`). Live 2026-12-12
 15:06:58-15:07:54 the two took turns 12 times in 56 s at 470+ s under water (docs/NOTES.md "Tidal Tomb level 2: an
 oxygen leg's stop and the cover took turns by an awake soulcatcher").
+**The same monster again** (since 2026-12-27; playbook P5, P10; run reviews hunt-20261226-081758-9dad finding 2 and
+hunt-20261226-093631-e5ea finding 3), each a switch: the back-off's clock is each monster's own
+(`tamer.BACK_OFF_EACH`, `Team.back_due`), and one the last back-off got out of the sight of is backed off from at once
+when it sees Logan first again; the stop in an idle one's first sight ends only when the walk's next tile is out of that
+sight or farther from it (`tamer.WAY_OUT`, `Team.into_sight`; not for one the back-off finds no tile from); and a fought
+leg's routes go round the sight of the ones backed off from for `KEEP_OFF_S` (`tamer.LEG_ROUND`, `Team.leg_round`, as the
+crawl's `kept_tiles`), through it only with no way round or once faced. Live 08:19:58 the step back from a combustive zoa
+used up the one clock, the drowned mariner that saw Logan a second later got none and he ran five tiles past it 9 off,
+the pets 2 behind: awake on him, -16. 09:48:51-53 the leg went back onto the tile it had backed off from and woke the zoa.
+Batched with the night's other rules (docs/SIM.md "Tidal Tomb: the run reviews of 2026-12-26"). test_sim
+`test_back_off_each`, `test_leg_round_zoa`.
 Simulator
 (docs/SIM.md "The shy monsters' wake, and the step-in"; three 144-run blocks of level 2): a mariner's or
 soulcatcher's wake on Logan within 2.5 tiles 152 -> 118, damage on Logan -3 %, his deprivation -10 %, pet deaths 796
@@ -2797,6 +2836,15 @@ these rules only keep Logan's own tile and walks out of its shot while they do:
   rests that waypoint for 60 s (`crawl.AWAKE_SHY_REST_S`) and goes elsewhere; an approach to another target passes
   that target over. Simulator check 2026-10-24: an awake purger on a pet is killed in 14.5 s, the same as before
   these rules.
+
+- **...on the last tile out of it, not the first in it** (`tamer.SHOT_STOP`, `Team.shot_ahead`, since 2026-12-27;
+  playbook P2, P16; run review hunt-20261226-093631-e5ea finding 2): with nothing else holding him, the walk stops a step
+  before an awake shy monster's shot ("holding here: an awake drowned mariner a step on would see us"), for
+  `SHOT_STOP_S` 10 s from the first such stop with no kill between, then into it and the rules above as before; and a step
+  before the reach round another player's fight that the routes find no way round ("an awake astral zoa on <player> a step
+  on would see us"), for `THEIRS_STOP_S` 20 s, then on by them. A fought leg waits there without planning the walk again
+  (`Team.shot_hold_on`). Live 09:47:39-50 Logan stood 11.5 s on the first tile inside an astral zoa's volley round a blue
+  player, -33. test_sim `test_their_zoa_first_sight`.
 
 **A pet beside a monster on someone else isn't fighting** (`HuntLoop.pets_busy`): guarding pets keep war mode on, so war
 mode beside it counts only when no other player or pet of theirs is at it (`Team.elsewhere`) or a pet of ours swings
@@ -3003,7 +3051,14 @@ beside it is in its shot again; cover, spacing, the vet tile and the hold above 
 (per tile there too cost level-2 deaths, 14 -> 19 of 96). Live 19:14:46 (hunt-20261031-184304-5745), judged from where
 Logan stood (one tile farther from a combustive zoa than the pets), a loot tile 3 from it counted out of its shot; the
 loot walk left the pets and they and then he died (docs/NOTES.md "Tidal Tomb level 2: dead after a loot walk away from
-the pets"); test_sim `test_loot_tile_zoa_per_tile`. **The walk to a hurt pet refuses a detour** (`TO_PET_DETOUR_STEPS`
+the pets"); test_sim `test_loot_tile_zoa_per_tile`. **The reposition's bounds** (`Team.reposition`, since 2026-12-27, each
+a switch): it judges the same exemption per tile (`tamer.REPOSITION_AT_PETS`), so a zoa the pets hold is no reason to step,
+unless it shot Logan lately (`Team.shot_on`); it never ends deeper in the reach of the hits round the pets than it began
+(`REPOSITION_NO_DEEPER`: 7 for a zoa's volley), nor nearer an awake caster or ranged monster no pet fights, within that
+one's reach by distance (`REPOSITION_NO_NEARER`). Live 2026-12-26 (hunt-20261226-084514-34cc) 09:10:08 "reposition: astral
+zoa ... 8 tiles off can cast at us here; to (6848, 2043)" took him from 7 off the pets to 5, its volley -31; 09:07:16 from 7
+off an awake drowned mariner to 3; 09:11:22-36 five one-tile moves between it and the bard step; test_sim
+`test_reposition_zoa_volley`, `test_reposition_loose_mariner`. **The walk to a hurt pet refuses a detour** (`TO_PET_DETOUR_STEPS`
 10): a route longer than twice the pet's distance + 10 is not walked ("walk to AlaFlambe: to a hurt pet: no route
 within N steps from ... (a longer detour, if any)"); live that walk's "route 156 steps" took 18 moves away from the
 pets; test_sim `test_to_pet_detour`. **Nor a walk the pet doesn't outlive** (since 2026-12-25, `tamer.TO_PET_LASTS`,
@@ -3265,6 +3320,15 @@ changed (user 2026-10-22: "the overseer did not use the --patrol-flag").
     waits out a potion still on its way. Live (docs/NOTES.md "Heal potions on the move"): the user's own 316
     double-clicks between his running steps, his steps round them 0.201 s apart (the run cadence) and the next
     one accepted as often as any; the answer 0.046 s after the click. test_sim `test_drink_on_the_move`.
+  - **Vet supplies on the patrol's move** (`loop_hunt.VET_ON_PATROL`, since 2026-12-27; `HuntLoop.vet_on_the_move`,
+    `Team.vet` `moving`): on a crawl patrol's walk or a fought leg's, a pet within `--vet-range` dead, poisoned or under
+    `tamer.CALM_HEAL_AT` 80 %, with nothing awake near (`aggro.View.engaged`), gets a channel between two steps, the walk
+    going on: the press and the answer are read by the guard on later steps, as the potion's (`tamer.VetPress`). When the
+    press is due and by then the walk is over, something is awake, a potion is on its way or no such pet is in reach, no
+    click. No 'All Patrol' waits for the channel (that was tried and cost value: docs/NIGHTLY_TODO.md). Live 2026-12-26
+    08:23:04 (hunt-20261226-081758-9dad) a colossal scourgeon's Pressure let go on both pets on a patrol, 3 x 67 each: 6 s
+    of running with them 1-2 behind him at 56 and 70 % and no channel, the first heal 16 s after. test_sim
+    `test_vet_on_patrol`.
 - **Backspawn** (user 2026-10-15: "We know nightstalkers spawn in that room though. When a mob respawns
   behind you we call it backspawn. A human knows not to stand out in the open when stealth mobs are going to
   respawn there"; live 20261015_171928 18:40:10 an unseen nightstalker hit Logan -58 from 2 tiles, the side
@@ -4126,7 +4190,12 @@ moongate, and never near a red one).
       direction, 0.21 s a request, `DIP_REQ_S`) plus its start (`DIP_START_S` 0.15 s: live 0.07, 0.16 at most). A
       walk that would arrive after the finish gives way to the most hurt pet's tile when that one arrives in time;
       when neither does, he goes to the nearer one all the same (the next channel begins there) and the visit counts
-      `dips_late`.
+      `dips_late`. Built 2026-12-27, **off** (`tamer.DIP_LATE_S` None; docs/NIGHTLY_TODO.md reviews-20261226-morning): with
+      0.4 no step in when that is more than 0.4 s after the shortest finish, unless a pet
+      it is for is dead, poisoned or under `--standoff-vet-at`: "dip: no step in for <pet> (P%): S s after the channel's
+      shortest finish" once a channel, counted `dips_skipped`. Live 2026-12-26 07:50:18 (hunt-20261226-073718-ee66) eight
+      steps back for a pet at 91 %, 2.7 s late, the channel lost. Of 970 live dips those up to 0.4 s late lost 9 of 49
+      channels, the later ones 59 of 102; test_sim `test_dip_too_late`.
     - **Mid-channel the stand-off walks only where the dip still comes in time**: the steps there and the way back
       into reach of the dip's pets at 0.28 s a tile (`DIP_TILE_S`: the live pace with its turns), for the tile out of
       the zone and for the "shallower" tile alike.
@@ -4478,6 +4547,13 @@ Everything hunted before the crawl is zone 1: all 386 floor tiles of the box the
     stays at a waypoint reached on its tile, which the walk didn't see from afar. Simulator: Aegis 3 value banked
     +1.6 % an hour, Ossuary 3 +3.9 %, Aegis 4 flat, no more runs with a Logan death in any (docs/SIM.md
     "Aegis Keep").
+  - **Nothing left to wait for: on at once** (`crawl.STAY_OVER`, `Crawl.stay_over`, `--pets`, since 2026-12-27; run
+    review hunt-20261226-081758-9dad finding 3; playbook P19, P0): at a productive waypoint he stands on, the
+    `--crawl-depleted-s` clock isn't stood out when nothing is in view (as above), and the area is left as depleted, as
+    at the clock's end ("no target for 3 s": the time since the last target). The clock stays while something may still
+    come: a corpse queued, a monster gone from view alive within the clock's length or under the ground, a vet channel
+    running, a pet that needs one. Live 08:22:12 and 08:23:01: the corpse looted, both pets full, 2-3 s stood each time.
+    Without `--pets` the clock is a wait for the respawn and stays.
   - **On without a stop** (`Crawl.chain`, `crawl.CHAIN`, since 2026-12-19; user: "the runner still walks slowly and
     stops frequently whereas players flat out run from place to place"): when the waypoint a leg walks to is looked at
     or reached and its stay would end at once (the rule above, `--crawl-dwell 0`, a rush), the next waypoint (a
@@ -4554,7 +4630,11 @@ Everything hunted before the crawl is zone 1: all 386 floor tiles of the box the
     hunt goes on, every rule of it in force, and the patrol goes only to waypoints nearer the way
     out than Logan has stood since (each time the one within `HOME_STRIDE` 40 route steps that
     brings him nearest it, cleared or not, else the nearest; a monster in view
-    is patrolled toward only when its area is nearer too). The leave starts inside 120 steps;
+    is patrolled toward only when its area is nearer too). The waypoint held from before is put to the same test at
+    every choice of the patrol and dropped when it fails (`crawl.HOME_DROP`, since 2026-12-27, for the `--timeout` reach
+    below too; "crawl: (x, y) is out of reach of the way out now (N route steps from it); choosing another"; playbook
+    P12, P0): live 2026-12-26 09:55:37 (hunt-20261226-093631-e5ea finding 1) the hunt home began and he went on for
+    111 s toward one picked a minute before, away from the way out. The leave starts inside 120 steps;
     after `HOME_MAX_S` (20 min) or 20 s with nothing nearer to patrol to, from where he stands.
     While it lasts `leave_reason` doesn't name the supplies (the walks, the loot and the bard
     skills would break off on it).
@@ -4822,6 +4902,17 @@ counted the corpse's gold as xp. Now (`loop_hunt.loot`):
   hitter is dead, gone or out of war mode. Held `LOOT_HELD_MAX_S` (120 s, since 2026-11-22) it is left: "not looting
   <name>: held 121 s (…); leaving it". A wind-down and the leave rules wait for the loot queue, so live 2026-11-22 a
   corpse in an awake soulcatcher's shot held `ctl stop --after-trip` for good (test_sim `test_loot_held_left`).
+  **Back to one we were put off** (`loop_hunt.LOOT_BACK_STEPS` 24, 0: off; `HuntLoop.loot_back`, since 2026-12-27;
+  playbook P0; run review hunt-20261226-075135-c3cb finding 2): a kill's corpse beyond the loot range (10 tiles on a fought
+  leg, 18 on the crawl) was left for good, though most often our own stand-off or step aside had made the distance. Now it
+  is walked back to while the way is at most 24 route steps, `LOOT_BACK_TRIES` 2 walks a corpse, which stop as an advance
+  does (`Team.pull_check`): "back to the corpse of a lighthouse shellpod at (x, y): 15 steps". An awake monster whose hit
+  round its target would reach the pets by it (`Team.hitter_there`) keeps it queued meanwhile ("not looting ... yet: 15
+  steps back to the corpse at (x, y), the awake combustive zoa would reach the pets by it"); he doesn't stand for it, the
+  walk stops once it is clear (`HuntLoop.loot_back_due`), and it is left when the way back is longer by then or it is out of
+  view. Not with a leave rule on, on an oxygen leg, in Winterlands or at a
+  fixed fight spot. Live 07:53:46 the corpse was left 15 off; 19 left so 2026-12-23 to -26, all 11-17 off.
+  test_sim `test_their_zoa_corpse`.
   **Nor to beside an awake monster** (since 2026-10-26): not to a tile
   within 2 of a monster in war mode near the corpse (not a shy one: their shot rule above), as the spacing off the
   tank. If no tile within 2 of the corpse is that clear it waits ("… lies beside the awake ocean bedrock, every tile

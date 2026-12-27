@@ -78,6 +78,8 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   "Winterlands: pets behind, waits and ways round"): the replay 16 -> 9 of 18 hit, 40 Winterlands pairs: shards on Logan 33.0
   -> 16.4 a run (-16.6 +- 14.4), runs with a death 2 -> 1, points +96 +- 724. On; short of the 192 pairs asked for here. No
   live order from 7 off seen yet: whether an idle one lets him come that near is the next run's to show.
+  2026-12-27 (nightly, the runs of 2026-12-26, still without that rule): two orders, from 12 off (07:25:49, -68) and 10 off
+  (09:27:28, -62), both hit; 15 of 23 now.
 
 ### gift-recheck-price: can Logan open more of the gifts the look again refuses, as safely?
 
@@ -97,6 +99,9 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   none was refused by the song's calm or the 5 s alone, so those two tests cost nothing. In 49 of the 53 no number fell on
   Logan in the 10 s after (he was not at the gift). `WL_GIFT_CALM_R` 14 -> 8, 96 paired sessions seed 17: runs with a Logan
   death 13 -> 7, points +1,957 +- 922 a session, damage level. Short of the 384 pairs: left at 14.
+  2026-12-27 (nightly, the six logs of 2026-12-26): 36 gifts named, 15 opened, 24 refused at first, 21 never opened; the
+  last refusal 12 a fight on, 9 another player within 2. The event's dates (docs/HUNT_LOOP.md "Winterlands") end 12-26: no
+  batch spent on it.
 
 ### tt1-noughtilus-ooze: FIX: the oozing noughtilus's ooze on Tidal Tomb level 1's walk in
 
@@ -110,6 +115,8 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Decide**: a rule that brings it under 50 an hour under lag and avoids the replayed moments. Tried, not kept: 5 off
   (51 -> 33, runs with a death 7 -> 3 of 96, but worse on one half of the seeds and two replayed moments broke;
   docs/SIM.md).
+- **Evidence so far**: 2026-12-27 (nightly, four Tidal Tomb runs of 2026-12-26, seven walks in): one met (08:45:46-51,
+  hunt-20261226-084514-34cc), killed 5 s after it was sent at, no ooze on Logan.
 
 ### time-headless-slam: FIX: the greater headless's ground slam on Logan (Time Dungeon level 1)
 
@@ -142,6 +149,13 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   outriders met 2 harpoons went at him; winter storm 0.18 / 0.07 (58 strikes: 54 of them 11:37-13:26, 13 of those the
   death of 12:29:12 by two storms an ally had fought, 4 in the 2.1 h of the afternoon and evening); wintergrip 0.11 /
   0.04 (18 numbers).
+  2026-12-27 (nightly, 2026-12-26's runner time, live / simulated share): Tidal Tomb 3, 0.67 h, one number on Logan (a giant
+  combustive zoa's 36): giant combustive zoa 1.00 / 0.26, giant astral zoa 0 / 0.22, greater frenzyfin 0 / 0.14, colossal
+  scourgeon 0 / 0.11, colossal pincer crab 0 / 0.06; in all since 12-25 four numbers in 1.73 h. The simulated 191 an hour
+  on him against live 54 (0-159) and, on 12-25, 100 (0-205). Winterlands, 1.21 h: arctic arachnid 0.08 / 0.00 (4 numbers,
+  the death of 07:26:19 with the pets left behind), black ice 0.09 / 0.02 (2, orders from 10 and 12 off; the rule against
+  them is new since), snow serpent 0.06 / 0.01 (2, its burrow's trail unread by the runner), wintergrip 0.08 / 0.04 (6);
+  bleed 0.18 / 0.26 is inside 1.5 x now. The event's dates (docs/HUNT_LOOP.md "Winterlands") end 12-26.
 
 ### tt3-crowd: FIX: the simulator's Tidal Tomb levels 2 and 3 are nearly empty of other players
 
@@ -169,6 +183,8 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   stays. The earlier choices that rest on the empty
   level are named in docs/SIM.md "Tidal Tomb: other players on every level". Left: the kills from the turn home to the
   gate, 6.3 live against 4.5 simulated; 0.03, and 192 pairs.
+  2026-12-27 (nightly, the four TT logs of 2026-12-26): 2, 4, 4, 4, 5 and 7 kills on the six hunts home (4.3 a trip), the
+  simulated 4.5: the gap was not there that day. 0.03 not run.
 
 ### greater-voidfin-strike-on-logan: what does a greater voidfin's strike take off Logan?
 
@@ -202,6 +218,7 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   2026-12-25 (nightly, a WorldRuntime replay of capture 20261224_105200's Tidal Tomb stretches): 67 greater voidfin
   animation 5, Logan within 2 at 13 of them; a number on a pet within 2 at 57, on Logan 0. The hue-1063 splash with a
   number on Logan within 2: 0. Strikes 1 of 5, spins 5 as before.
+  2026-12-27 (nightly, a replay of capture 20261226_071252's Tidal Tomb stretches): no greater voidfin animated in view.
 
 ### flight-guard-a-level-down: the pets guard on a flight once the reds are a level behind
 
@@ -226,6 +243,7 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   2026-12-22 (nightly, the TT task logs of 2026-12-21): 1 leave through the teleporter (154353-6a3d 16:47:53, a red at
   level 3 on the walk in; level 2 16:47:54 to the moongate 16:48:06): 0 on Logan, a red on level 2 within 18 by the
   gate (16:48:04-06). 2 of the 5 leaves.
+  2026-12-27 (nightly, the four TT logs of 2026-12-26): seven leaves, all with the loot, none for a red. Still 2 of the 5.
 
 ### aegis-l4-parity: Aegis Keep level 4, the simulator against the user's hand play
 
@@ -507,7 +525,9 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   `--crawl-depleted-s` stood out with nothing in view), and hunt-20261226-075135-c3cb finding 2 (`target_zone` keeps us off
   our own pets for a zoa that fights another player; a corpse put out of reach by our own stand-off is dropped for good).
 
-### soulcatcher-mark: FIX: the soulcatcher marks the tile its spell lands on ~2 s ahead, and nothing reads it
+## Done
+
+### soulcatcher-mark: FIX: the soulcatcher marks the tile its spell lands on ~2 s ahead, and nothing reads it (done 2026-12-27)
 
 - **Added**: 2026-12-26, the main session, from the run review hunt-20261226-084514-34cc finding 1 (09:07:18-20, -33:
   "to a better tile" and a stand-off led Logan 1 off the mark).
@@ -526,8 +546,13 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   Findings 2-4 of the same review (reposition from zoas that don't aim at him, the biolumen shellpod's barrage waited for in
   its sight, `to_pet`'s step limit one short) after it, each alone.
 - **Evidence so far**: 2026-12-26: the counts above.
-
-## Done
+- **Done**: 2026-12-27. **Answer**: yes. The nightly of 2026-12-26 had built it the same night this was written, on a branch
+  that reached `main` a day late: the simulator sends the mark and lands the hit on its tile, the runner stays 2 off it
+  (`tamer.CAST_MARK`; 886 of 898 casts in 11 captures; docs/NOTES.md "Tidal Tomb: the soulcatcher marks its target's
+  tile"). Its damage on Logan 19 -> 6 an hour over 48 paired Tidal Tomb 3 runs that fight through level 2 (-7 a run, 95 %
+  -13 to -2; not the 96 of each level asked for: no batch hunts level 2 alone). The review's other findings: 2 is
+  `tamer.REPOSITION_AT_PETS` / `_NO_DEEPER` / `_NO_NEARER`, 4 `tamer.TO_PET_TILE_ROUND` (both nightly 2026-12-27); 3, the
+  shellpod, was tried and is off (`FAR_HIT_KEEP`: over whole runs their damage on him doubled).
 
 ### test-sim-old-failures: FIX: the 13 test_sim tests that fail on main (done 2026-12-26)
 
