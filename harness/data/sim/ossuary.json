@@ -11,7 +11,7 @@
   "boxes": [[5520, 945, 5909, 1385], [5910, 1158, 5940, 1385], [4820, 1740, 5005, 2078]],
   "tags": ["20261028_165135", "20261028_182147", "20261031_170158", "20261106_221216", "20261214_103906", "20261214_173716", "20261214_215529", "20261215_103515", "20261215_170803", "20261216_084141", "20261216_203857"],
   "weeks": {"20261106_221216": "sanctuary"},
-  "note": "sim/calibrate.py's region: levels 1-3 (one box; Nusero, Inferno, Pulma and Covetous all lie outside it) and level 4 (its own box: x 4825-5000 is far from the rest), the dungeon's boxes. Captures: the user's three visits on 2026-10-28 and one on 2026-10-31, the hunt runner's five on level 2 on 2026-11-06 (description); the pets differ between them (GraveRobber + AlaFlambe, then AlaFlambe + Bussin, then Debuffy + LayMore), so damage_to_pets mixes their armor. Left out: 20261106_180112 (21:20-21:23, the user with his guild and ~15 players at the mini-boss rooms east of level 2: a group fight, not a hunt; `calibrate.py --scan 20261106` finds it). Nightly 2026-12-16 added the window 2026-12-14 04:00 to 12-16 04:00, all normal week: the runner's level 2 and 3 runs (20261214_103906, 20261214_173716, 20261215_103515, 20261215_170803) and the user's hand visits (20261214_103906, 20261214_215529). Nightly 2026-12-17 added the window 2026-12-16 04:00 to 12-17 04:00, normal week: the runner's level 2 and 3 runs (20261216_084141, 20261216_203857) and the user's hand visits (20261216_084141); and cut x 5910-5940 north of y 1158 out of the first box: Cavernam level 3 lies there (its box 5910-6080, 893-1157), and 20261216_203857's Cavernam runs put its white wyrms, air dragons and a barbed prowler in the Ossuary's observations (every Ossuary spawn east of x 5880 lies at y 1303 or more)"
+  "note": "sim/calibrate.py's region: levels 1-3 (one box; Nusero, Inferno, Pulma and Covetous all lie outside it) and level 4 (its own box: x 4825-5000 is far from the rest), the dungeon's boxes. Captures: the user's three visits on 2026-10-28 and one on 2026-10-31, the hunt runner's five on level 2 on 2026-11-06 (description); the pets differ between them (GraveRobber + AlaFlambe, then AlaFlambe + Bussin, then Debuffy + LayMore), so damage_to_pets mixes their armor. Left out: 20261106_180112 (21:20-21:23, the user with his guild and ~15 players at the mini-boss rooms east of level 2: a group fight, not a hunt; `calibrate.py --scan 20261106` finds it). Nightly 2026-12-16 added the window 2026-12-14 04:00 to 12-16 04:00, all normal week: the runner's level 2 and 3 runs (20261214_103906, 20261214_173716, 20261215_103515, 20261215_170803) and the user's hand visits (20261214_103906, 20261214_215529). Nightly 2026-12-17 added the window 2026-12-16 04:00 to 12-17 04:00, normal week: the runner's level 2 and 3 runs (20261216_084141, 20261216_203857) and the user's hand visits (20261216_084141); and cut x 5910-5940 north of y 1158 out of the first box: Cavernam level 3 lies there (its box 5910-6080, 893-1157), and 20261216_203857's Cavernam runs put its white wyrms, air dragons and a barbed prowler in the Ossuary's observations (every Ossuary spawn east of x 5880 lies at y 1303 or more). Left out too: 20261226_112042 (2026-12-26 13:47-14:30, levels 2-4 by hand): the user hunted with three guild members, whose bonded pets calibrate.py takes for ours; its level 4 types never spawned here before are in `spawns` (nightly 2026-12-27)"
  },
  "inherit": {
   "from": "mausoleum",
@@ -1844,6 +1844,131 @@
    "key": "sphinx",
    "at": [5621, 1243, -10],
    "note": "level 2: first seen 2026-11-06 23:51:00 (5621, 1243) at 18 tiles, idle (the runner), 2 first sightings within 5"
+  },
+  {
+   "key": "anubrian",
+   "at": [4859, 1884, 25],
+   "note": "level 4: first seen in 20261226_112042 (4859, 1884), the user's guild group there (nightly 2026-12-27)"
+  },
+  {
+   "key": "anubrian",
+   "at": [4886, 1755, 30],
+   "note": "level 4: first seen in 20261226_112042 (4886, 1755), the user's guild group there (nightly 2026-12-27)"
+  },
+  {
+   "key": "anubrian",
+   "at": [4904, 1749, 25],
+   "note": "level 4: first seen in 20261226_112042 (4904, 1749), 2 first sightings within 5, the user's guild group there (nightly 2026-12-27)"
+  },
+  {
+   "key": "anubrian",
+   "at": [4869, 1820, -12],
+   "note": "level 4: first seen in 20261226_112042 (4869, 1820), the user's guild group there (nightly 2026-12-27)"
+  },
+  {
+   "key": "anubrian",
+   "at": [4880, 1798, 10],
+   "note": "level 4: first seen in 20261226_112042 (4880, 1798), the user's guild group there (nightly 2026-12-27)"
+  },
+  {
+   "key": "anubrian",
+   "at": [4938, 1793, -10],
+   "note": "level 4: first seen in 20261226_112042 (4938, 1793), the user's guild group there (nightly 2026-12-27)"
+  },
+  {
+   "key": "anubrian",
+   "at": [4952, 1838, -35],
+   "note": "level 4: first seen in 20261226_112042 (4952, 1838), the user's guild group there (nightly 2026-12-27)"
+  },
+  {
+   "key": "anubrian",
+   "at": [4906, 1771, 7],
+   "note": "level 4: first seen in 20261226_112042 (4906, 1771), 2 first sightings within 5, the user's guild group there (nightly 2026-12-27)"
+  },
+  {
+   "key": "anubrian",
+   "at": [4960, 1757, -20],
+   "note": "level 4: first seen in 20261226_112042 (4960, 1757), the user's guild group there (nightly 2026-12-27)"
+  },
+  {
+   "key": "anubrian",
+   "at": [4902, 1852, -60],
+   "note": "level 4: first seen in 20261226_112042 (4902, 1852), the user's guild group there (nightly 2026-12-27)"
+  },
+  {
+   "key": "anubrian",
+   "at": [4832, 1874, 7],
+   "note": "level 4: first seen in 20261226_112042 (4832, 1874), the user's guild group there (nightly 2026-12-27)"
+  },
+  {
+   "key": "basilisk",
+   "at": [4925, 1949, -40],
+   "note": "level 4: first seen in 20261226_112042 (4925, 1949), the user's guild group there (nightly 2026-12-27)"
+  },
+  {
+   "key": "basilisk",
+   "at": [4862, 1964, -11],
+   "note": "level 4: first seen in 20261226_112042 (4862, 1964), the user's guild group there (nightly 2026-12-27)"
+  },
+  {
+   "key": "basilisk",
+   "at": [4874, 1826, -12],
+   "note": "level 4: first seen in 20261226_112042 (4874, 1826), the user's guild group there (nightly 2026-12-27)"
+  },
+  {
+   "key": "basilisk",
+   "at": [4930, 1968, -80],
+   "note": "level 4: first seen in 20261226_112042 (4930, 1968), the user's guild group there (nightly 2026-12-27)"
+  },
+  {
+   "key": "basilisk",
+   "at": [4945, 1949, -81],
+   "note": "level 4: first seen in 20261226_112042 (4945, 1949), the user's guild group there (nightly 2026-12-27)"
+  },
+  {
+   "key": "basilisk",
+   "at": [4952, 1973, -80],
+   "note": "level 4: first seen in 20261226_112042 (4952, 1973), the user's guild group there (nightly 2026-12-27)"
+  },
+  {
+   "key": "gargantua strider",
+   "at": [4958, 1887, -80],
+   "note": "level 4: first seen in 20261226_112042 (4958, 1887), the user's guild group there (nightly 2026-12-27)"
+  },
+  {
+   "key": "gargantua strider",
+   "at": [4957, 1930, -80],
+   "note": "level 4: first seen in 20261226_112042 (4957, 1930), the user's guild group there (nightly 2026-12-27)"
+  },
+  {
+   "key": "jade androsphinx",
+   "at": [4878, 1758, 10],
+   "note": "level 4: first seen in 20261226_112042 (4878, 1758), the user's guild group there (nightly 2026-12-27)"
+  },
+  {
+   "key": "jade androsphinx",
+   "at": [4835, 1827, 7],
+   "note": "level 4: first seen in 20261226_112042 (4835, 1827), the user's guild group there (nightly 2026-12-27)"
+  },
+  {
+   "key": "jade androsphinx",
+   "at": [4949, 1770, -20],
+   "note": "level 4: first seen in 20261226_112042 (4949, 1770), 2 first sightings within 5, the user's guild group there (nightly 2026-12-27)"
+  },
+  {
+   "key": "jade androsphinx",
+   "at": [4850, 1967, 10],
+   "note": "level 4: first seen in 20261226_112042 (4850, 1967), the user's guild group there (nightly 2026-12-27)"
+  },
+  {
+   "key": "jade scorpion",
+   "at": [4869, 2008, -81],
+   "note": "level 4: first seen in 20261226_112042 (4869, 2008), 2 first sightings within 5, the user's guild group there (nightly 2026-12-27)"
+  },
+  {
+   "key": "jade scorpion",
+   "at": [4897, 1797, 10],
+   "note": "level 4: first seen in 20261226_112042 (4897, 1797), the user's guild group there (nightly 2026-12-27)"
   }
  ],
  "spawn_note": "one spawn per cluster of a type's first sightings in the visits (sim/calibrate.py's Session first sightings of creatures with notoriety 3-5; sightings of a type within 5 tiles merged, the earliest kept): level 1 40, level 2 52, level 3 107, level 4 15 from the 2026-10-28 visits; then 55 from 2026-10-31 (35 on level 3, 20 on level 4), only where the earlier visits couldn't see (a first sighting more than 18 tiles from every tile they stood on: 113 of the 184 sightings weren't), so a spawn already had isn't counted twice. Two days' play, not the Mausoleum's 41-visit check; most first sightings came at 16-18 tiles (the view's edge), so a spawn point is where it stood then. Left out: the summons (spirit asps at an apophite spirit's death, plague frogs, pocket beetles: specials), the ostards (6, each first seen 3-8 tiles from Logan beside ossuarian hunters and huntresses and dead soon after, no gold: dismounted riders' mounts [INFERENCE]), other players' pets (a phoenix, notoriety 1-2), the mummified remains (level 4, no wiki row; a remnant's '*gathers remains*' [INFERENCE]), the zephyrs (level 4, one every 8-12 s beside a fight, no wiki row: a summons [INFERENCE]), a shadowy figure, a horse. Level 2 walked whole by the hunt runner on 2026-11-06 (capture 20261106_221216, 6,151 s there; Logan within 12 tiles of 95 % of its floor, the earlier visits 65 %), Tidal Tomb level 1's rule: 29 spawns added, each an idle first sighting (not war mode) more than 8 tiles from every spawn of its type (310 of the 339 idle ones weren't), new types the black cat (2), sphinx (2), ghoul and temple guardian, all Ossuary rows in the wiki; 6 dropped, 2026-10-28 points with no first sighting of their type within 8 tiles in the 1.7 h though Logan had them within 12 tiles for 321-1,145 s: the dervish, embalmer, huntress, lion warrior and slinger seen together at (5618-5627, 1312-1314) at 17:17:46-17:18:51, beside level 2's stairs where four reds stood at 17:17:52-57 (a pack on them [INFERENCE]), and the slinger at (5634, 1353). 75 on level 2 now. Met on level 2 an hour, the runner 232 (443 first sightings, the ostards and unnamed bodies left out), the simulator 231 before and 264 after (28 runs, --team phoenix_incubus, seeds 1-28); by type within 2x but the huntress (sim 24 / live 12), lion warrior (20 / 8), sand crawler (19 / 7) over and the executioner (6.5 / 16) under. Respawns: the default 120-300 s (the Mausoleum's) stands: 63 monsters first seen within 12 tiles of Logan, 6 tiles from an earlier death of their type, came a median 245 s after the latest such death (16-32 s 11 times: a second of a group [INFERENCE])",
