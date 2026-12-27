@@ -1149,7 +1149,10 @@ Shared plumbing moved to `harness/agent_link.py`: `Link` (control + state ports,
       the goal beside it (NOTES "Fleeing a troll into three ettins"). Now the leg stops as soon as an aggro zone
       of a creature we aren't fleeing covers its goal, and picks new goals from there, the same leg
       (`ESCAPE_LEG_MOVES` 80 steps in all); the run before a recall (`gain_distance`) does the same
-      (test_loop_lumber.py `unit_escape_met`).
+      (test_loop_lumber.py `unit_escape_met`). The leg just ends there when what we fled has left the view.
+      Goals are searched round the aggro zones of the creatures in view, and past one only when there is no other.
+      Both since the same day, 14:02:52-14:03:00 (forge_299_1722): a mongbat that never moved was out of
+      view after 11 steps, yet 8 new goals in 4 s led Dan 56 steps more, 3 tiles past an idle primordial.
   - **A creature we already ran from that comes back into flee range ends the trip** (`check_threats`:
     its serial is in `self.danger`): it hunts us, and another escape only brings it along (the same
     air dragon followed two escapes).

@@ -4283,8 +4283,13 @@ class LumberLoop:
     def escape_leg(self, st, goals, names, worst, fled: dict):
         """One escape leg, away from `fled` ({serial: its last tile}): the first of `goals` with a short way there (no
         pauses: user, 2026-10-05); no goal reachable: home ('no short way out of its reach'). A creature that comes
-        into view by the goal (goal_met): new goals from where we are, the same leg, ESCAPE_LEG_MOVES steps in all."""
-        start = self.mover.steps
+        into view by the goal (goal_met): the leg ends there when all we fled was in view at its start and none is now,
+        else new goals from where we are, the same leg, ESCAPE_LEG_MOVES steps in all. Live 2026-12-27 14:02:54-14:03:00
+        (forge_299_1722): a mongbat that never moved was out of view after 11 steps; 8 new goals led Dan 56 more, 3
+        tiles past an idle primordial."""
+        def in_view(s) -> set:
+            return {k for k in fled if (s["world"]["mobiles"].get(f"0x{k:08X}") or {}).get("x") is not None}
+        start, shaken = self.mover.steps, bool(fled) and in_view(st) == set(fled)
         while True:
             here, step0 = tuple(st["movement"]["pos"][:2]), self.mover.steps
             met = None
@@ -4311,6 +4316,9 @@ class LumberLoop:
             if not met or self.mover.steps - start >= ESCAPE_LEG_MOVES:
                 return
             st = self.link.state()
+            if shaken and not in_view(st):
+                log(f"escape: {met}; {names} is out of view: no farther")
+                return
             mobs = st["world"]["mobiles"]
             run_from = [(m["x"], m["y"]) if (m := mobs.get(f"0x{s:08X}") or {}).get("x") is not None else xy
                         for s, xy in fled.items()]
@@ -4359,12 +4367,14 @@ class LumberLoop:
         to due east whichever side he came from).
         On the map: the tiles the walk rules reach from us within ESCAPE_SEARCH_R (localmap.steps, z-aware),
         in reach of a bounded escape route (ESCAPE_ROUTE_MIN / ESCAPE_DETOUR), the fewest steps first: the
-        best not toward them (within 90 degrees of straight away), the best within 60, the best anywhere. Without a map: up to
+        best not toward them (within 90 degrees of straight away), the best within 60, the best anywhere. Only when no
+        goal is reached round the zones of the creatures in view, one past them. Without a map: up to
         two tiles walked before (walk memory) within 60 degrees of away, nearest first; then the first such
         tile straight away and 45 degrees to either side. `min_leg`: goals at least this many tiles from us."""
         pos = tuple(st["movement"]["pos"][:2])
         zones = list(self.danger.values())
-        avoid = zones + [z for k, z in self.mover.danger.items() if isinstance(k, tuple) and k[0] == "seen"]
+        seen = [z for k, z in self.mover.danger.items() if isinstance(k, tuple) and k[0] == "seen"]
+        avoid = zones + seen
 
         def clear(t):
             return (cheb(t, pos) >= min_leg and all(cheb(t, z) > r for z, r in avoid)
@@ -4383,9 +4393,13 @@ class LumberLoop:
         walk = self.mover.walk_map(st)
         if walk is not None:
             z = st["movement"]["pos"][2]
-            steps = localmap.steps(walk, (pos[0], pos[1], int(z or 0)), radius=ESCAPE_SEARCH_R)
-            cands = [t for t, n in steps.items()
-                     if n <= max(ESCAPE_ROUTE_MIN, ESCAPE_DETOUR * cheb(pos, t)) and clear(t)]
+            held = {(cx + dx, cy + dy) for (cx, cy), r in seen for dx in range(-r, r + 1) for dy in range(-r, r + 1)}
+            for closed in ((held, None) if held else (None,)):
+                steps = localmap.steps(walk, (pos[0], pos[1], int(z or 0)), radius=ESCAPE_SEARCH_R, avoid=closed)
+                cands = [t for t, n in steps.items()
+                         if n <= max(ESCAPE_ROUTE_MIN, ESCAPE_DETOUR * cheb(pos, t)) and clear(t)]
+                if cands:
+                    break
             goals = []
             for floor in (0.0, 0.5, -1.0):
                 best = min((t for t in cands if t not in goals and away(t) >= floor),

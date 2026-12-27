@@ -5001,6 +5001,15 @@ def unit_escape_walkable():
     check("every goal is walkable and ESCAPE_RUN off; the first the nearest on foot not toward it, (80, 100)",
           goals and all(g in open_ and loop_lumber.cheb(g, (100, 92)) >= loop_lumber.ESCAPE_RUN for g in goals)
           and goals[0] == (80, 100), str(goals))
+    # live 2026-12-27 14:02:57 (forge_299_1722): the new goal lay past an idle primordial, and Dan ran by it at 3 tiles
+    open_ = {(x, 100) for x in range(60, 101)} | {(100, y) for y in range(70, 101)}
+    fake.mover.danger = {("seen", 1): ((90, 100), 5)}         # holds the passage west; the way north is longer
+    goals = fake.escape_tiles(st, [(108, 100)])
+    check("a creature holding the nearer way: the goal lies up the free one, (100, 80)", goals[:1] == [(100, 80)],
+          str(goals))
+    open_ = {(x, 100) for x in range(60, 101)}
+    goals = fake.escape_tiles(st, [(108, 100)])
+    check("...no other way: past it all the same", goals[:1] == [(84, 100)], str(goals))
 
 
 def unit_escape_met():
@@ -5013,8 +5022,9 @@ def unit_escape_met():
     cheb = loop_lumber.cheb
     troll, ettin = 0x5E25A3, 0x91A5
 
-    def leg(ettin_at, troll_zone=False):
-        """A walk from (100, 100), the troll 8 east: tiles walked, goals. The ettin shows within 17 tiles of us."""
+    def leg(ettin_at, troll_zone=False, chases=True):
+        """A walk from (100, 100), the troll 8 east: tiles walked, goals. The ettin shows within 17 tiles of us; a troll
+        that doesn't chase leaves our view with the first step."""
         pos, trail, goals = [100, 100, 0, 0], [], []
         st = {"movement": {"pos": pos}, "world": {"self": {"map": 0}, "mobiles": {
             f"0x{troll:08X}": {"x": 108, "y": 100}}}}
@@ -5034,6 +5044,8 @@ def unit_escape_met():
                     pos[i] += (center()[i] > pos[i]) - (center()[i] < pos[i])
                 mover.steps += 1
                 trail.append(tuple(pos[:2]))
+                if not chases:
+                    st["world"]["mobiles"].clear()
                 if cheb(pos[:2], ettin_at) <= 17:
                     mover.danger[("seen", ettin)] = (ettin_at, 13)
                 if troll_zone:
@@ -5056,6 +5068,9 @@ def unit_escape_met():
           len(goals) == 2 and cheb(goals[1], by) > 13 and cheb(goals[1], (108, 100)) >= loop_lumber.ESCAPE_RUN
           and cheb(trail[-1], goals[1]) <= 1, f"{by} {goals} {trail}")
     check("the fled troll's own zone over the goal doesn't turn the leg", len(leg((300, 300), True)[1]) == 1)
+    trail, goals = leg(by, chases=False)
+    check("the troll out of view by then: the leg ends where the ettin shows, no new goal",
+          len(goals) == 1 and cheb(trail[-1], by) == 17, f"{goals} {trail}")
 
 
 def unit_escape_crowd():
