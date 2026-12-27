@@ -1208,8 +1208,18 @@ def test_overseer_acts(proxy):
     res = "{ button 10 10 1 2 1 0 1 }{ button 10 30 1 2 1 0 2 }"
     proxy.gumps.append(gump_row(0x109, ctl.RESURRECT_GUMP_ID, res, ["Resurrection", "Accept", "Decline"]))
     proxy.dead = True
+    code, out = c("act", "recall")
+    check("a ghost's recall is refused as a ghost's, nothing sent",
+          code == 1 and "ghost" in out.get("error", "") and proxy.take() == [], str(out))
+    others = proxy.fixed_mobiles
+    x, y = proxy.pos[:2]
+    gazer = {"y": y, "name": "a gazer", "graphic": 0x16, "notoriety": 4, "flags": 0}
+    proxy.fixed_mobiles = {**others, "0x00000002": {"x": x + 13, **gazer}}
     code, out = c("act", "gump", "0x109", "1")
     sent = [p for _, p in proxy.take()]
+    check("resurrection Accept: the answer tells hits, mana and what a recall needs; a gazer 13 tiles off, no run",
+          code == 0 and out.get("hits") == proxy.self_hits and out.get("mana") == proxy.mana
+          and out.get("recall_mana") == 11 and "ran" not in out, str(out))
     check("resurrection Accept: the 0xB1, then the death robe dragged to the pack (lift, drop); the server takes "
           "it away (live), so it's `gone` and counts as off",
           code == 0 and out.get("resurrected") and (out.get("death_robe") or {}).get("ok")
@@ -1221,6 +1231,24 @@ def test_overseer_acts(proxy):
     check("Decline (2): only the 0xB1, nothing taken off",
           code == 0 and "death_robe" not in out and [p for _, p in proxy.take()]
           == [actions.gump_response(0x10A, ctl.RESURRECT_GUMP_ID, 2)], str(out))
+    proxy.gumps.append(gump_row(0x10B, ctl.RESURRECT_GUMP_ID, res, ["Resurrection", "Accept", "Decline"]))
+    proxy.dead = True
+    # live 2026-12-27: an idle gazer by the healer killed Dan 11 s and 6 s after two Accepts
+    proxy.fixed_mobiles = {**others, "0x00000002": {"x": x + 9, **gazer}}
+    code, out = c("act", "gump", "0x10B", "1")
+    check("risen with an idle gazer 9 tiles off: run off it (no map in this test: nowhere to run), before the robe",
+          code == 0 and out.get("resurrected") and (out.get("ran") or {}).get("from") == ["a gazer 9 tiles off"]
+          and out["ran"].get("error") == "nowhere to run" and out["death_robe"].get("ok"), str(out))
+    proxy.fixed_mobiles = others
+    proxy.take()
+    field = {(x, y): max(abs(x), abs(y)) for x in range(-40, 41) for y in range(-40, 41)}
+    got = ctl._flight_tile(field, [(9, 0)])
+    check("the run: the nearest tile 18 off the gazer, away from it, never past it", got is not None
+          and got[0] == -9 and abs(got[1]) <= 9, str(got))
+    walled = {t: n for t, n in field.items() if abs(t[0]) <= 4 and abs(t[1]) <= 4}
+    got = ctl._flight_tile(walled, [(9, 0)])
+    check("the run, walled in: the tile farthest from it", got is not None and got[0] == -4, str(got))
+    check("the run, boxed in: none", ctl._flight_tile({(0, 0): 0}, [(1, 0)]) is None)
     # Retrieve Items-style gump (live 0xBEC6217A): an amount entry (id 1, default "", limit 5),
     # a label to its left, a checked checkbox (id 7) and an OKAY button (2)
     shelf = ("{ text 58 99 2599 3 18 0 1 0 0 0 }{ textentrylimited 147 100 78 20 2655 1 4 5 2 2 }"

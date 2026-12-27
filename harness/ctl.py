@@ -165,6 +165,13 @@ EVENT_WAIT_S = 3.0
 DEATH_ROBES = (0x1F03, 0x204E)        # "death robe" (live 2026-10-05, layer robe 0x16); RunUO DeathRobe 0x204E
 LAYER_ROBE = 0x16
 RESURRECT_WAIT_S = 8.0               # Accept -> the body is a living one again
+# Risen with a hostile this close: run at once. Live 2026-12-27 00:48-00:49 (capture 20261226_235028): the Wildside Caravan's
+# healer raised Dan with no hits and no mana (a recall by charge needs escape.RECALL_MANA, ~20 s of regeneration); a gazer 9
+# tiles off, then 5, killed him 11 s and 6 s after two Accepts. A ghost sees no creatures (the server deletes them at the
+# death), so nothing warns of them before the Accept.
+RESURRECT_CLEAR_R = 12
+RESURRECT_RUN_R = 18                 # run until this far from every one (out of view)
+RESURRECT_RUN_STEPS = 40             # a run's route at most
 # The "Report Murder" gump after a death by players (healer.py): `act gump` sends only Decline or a close (user
 # 2026-10-10: always decline).
 # What `journal` shows: what a player reads on screen (messages, gumps, menus).
@@ -1267,6 +1274,9 @@ def _act(a, mem) -> dict:
                 return {"ok": False, "reply": resp}
         if a.name == "menu":           # wait for the server's context menu
             got = stc.wait_events(mark, lambda evs: any(e.get("ev") == "popup" for e in evs))
+        elif res_accept:               # until we're up: something may be on us already
+            got = stc.wait_events(mark, lambda evs: not (stc.state()["world"].get("self") or {}).get("dead"),
+                                  timeout=RESURRECT_WAIT_S)
         else:                          # what the server answered, as the player would read it
             got = stc.wait_events(mark, lambda evs: False, timeout=1.5)
         heard = [journal_view(e) for e in got if e.get("ev") in JOURNAL_EVS]
@@ -1280,16 +1290,78 @@ def _act(a, mem) -> dict:
             if menu is None:
                 out["error"] = "no context menu came back"
         if res_accept:
-            end = time.monotonic() + RESURRECT_WAIT_S
-            while (stc.state()["world"].get("self") or {}).get("dead") and time.monotonic() < end:
-                time.sleep(0.2)
             out["resurrected"] = not (stc.state()["world"].get("self") or {}).get("dead")
     finally:
         ctl.close()
         stc.close()
     if out.get("resurrected"):
+        if ran := _run_off(a, mem):
+            out["ran"] = ran
         out["death_robe"] = _take_off_death_robe(a)
+        import escape
+        ctl, stc = _connect(a)
+        try:
+            me = stc.state()["world"].get("self") or {}
+        finally:
+            ctl.close()
+            stc.close()
+        out.update(hits=me.get("hits"), mana=me.get("mana"), recall_mana=escape.RECALL_MANA)
+        if me.get("dead"):
+            out.update(ok=False, error="dead again after the resurrection")
     return out
+
+
+def _hostiles(state: dict) -> list:
+    """The hostile monsters and players in view (threats.assess, max_range), nearest first. An idle monster of no known temper
+    ("default": not a passive body or name) counts: the gazer that killed Dan had no war mode when he rose the second
+    time."""
+    import threats
+    near = [t for t in threats.assess(state, recall_s=0.0, margin_s=0.0).threats
+            if (t.hostile or t.kind == "monster" and t.aggression == "default")
+            and 0 <= t.distance <= threats.Params.max_range and t.notoriety not in (1, 2, 7)]
+    return sorted(near, key=lambda t: t.distance)
+
+
+def _flight_tile(steps: dict, foes: list) -> tuple[int, int] | None:
+    """The tile of `steps` ({(x, y): steps to it}) fewest steps off with every foe RESURRECT_RUN_R off it and at least as
+    many tiles from it as we walk (we get there first); the one farthest from its nearest foe when none is."""
+    def gap(t):
+        return min(max(abs(t[0] - x), abs(t[1] - y)) for x, y in foes)
+    reach = [t for t, n in steps.items() if 0 < n <= RESURRECT_RUN_STEPS and gap(t) >= n]
+    clear = [t for t in reach if gap(t) >= RESURRECT_RUN_R]
+    return min(clear, key=lambda t: steps[t]) if clear else max(reach, key=gap, default=None)
+
+
+def _run_off(a, mem) -> dict | None:
+    """Just risen with a hostile within RESURRECT_CLEAR_R: run to _flight_tile. None with none near."""
+    import contextlib
+    import agent_link
+    import localmap
+    ctl, stc = _connect(a)
+    try:
+        st = stc.state()
+    finally:
+        ctl.close()
+        stc.close()
+    foes = _hostiles(st)
+    if not foes or foes[0].distance > RESURRECT_CLEAR_R:
+        return None
+    out = {"from": [f"{t.name or 'a creature'} {t.distance} tiles off" for t in foes]}
+    foes = [(m["x"], m["y"]) for m in (st["world"]["mobiles"][f"0x{t.serial:08X}"] for t in foes)]
+    with contextlib.redirect_stdout(sys.stderr):          # stdout is the one JSON reply
+        try:
+            link = agent_link.Link(a.control_port, a.state_port, char=a.char)
+            mover = agent_link.Mover(link, mem, Human(a.human, seed=a.seed), max_blocked=20, doors=True,
+                                     use_map=not a.no_map)
+            walk = mover.walk_map(st)
+            pos = tuple(int(v or 0) for v in st["movement"]["pos"][:3])
+            goal = None if walk is None else _flight_tile(localmap.steps(walk, pos, radius=RESURRECT_RUN_STEPS), foes)
+            if goal is None:
+                return {**out, "ok": False, "error": "nowhere to run"}
+            mover.walk_to(lambda: goal, 1, "away from the healer's monsters", max_moves=RESURRECT_RUN_STEPS, urgent=True)
+        except (OSError, agent_link.Abort) as e:
+            return {**out, "ok": False, "error": str(e)}
+        return {**out, "ok": True, "to": list(link.pos()[:2]), "steps": mover.steps}
 
 
 def _is_resurrect_accept(state: dict, serial_arg: str, button_arg: str) -> bool:
@@ -1887,6 +1959,8 @@ def _act_recall(a, mem) -> dict:
     ctl, stc = _connect(a)
     try:
         st = stc.state()
+        if (st["world"].get("self") or {}).get("dead"):
+            raise CtlError("you're a ghost: no book opens for the dead; resurrect at a healer first")
         me = st["movement"].get("self_serial")
         character = (st["world"].get("self") or {}).get("name")
         books = escape.find_books(st["world"], me)

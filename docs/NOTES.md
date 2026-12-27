@@ -6501,6 +6501,19 @@ not a miner. Everything below is wiki/community/client-file evidence until a dem
     578-889)). The Seer disabled forge_1193_1066. After the resurrection (a wandering healer at (1156, 1048)) the Seer
     saw a charge recall fail with `mana` at 7 mana and work at 22 [the Seer's report; not checked in a capture]. Fix:
     PLAN "Mining runner…" *Lawless regions*.
+  - **Raised beside a gazer, dead again twice (live 2026-12-27 00:48:35-00:49:45, capture session_20261226_235028).** After
+    the death at forge_1383_1146 the Seer took the ghost to the healer at the Wildside Caravan (1237, 1317). Each Accept
+    raised Dan at 0 hits and 0 mana (1 hit after ~4 s, 1 mana after ~2 s, then one every ~4 s and ~2 s), unlike the town
+    healers' full hits (healer.py). A gazer stood 9 tiles off, out of war mode until he rose. It killed his horse 7 s
+    after the first Accept and Dan after 11 s; after the second Accept, now 5 tiles off, it killed him in 6 s. The
+    recalls went out 1.5-2 s after each death, so the clicks were a ghost's (cliloc 1019048), and `act recall` said only
+    "the book's gump didn't open". A faster recall would not have worked: a charge needs 11 mana, ~20 s. At 00:49:55 the
+    user accepted by hand and ran, and lived. **A ghost sees no creatures here either** (#8981 says dungeons): replayed,
+    the server deletes the gazer at each death and sends it again as Dan rises, so nothing can warn before the Accept
+    (and `last_seen` keeps a deleted mobile 30 s only). Fix (ctl.py): `act gump` runs him off (`_run_off`) when a hostile
+    is within `RESURRECT_CLEAR_R` 12 as he rises, before the death robe, to the nearest tile 18 off every one
+    (`_flight_tile`; an idle monster not known to be passive counts), and `act recall` tells a ghost it is one. The hunt
+    runner's `res_clear` waits for monsters a ghost can't see [INFERENCE: not checked in the Winterlands]. test_ctl.
 
 ## Monster casts on the wire: 0x6E then 0xC0 then '-N' (cast_scan, 2026-10-23)
 
