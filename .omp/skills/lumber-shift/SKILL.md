@@ -111,8 +111,9 @@ Reporting contract (the parent session fixes code; you never do):
 - Then keep the shift: get Dan home safely by §5 (`ctl stop --after-trip` unless it's an emergency; logs left in
   the pack: `act convert --store` at home), start no new run while the issue is open, and keep `ctl wait` going. A
   parent message wakes you; it says when the fix is in and what changed, and whether to resume.
-- Deaths, possible staff and server restrictions go to the user too (`ctl say "@user …"`); start nothing until they
-  answer. Spots you approve, disable or merge (`lumber discover`, `spot set`, `forests`) go to the parent as well.
+- Deaths, possible staff and server restrictions go to the user too (`ctl say "@user …"`); start no new run until they
+  answer. After a death resurrect Dan at a healer and bring him home without waiting for the answer (§5 "After Dan
+  dies", user 2026-12-27). Spots you approve, disable or merge (`lumber discover`, `spot set`, `forests`) go to the parent as well.
 - Every few runs, `ctl say` one progress line (runs, boards stored, spots tried).
 - Yield your final report (what .omp/agents/overseer.md asks for) only when the shift ends.
 ```
@@ -144,8 +145,8 @@ User reports are ground truth; don't re-verify them in game.
 
 1. **Safety first.** Dan in danger or a run doing harm: tell the Seer what to do (`stop --after-trip`, or plain
    `stop` only for a GM, a server restriction or a run already somewhere wrong). Anything needing hands in the
-   client (a ghost, a stuck gump, an item held on the cursor after a stop mid-drag: NOTES "Hatchet shelf loop") is
-   the user's: ask them.
+   client (a stuck gump, an item held on the cursor after a stop mid-drag: NOTES "Hatchet shelf loop") is
+   the user's: ask them. A ghost is the Seer's: healer, then home (§5 "After Dan dies").
 2. **Find the cause from evidence:** the task log, the session capture (`logs/session_*.jsonl`, `jq.exe -c
    'select(…)'`), the store's lumber episodes, trip rows and job events, the Seer's transcript (`history://<id>`).
    Write `[INFERENCE]` on anything unobserved.

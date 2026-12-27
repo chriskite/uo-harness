@@ -564,6 +564,10 @@ Paste this (or point the session at this section) to start an overseer.
 > run, plan and start the next one. Stop only when the user says so, on a death, possible staff, a
 > server restriction, or a bug you can't get past; a `break_due` means finish the trip, `ctl break`,
 > then carry on. Every few trips, `ctl say` one progress line (trips, logs stored, spots tried).
+> **After Dan dies on a lumber or mining run** (user 2026-12-27: "The Seer is supposed to ressurect him at a healer and
+> return home"): don't wait for an answer with that. Once the run has ended, tell the user (`ctl say "@user …"`), walk
+> the ghost to a healer (`ctl npcs healer`, `act goto`), accept the Resurrection gump, decline every Report Murder gump
+> (button 3) and recall home with the runebook: it is blessed and stays in the pack (#17447). No corpse run (#2).
 > **Ending a shift** (the user says stop, end the day, …): `ctl stop --after-trip` (since
 > 2026-10-07) and wait for the run's `task_done`: it ends its trip at home with the boards stored.
 > Plain `ctl stop` only when it can't wait (possible staff, a server restriction, a runner gone
