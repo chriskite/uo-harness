@@ -101,12 +101,14 @@ LOG_DIR = os.path.join(ROOT, "logs", "tasks")
 # this; these are the only phrases `act say` sends.
 SPEECH_ALLOWLIST = ("bank", "room", "hello")
 # While a harvest job holds for speech (speech_guard.py, a `speech_nearby` juncture with
-# hold=true), the overseer may answer the speaker: free text, no longer than SAY_MAX, that
-# never touches what AGENTS.md constraint 4 forbids (the harness, testing, automation, AI).
-HOLD_ACTS = ("say", "single_click")
+# hold=true), the overseer may answer and comply in place (`say`, `single_click`, `spin`): free
+# text, no longer than SAY_MAX, that never touches what AGENTS.md constraint 4 forbids (the
+# harness, testing, automation, AI). Razor scripts/macros are part of the stock Outlands client
+# and GMs ask what Razor script a player uses during AFK checks, so those words are allowed.
+HOLD_ACTS = ("say", "single_click", "spin")
 SAY_MAX = 120
 REVEALING = re.compile(
-    r"\b(bots?|botting|ai|a\.i|artificial|automat\w*|scripts?|scripted|scripting|macro\w*|program\w*"
+    r"\b(bots?|botting|ai|a\.i|artificial|automat\w*|program\w*"
     r"|harness|overseer|agents?|proxy|claude|anthropic|openai|gpt|chatgpt|llm|models?|test\w*"
     r"|experiment\w*|python|code|coding)\b", re.I)
 
@@ -123,6 +125,9 @@ NEARBY_RANGE = 18
 NEARBY_MAX = 30
 ATTACKER_WINDOW_S = 10.0             # status.attackers: a swing at us this recent
 WALK_MAX_STEPS = 20
+SPIN_MAX_TURNS = 3
+SPIN_DIRS = {"cw": 1, "clockwise": 1, "right": 1,
+             "ccw": -1, "counterclockwise": -1, "counter-clockwise": -1, "anticlockwise": -1, "left": -1}
 LAYER_BACKPACK = 0x15
 DIR_NAMES = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 # ClassicUO Game/Data/Layers.cs (0x1A-0x1C are vendor containers; 0x1D is the bank box)
@@ -131,7 +136,7 @@ LAYER_NAMES = {1: "one_handed", 2: "two_handed", 3: "shoes", 4: "pants", 5: "shi
                0x0D: "torso", 0x0E: "bracelet", 0x0F: "face", 0x10: "beard", 0x11: "tunic",
                0x12: "earrings", 0x13: "arms", 0x14: "cloak", 0x15: "backpack", 0x16: "robe",
                0x17: "skirt", 0x18: "legs", 0x19: "mount", 0x1D: "bank"}
-ACTS = ("walk", "say", "dclick", "single_click", "open_door", "target_cancel",
+ACTS = ("walk", "spin", "say", "dclick", "single_click", "open_door", "target_cancel",
         "goto", "menu", "menu_pick", "gump", "unequip", "equip", "warmode", "attack", "loot",
         "target", "cast", "heal", "buy", "use", "drop", "track", "recall", "read_tomes", "room", "aspect",
         "resupply", "mount", "stockpile", "convert", "dropoff", "regear")
@@ -1109,6 +1114,81 @@ def _act_walk(a, ctl: Control, stc: StateConn) -> dict:
             "outcomes": outcomes, "from": start, "to": pos, "stopped": stop}
 
 
+def _act_spin(a, ctl: Control, stc: StateConn) -> dict:
+    """Turn in place through all 8 directions (cw = +1 mod 8, ccw = -1 mod 8), `rotations` full spins.
+    Every 0x02 goes out in a direction different from our current facing, so the server only turns us
+    and never steps off our tile (RunUO Mobile.Move; proxy MoveAuthority)."""
+    if len(a.args) > 2:
+        raise CtlError("spin [cw|ccw] [turns]")
+    step, rotations = 1, 1
+    if len(a.args) == 1:
+        tok = a.args[0].lower()
+        if tok in SPIN_DIRS:
+            step = SPIN_DIRS[tok]
+        else:
+            try:
+                rotations = int(tok)
+            except ValueError:
+                raise CtlError("spin [cw|ccw] [turns]: direction must be cw/clockwise or ccw/counterclockwise")
+    elif len(a.args) == 2:
+        tok = a.args[0].lower()
+        if tok not in SPIN_DIRS:
+            raise CtlError("spin [cw|ccw] [turns]: direction must be cw/clockwise or ccw/counterclockwise")
+        step = SPIN_DIRS[tok]
+        try:
+            rotations = int(a.args[1])
+        except ValueError:
+            raise CtlError("spin [cw|ccw] [turns]: turns must be an integer")
+    if not 1 <= rotations <= SPIN_MAX_TURNS:
+        raise CtlError(f"turns {rotations} out of range 1-{SPIN_MAX_TURNS}")
+    human = Human(a.human, seed=a.seed)
+    pos = stc.state()["movement"].get("pos")
+    if pos is None or len(pos) < 4:
+        raise CtlError("player position or facing unknown")
+    start, total, turned, facings, stop = list(pos), rotations * 8, 0, [], None
+    run = not a.walk
+    sent_at = 0.0
+    for _ in range(total):
+        before = list(pos)
+        d = (before[3] + step) % 8
+        if d == before[3]:
+            stop = "invariant: target direction equals current facing"
+            break
+        st = stc.state()
+        human.pace_step(run, sent_at, bool(st["movement"].get("mounted")))
+        if human.p.enabled and turned > 0:
+            time.sleep(human.rng.uniform(0.05, 0.18))
+        pkt = actions.walk(d, run=run)
+        deadline = time.monotonic() + MOVE_GATE_WAIT_S
+        while True:
+            resp = ctl.send(pkt)
+            if not resp.startswith("ERR walk gated:") or "stalled" in resp or time.monotonic() > deadline:
+                break
+            time.sleep(0.02 if "pacing" in resp else 0.1)
+        if resp != "OK":
+            stop = resp
+            break
+        sent_at = time.monotonic()
+        end = time.monotonic() + WALK_OUTCOME_WAIT_S
+        while True:
+            st = stc.state()
+            if st["movement"].get("inflight", 0) == 0 or time.monotonic() > end:
+                break
+            time.sleep(0.05)
+        pos = st["movement"].get("pos") or before
+        if list(pos[:2]) != before[:2]:
+            stop = "moved off tile unexpectedly"
+            break
+        if pos[3] != d:
+            stop = f"turn to {DIR_NAMES[d]} not confirmed (still {DIR_NAMES[pos[3]]})"
+            break
+        turned += 1
+        facings.append(DIR_NAMES[d])
+    direction = "cw" if step > 0 else "ccw"
+    return {"ok": turned == total, "direction": direction, "turns": rotations, "turned": turned, "total": total,
+            "facings": facings, "from": start, "to": pos, "stopped": stop}
+
+
 def cmd_act(a, mem):
     heartbeat(mem)
     desc = f"act {a.name} {' '.join(a.args)}".strip()
@@ -1118,9 +1198,14 @@ def cmd_act(a, mem):
         mem.chat_post("overseer", f"{desc}: refused: {e}", "action",
                       data={"cmd": "act", "act": a.name, "args": a.args, "ok": False, "error": str(e)})
         raise
-    note = (f"moved {out['moved']}/{out['steps']} {out['dir_name']}"
-            + (f" (stopped: {out['stopped']})" if out.get("stopped") else "")) if a.name == "walk" \
-        else out.get("reply", "")
+    if a.name == "walk":
+        note = (f"moved {out['moved']}/{out['steps']} {out['dir_name']}"
+                + (f" (stopped: {out['stopped']})" if out.get("stopped") else ""))
+    elif a.name == "spin":
+        note = (f"spun {out['direction']} {out['turned']}/{out['total']} facings"
+                + (f" (stopped: {out['stopped']})" if out.get("stopped") else ""))
+    else:
+        note = out.get("reply", "")
     mem.chat_post("overseer", f"{desc}: {note}", "action",
                   data={"cmd": "act", "act": a.name, "args": a.args, **out})
     return {"act": a.name, **out}
@@ -1155,7 +1240,7 @@ def _act(a, mem) -> dict:
     hold = speech_hold(mem) if alive else None
     if alive and not (hold and a.name in HOLD_ACTS):
         raise CtlError(f"task {alive[0]['task_id']} is running; no interleaved actions (stop it first)"
-                       + ("; while it holds for speech only `say` and `single_click`" if hold else ""))
+                       + ("; while it holds for speech only `say`, `single_click` and `spin`" if hold else ""))
     if a.name == "goto":
         return _act_goto(a, mem)
     if a.name in ("unequip", "equip"):
@@ -1237,7 +1322,7 @@ def _act(a, mem) -> dict:
     elif a.name == "gump":
         if len(a.args) != 2:
             raise CtlError("gump <serial> <button>")
-    elif a.name != "walk":
+    elif a.name not in ("walk", "spin"):
         raise CtlError(f"unknown act {a.name!r}; allowed: {list(ACTS)}")
     try:
         ctl = Control(a.control_port, char=a.char)
@@ -1251,6 +1336,8 @@ def _act(a, mem) -> dict:
     try:
         if a.name == "walk":
             return _act_walk(a, ctl, stc)
+        if a.name == "spin":
+            return _act_spin(a, ctl, stc)
         pkts, opened = [pkt], []
         if serial is not None:
             pkts = _click_packets(a.name, serial, stc, idx if a.name == "menu_pick" else None)

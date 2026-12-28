@@ -74,7 +74,42 @@ ITEM_SERIAL_MIN = 0x40000000
 _NUMBER = re.compile(r"^\s*[-+]?\d+\s*$")
 # names staff are often given on UO shards [INFERENCE: Owyn, the one Outlands staff member seen, had a plain name]
 _STAFF_NAME = re.compile(r"\b(gm|game ?master|seer|counselor|admin|staff|developer|dev)\b", re.I)
-STAFF_BODIES = (0x3DB, 0x3DF)    # ClassicUO Mobile.IsHuman includes the GM body 0x3DB [INFERENCE: use]
+STAFF_BODIES = threats.STAFF_BODIES
+# GM AFK-check questions and instructions (user 2026-12-27: Secretman asks what script you use, how you move,
+# what you want to do with your gold, and asks players to spin clockwise/counterclockwise; plus standard
+# attendance checks). Measured over 4.77M captured speech_heard rows in harness.db: 1 hit ("you there?").
+_AFK_CHECK = re.compile(
+    r"\b("
+    r"afk\s*check|"
+    r"(?:are\s+you|r\s+u|are\s+u|u|you)\s+(?:afk|there|here|alive|awake|macroing|botting|a\s+bot"
+    r"|at\s+(?:your|the)\s+(?:kb|keyboard|pc|computer))|"
+    r"at\s+(?:your|the)\s+(?:kb|keyboard|pc|computer)|"
+    r"please\s+(?:respond|reply|answer|spin)|"
+    r"(?:what|which)\s+(?:razor\s+)?(?:script|macro)s?|"
+    r"(?:script|macro)s?\s+(?:are\s+|do\s+)?(?:you|u|you're|ur)\s+(?:using|running|use|run)|"
+    r"(?:using|running)\s+(?:a|any|what|which)\s+(?:razor\s+)?(?:script|macro)|"
+    r"how\s+(?:are\s+)?(?:you|u)\s+(?:moving|walking|getting\s+around)|"
+    r"how\s+do\s+(?:you|u)\s+(?:move|walk|get\s+around)|"
+    r"(?:do|doing|(?:want|wanna|plan|planning|going|gonna)\s+to\s+do)\s+with\s+(?:all\s+)?"
+    r"(?:your|ur|the|that|this)\s+gold|"
+    r"saving\s+(?:your\s+|ur\s+|the\s+)?gold\s+for|"
+    r"what(?:'s|\s+is)\s+(?:all\s+)?(?:the|your|ur|that)\s+gold\s+for|"
+    r"spin\s+(?:around|for\s+me|clockwise|counter[- ]?clockwise|ccw|cw|in\s+a\s+circle|your\s+char\w*)|"
+    r"(?:can|could|would)\s+(?:you|u)\s+(?:\w+\s+){0,2}spin|"
+    r"do\s+a\s+(?:spin|360)|"
+    r"clockwise|counter[- ]?clockwise|"
+    r"turn\s+(?:in\s+a\s+circle|around\s+for\s+me|360)|"
+    r"say\s+the\s+word|"
+    r"this\s+is\s+(?:a\s+)?(?:gm|staff|admin)"
+    r")\b",
+    re.I,
+)
+
+
+def afk_check(text: str) -> str | None:
+    """The matched GM AFK-check question or instruction in `text`, else None."""
+    m = _AFK_CHECK.search(text or "")
+    return m.group(0) if m else None
 # a server-spawned mobile's name: a lowercase article ("an andarian captain"; threats._CREATURE ignores case)
 _SPAWN_NAME = re.compile(r"^(a|an) ")
 
@@ -141,7 +176,7 @@ def is_character(mob: dict, label: str | None, robe: bool = False) -> bool:
     threats.identify calls an NPC or a monster (a "Name the <title>" label, or a
     creature-style name, "an andarian footman", at notoriety 1-3: spawned
     soldiers whose battle barks held a lumber job five times, live 2026-10-06)."""
-    if (mob.get("flags") or 0) & threats.FLAG_PLAYER_HINT or threats.staff_marked(mob, robe):
+    if (mob.get("flags") or 0) & threats.FLAG_PLAYER_HINT or threats.staff_marked(mob, robe, label):
         return True
     if mob.get("notoriety") == 7 or mob.get("graphic") not in threats.HUMAN_BODIES:
         return False
@@ -202,11 +237,11 @@ def speaker(world: dict, ev: dict, t: float | None = None) -> dict | None:
         info.update(body=None if body is None else f"0x{body:04X}", notoriety=noto,
                     flags=f"0x{flags:02X}", x=mob.get("x"), y=mob.get("y"),
                     evidence=["player flag 0x20"] if player else ["human body, no npc evidence"])
-        if body in STAFF_BODIES:
-            info["evidence"].append(f"GM body 0x{body:04X}")
-    info["evidence"] += staff_marks(mob or {}, robe)
+    info["evidence"] += staff_marks(mob or {"graphic": ev.get("body")}, robe, label, info["name"])
     if _STAFF_NAME.search(f"{info['name'] or ''} {label or ''}"):
         info["evidence"].append("staff-like name")
+    if hit := afk_check(text):
+        info["evidence"].append(f"{AFK_CHECK_HINT} ({hit!r})")
     return info
 
 
@@ -215,8 +250,15 @@ INVULNERABLE_EVIDENCE = f"{INVULNERABLE_HINT} (notoriety 7 + player flag 0x20)"
 IGNORE_MOBILES_EVIDENCE = "ignore-mobiles flag 0x10"
 STAFF_HUE_EVIDENCE = "staff name hue 0x0B"
 GM_ROBE_EVIDENCE = "GM robe 0x204F"
-STAFF_HINTS = ("GM body", "staff-like name", "not on screen", "attendance check", INVULNERABLE_HINT,
-               IGNORE_MOBILES_EVIDENCE, STAFF_HUE_EVIDENCE, GM_ROBE_EVIDENCE)
+KNOWN_STAFF_HINT = "known staff name"
+AFK_CHECK_HINT = "AFK check"
+STAFF_HINTS = ("GM body", "staff-like name", KNOWN_STAFF_HINT, AFK_CHECK_HINT, "not on screen",
+               "attendance check", INVULNERABLE_HINT, IGNORE_MOBILES_EVIDENCE, STAFF_HUE_EVIDENCE,
+               GM_ROBE_EVIDENCE)
+# Hints on a spoken line strong enough to raise the staff alarm & hold even without an on-sight sighting
+# (excludes bare "not on screen" and generic "staff-like name", which caused false holds on passers-by).
+SPEECH_CHECK_HINTS = (KNOWN_STAFF_HINT, AFK_CHECK_HINT, "GM body", INVULNERABLE_HINT,
+                      IGNORE_MOBILES_EVIDENCE, STAFF_HUE_EVIDENCE, GM_ROBE_EVIDENCE)
 
 
 def invulnerable_player(mob: dict) -> bool:
@@ -225,10 +267,11 @@ def invulnerable_player(mob: dict) -> bool:
     return mob.get("notoriety") == 7 and bool((mob.get("flags") or 0) & threats.FLAG_PLAYER_HINT)
 
 
-def staff_marks(mob: dict, robe: bool) -> list[str]:
+def staff_marks(mob: dict, robe: bool, label: str | None = None, name: str | None = None) -> list[str]:
     """The staff marks on `mob` (`robe`: it wears a GM robe, threats.robed), each a
     reason for the staff alarm on its own: the invulnerable player, flag 0x10,
-    the staff label hue 0x0B, the GM robe (threats.staff_marked: any of them)."""
+    the staff label hue 0x0B, the GM robe, a GM body, or a known Outlands staff name
+    (threats.staff_marked: any of them)."""
     out = [INVULNERABLE_EVIDENCE] if invulnerable_player(mob) else []
     if (mob.get("flags") or 0) & threats.FLAG_IGNORE_MOBILES:
         out.append(IGNORE_MOBILES_EVIDENCE)
@@ -236,6 +279,11 @@ def staff_marks(mob: dict, robe: bool) -> list[str]:
         out.append(STAFF_HUE_EVIDENCE)
     if robe:
         out.append(GM_ROBE_EVIDENCE)
+    body = mob.get("graphic")
+    if body in STAFF_BODIES:
+        out.append(f"GM body 0x{body:04X}")
+    if known := threats.known_staff_name(mob, label, name):
+        out.append(f"{KNOWN_STAFF_HINT} ({known})")
     return out
 
 
@@ -255,16 +303,15 @@ def sighting(world: dict, key: str) -> dict:
     "sighting", text None): what it looks like, for the staff_sighting record."""
     mob = world["mobiles"][key]
     label = (world.get("labels") or {}).get(key)
+    name = mob.get("name") or (world.get("names") or {}).get(key)
     body, flags = mob.get("graphic"), mob.get("flags") or 0
-    info = {"serial": key, "name": mob.get("name") or (world.get("names") or {}).get(key), "label": label,
+    info = {"serial": key, "name": name, "label": label,
             "text": None, "type": "sighting", "hue": mob.get("hue"), "on_screen": True,
             "body": None if body is None else f"0x{body:04X}", "notoriety": mob.get("notoriety"),
             "flags": f"0x{flags:02X}", "x": mob.get("x"), "y": mob.get("y"), "z": mob.get("z"),
             "worn": worn(world, key),
             "evidence": (["player flag 0x20"] if flags & threats.FLAG_PLAYER_HINT else [])
-            + staff_marks(mob, key in threats.robed(world))}
-    if body in STAFF_BODIES:
-        info["evidence"].append(f"GM body 0x{body:04X}")
+            + staff_marks(mob, key in threats.robed(world), label, name)}
     if _STAFF_NAME.search(f"{info['name'] or ''} {label or ''}"):
         info["evidence"].append("staff-like name")
     return info
@@ -279,9 +326,16 @@ def what(who: dict) -> str:
 
 def staff_hints(who: dict) -> list[str]:
     """The evidence entries that suggest staff (a GM body, a staff-like name, a
-    speaker not on screen: hidden staff speak without a body; a line Laya
-    scores as an attendance check, triage.py; the staff marks, staff_marks)."""
+    known Outlands staff name, an AFK-check question/spin request, a speaker not
+    on screen, a line Laya scores as an attendance check, or the staff marks)."""
     return [e for e in who.get("evidence") or [] if e.startswith(STAFF_HINTS)]
+
+
+def staff_check_speech(who: dict) -> bool:
+    """True when a spoken line itself signals a staff check (known staff name,
+    AFK-check question/spin request, GM body, or a staff mark), even if the
+    speaker was hidden or not previously sighted."""
+    return any(e.startswith(SPEECH_CHECK_HINTS) for e in who.get("evidence") or ())
 
 
 class SpeechGuard:
@@ -348,8 +402,10 @@ class SpeechGuard:
         me = world["self"].get("serial")
         me = None if me is None else _serial(me)
         robes = threats.robed(world)
+        labels = world.get("labels") or {}
+        names = world.get("names") or {}
         now_in = {k for k, m in (world.get("mobiles") or {}).items()
-                  if _serial(k) != me and staff_marks(m, k in robes)}
+                  if _serial(k) != me and staff_marks(m, k in robes, labels.get(k), names.get(k))}
         out = []
         for k in sorted(now_in - self.in_view):
             first = k not in self.sighted

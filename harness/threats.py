@@ -263,6 +263,10 @@ UNHARMABLE = re.compile(r"\bwinterlands courier\b", re.IGNORECASE)
 FLAG_IGNORE_MOBILES = 0x10       # ClassicUO EntityFlags.IgnoreMobiles (walks through mobiles)
 STAFF_LABEL_HUE = 0x0B           # the click label's (0x1C type 6) hue: ServUO's name hue for staff
 GM_ROBE = 0x204F                 # the staff robe's graphic, worn
+STAFF_BODIES = (0x3DB, 0x3DF)    # ClassicUO Mobile.IsHuman includes the GM body 0x3DB
+# Known Outlands staff names (live 2026-12-13: Owyn; user 2026-12-27: Secretman / Secret man; Luthius).
+# Checked on sight and on speech: zero non-staff matches across 4.77M captured speech rows in harness.db.
+KNOWN_STAFF_NAMES = re.compile(r"\b(secret ?man|owyn|luthius)\b", re.IGNORECASE)
 
 ALLY_NOTORIETY = 2               # green: our guild or alliance (friendly; never a thief, never fled from)
 # "Len the banker", "Riane the battle trainer"; never an article-led label ("a cultist of the enchantress", live
@@ -529,12 +533,20 @@ def robed(world: dict) -> set[str]:
             if it.get("graphic") == GM_ROBE and it.get("layer") is not None and it.get("container") is not None}
 
 
-def staff_marked(mob: dict, robe: bool = False) -> bool:
+def known_staff_name(mob: dict, label: str | None = None, name: str | None = None) -> str | None:
+    """Matched known Outlands staff name on `mob`, `label`, or `name`, else None."""
+    m = KNOWN_STAFF_NAMES.search(f"{name or ''} {mob.get('name') or ''} {label or ''}")
+    return m.group(1) if m else None
+
+
+def staff_marked(mob: dict, robe: bool = False, label: str | None = None, name: str | None = None) -> bool:
     """Any staff mark on `mob` (`robe`: it wears a GM robe, robed): notoriety 7 with the player flag, flag 0x10,
-    the label hue 0x0B, the robe (speech_guard.staff_marks names them)."""
+    the label hue 0x0B, the robe, a GM body, or a known Outlands staff name (speech_guard.staff_marks names them)."""
     flags = mob.get("flags") or 0
     return bool(robe or flags & FLAG_IGNORE_MOBILES or mob.get("label_hue") == STAFF_LABEL_HUE
-                or (mob.get("notoriety") == 7 and flags & FLAG_PLAYER_HINT))
+                or (mob.get("notoriety") == 7 and flags & FLAG_PLAYER_HINT)
+                or mob.get("graphic") in STAFF_BODIES
+                or known_staff_name(mob, label, name))
 
 
 def identify(mob: dict, label: str | None, monster_before: bool = False,
@@ -550,7 +562,7 @@ def identify(mob: dict, label: str | None, monster_before: bool = False,
     ev = []
     if body in GHOST_BODIES:
         return "ghost", None, ["ghost body"]
-    if staff_marked(mob, robe):
+    if staff_marked(mob, robe, label):
         return "staff", False, ["staff marks (the staff alarm's, never a threat)"]
     if noto == 7:
         return "npc", False, ["notoriety 7 (invulnerable)"]

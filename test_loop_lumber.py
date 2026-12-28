@@ -1109,6 +1109,12 @@ class World:
             elif self.scenario == "staff" and self.good_n == 2:     # a vendor steps next to us: nothing
                 self.vendor_t = time.time() + 0.3
                 self.later(0.3, [mobile_pkt(VENDOR_NEAR, self.pos[0] + 1, self.pos[1])])
+            elif self.scenario == "staff" and self.good_n == 4 and self.gm_says == "afk":
+                # hidden / unmarked GM asks Secretman's AFK check questions (no on-sight staff marks)
+                self.gm_t = time.time() + 0.5
+                self.later(0.5, [player_says(HIDDEN, "Secretman",
+                                             "Could you both spin around for me at the same time please", hue=0x35)])
+                self.later(3.0, [player_says(HIDDEN, "Secretman", "what script are you using?", hue=0x35)])
             elif self.scenario == "staff" and self.good_n == 4 and self.gm_says:   # grey staff like Owyn, who speaks
                 self.gm_t = time.time() + 0.5
                 self.later(0.5, [player_update(GM_SEEN, self.pos[0] + 5, self.pos[1], noto=3, flags=0x38)])
@@ -3973,6 +3979,63 @@ async def staff_speaks():
     store.close()
 
 
+async def staff_afk_check():
+    """User 2026-12-27: Secretman (hidden, no on-sight staff marks) asks to spin around and what script we use:
+    gm_suspected (urgent, audible alarm + Telegram) and speech_nearby hold on speech, urgent staff_speech for
+    both lines, and the hold waits past STAFF_SILENT_S until the overseer's all-clear (spoke=True from the start),
+    nothing sent until then, then ends the trip at home with boards stored."""
+    import loop_lumber
+    print("\n== staff AFK check: hidden Secretman asks to spin and what script -> alarm, hold, staff_speech ==")
+    world = World("staff")
+    world.gm_says = "afk"
+
+    async def overseer(db):
+        store = memory.Memory(db)
+        try:
+            while True:
+                await asyncio.sleep(0.2)
+                row = store.con.execute("SELECT id, t FROM junctures WHERE kind='speech_nearby' "
+                                        "AND acked_t IS NULL").fetchone()
+                if row:
+                    await asyncio.sleep(max(0.0, row[1] + STAFF_ACK_S - time.time()))
+                    store.juncture_ack(row[0])
+                    return
+        finally:
+            store.close()
+
+    text, code, store, _ = await run_scenario(world, "staff_afk_check", [GOOD_TREE],
+                                              ["--trips", "2", "--logs-per-trip", "100", "--human", "off"],
+                                              during=overseer)
+    hkey = f"0x{HIDDEN:08X}"
+    js = store.junctures()
+    gms = [j for j in js if j["kind"] == "gm_suspected"]
+    holds = [j for j in js if j["kind"] == "speech_nearby"]
+    said = [j for j in js if j["kind"] == "staff_speech"]
+    check("hidden Secretman's AFK check: one urgent gm_suspected and one speech_nearby hold (< 3 s)",
+          len(gms) == 1 and len(holds) == 1 and gms[0]["severity"] == "urgent" and gms[0]["acked_t"] is None
+          and "Secretman" in gms[0]["summary"] and holds[0]["t"] - world.gm_t < 3.0,
+          str([(j["kind"], j["summary"]) for j in js]))
+    check("both of his lines posted as urgent staff_speech junctures",
+          len(said) == 2 and all(s["severity"] == "urgent" for s in said)
+          and all(s["data"]["speaker"]["serial"] == hkey for s in said)
+          and "spin around" in said[0]["summary"] and "what script" in said[1]["summary"], str(said))
+    h = holds[0] if holds else {}
+    held_s = (h["acked_t"] - h["t"]) if h.get("acked_t") else None
+    check(f"speech-triggered hold lasted past {loop_lumber.STAFF_SILENT_S:.0f} s until overseer ack ({STAFF_ACK_S:.0f} s), "
+          "nothing sent during the hold",
+          held_s is not None and held_s >= STAFF_ACK_S - 0.5 and staff_quiet(world, h) == [],
+          f"held {held_s} sent {staff_quiet(world, h)[:5] if held_s else None}")
+    eps = store.episodes("lumber")
+    clears = [e["data"] for e in store.job_events("lumber") if e["kind"] == "speech_clear"]
+    check("ended the trip at home with boards stored, exit 0, staff_spoke True / staff_silent False",
+          code == 0 and [e.get("outcome") for e in eps] == ["stored"] and eps[0].get("staff_wait") is True
+          and world.at_home_landing
+          and [(c.get("staff_wait"), c.get("staff_silent"), c.get("staff_spoke")) for c in clears]
+          == [(True, False, True)],
+          f"exit {code} {[(e.get('outcome'), e.get('staff_wait')) for e in eps]}\n{text[-600:]}")
+    store.close()
+
+
 # hop scenario (docs/PLAN.md "hop through the rune library", user decision 2026-10-07): a second spot by the home
 # library's rune 286, no hazards; the planner's landing-route cache pre-seeded (its route check plans on the real
 # map, where these simulated tiles mean nothing): both landings reach both groves
@@ -5725,7 +5788,7 @@ if __name__ == "__main__":
             landing_escape, stockpile_store,
             ghost_horse, horse_follows, landing_rests_mount, hatchet_swap, hatchet_back, hatchet_chest, hatchet_none,
             hatchet_breaks,
-            staff_in_view, staff_speaks,
+            staff_in_view, staff_speaks, staff_afk_check,
             hop,
             unit_hatchet, unit_hit_verdict, unit_recall_reagents, unit_tree_rethink, unit_smart_range,
             unit_run_and_recall, unit_escape_heal, unit_dispel_field, unit_guard_route, unit_escape_direction,

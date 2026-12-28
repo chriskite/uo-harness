@@ -16,8 +16,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import alerts  # noqa: E402
 from memory import Memory  # noqa: E402
-from speech_guard import (CLEAR_S, GM_ROBE_EVIDENCE, IGNORE_MOBILES_EVIDENCE, INVULNERABLE_EVIDENCE,  # noqa: E402
-                          STAFF_HUE_EVIDENCE, SpeechGuard, pet_command, shard_line, speaker, staff_hints, what)
+from speech_guard import (AFK_CHECK_HINT, CLEAR_S, GM_ROBE_EVIDENCE, IGNORE_MOBILES_EVIDENCE,  # noqa: E402
+                          INVULNERABLE_EVIDENCE, KNOWN_STAFF_HINT, STAFF_HUE_EVIDENCE, SpeechGuard,
+                          afk_check, pet_command, shard_line, speaker, staff_check_speech, staff_hints, what)
 
 FAILURES = []
 ME, PLAYER, VENDOR, PET, MOB, STAFF = 0x00094375, 0x0000ABCD, 0x00000B8D, 0x0000C001, 0x0000C002, 0x0000D00D
@@ -160,7 +161,7 @@ def test_staff():
     check("no staff hints for an ordinary player", staff_hints(speaker(w, said(PLAYER, "hi"))) == [])
     check("GM body, the invulnerable player (notoriety 7 + player flag) and a staff-like name are hints",
           staff_hints(speaker(w, said(STAFF, "Hello there", name="GM Kemp")))
-          == ["GM body 0x03DB", INVULNERABLE_EVIDENCE, "staff-like name"])
+          == [INVULNERABLE_EVIDENCE, "GM body 0x03DB", "staff-like name"])
     check("a vendor speaking (notoriety 7, no player flag) is no speaker, so no hint",
           speaker(w, said(VENDOR, "Hail")) is None)
     check("a speaker not on screen is a hint (hidden staff speak without a body)",
@@ -332,35 +333,75 @@ def test_staff_marks():
     okey, pkey = "0x00002881", f"0x{PLAYER:08X}"
     robe = {"0x660F998C": {"graphic": 0x204F, "layer": 0x05, "hue": 0x0808, "container": okey}}
 
-    def seen(mob, items=None, label_of_player=None):
+    def seen(mob, items=None, label_of_player=None, name="Vorn", label=None):
         w = world()
         del w["mobiles"][f"0x{STAFF:08X}"]
         w["mobiles"][f"0x{VENDOR:08X}"]["flags"] = 0x08               # yellow-bar NPC guard: invulnerable, no mark
         if label_of_player is not None:
             w["mobiles"][pkey]["label_hue"] = label_of_player
-        w["mobiles"][okey] = {"graphic": 0x190, "hue": 0x83EA, "notoriety": 3, "x": 7, "y": 5, "name": "Owyn", **mob}
+        w["mobiles"][okey] = {"graphic": 0x190, "hue": 0x83EA, "notoriety": 3, "x": 7, "y": 5, "name": name, **mob}
         w["items"] = items or {}
-        w["labels"][okey] = "Owyn"
+        w["labels"][okey] = name if label is None else label
         return w, SpeechGuard().sightings(w)
 
-    w, got = seen({"flags": 0x38, "label_hue": 0x0B}, robe)
-    check("Owyn as sent (notoriety 3, flags 0x38, label hue 0x0B, robe 0x204F): one sighting with all three marks",
+    w, got = seen({"flags": 0x38, "label_hue": 0x0B}, robe, name="Owyn")
+    check("Owyn as sent (notoriety 3, flags 0x38, label hue 0x0B, robe 0x204F): one sighting with marks + known name",
           [x["serial"] for x in got] == [okey] and staff_hints(got[0])
-          == [IGNORE_MOBILES_EVIDENCE, STAFF_HUE_EVIDENCE, GM_ROBE_EVIDENCE], str(got))
+          == [IGNORE_MOBILES_EVIDENCE, STAFF_HUE_EVIDENCE, GM_ROBE_EVIDENCE, f"{KNOWN_STAFF_HINT} (Owyn)"], str(got))
     check("... and his speech carries them too",
           staff_hints(speaker(w, said(0x2881, "GOOD LUCK EVERYONE!", name="Owyn")))
-          == [IGNORE_MOBILES_EVIDENCE, STAFF_HUE_EVIDENCE, GM_ROBE_EVIDENCE])
+          == [IGNORE_MOBILES_EVIDENCE, STAFF_HUE_EVIDENCE, GM_ROBE_EVIDENCE, f"{KNOWN_STAFF_HINT} (Owyn)"])
     for mob, items, hint, why in (({"flags": 0x30}, None, IGNORE_MOBILES_EVIDENCE, "flag 0x10"),
                                   ({"flags": 0x20, "label_hue": 0x0B}, None, STAFF_HUE_EVIDENCE, "label hue 0x0B"),
-                                  ({"flags": 0x20}, robe, GM_ROBE_EVIDENCE, "the GM robe worn")):
+                                  ({"flags": 0x20}, robe, GM_ROBE_EVIDENCE, "the GM robe worn"),
+                                  ({"flags": 0x20, "graphic": 0x3DB}, None, "GM body 0x03DB", "GM body 0x03DB")):
         w, got = seen(mob, items)
         check(f"{why} alone: a sighting with that one hint, and the hold summary names it",
               [staff_hints(x) for x in got] == [[hint]] and what(got[0]) == f"is in view ({hint})", str(got))
+    for staff_name in ("Secretman", "Secret man", "Owyn", "Luthius"):
+        _, got = seen({"flags": 0x20, "notoriety": 1}, name=staff_name)
+        check(f"known staff name {staff_name!r} alone (plain blue player): caught on sight",
+              len(got) == 1 and staff_hints(got[0]) == [f"{KNOWN_STAFF_HINT} ({staff_name})"], str(got))
     _, got = seen({"flags": 0x28, "label_hue": 0x59}, label_of_player=0x59)
     check("no mark: a blessed player (0x08) in the innocent hue, a yellow-bar guard, a blue player: nothing",
           got == [], str(got))
     _, got = seen({"flags": 0x20}, {"0x660F998C": {"graphic": 0x204F, "hue": 0x0808, "container": okey}})
     check("a GM robe in the pack (no layer) is no mark", got == [], str(got))
+
+
+def test_afk_check_speech():
+    print("== AFK-check speech and known staff speech (Secretman, hidden or unmarked GMs) ==")
+    w = world()
+    positives = (
+        "Could you both spin around for me at the same time please",
+        "spin clockwise please",
+        "spin counterclockwise",
+        "what script are you using?",
+        "which razor script are u running?",
+        "how are you moving?",
+        "how do you move between trees?",
+        "what do you want to do with your gold?",
+        "what are you going to do with all that gold?",
+        "are you afk?",
+        "u there?",
+        "please respond",
+    )
+    for line in positives:
+        who = speaker(w, said(PLAYER, line, name="Kanbalt"))
+        check(f"AFK check caught on unmarked player: {line!r}",
+              afk_check(line) is not None and staff_check_speech(who)
+              and any(e.startswith(AFK_CHECK_HINT) for e in staff_hints(who)), str(who))
+    for line in ("sup", "room", "in a guild?", "SAFE DAN", "what are you up to?", "selling 1000 iron ingots, pst"):
+        who = speaker(w, said(PLAYER, line, name="Kanbalt"))
+        check(f"ordinary player line ignored by staff_check_speech: {line!r}",
+              afk_check(line) is None and not staff_check_speech(who), str(who))
+    hidden_secret = speaker(w, said(0x00001234, "hello", name="Secretman"))
+    check("hidden Secretman saying plain 'hello': staff_check_speech fires via known staff name",
+          staff_check_speech(hidden_secret) and f"{KNOWN_STAFF_HINT} (Secretman)" in staff_hints(hidden_secret),
+          str(hidden_secret))
+    hidden_plain = speaker(w, said(0x00001234, "what are you up to?", name="Ann"))
+    check("hidden unknown speaker saying ordinary text: not staff_check_speech (no false alarms)",
+          not staff_check_speech(hidden_plain), str(hidden_plain))
 
 
 if __name__ == "__main__":
@@ -372,5 +413,6 @@ if __name__ == "__main__":
     test_shard_lines()
     test_sightings()
     test_staff_marks()
+    test_afk_check_speech()
     print("ALL PASS" if not FAILURES else f"FAILED: {len(FAILURES)}: {FAILURES}")
     sys.exit(1 if FAILURES else 0)

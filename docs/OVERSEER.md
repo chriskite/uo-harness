@@ -107,7 +107,8 @@ Whitelist, built with the existing `harness/actions.py` builders and framed exac
 | Act | Args | Packet |
 |---|---|---|
 | `walk` | `<dir 0-7> [n=1]` (n ≤ 20), `--walk` (default is run, like the client's Always Run), `--human normal\|off` | `0x02` per step at the stock held-key cadence (`humanize.Human.step_gap`: 200 ms run / 400 ms walk after the previous send, 100 / 200 ms while mounted, plus jitter) + `after_step`; retries the proxy's self-clearing walk gates like `Mover.step`; a new direction first only turns; never sends a step the map rules refuse (the client wouldn't) and stops there or at the first blocked step. |
-| `say` | an allowlisted phrase or a **pet command**; **free text only to answer staff:** while a harvest job holds (`speech_nearby`), or with no task running while `gm_suspected` is open (since 2026-12-14: the Seer stopped the run to comply) | `0xAD` keyword-encoded like the stock client, in the character's own speech hue (the proxy stamps it: the client's last typed hue, else its ClassicUO profile's; ANTICHEAT.md §8.20). The pet commands (`tamer.COMMANDS`: All Guard Me, All Follow Me, All Kill, All Stop, All Stay, All Come, any case) go out Razor-shaped as the user's hotkeys send them (hue 0x03B1, double NUL; docs/NOTES.md "Logan Wolf's tamer fighting at the Mausoleum"); Logan Wolf says "all follow me" before any recall or walk out. During a `speech_nearby` hold, any printable text up to 120 characters (case kept) to answer the speaker, refused if it touches what AGENTS.md constraint 4 forbids (bot, AI, script, macro, test…, `ctl.REVEALING`) or could release or transfer a pet ("release", "transfer"). Otherwise only the allowlist and the pet commands. |
+| `spin` | `[cw\|ccw] [turns=1]` (`turns` 1–3; aliases `clockwise`/`right`, `counterclockwise`/`counter-clockwise`/`anticlockwise`/`left`), `--walk`, `--human normal\|off` | **Spin in place (since 2026-12-27; allowed while a harvest job holds).** Sends `0x02` through all 8 directions (`+1` mod 8 clockwise, `-1` mod 8 counterclockwise) at human turn cadence; every send uses a direction different from current facing, so the character only turns and never leaves their tile. |
+| `say` | an allowlisted phrase or a **pet command**; **free text only to answer staff:** while a harvest job holds (`speech_nearby`), or with no task running while `gm_suspected` is open (since 2026-12-14: the Seer stopped the run to comply) | `0xAD` keyword-encoded like the stock client, in the character's own speech hue (the proxy stamps it: the client's last typed hue, else its ClassicUO profile's; ANTICHEAT.md §8.20). The pet commands (`tamer.COMMANDS`: All Guard Me, All Follow Me, All Kill, All Stop, All Stay, All Come, any case) go out Razor-shaped as the user's hotkeys send them (hue 0x03B1, double NUL; docs/NOTES.md "Logan Wolf's tamer fighting at the Mausoleum"); Logan Wolf says "all follow me" before any recall or walk out. During a `speech_nearby` hold (or with `gm_suspected` open and no task running), any printable text up to 120 characters (case kept) to answer the speaker, refused if it touches what AGENTS.md constraint 4 forbids (bot, AI, python, code, test…, `ctl.REVEALING`; "script"/"macro" are allowed since 2026-12-27 so the Seer can answer GM questions about sanctioned Razor scripts) or could release or transfer a pet ("release", "transfer"). Otherwise only the allowlist and the pet commands. |
 | `dclick` / `single_click` | `<serial>` (hex `0x…` or decimal) | `0x06` / `0x09`, plus `0x34` after a click on a mobile (the client pairs them). Only for what the client has on screen: the entity (or the mobile/ground item holding it) in the world model within 18 tiles; otherwise refused (`goto` first). `dclick` on a mobile in war mode is refused: the client would attack instead |
 | `open_door` | – | `0x12` type `0x58` |
 | `target_cancel` | – | `0x6C` cancel for the cursor that is up now (refused if none) |
@@ -330,9 +331,9 @@ its trip. Other `info` rows are history (`ctl junctures`, or `wait --include-inf
 | `thief_near` | attention | runner (lumber) | Since 2026-10-04: a player (any notoriety) stood within 2 tiles while we chopped at a stand; the runner stepped ≥ 4 tiles away and chops on (THREATS.md §7 T3). `{trigger: near, action: keep_away, suspects: [threat dicts], from, trip, spot}`. If he closes in again the runner recalls (`pk_escape` with `data.why` "suspected thief … closed …"). `know add` the name if it repeats. |
 | `gate_closed` | info | runner | Agent gate paused or on a scheduled break (reopens by itself). |
 | `break_due` | attention | ctl (`wait`) | The agent gate's break interval is used up. The agent can still act for up to 10 min (`break_starts_in_s`), then the break starts by itself wherever the character stands. `{break_due_at, break_starts_in_s, starts_at}`. `wait` checks the gate every 5 s and posts one per break. `status.gate.next_break_in_s` counts down to this juncture, not to the break itself, and a running lumber or mining run ends its trip at home by itself when it comes ("break due: … stopping for the break"): never `stop --after-trip` a run because a break is near (2026-12-18, a Seer cut a run short that way). |
-| `staff_speech` | urgent | runner (harvest jobs, since 2026-12-14) | A staff member sighted this run (a staff mark in view) said something, held or not: `{task, trip, holding, speaker: {serial, name, label, text, type, hue, evidence, context}, facet, x, y}`. Answer him and do what he asks (§5 "Possible staff"). Also a `staff_speech` job event. |
-| `speech_nearby` | urgent | runner (harvest jobs; never the hunt since 2026-10-15) | **Since 2026-12-14 only a staff mark holds; ordinary speech holds nothing.** If the staff member says nothing for 15 s the runner acks this hold itself and ends the trip at home, the run with it (`speech_clear` `staff_silent`); each line he says comes as `staff_speech`. Before 2026-12-14: a character spoke near us during a harvest job (`speech_guard.py`), or (since 2026-10-04) a mobile with a **staff mark** came into view, each mark alone: an invulnerable player (notoriety 7 with the player flag `0x20`, never seen on a vendor or NPC), flag `0x10`, click label hue `0x0B` or a worn GM robe `0x204F` (since 2026-12-14: all three on Owyn, the first staff seen, and on nobody else; docs/PLAN.md "Staff alarm on an invulnerable player in view"); its entry in `speakers` has `type: "sighting"`, `text: null` and `worn`, and the summary reads "… is in view (<the marks>)". The job **holds**: it sends nothing until you ack the juncture (the all-clear), then carries on; that speaker is then ignored for 15 min. While it holds, `act say` (free text, filtered) and `act single_click` work; other acts stay refused. `{hold, task, trip, facet, x, y, speakers: [{serial, name, label, text, type, hue, on_screen, body, notoriety, flags, x, y, evidence, context, triage}]}`; `evidence` notes a GM body, a staff-like name, an invulnerable player or a Laya attendance check; `context` is the recent speech up to that line (ours included); `triage` is Laya's verdict (`harness/triage.py`): `{v, check, direct, model, ms, infer_ms, state}` or `{v, error, state}` when laya-serve isn't running. `check` ≥ 0.6 is already a staff hint. `direct` is a weak zero-shot score, recorded for later training: never give the all-clear because it's low. Not posted for vendors, pets, damage numbers, click echoes (titles/guild tags), tamer pet commands (`all kill`, `all guard me`, …: the whole line `all <command>` or `<pet on screen> <command>`, never our own name, never from a speaker with staff hints; still in `context`), shard lines (since 2026-10-07, `speech_guard.shard_line`: status lines the shard speaks over a player, wrapped in asterisks in the system hue 946, e.g. `*hiking to destination*`, `*regens*`, `*shield bash*`, plus `*herds followers*`, the poison stages and `**…**` region banners; never from a speaker with staff hints; still in `context`) or anyone outside a harvest job. At the all-clear the runner logs a `speech_clear` job event: `{juncture, waited_s, gm_suspected: [{id, source, summary}], lines, staff_wait}` (`staff_wait` true: the all-clear came with `gm_suspected` still open, so the trip ends at home; since 2026-11-19). |
-| `gm_suspected` | urgent | runner (lumber; the hunt runner not since 2026-10-15) or ctl (`alert`) | Possible staff nearby; the human is called with the staff alarm (`harness/alerts.py`), repeated every 30 s until acked. The runner raises it when a speaker has staff hints (`speech_guard.staff_hints`: GM body, staff-like name, speaking while not on screen, a line Laya scores as an attendance check, a staff mark) and, since 2026-10-04, **on sight** of a staff mark (an invulnerable player, notoriety 7 + player flag `0x20`; since 2026-12-14 also flag `0x10`, label hue `0x0B` or a worn GM robe `0x204F`, each alone; `speakers[0].type` `"sighting"`), whatever the runner is doing; one juncture per open alarm (a second hinted mobile while one is open adds none). The overseer raises it with `ctl alert` when the conversation suggests staff. A holding job never resumes in place while it's open: the speech all-clear given before the human's ack ends a harvest trip at home with the boards stored and the run with it (since 2026-11-19, `staff_wait`), and a run started while it's open makes no trip. `{task, trip, facet, x, y, speakers}` (runner) or `{reason, serial}` (ctl). Each staff-marked mobile's first sighting in a run is also a `staff_sighting` job event (memory store `job_events`, job `lumber` or `hunt`): `{serial, name, label, body, hue, notoriety, flags, x, y, z, worn: [{serial, layer, graphic, hue, name}], evidence, trip or visit, mode}`, the record of what staff look like on Outlands. |
+| `staff_speech` | urgent | runner (harvest jobs, since 2026-12-14) | A staff member sighted this run, or any speaker whose line triggers an AFK-check signal (since 2026-12-27: known staff name such as `Secretman`/`Secret man`/`Owyn`/`Luthius`, AFK-check questions about scripts/moving/gold/AFK or spin requests, GM body, or staff marks — even if hidden or unmarked), said something, held or not: `{task, trip, holding, speaker: {serial, name, label, text, type, hue, evidence, context}, facet, x, y}`. Answer him and do what he asks (§5 "Possible staff"). Also a `staff_speech` job event; forwarded loudly to Telegram. |
+| `speech_nearby` | urgent | runner (harvest jobs; never the hunt since 2026-10-15) | **Since 2026-12-14 ordinary speech holds nothing; since 2026-12-27 holds on any staff mark / known staff name in view (`Secretman`, `Secret man`, `Owyn`, `Luthius`, GM body `0x3DB`/`0x3DF`, invulnerable player, flag `0x10`, label hue `0x0B`, worn GM robe `0x204F`) OR any AFK-check / known-staff speech line (`speech_guard.staff_check_speech`).** On a silent sighting, 15 s with no word from him ends the hold itself and ends the trip at home (`speech_clear` `staff_silent`); once he has spoken (or on a speech-triggered hold) it holds until the overseer's ack. While it holds, `act say` (free text, filtered), `act single_click` and `act spin` work; other acts stay refused. `{hold, task, trip, facet, x, y, speakers: […]}`. At the all-clear the runner logs a `speech_clear` job event (`staff_wait` true when `gm_suspected` stays open, ending the trip at home). |
+| `gm_suspected` | urgent | runner (harvest jobs; the hunt runner not since 2026-10-15) or ctl (`alert`) | Possible staff nearby; plays the audible staff alarm (`harness/alerts.py`, repeated every 30 s until acked) and sends an urgent Telegram message via `telegram_bridge.py`. Raised on sight of any staff mark / known staff name / GM body (`speech_guard.staff_marks`), or on speech matching `speech_guard.staff_check_speech` (known staff name, AFK-check question / spin request, GM body, staff marks), whatever mode the runner is in; one juncture per open alarm. A holding job never resumes in place while it's open (`staff_wait` ends the trip at home on `speech_nearby` ack), and a run started while it's open makes no trip. Each staff-marked mobile's first sighting in a run also logs a `staff_sighting` job event. |
 | `pk_escape` | urgent | runner (lumber) | The runner recalled to its book's default rune on a red in view, a flee-level player, a player swinging at us or named in "… is attacking you!" (docs/PLAN.md "Red sighting"); since 2026-10-06, out at a pvp spot, also on **a player with an Outlands faction tag** in view or **a player saying a harmful spell's power words** within 12 tiles (a precast), neither of our guild or faction (`threat.reason` "faction tag [Cambria] at N tiles" / "said the words of Explosion …"; docs/PLAN.md "Leave on faction tags and on precasts"). A faction waypost marker in view marks the spot a faction zone (`faction_waypost` job event; `lumber plan` rows show `faction_zone`). Since 2026-10-04 also on a thief: our trapped pouch went off without our double-click (`threat` summary "a thief at our trapped pouch" when nobody is in view), or a suspected thief closed in again after the keep-away step (`data.why`, a `thief` job event; `lumber plan` keeps the spot out 20 min). It then stopped (exit 1). `{ok, kind, method, rune, from, to, elapsed_s, press_to_arrival_s, attempts, threat, attackers}`. Next: since 2026-10-04 the default rune is home, so the character stands in the house with its logs still in the trapped pouch (an escape doesn't store): `act convert --store`, or let the logs ride along on the next run and are converted and stored at the end of its first trip. Keep away from that spot ≥ 30 min, `know add` the PK. When the recall failed at a pvp spot, the runner runs to the nearest known guarded place instead (docs/PLAN.md "Guard flight"); then `data.method` is `guards`: `{method, recall_failure, to, confirmed, flight_s, called_guards, threat, attackers}`. `confirmed` says whether the server's "under the protection of the town guards" came (it lags and skips crossings); `called_guards` that the runner said "guards" with a hostile player within 12 tiles. Next: the character stands in town; don't send it back out while the PK may be near, recall home when it's clear. When no guarded place is in range (250 tiles) or the way is blocked, no `pk_escape`: the `threat` juncture says `recall failed …` and the run stops in place. |
 | `service_down` | attention | stack (`harness/stack.py`) | A service the supervisor runs exited (proxy, viz, laya, bridge). `{service, exit, restart_in_s, log_tail}`. The supervisor restarts it by itself; nothing to do unless it repeats. While the proxy is down the client is disconnected. |
 | `service_up` | info | stack | That service (or the NAT) is back. `{service}` |
@@ -438,48 +439,71 @@ Paste this (or point the session at this section) to start an overseer.
 >      over: going on"); before a visit, it takes a break due within 25 min of agent time at home first.
 >      Do nothing for a hunt's `break_due` but watch for those lines (2026-12-20; the 14:42 break began in
 >      Tidal Tomb level 3 mid-fight).
->    - `speech_nearby` (since 2026-12-14 a harvest job holds only for staff: a staff mark in view,
->      `speakers[0].type` "sighting"; ordinary speech holds nothing): possible staff is watching.
->      `gm_suspected` and the alarm are already up. Look at him if needed (`act single_click
->      <serial>`) and wait for him to speak: if he says nothing for 15 s the runner ends the hold
->      itself, recalls home, stores and ends the run; tell the human. Each line he says comes as
->      `staff_speech`.
->    - `staff_speech`: a staff member said something. **Do your best to comply with whatever he
->      says.** Answer each line like a player (below), at once (within a few seconds). If he asks
->      something you can do by talking (are you there, what are you doing, say a word), do it
->      with `act say` while the job holds. If he asks for more (step over here, follow me, open a
->      trade, stop, go somewhere), `ctl stop` the task first, then do it with `act` (free-text
->      `act say` still works with no task running while `gm_suspected` is open; with the run
->      stopped no `staff_speech` comes, so read his next lines with `ctl journal`). If you can't
->      tell what he wants or can't do it, stall naturally ("one sec") and get the human. Never
->      ignore a staff line.
->    - **Possible staff** (a `gm_suspected` juncture, or anything that smells like it: a GM body,
->      a staff-like name, a speaker not on screen, a staff mark in view (notoriety 7 with the player
->      flag, flag 0x10, label hue 0x0B or the GM robe 0x204F; the runner raises it on sight; staff
->      may show grey, like Owyn), someone asking what you're doing, whether
->      you're there, or to say or do something specific, a sudden teleport): **first `ctl alert
->      <why> --serial <s>`** (skip it if `gm_suspected` is already open: the alarm is running),
->      then tell the human in this session. Then answer like a player (below). If they ask you to
->      do something simple (step over here, say a word, open a trade), you may do it once the job
->      is stopped. `ctl stop` the task if the conversation goes on for more than a line or two.
->      Never ack `speech_nearby` or `gm_suspected` while a possible GM is still talking. Ack
->      `gm_suspected` only when the human says so or the speaker has clearly gone.
->      **Once you have answered and judged the speaker a player** (or he has gone), ack the
->      `speech_nearby` hold even while `gm_suspected` waits for the human (user 2026-11-19: don't
->      leave Dan standing there): a harvest run then ends its trip at home with the boards stored
->      ("possible staff open: boards stored after trip N; the run ends here") and exits 0. Start
->      the next run only after the human acks `gm_suspected`; one started before makes no trip.
+>    - `speech_nearby` (a harvest job holds for staff: a staff mark / known staff name in view,
+>      or a speech-detected AFK check; ordinary speech holds nothing): possible staff is watching.
+>      `gm_suspected`, the audible alarm and the urgent Telegram alert are already up. Look at him
+>      if needed (`act single_click <serial>`) and tell the human (`ctl say "@user …"`). On a silent
+>      sighting, wait for him to speak (15 s silent ends the hold and sends Dan home); each line he
+>      says comes as `staff_speech`.
+>    - `staff_speech`: a staff member (e.g. **Secretman** / **Secret man**, **Owyn**, or another GM)
+>      said something. **Do your best to comply with whatever he asks, like the user would.** Answer
+>      each line promptly (after a short 2–4 s human pause, never instant, never slow). Tell the user
+>      via `ctl say "@user …"` what the GM asked and how you replied/acted so they see the live
+>      exchange on Telegram and can step in.
+>      - **While the harvest job holds**, you can **`act say`**, **`act single_click`**, and
+>        **`act spin [cw|ccw] [turns]`** without stopping the run (keeping `staff_speech` forwarding
+>        every follow-up line from the GM):
+>        - **Spin request** ("spin around", "spin clockwise", "spin counterclockwise"): run `act spin`
+>          (defaults to `cw`), `act spin cw`, or `act spin ccw` (match the direction he named!). Follow
+>          with a short casual line if natural (e.g. `"there u go"` or `"lol ok"`).
+>        - **Common AFK-check questions (e.g. Secretman, user 2026-12-27):**
+>          - *"What script are you using?"* → name a sanctioned Outlands Razor harvest script:
+>            `"jaseowns lumber script"` / `"jaseowns mining script"` / `"just jaseowns razor script"`
+>            (or `"just razor"`). Never mention anything outside Razor.
+>          - *"How are you moving?"* → **always manual** (Razor has no walk command on Outlands since
+>            2023; scripted movement is illegal): `"just right clicking with mouse"`, `"mouse"`, or
+>            `"arrow keys"`. Never claim a script moves you.
+>          - *"What do you want to do with your gold?"* → ordinary Outlands goals:
+>            `"saving up for aspect upgrades"`, `"buying mastery links"`, `"saving for a bigger house"`,
+>            or `"selling boards for aspect upgrades"`.
+>          - *"Are you there / AFK?"* → `"yeah im here"`, `"yep"`, `"here"`.
+>          - *"Say <word>"* → say that word casually (`act say`).
+>      - **If he asks for movement or interaction beyond spinning in place** (step over here, follow me,
+>        walk a direction, open a trade, stop): `ctl stop` the task first, then comply with `act walk`,
+>        `act goto`, `act spin`, `act say`, etc. (free-text `act say` stays allowed with no task
+>        running while `gm_suspected` is open). With the run stopped no `staff_speech` juncture comes,
+>        so poll `ctl journal` every few seconds while the conversation continues until he dismisses
+>        you or leaves.
+>      - If you can't tell what he wants or can't do it, stall naturally (`"one sec"`) and page the
+>        human. Never ignore a staff line.
+>    - **Possible staff** (a `gm_suspected` juncture, or anything that smells like it: known staff
+>      names `Secretman`/`Secret man`, `Owyn`, `Luthius`; a GM body `0x3DB`/`0x3DF`; a staff-like
+>      name; a speaker not on screen; a staff mark in view — notoriety 7 with player flag `0x20`,
+>      flag `0x10`, label hue `0x0B`, or GM robe `0x204F`; staff may show grey or yellow/orange;
+>      someone asking what script you use, how you're moving, what you want to do with your gold, to
+>      spin, or whether you're AFK; a sudden teleport): **first `ctl alert <why> --serial <s>`** (skip
+>      it if `gm_suspected` is already open: the alarm is running), then tell the human (`ctl say
+>      "@user …"`). Comply and answer like a player (above). Never ack `speech_nearby` or
+>      `gm_suspected` while a possible GM is still talking. Ack `gm_suspected` only when the human
+>      says so or the speaker has clearly gone.
+>      **Once you have answered and the GM has finished/left** (or you judged a speaker a player), ack
+>      the `speech_nearby` hold even while `gm_suspected` waits for the human (user 2026-11-19: don't
+>      leave Dan standing there): a harvest run then ends its trip at home with the boards/ingots
+>      stored and exits 0. Start the next run only after the human acks `gm_suspected`; one started
+>      before makes no trip.
 >    - **Talking in game** (the no-reveal constraint and the word filter apply on top):
 >      - One short line, the way people type in UO: lowercase, little punctuation, no full
->        sentences or polished phrasing ("hey", "just chopping some logs", "yeah im here", "lol").
+>        sentences or polished phrasing ("hey", "just chopping some logs", "yeah im here", "lol",
+>        "jaseowns lumber script", "just right click with mouse").
 >      - Don't volunteer details, explanations or excuses, and don't sound defensive. Never claim
 >        anything checkable you can't back up (where you live, how long you've played, who you
 >        know).
->      - A plausible reason for being there is the obvious one: you're chopping wood for boards.
+>      - A plausible reason for being there is the obvious one: chopping wood for boards (lumber) or
+>        mining ore for ingots (mining).
 >      - If unsure what to say, stall in a natural way ("sec", "one sec") rather than risk a bad
 >        line, and get the human.
->      - Reply after a human-like pause (a few seconds), not instantly; never more than one line
->        per thing they said.
+>      - Reply after a human-like pause (2–4 s), not instantly; never more than one line per thing
+>        they said.
 >    - `captcha`: the human solves it in the client; the runner waits, resumes and acks it by
 >      itself. Don't reply to it and don't stop the task. If it's still open after a few
 >      minutes, `ctl say "@user captcha is up"`.

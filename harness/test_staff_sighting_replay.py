@@ -72,7 +72,7 @@ def scan(s2c_path):
                 flagged.add(serial)
             if d.get("label_hue") is not None:
                 labelled.add(serial)
-            if marks := staff_marks(d, robe):
+            if marks := staff_marks(d, robe, rt.state.labels.get(serial)):
                 hits.append((n["pkts"], f"0x{serial:08X}", marks))
         if n["pkts"] % SNAPSHOT_EVERY == 0:
             n["guard"] += guard.sightings(rt.state.snapshot())

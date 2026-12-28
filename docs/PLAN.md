@@ -1265,6 +1265,30 @@ as a test over the committed captures). THREATS.md §1 and OVERSEER.md describe 
   - Tests: `test_loop_lumber.py` `staff_in_view` (silent: hold ends itself 15 s in, nothing sent, home),
     `staff_speaks` (Owyn-shaped grey staff with flag `0x10` speaks: one `staff_speech`, the hold lasts to the
     all-clear at 20 s, home), `main` (a passer-by and a hidden speaker hold nothing).
+- **Known staff names, AFK-check speech detection, and `ctl act spin` (user 2026-12-27):** the user learned
+  of another GM, **Secretman** ("Secret man"; yellow hooded GM robe in screenshot), who performs AFK checks
+  by asking what script the player uses, how they move, what they want to do with their gold, and asking them
+  to spin (clockwise or counterclockwise). Built across both harvest runners (`loop_lumber.py`, inherited by
+  `loop_mining.py`), `threats.py`, `speech_guard.py`, and `ctl.py`:
+  - **On-sight marks (`threats.staff_marked`, `speech_guard.staff_marks`):** added known Outlands staff names
+    (`Secretman`, `Secret man`, `Owyn`, `Luthius`; zero non-staff matches over 4.77M captured speech rows) and
+    GM bodies (`0x3DB`, `0x3DF`). Never fled from by `threats.identify` (kind `"staff"`).
+  - **AFK-check speech detection (`speech_guard.afk_check`, `speech_guard.staff_check_speech`):** even when a
+    GM is hidden or wears no packet marks, lines from a known staff name or matching AFK-check questions / spin
+    requests (scripts, how moving, gold plans, spin cw/ccw, attendance checks; 1 hit over 4.77M DB rows:
+    `"you there?"`, 0 false positives on `eval_triage` negatives) raise urgent `gm_suspected` (audible alarm +
+    urgent Telegram via `telegram_bridge.py`), urgent `staff_speech`, remember the speaker for follow-up lines,
+    and enter `staff_hold` with `spoke=True` (no 15 s silent timeout). Also fixed same-tick sighting+speech so
+    `staff_hold` catches it with `holding=True` and `spoke=True`.
+  - **In-place spinning (`ctl act spin [cw|ccw] [turns=1]`):** added to `ctl.ACTS` and `ctl.HOLD_ACTS` (works
+    while a harvest job holds, keeping `staff_speech` active). Turns through all 8 directions (`+1` mod 8 cw,
+    `-1` mod 8 ccw) via `0x02` with `d != pos[3]` invariant so it never steps off the tile.
+  - **`ctl.REVEALING`:** allowed `"script"`/`"macro"` so the Seer can answer GM questions about sanctioned
+    Razor scripts (`"jaseowns lumber script"`) while keeping all harness/bot/AI/python/code/testing words
+    refused. Updated `docs/OVERSEER.md §5` with how to answer Secretman's questions and spin requests.
+  - Tests: `test_speech_guard.py` (`test_staff_marks`, `test_afk_check_speech`), `test_threats.py`
+    (`test_staff`), `test_staff_sighting_replay.py`, `test_ctl.py` (Razor script say + `spin` cw/ccw/2 turns),
+    `test_loop_lumber.py` (`staff_afk_check`).
 - **Wait for the user's ack at home, not in the field (user 2026-11-19).** The "no resume while
   `gm_suspected` is open" rule left Dan standing at the tree after the Seer had answered the speaker and judged
   him a player (live: OreGoblin's "are u in a guild?", Laya 0.99, ~4 min idle at witcher_279 until the user's

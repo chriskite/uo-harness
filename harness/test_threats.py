@@ -592,6 +592,14 @@ def test_staff():
     calm = assess(state([owyn, hued, robed], items=items), recall_s=2.0, margin_s=1.0, now=NOW,
                   params=Params(steal_guard=2, known_pks=frozenset({0x2881})))
     eq("staff alone: nothing to do (no flee, no thief, no watch)", (calm.action, calm.thieves), ("ignore", []))
+    secretman = mob(0x2885, 2, 0, noto=5, flags=0x20)                  # orange with no packet marks, known name
+    secret_sp = mob(0x2886, 3, 0, noto=3, flags=0x20)                  # grey with 'Secret man' (space)
+    gm_body = mob(0x2887, 4, 0, body=0x3DB, noto=3, flags=0x20)        # GM body alone
+    a2 = assess(state([secretman, secret_sp, gm_body], labels={0x2885: "Secretman", 0x2886: "Secret man"}),
+                recall_s=2.0, margin_s=1.0, now=NOW)
+    eq("Secretman / Secret man / GM body: kind staff, never fled from",
+       [(t.serial, t.kind, t.player, t.action) for t in sorted(a2.threats, key=lambda t: t.serial)],
+       [(0x2885, "staff", False, "ignore"), (0x2886, "staff", False, "ignore"), (0x2887, "staff", False, "ignore")])
 
 
 def test_yellow_bar():

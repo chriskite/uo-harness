@@ -951,12 +951,40 @@ def test_run_act(proxy):
     check("free text while the job holds: sent as the stock 0xAD, case kept",
           code == 0 and fr == [actions.say_unicode("Hi! Just chopping some wood.")], f"{out} {fr}")
     for text, word in (("No, I'm not a bot", "bot"), ("just testing stuff", "testing"),
-                       ("my script does it", "script"), ("I'm an AI", "AI")):
+                       ("my python code", "python"), ("I'm an AI", "AI")):
         code, out = c("act", "say", text, "--human", "off")
         check(f"no-reveal: {word!r} refused, nothing sent", code == 1 and word in out.get("error", "")
               and proxy.take() == [], str(out))
+    code, out = c("act", "say", "jaseowns lumber script", "--human", "off")
+    fr = [p for _, p in proxy.take()]
+    check("answering a GM about a sanctioned Razor script is allowed while holding",
+          code == 0 and fr == [actions.say_unicode("jaseowns lumber script")], f"{out} {fr}")
     code, out = c("act", "say", "x" * (ctl.SAY_MAX + 1), "--human", "off")
     check("over-long speech refused", code == 1 and proxy.take() == [], str(out))
+    proxy.pos = [100, 100, 0, 2]
+    code, out = c("act", "spin", "cw", "--human", "off")
+    fr = [p for _, p in proxy.take()]
+    check("spin cw while the job holds: turns through all 8 facings clockwise without leaving the tile",
+          code == 0 and out.get("ok") and out.get("direction") == "cw" and out.get("turned") == 8
+          and out.get("facings") == ["SE", "S", "SW", "W", "NW", "N", "NE", "E"]
+          and out.get("from")[:2] == [100, 100] and out.get("to") == [100, 100, 0, 2]
+          and fr == [actions.walk(d, run=True) for d in (3, 4, 5, 6, 7, 0, 1, 2)], f"{out} {fr}")
+    code, out = c("act", "spin", "counterclockwise", "--human", "off")
+    fr = [p for _, p in proxy.take()]
+    check("spin counterclockwise while the job holds: all 8 facings ccw in place",
+          code == 0 and out.get("ok") and out.get("direction") == "ccw" and out.get("turned") == 8
+          and out.get("facings") == ["NE", "N", "NW", "W", "SW", "S", "SE", "E"]
+          and out.get("to") == [100, 100, 0, 2]
+          and fr == [actions.walk(d, run=True) for d in (1, 0, 7, 6, 5, 4, 3, 2)], f"{out} {fr}")
+    code, out = c("act", "spin", "ccw", "2", "--human", "off")
+    fr = [p for _, p in proxy.take()]
+    check("spin ccw 2: 16 facings (two full spins in place)",
+          code == 0 and out.get("ok") and out.get("turned") == 16 and len(fr) == 16
+          and out.get("to") == [100, 100, 0, 2], str(out))
+    code, out = c("act", "spin", "sideways", "--human", "off")
+    check("spin bad direction refused, nothing sent", code == 1 and proxy.take() == [], str(out))
+    code, out = c("act", "spin", "cw", "4", "--human", "off")
+    check("spin turns out of range refused, nothing sent", code == 1 and proxy.take() == [], str(out))
     code, out = c("act", "walk", "2", "1", "--human", "off")
     check("other acts stay refused while the job holds", code == 1 and "say" in out.get("error", "")
           and proxy.take() == [], str(out))

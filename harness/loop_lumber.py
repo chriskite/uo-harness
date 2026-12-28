@@ -127,7 +127,7 @@ from uo.gumps import parse_layout  # noqa: E402
 from memory import DEFAULT_DB, Memory  # noqa: E402
 import ledger as ledger_mod  # noqa: E402
 import threats  # noqa: E402
-from speech_guard import SpeechGuard, staff_hints, what  # noqa: E402
+from speech_guard import SpeechGuard, staff_check_speech, staff_hints, what  # noqa: E402
 import alerts  # noqa: E402
 import lumber_opt  # noqa: E402
 import travel_guard  # noqa: E402
@@ -2870,20 +2870,35 @@ class LumberLoop:
         log(f"stepped away to {tuple(self.link.pos(st)[:2])}; carrying on")
 
     def check_staff(self, st):
-        """The staff alarm is the only thing that hands control to the overseer (user decision 2026-12-14: no
-        speech check; ordinary speech near us holds nothing). A line from a staff member sighted this run wakes
-        the overseer in any mode (staff_said); in work mode the mobiles with staff marks come into view hold the
-        job (staff_hold)."""
-        self.staff_said(st)
+        """Staff checks hand control to the overseer (docs/PLAN.md): ordinary speech holds nothing, while
+        a staff mark / known staff name in view holds in work mode (staff_hold), and any line from a sighted
+        staff member or a speech-detected AFK check (known staff name, AFK-check question / spin request, GM
+        body, staff marks) raises gm_suspected + audible alarm + urgent staff_speech in any mode and holds in
+        work mode."""
         if self.mode == "work" and self.pending_staff:
             who, self.pending_staff = self.pending_staff, []
             self.staff_hold(who, st)
+            return
+        said = self.staff_said(st)
+        if said:
+            if self.mode == "work":
+                self.staff_hold(said, st)
+            else:
+                self.pending_staff += said
 
     def staff_said(self, st) -> list[dict]:
-        """Lines said by a staff member sighted this run (SpeechGuard.sighted), each an urgent `staff_speech`
-        juncture for the overseer, who answers and does what he asks (docs/OVERSEER.md), and a job event."""
-        said = [w for w in self.speech.scan(st["world"], self.link.events, self.link.event_t)
-                if w["serial"] in self.speech.sighted]
+        """Lines said by a staff member sighted this run (SpeechGuard.sighted), or any speaker whose line
+        matches a staff check (speech_guard.staff_check_speech: known staff name, AFK-check question / spin
+        request, GM body, staff marks). Each raises gm_suspected + audible alarm if not open, remembers the
+        speaker for follow-up lines, and posts an urgent `staff_speech` juncture (forwarded urgently to
+        Telegram) and job event."""
+        said = []
+        for w in self.speech.scan(st["world"], self.link.events, self.link.event_t):
+            if w["serial"] in self.speech.sighted or staff_check_speech(w):
+                self.speech.sighted.add(w["serial"])
+                said.append(w)
+        if said:
+            self.suspect_staff(said, st)
         for w in said:
             name = w["label"] or w["name"] or w["serial"]
             log(f"STAFF SAID: {name}: {w['text']!r}")
@@ -2922,19 +2937,24 @@ class LumberLoop:
         name = first["label"] or first["name"] or first["serial"]
         log(f"STAFF HOLD: {name} {what(first)}; pausing for the overseer")
         resume = self._intent
-        self.doing("speech", f"Paused: {name} in view (possible staff); waiting for the overseer")
+        spoke = any(w.get("type") != "sighting" for w in who)
+        self.doing("speech", f"Paused: {name} {what(first)} (possible staff); waiting for the overseer")
         data = {"hold": True, "task": self.JOB, "trip": self.trip_n, "speakers": who, **self._where(st)}
-        jid = self.memory.juncture(self.JOB, "speech_nearby",
-                                   f"{name} {what(first)} nearby; harvesting paused until the all-clear (ack), "
-                                   f"home if silent {STAFF_SILENT_S:.0f} s"[:300], "urgent", data)
+        summary = (f"{name} {what(first)} nearby; harvesting paused until the all-clear (ack)"
+                   + ("" if spoke else f", home if silent {STAFF_SILENT_S:.0f} s"))[:300]
+        jid = self.memory.juncture(self.JOB, "speech_nearby", summary, "urgent", data)
         self.memory.job_event(self.JOB, "speech_hold", data, **self._where(st))
         if not self.suspect_staff(who, st):
             alert(not self.args.quiet)
         t0, heard, lines = time.monotonic(), {w["serial"] for w in who}, list(who)
-        spoke = silent = False
+        silent = False
         gms = set()                                  # gm_suspected juncture ids seen open during the hold
         self.holding = True
         try:
+            said0 = self.staff_said(st)
+            if said0:
+                lines += said0
+                spoke = True
             while True:
                 gms.update(alerts.open_gm(self.memory))
                 self.pause(SPEECH_POLL_S, "speech_hold")   # threats + ledger (look, escape=False) meanwhile

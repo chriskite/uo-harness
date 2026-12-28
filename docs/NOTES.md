@@ -230,6 +230,17 @@ Facts learned during the 2026-09-27 research session that don't belong in the re
     `0x0B` and the worn robe `0x204F` are staff marks, each alone (docs/PLAN.md "Staff alarm on an
     invulnerable player in view"); over all 345 readable local captures each was on Owyn only. The overseer
     knowledge entry #17194 has the same facts.
+- **GM Secretman and AFK checks (user report + screenshot 2026-12-27):** another Outlands GM, **Secretman**
+  (written "Secretman" on overhead nameplate, "Secret man" by user; yellow hooded GM robe, yellow speech
+  `"Could you both spin around for me at the same time please"`). Performs AFK checks by asking questions
+  players must answer (what Razor script they use, how they move — must be manual since Razor walk was
+  removed in 2023, what they want to do with their gold) and asking players to spin clockwise or
+  counterclockwise. Since 2026-12-27: known staff names (`Secretman`/`Secret man`/`Owyn`/`Luthius`) and GM
+  bodies (`0x3DB`/`0x3DF`) are on-sight staff marks (`threats.staff_marked`, `speech_guard.staff_marks`);
+  `speech_guard.afk_check` / `staff_check_speech` catches AFK-check questions and spin requests even from
+  hidden/unmarked speakers (1 hit across 4.77M DB `speech_heard` rows: `"you there?"`); `ctl act spin
+  [cw|ccw] [turns]` spins in place (allowed during harvest `speech_nearby` holds); `ctl.REVEALING` permits
+  `"script"`/`"macro"` for Razor answers.
 - Frontend toolchain: **Bun 1.4.2** installed 2026-09-29 (user-level, `irm bun.sh/install.ps1 | iex`) at `~\.bun\bin\bun.exe`, added to the user PATH (new terminals only; in the agent's git-bash shell call it via PowerShell or the full path). There is no Node/npm on this machine. The visualizer frontend (docs/VISUALIZER.md) uses Bun for install/bundle/test: React + TSX.
 
 ## CAPTCHA facts (wiki)
