@@ -94,6 +94,8 @@
     },
     "black widow": {
       "class": "utility", "slots": 2, "min_taming": 100, "body": 736, "attack": "melee",
+      "guard_engage_r": 11,
+      "guard_engage_note": "nightly 2026-12-28 (docs/SIM.md 'The widows run at what wakes'): on 'All Guard Me' they run at a monster that wakes on one of us at once, before it closes in: 1,061 wakes in Tidal Tomb (tags 20261223_211309, 20261224_105200, 20261226_071252, 20261226_112042; idle 3 s or more before its war flag, 5 or more off the pets, a pet within 4 of Logan), their first number on it 1.01 s after the flag (p25-p75 0.86-1.43), the pet 5 tiles on, the monster 2, 8 off Logan; the same from 5 to 11 off it (n=1,046 of the 1,061 at 11 or less)",
       "zoology": {"damage": 0, "dr": 0},
       "abilities": [
         {"name": "Web", "type": "passive", "chance": 0.15, "hinder_s": 3, "repeat_x": 0.33, "repeat_s": 15},
@@ -105,6 +107,8 @@
     },
     "giant black widow": {
       "class": "utility", "slots": 3, "min_taming": 110, "body": 11, "attack": "melee",
+      "guard_engage_r": 11,
+      "guard_engage_note": "as the black widow's, measured on both",
       "zoology": {"damage": 0, "dr": 0},
       "abilities": [
         {"name": "Web", "type": "passive", "chance": 0.20, "hinder_s": 3, "repeat_x": 0.33, "repeat_s": 15},

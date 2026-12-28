@@ -5170,6 +5170,91 @@ docs/NIGHTLY_TODO.md `passed-over-diver`.
 - `loop_hunt.LEAD_LEAVE_REACH` 2 (the pets first by an idle monster of reach 2+ on a planned leave's `--leave-via` legs):
   10, 335, 174,164, 134; 30 runs differ, value -2,039 +- 3,381 a run. **Off.**
 
+### Tidal Tomb: the widows run at what wakes (nightly 2026-12-28)
+
+A guarding pet waited in the simulator till a monster was within 2 of the one of us it goes for (`world.GUARD_ENGAGE_R`,
+measured on Mount Petram in November with other pets: "Mount Petram: fixing the gaps", 2). Logan's two widows don't.
+
+- **Live** (WorldRuntime replays of 20261223_211309, 20261224_105200, 20261226_071252, 20261226_112042, levels 2 and 3): a
+  monster idle 3 s or more whose war flag comes on with both widows on 'All Guard Me', 5 or more off the nearest, that one
+  within 4 of Logan; the first number on it with a widow within 3. Without Tidal Tomb's types (five captures of 2026-12-18 to
+  12-25, 184 wakes, the most by chaos knights, malforms and blood serpents) the pet had moved 6, the monster 2.
+- AlaFlambe and Bussin (casters; Ossuary and Cavernam, 34 wakes) moved 1: theirs stays as it was, as every other species'.
+
+| median (p25-p75) | live, 1,061 wakes | the simulator before, 236 | now, 249 |
+|---|---|---|---|
+| war flag to the first number, s | 1.01 (0.86-1.43) | 3.3 (2.6-4.7) | 1.0 (1.0-1.2) |
+| the pet moved | 5 (4-6) | 1 (1-2) | 5 (5-5) |
+| the monster moved | 2 (1-2) | 7 (6-9) | 3 (2-3) |
+| the fight's distance from Logan | 8 (7-8) | 3 (3-4) | 7 (6-7) |
+
+- **The simulator:** a species' own `guard_engage_r` (`tamer/logan_wolf.json`: 11 for both widows, every scenario they play
+  in): on guard such a pet takes a monster on one of us that near itself at once (`World._pet_think`; it looks the moment a
+  monster wakes, `_warm`). `--set sim.world.GUARD_CHARGE=False`: as before. Test `test_widows_run_at_what_wakes`.
+- The fights stood on top of Logan before: he stepped off the tank 58 times an hour on level 3 to live's 9, and most of what the
+  scourgeon's sweep and the frenzyfin's frenzies did to him came from it.
+
+Tidal Tomb 3, 96 runs, seed 17, `--week normal --others`, the runner the same in the first two columns; an hour on the level. Live:
+hunt-20261227-191651-c8d6 and -195643-72a9, 1.00 h (parity.py's 95 % interval):
+
+| | live | before | the charge | tonight's simulator and runner |
+|---|---|---|---|---|
+| steps off the tank | 9.0 | 57.9 | 8.0 | 8.2 |
+| stand-offs | 58 (44-75) | 85 | 59 | 58 |
+| dips | 34.7 | 23.3 | 36.7 | 35.7 |
+| kills | 95 (77-117) | 79 | 84 | 84 |
+| gold | 226,916 (201,694-245,922) | 170,605 | 179,908 | 180,715 |
+| damage on Logan | 405 (149-723), 296 without the red's | 187 | 165 | 184 |
+| on FlUOrencePugh | 33,838 (29,910-37,942) | 33,154 | 37,431 | 37,076 |
+| on ScarletUOhansson | 17,822 (14,852-20,905) | 16,854 | 19,916 | 19,587 |
+| the scourgeon's share of the damage on Logan | 0 | 0.12 | 0.01 | 0.03 |
+
+The gold is the day's: 177,199 an hour over the week's 16.2 h (since 12-21), and 92.6 kills. Left: Peacemaking fails 1.8 x
+as often as on the day (1.04 x the week's), the damage on Logan is 0.6 of the week's 311, the pets take 1.1 x live's.
+
+- **Batches older than this one judged every rule about standing near the pets with the fight 3 tiles from him, not 8**: the
+  stand-off, the step off the tank, the dip and what area hits cost him, for the widows' teams in Tidal Tomb, Winterlands and
+  Aegis Keep (since 2026-12-18).
+
+### Tidal Tomb: the day's runs of 2026-12-27 (nightly 2026-12-28)
+
+hunt-20261227-191651-c8d6 and hunt-20261227-195643-72a9 (the second's coach never finished; read here instead). What hit Logan
+that a player would have been out of, each rule with its switch and its live moment as a test:
+
+| rule | live moment |
+|---|---|
+| `tamer.THEIRS_ASIDE`: the walks swing round another player's awake melee monster, a leave's legs too | 20:09:37-40 between his frenzyfin and razorfin: -22, 50 of bleed |
+| `tamer.POPS_HELD`: no step out of bubbles or fire onto a tile another mobile stands on | 20:22:50 "stepping to" the grouper's own tile, 23 times in 2 s: -37, -30 |
+| `tamer.ZONE_WAR_HOLD`: an area hit's zone holds 2 s after the war flag drops | 20:14:14 a cover 2 off the pets a giant astral zoa was on: -43 |
+| `tamer.SPACING_WAY`: the step off the tank by a way out of every swing | 20:02:20 round a scourgeon, 1 off it: -25 and a Pressure stack |
+
+- **Data**: razorfin, kelpdweller and clearwater grouper swing from 2 (docs/NOTES.md "Tidal Tomb: three more types swing from 2
+  tiles"); capture 20261226_112042 in the calibration, no value of the scenario changed for it; level 3 has its own `reds`
+  (`--reds`: they hunt level 3 with `--level 3`, 0.1 groups an hour; test `test_tidal_l3_reds`).
+
+288 pairs, `--level 3 --week normal --others`, seeds 17 (twice, with the simulator before and after the kelpdwellers' dive) and
+113, the four switches off / on:
+
+| | off | on |
+|---|---|---|
+| runs with a Logan death | 13 | 12 |
+| value banked an hour | 182,243 | 183,269 (+945 +- 2,162 a run, standard error) |
+| damage on Logan an hour, level 3 | 170 | 189 (+8 +- 7 a run) |
+| on the levels above it | 537 | 524 |
+| a razorfin's bleed, spin and swing on level 2 | 46 | 35 |
+
+Level: the pairs don't show a gain or a cost beyond their noise (the first 96 alone read 6 deaths against 1, the last 2 against
+6). The four are on for the live moments their tests replay and P1/P3; the seeds they act in play out differently afterwards,
+which is where the deaths move.
+
+### Tidal Tomb: the kelpdwellers dive (nightly 2026-12-28)
+
+docs/NOTES.md, the same title, has the 226 live dives. `specials` "dive" of both, on its own clock: under every 15-17 s for 3.3-5.2 s
+(one in eight longer), up 2 off its target with one blow of twice its swing, the next swing a swing later. Their
+swings are apart from it now: the giant one's every 5.3 s (4.1 with the strikes counted in), the kelpdweller's 25-38 every 5.7 s
+(calibrate's 15-68 every 1.55 s). On both widows 13.6 a second alone, 11.0 as seen under his song, live 10.7
+(`test_tidal_level3_pet_rates`); test `test_kelpdweller_dive`. It is out of reach for a quarter of its fight.
+
 ### Tidal Tomb level 2: dead with both pets down (2026-12-19 21:15)
 
 Live 2026-12-19 21:15:06-16.70 (hunt-20261219-203304-a3c8, run review findings 1 and 3): both pets dead at the moongate

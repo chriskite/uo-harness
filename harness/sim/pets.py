@@ -383,7 +383,8 @@ def build_pet(name: str, t: dict, loadout: dict, aspect, tier, team: list, k: fl
             "shield_armor": shield.get("armor", 0), "shield_bonus": shield.get("melee_bonus", 0.0),
             "codex": {k_: codex[k_] for k_ in ("triage", "combat_medic", "immunize")},
             "threat_x": t["aggro_threat_x"]["on" if _aggro(g, sp) else "off"], "step_s": t["step_s"],
-            "follow": t["follow"], "leash": t["leash"], "specials": []}
+            "follow": t["follow"], "leash": t["leash"], "specials": [],
+            "guard_engage_r": sp.get("guard_engage_r")}      # it runs at a monster on one of us (World._pet_think)
     if "poison" in sp:
         # its melee poison: the species' ticks; its chance on a hit the measured `chance`, else the Guide's Poisoning / 100
         spec["poison"] = {"chance": (g.get("poisoning") or 0.0) / 100.0, **sp["poison"]}

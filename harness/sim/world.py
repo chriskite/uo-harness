@@ -145,8 +145,10 @@ REGEN_S = 4.0             # hits regenerate 1 per this out of combat (player and
 # tiles from Logan (median), walked 8 to us in 5.6 s, the pet that met it had moved 0 tiles in 53 of 79 (median 0),
 # and met it 3 from Logan (median; 2-4 for 61). Tidal Tomb 2026-10-27 (86): flip 7, contact 2 from Logan, the pet 2
 # tiles. Before, a guarding pet ran at a monster the moment it picked one of us, up to 14 off: the simulator met them
-# 7 from Logan.
+# 7 from Logan. A pet whose species has its own `guard_engage_r` (Logan's widows: 11) runs at one that near itself at once, as
+# they do live (docs/SIM.md "The widows run at what wakes (nightly 2026-12-28)"). GUARD_CHARGE False: as the others.
 GUARD_ENGAGE_R = 2
+GUARD_CHARGE = True
 # The server ignores a speech within this of the last one it took, "Ignoring speech request (speech throttle)." (22
 # captures 2026-12-04 to 12-13: 98 of 98 within 0.50 s of the last taken one ignored, every one 0.51 s or more taken but
 # one at 0.36; live 2026-12-13 20:16:53.60 an "All Follow Me" 0.27 s after "All Guard Me" ignored, the pets left
@@ -229,7 +231,7 @@ ROW_HUES = (63, 2655)     # the default row's text hue, other rows'
 ON_HIT = {"bleed", "bleed_area", "poison", "drain", "disease", "pressure", "ensnare", "shock"}   # specials rolled on a
 # monster's hit ("ensnare" on its spell's only)
 TIMED = {"charge", "transfix", "vanish", "wail", "burst", "blink", "feed", "ooze", "brood",
-         "large_swing", "spray", "rope", "bubbles", "rotation", "mixture", "traps"}   # ...used on a cooldown while it fights
+         "large_swing", "spray", "rope", "bubbles", "rotation", "mixture", "traps", "dive"}   # ...used on a cooldown while it fights
 # ("dematerialize" fires from `hurt`: a banshee hit with it ready)
 UNPREVENTABLE = {"oxygen", "spike trap", "blood trap", "gift trap", "gift bleed"}  # damage no song, discord or penalty
 # changes (Tidal Tomb's oxygen deprivation; the Ossuary's spike traps: 5 a tick live, under Discordance too; Time
@@ -1354,6 +1356,10 @@ class World:
         if m.warmode != on:
             m.warmode = on
             m.swing_from = None
+            if on and m.kind == "monster":
+                for p in self.pets():                 # a pet that runs at what wakes sees it at once (GUARD_CHARGE)
+                    if p.spec.get("guard_engage_r"):
+                        p.next_think = min(p.next_think, self.t)
             if m.serial in self.viewing:
                 self.send(P.mobile(m.serial, m.body, m.x, m.y, m.z, noto=m.noto, flags=self._flags(m, on), d=m.d))
 
@@ -3410,6 +3416,18 @@ class World:
                 self._ev("ability", by=m.serial, kind=kind, v=tgt.serial)
                 self._overhead(m, "*charges*")
                 m.charge_at = (t + self.rng.uniform(*sp.get("delay_s", (0.0, 0.0))), tgt.serial, sp)
+            elif kind == "dive":
+                # the kelpdwellers' (docs/NOTES.md "Tidal Tomb: the kelpdwellers dive"): on its own clock, `every_s` from dive
+                # to dive; a dive `after` a burst (the voidfins') is called by it (_burst)
+                if sp.get("after"):
+                    continue
+                if kind not in m.cd:
+                    m.cd[kind] = t + self.rng.uniform(*sp["first_s"])
+                    continue
+                m.cd[kind] = t + self.rng.uniform(*sp["every_s"])
+                m.dive_at = (t, sp)
+                self._dive(m)
+                return
             elif kind == "transfix":
                 m.cd[kind] = t + sp["every_s"] * self.rng.uniform(0.9, 1.1)
                 self._ev("ability", by=m.serial, kind=kind, v=tgt.serial)
@@ -4260,7 +4278,8 @@ class World:
         return m.pos
 
     def _dive(self, m: Mob):
-        """A voidfin's dive (special `dive`, called `delay_s` after its `after` burst, the spin): under at once (0x1D,
+        """A voidfin's dive (special `dive`, called `delay_s` after its `after` burst, the spin; a kelpdweller's by its own
+        clock, _abilities): under at once (0x1D,
         its target kept), unseen and unhittable for `hidden_s`; the pets on it hold where they stand (_pet). Live
         (docs/NOTES.md "Tidal Tomb: the voidfin's dive"): 0x90A, ~0.5 s, sound 0x657 and the 0x1D, ~2.9 s under."""
         sp = m.dive_at[1]
@@ -4325,15 +4344,19 @@ class World:
             self._face(m, tgt)
 
     def _surface_strike(self, m: Mob):
-        """...and its strike at once on its target, one number (`strike_pet` / `strike_player`, as taken live), from
-        up to `strike_r` off; its plain melee is none (live no 0x2F from a voidfin in 506 stretches)."""
+        """...and its strike at once on its target, one number (`strike_pet` / `strike_player`, as taken live; `strike_chance`
+        of them hit), from up to `strike_r` off; its plain melee is none (live no 0x2F from a voidfin in 506 stretches)."""
         sp, m.surface = m.surface, None
         tgt = self.mobs.get(m.target) if m.target is not None else None
         if tgt is None or not tgt.alive or tgt.ghost or cheb(m.pos, tgt.pos) > sp.get("strike_r", 2):
             return
         if m.serial in self.viewing and sp.get("action") is not None:
             self.send(P.animation(m.serial, sp["action"]))
+        if m.spec.get("swing_s"):
+            m.next_swing = self.t + m.spec["swing_s"]        # it is this blow; the next one a swing later
         self._ev("ability", by=m.serial, kind="surface", v=tgt.serial)
+        if self.rng.random() >= sp.get("strike_chance", 1.0):
+            return
         self.hurt(tgt, self.roll(sp["strike_player" if tgt.kind == "player" else "strike_pet"]), m, "melee",
                   ref=sp.get("ref"))
 
@@ -4483,8 +4506,8 @@ class World:
                 m.hits = min(m.hits_max, m.hits + 1)
 
     def _pet_think(self, m: Mob):
-        """Guard: the nearest monster fighting us or the pets once it has closed in (`_closing`, GUARD_ENGAGE_R), or
-        hurt by us lately; kill: the given target; follow/stay: none (a monster hitting the pet itself is still fought
+        """Guard: the nearest monster fighting us or the pets once it has closed in (`_closing`, GUARD_ENGAGE_R), one
+        within its own `guard_engage_r` at once, or one hurt by us lately; kill: the given target; follow/stay: none (a monster hitting the pet itself is still fought
         back)."""
         owner = self.player
         if m.mode == "kill" and m.kill in self.mobs:
@@ -4496,7 +4519,8 @@ class World:
                  and (o.target in team or hurt(o)) and cheb(o.pos, owner.pos) <= m.spec.get("leash", 14)]
         if m.mode == "guard":
             # it waits for one coming at us till it closes in (GUARD_ENGAGE_R); one hurt by us it takes at once
-            near = [o for o in on_us if hurt(o) or self._closing(o)]
+            run = (m.spec.get("guard_engage_r") or 0) if GUARD_CHARGE else 0
+            near = [o for o in on_us if hurt(o) or cheb(o.pos, m.pos) <= run or self._closing(o)]
             if near and m.target not in {o.serial for o in near}:
                 m.target = min(near, key=lambda o: (o.target != owner.serial, cheb(o.pos, owner.pos))).serial
             return
