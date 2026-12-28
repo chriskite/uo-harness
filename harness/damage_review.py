@@ -975,7 +975,10 @@ def summarize(incidents: list[dict], seconds: dict) -> dict:
         if cls in ("cue", "line", "ground") and not known:
             flags.append("new")
         r = (known or {}).get("radius")
-        if r is not None and (known or {}).get("center") not in ("target", "art") and dists and max(dists) > r:
+        # a bleed's ticks alone (its hit a row of its own): they follow him, their distance is no reach (run review
+        # hunt-20261227-191651-c8d6 "Tools": a razorfin's bleed at 3-4 off read as beyond its spin's 2)
+        if r is not None and (known or {}).get("center") not in ("target", "art") and len(ticks) < len(incs) \
+                and dists and max(dists) > r:
             flags.append(f"beyond radius {r}")
         dmg = sum(i["n"] for i in incs)
         rows.append({"sig": sig, "cls": cls, "hits": len(incs) - len(ticks), "ticks": len(ticks),

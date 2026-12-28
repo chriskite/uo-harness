@@ -326,6 +326,17 @@ def test_dot_ticks():
     check("a hit's bleed: '<the hit's signature> bleed tick', its monster the owner",
           tick["sig"] == "barbed prowler: melee bleed tick" and tick["owner"] == "barbed prowler"
           and tick["cls"] == "tick", str((tick["sig"], tick["owner"], tick["cls"])))
+    # the bleed follows him: its ticks 3 off a razorfin whose spin reaches 2 are no hit beyond that radius, the spin's
+    # own number from 3 off is (live 2026-12-27 19:46:40-53, hunt-20261227-191651-c8d6)
+    spin = {"owner": "razorfin", "kind": "burst", "delay_s": 0.0, "radius": 2, "center": None}
+
+    def far(cls, sig):
+        return {**inc(3000.0, 10), "cls": cls, "sig": sig, "lead": 0.0, "dist": 3, "known": spin, "owner": "razorfin"}
+    rows = dr.summarize([far("tick", "razorfin: spin bleed tick"), far("shot", "razorfin: spin")],
+                        {("tidal_tomb", "2"): 3600})
+    flags = {k: row(rows, k)["flags"] for k in ("razorfin: spin bleed tick", "razorfin: spin")}
+    check("a bleed's ticks alone are not 'beyond radius', the hit itself is",
+          flags == {"razorfin: spin bleed tick": [], "razorfin: spin": ["beyond radius 2"]}, str(flags))
 
 
 def test_trap_effect_elsewhere():
