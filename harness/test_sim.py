@@ -5483,6 +5483,26 @@ def test_ossuary_reds():
           len(on2) == len(w2.reds.mobs()) > 0, str([(m.name, m.pos) for m in w2.reds.mobs()]))
 
 
+def test_tidal_l3_reds():
+    print("== Tidal Tomb's reds with level 3 hunted (run.py --level 3 --reds): a group recalled in by level 1's gold gate "
+          "runs the teleporters down to level 3, where they hunt ==")
+    # live 2026-12-27 19:55:13 a red came at Logan on level 3 (hunt-20261227-191651-c8d6); the scenario's stopped on level 2
+    from sim.scenario import select_level
+    sc = load("tidal_tomb")
+    select_level(sc, "3")
+    sc["spawns"] = []
+    sc["reds"] = {**sc["reds"], "enabled": True, "arrive_per_h": 0.0}
+    sc["player"]["start"] = sc["recall"]["rows"][0]["at"]          # home: no one to hunt
+    w = World(sc, seed=1)
+    for m in list(w.reds.mobs()):
+        w.reds._gone(m)
+    w.reds._group((*sc["dungeon"]["gold_gates"][0], 0) if len(sc["dungeon"]["gold_gates"][0]) == 2
+                  else tuple(sc["dungeon"]["gold_gates"][0]), stay=600.0)
+    w.run_until(300.0)
+    on3 = [m for m in w.reds.mobs() if w.reds.level(m.pos) == "l3"]
+    check("all of the group on level 3", len(on3) == len(w.reds.mobs()) > 0, str([(m.name, m.pos) for m in w.reds.mobs()]))
+
+
 def test_red_paralyze_dump():
     print("== a red's Paralyze: the buff with its end (the runner's Mover.held waits it out, as live); the group's ready "
           "spells held and let go together at the dump, the Paralyze broken by the first ==")
@@ -9111,8 +9131,9 @@ def test_tidal_walk_worst_moments():
     check("...'All Guard Me' as the feeder comes on in the hold behind the 'All Kill' ahead, not when the 6 s are up",
           max(guard_t(now)) <= "02:00:06" and min(guard_t(deaf)) >= "02:00:09", f"{guard_t(now)} deaf {guard_t(deaf)}")
     fed = "feed: bottomfeeder"
-    check("...fed on less than with the hold deaf to it", on_him(now, fed) < on_him(deaf, fed),
-          f"{on_him(now, fed)} deaf {on_him(deaf, fed)}")
+    his = (fed, "melee: bottomfeeder")
+    check("...less off him by the feeder than with the hold deaf to it", on_him(now, *his) < on_him(deaf, *his),
+          f"{on_him(now, *his)} deaf {on_him(deaf, *his)}")
     now, was = run(feed), run(feed, via=(), was=True)
     check("20:50:32: no dig and no feed on him in seeds 1-4", on_him(now, fed, "burst: dungeon-nest crab") == 0,
           str([d for d, _ in now]))
@@ -10718,6 +10739,133 @@ def test_bard_step_coming():
           and "coming" in out[True, False][2][0], str(out))
 
 
+def test_past_their_fins():
+    print("== live 2026-12-27 20:09:37-40 (Tidal Tomb level 2's fought leg): the walk on past a razorfin and a frenzyfin "
+          "another player fights, passed over both: a swing round them (THEIRS_ASIDE), no walk between them; off, 1 off "
+          "both, as live (its spin -22 and 50 of bleed) ==")
+    at = (6842, 2086)
+
+    def scene(on):
+        base = tidal_world(at, z=-10)
+        fins = [("razorfin", 6845, 2088), ("frenzyfin", 6843, 2089)]
+        w = tidal_world(at, [{"key": k, "at": [x, y, base.stand_z(x, y, -10)]} for k, x, y in fins],
+                        z=base.stand_z(*at, -10), team="widows", others=True)
+        fins = [o for o in w.mobs.values() if o.kind == "monster"]
+        him = w.add_other(6844, 2087, w.stand_z(6844, 2087, -10), name="Nartha", stay=1e6, dps=1.0)
+        him.linger_until = him.next_think = 1e9
+        loop, clock, store, patched = hurt_loop(w, 100, ("--patrol-pull",), pets_at=((6841, 2086), (6841, 2086)))
+        loop.fight_spot = None                           # the walk in: no fight spot yet
+        for m in fins:
+            m.next_step, m.spec = 1e9, {**m.spec, "step_s": 1e9, "specials": []}
+            w._warm(m, True)
+            m.target, m.threat = him.serial, {him.serial: 1e6}
+        was, tamer.THEIRS_ASIDE = tamer.THEIRS_ASIDE, on
+        t0, tick, near = clock.monotonic(), clock.on_advance, {}
+
+        def watch(now):
+            tick(now)
+            near[tuple(w.player.pos[:2])] = min(sim_cheb(w.player.pos, m.pos) for m in fins)
+        clock.on_advance = watch
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                there = loop.walk_in_fought("to the teleporter at 6884,1929", (6884, 1930),
+                                            bail=lambda st: "the test's time" if clock.monotonic() - t0 > 90 else None)
+        finally:
+            tamer.THEIRS_ASIDE, clock.on_advance = was, tick
+            store.close()
+            simclock.uninstall(patched)
+        return there, [sum(d <= n for d in near.values()) for n in (1, 2)]
+    on, off = scene(True), scene(False)
+    check("there both ways; 4 tiles or more beside them without the rule, none with it, and one 2 off them at most",
+          on[0] and off[0] and off[1][0] >= 4 and on[1][0] == 0 and on[1][1] <= 1, f"on {on} off {off}")
+
+
+def test_leave_past_their_fin():
+    print("== the leave from Tidal Tomb level 3 by a greater frenzyfin another player fights in the passage (simulator "
+          "2026-12-28 seed 17: the route shoved at the tile beside it, its frenzies 100 -> 0 in 1.8 s): "
+          "the route swings round it (THEIRS_ASIDE on a leave's leg); without it, beside it ==")
+    at, spot = (7127, 2147), (7153, 2136)
+
+    def nearest(on):
+        base = tidal_world(at, z=-50)
+        w = tidal_world(at, [{"key": "greater frenzyfin", "at": [*spot, base.stand_z(*spot, -50)]}],
+                        z=base.stand_z(*at, -50), team="widows", others=True)
+        fin = next(o for o in w.mobs.values() if o.kind == "monster")
+        him = w.add_other(7154, 2135, w.stand_z(7154, 2135, -50), name="Nartha", stay=1e6, dps=1.0)
+        him.linger_until = him.next_think = 1e9
+        loop, clock, store, patched = hurt_loop(w, 100)
+        fin.next_step, fin.spec = 1e9, {**fin.spec, "step_s": 1e9, "specials": [], "melee": None}
+        w._warm(fin, True)
+        fin.target, fin.threat = him.serial, {him.serial: 1e6}
+        was, tamer.THEIRS_ASIDE = tamer.THEIRS_ASIDE, on
+        tick, near = clock.on_advance, []
+
+        def watch(now):
+            tick(now)
+            if w.player.pos[1] > 2100:           # not the level it lands on
+                near.append(sim_cheb(w.player.pos, fin.pos))
+        clock.on_advance = watch
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                loop.team.follow()
+                while loop.walk_leg("to the teleporter", (7162, 2219), loop.walk_in_stop, shut_out=False):
+                    loop.wait_pets("to the teleporter", None)
+                there = tuple(w.player.pos[:2])
+                loop.leave_zones(None)
+        finally:
+            tamer.THEIRS_ASIDE, clock.on_advance = was, tick
+            store.close()
+            simclock.uninstall(patched)
+        return min(near), there, len(loop.mover.aside)
+    on, off = nearest(True), nearest(False)
+    check("3 or more off it with the rule, nearer without; both there, no zone left after the leg",
+          on[0] >= 3 > off[0] and on[1:] == off[1:] == ((7162, 2219), 0), f"on {on} off {off}")
+
+
+def test_spacing_way():
+    print("== live 2026-12-27 20:02:20 (Tidal Tomb level 2): the step off the tank from beside a scourgeon, a kelpdweller on "
+          "the pets: no step of the way within a swing of either (SPACING_WAY); without it round the scourgeon, 1 off it, as "
+          "live (its jaws -25) ==")
+    at = (6846, 2016)
+
+    def scene(on):
+        base = tidal_world(at, z=-38)
+        mobs = [("scourgeon", 6845, 2016), ("kelpdweller", 6842, 2017)]
+        w = tidal_world(at, [{"key": k, "at": [x, y, base.stand_z(x, y, -38)]} for k, x, y in mobs],
+                        z=base.stand_z(*at, -38), team="widows")
+        by = {o.key: o for o in w.mobs.values() if o.kind == "monster"}
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=((6843, 2017), (6843, 2018)))
+        pet = w.pets()[0].serial
+        for m in by.values():
+            m.next_step, m.spec = 1e9, {**m.spec, "step_s": 1e9, "melee": None, "specials": []}
+            m.target, m.threat = pet, {pet: 1e6}
+            w._warm(m, True)
+        for p in w.pets():
+            p.mode, p.next_step = "stay", 1e9
+        was, tamer.SPACING_WAY = tamer.SPACING_WAY, on
+        path, tick = [], clock.on_advance
+
+        def watch(now):
+            tick(now)
+            if (here := tuple(w.player.pos[:2])) != (path[-1] if path else at):
+                path.append(here)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.5)
+                clock.on_advance = watch
+                loop.team.spacing_t = -1e9
+                walked = loop.team.spacing(loop.state())
+        finally:
+            tamer.SPACING_WAY, clock.on_advance = was, tick
+            store.close()
+            simclock.uninstall(patched)
+        return walked, [min(sim_cheb(t, m.pos) - tamer.aggro.melee_reach(k) for k, m in by.items()) for t in path], path
+    on, off = scene(True), scene(False)
+    check("stepped off both ways; with the rule out of both swings from the second step on, never beside; without it 1 off "
+          "the scourgeon on the way", on[0] and off[0] and all(d >= 0 for d in on[1]) and sum(d <= 0 for d in on[1]) <= 1
+          and min(off[1]) < 0, f"on {on} off {off}")
+
+
 def test_leave_leads_reach():
     print("== live 2026-12-27 19:35:53 (Tidal Tomb level 3): the planned leave's leg past a tidal sea serpent idle at "
           "(7186, 2190), Logan in front: the leg stops for the pets first (LEAD_LEAVE_REACH); off, it goes on ==")
@@ -10792,6 +10940,7 @@ def test_wipe_regroup_followed():
           "once a pet is up 'All Guard Me' and the fight goes on there: no fall back off it, no leave ==")
     import copy
     from agent_link import Abort
+    from sim import world as world_mod
     z = -50
     w = tidal_world((7127, 2138), [{"key": "giant kelpdweller", "at": [7127, 2135, z]},
                                    {"key": "greater frenzyfin", "at": [7129, 2135, z]}], z=z, team="widows")
@@ -10804,6 +10953,7 @@ def test_wipe_regroup_followed():
     for o in mons:
         _hold_on(w, o, w.player)                 # after him for good, as live
     died, first_up, log_at_up = None, None, 0
+    was, world_mod.GUARD_CHARGE = world_mod.GUARD_CHARGE, False      # both die by him, as live, not where they ran to
     try:
         with contextlib.redirect_stdout(io.StringIO()) as buf:
             for k in range(80):
@@ -10821,6 +10971,7 @@ def test_wipe_regroup_followed():
                     first_up, log_at_up = k, len(buf.getvalue())
         text = buf.getvalue()
     finally:
+        world_mod.GUARD_CHARGE = was
         store.close()
         simclock.uninstall(patched)
     log_at_up = min(log_at_up, max(text.find("is alive again"), 0))      # the raise, its 'All Guard Me' in the same tick
@@ -11976,7 +12127,7 @@ def test_to_pet_too_late():
     check("13 %, 64 % five seconds before: no step", not walked and at == (6842, 2082)
           and any("no walk" in x for x in log), f"{at} {log}")
     walked, at, log = scene(False, live)
-    check("...without the rule the 21-step route, as live", walked and any("route 21 steps" in x for x in log), f"{at} {log}")
+    check("...without the rule the 21-step route of live, 22 round the razorfin's keep of 4", walked and any("route 22 steps" in x for x in log), f"{at} {log}")
     walked, at, log = scene(True, (0.5, 0.5, 0.5, 0.5, 0.5, 0.48))
     check("48 %, hardly losing any: the walk", walked and at != (6842, 2082), f"{at} {log}")
     held, start = (0.5, 0.5, 0.5, 0.5, 0.5, 0.48), (6842, 2082)
@@ -12136,7 +12287,8 @@ def test_to_pet_tile_round():
         walked, at, log = scene(zoa, fin, pets, frac, TO_PET_TILE_ROUND=False)
         check("...before: none within 12 steps, said so", not walked and at == start
               and any("within 12 steps; staying out of it" in x for x in log), f"{at} {log}")
-    # the walk's moves: the 21-step route of test_to_pet_too_late, cut short at 18 before
+    # the walk's moves: the 22-step route of test_to_pet_too_late (21 till the razorfin's keep was 4, its reach 2: 2026-12-28),
+    # cut short at 18 before
     spawns = (("razorfin", (6843, 2086)), ("drowned mariner", (6848, 2089)), ("frenzyfin", (6843, 2089)),
               ("soulcatcher", (6839, 2096)))
 
@@ -12145,7 +12297,7 @@ def test_to_pet_tile_round():
                         team="FlUOrencePugh, ScarletUOhansson")
         return _to_pet_scene(w, ((6843, 2088), (6847, 2089)), (0.48,), rules)
     walked, at, log = long_way()
-    check("a route of more than 18 steps is walked to its end", walked and any("route 21 steps" in x for x in log)
+    check("a route of more than 18 steps is walked to its end", walked and any("route 22 steps" in x for x in log)
           and any("arrived" in x for x in log), f"{at} {log}")
     walked, at, log = long_way(TO_PET_TILE_ROUND=False)
     check("...before: not", not any("arrived" in x for x in log), f"{at} {log}")
@@ -13510,7 +13662,8 @@ def test_shellpod_reach():
         said = sum("no pet on it: 'All Kill' at it" in r[2] for r in rows)
         check(f"awake 8 off, {'the pets sent at it at once' if on else 'before: not sent'}",
               said == (len(rows) if on else 0), str(said))
-    check("14 s, 12 seeds: its barrages on Logan a fifth fewer at least", dmg[True] <= 0.8 * dmg[False], str(dmg))
+    # a fifth fewer at least till 2026-12-28: the widows on guard run at it either way (test_widows_run_at_what_wakes)
+    check("14 s, 12 seeds: its barrages on Logan no more for it", dmg[True] <= dmg[False], str(dmg))
 
     def vet(w, loop, clock, m):
         p, st = w.pets()[0], loop.state()
@@ -13988,6 +14141,78 @@ def test_vet_walk_off_melee():
     walked0, d_fin0, d_ala0, _ = run(False)
     check("...with MELEE_KEEP off (before) 3 off it", walked0 and d_fin0 <= 3 and d_ala0 <= 5,
           f"walked {walked0} off the frenzyfin {d_fin0} off her {d_ala0}")
+
+
+def test_kelpdweller_dive():
+    print("== a giant kelpdweller on the pets goes under every 15-17 s for 3.3-8 s and strikes one of them as it comes up "
+          "(live, 178 dives: docs/NOTES.md 'Tidal Tomb: the kelpdwellers dive') ==")
+    w = tidal_world((7127, 2138), [{"key": "giant kelpdweller", "at": [7127, 2132, -50]}], z=-50, team="widows", seed=3)
+    kelp = next(o for o in w.mobs.values() if o.kind == "monster")
+    pugh = w.pets()[0]
+    w._place(pugh, (7127, 2133, -50), d=0)
+    for o in (kelp, w.player, *w.pets()):
+        o.hits = o.hits_max = 10 ** 6
+    for p in w.pets():
+        p.mode, p.next_step = "stay", 1e9
+    kelp.target, kelp.threat = pugh.serial, {pugh.serial: 1e9}
+    w._warm(kelp, True)
+    hurts, spans, t0 = _log_hurts(w), [], w.t
+    while w.t - t0 < 200:
+        under = bool(kelp.hidden_until)
+        w.run_until(w.t + 0.1)
+        if bool(kelp.hidden_until) != under:
+            if under:
+                spans[-1][1] = w.t
+            else:
+                spans.append([w.t, None])
+    done = [s for s in spans if s[1] is not None]
+    gaps = [b[0] - a[0] for a, b in zip(done, done[1:])]
+    strikes = [n for _t, v, k, n in hurts if v is pugh and k == "melee" and n >= 100]
+    check("11-13 dives in 200 s, the first within 8 s, 15-17.5 s apart, 3.2-8.2 s each", 11 <= len(done) <= 13
+          and done[0][0] - t0 <= 8 and all(14.9 <= g <= 17.5 for g in gaps) and all(3.2 <= b - a <= 8.2 for a, b in done),
+          f"{len(done)} {[round(g, 1) for g in gaps]} {[round(b - a, 1) for a, b in done]}")
+    check("most of them end in its strike on the pet", 0.5 * len(done) <= len(strikes) <= len(done), f"{len(strikes)}")
+    check("the runner: a kind that comes back", tamer.aggro.comes_back("giant kelpdweller"))
+
+
+def test_widows_run_at_what_wakes():
+    print("== the widows on 'All Guard Me', a monster waking 9 off on one of them: they run at it at once (live, 1,061 wakes in "
+          "Tidal Tomb: their first number on it 1.01 s after its war flag, the pet 5 tiles on, 8 off Logan; docs/SIM.md 'The "
+          "widows run at what wakes'); GUARD_CHARGE off, and a gravebug: it comes to them ==")
+    from sim import world as world_mod
+    home = (6885, 1965)
+
+    def meet(team, on=True):
+        w = tidal_world((6885, 1966), [{"key": "ironscale grouper", "at": [6887, 1956, -126]}], z=-126, team=team)
+        fin = next(o for o in w.mobs.values() if o.kind == "monster")
+        fin.hits = fin.hits_max = 10 ** 6
+        fin.spec = {**fin.spec, "specials": []}
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=(home, (6884, 1965)))
+        tank = w.pets()[0]
+        for p in w.pets()[1:]:
+            p.mode, p.next_think = "stay", 1e9
+        was, world_mod.GUARD_CHARGE = world_mod.GUARD_CHARGE, on
+        met, orig = [], w.hurt
+
+        def hurt(victim, amount, by, kind="melee", *a, **kw):
+            if victim is fin and not met:
+                met.append((round(w.t - t0, 1), sim_cheb(tank.pos, home), sim_cheb(fin.pos, w.player.pos)))
+            orig(victim, amount, by, kind, *a, **kw)
+        w.hurt = hurt
+        try:
+            t0 = w.t
+            fin.target, fin.threat = tank.serial, {tank.serial: 1e6}
+            w._warm(fin, True)
+            clock.advance(10.0)
+        finally:
+            world_mod.GUARD_CHARGE = was
+            store.close()
+            simclock.uninstall(patched)
+        return met[0]
+    widow, off, bug = meet("widows"), meet("widows", False), meet(None)
+    check("the widow's first number within 2 s, she 4 tiles or more on, 5 or more off Logan; without it, and the gravebug's, "
+          "2 tiles on at most, 4 or less off him", widow[0] <= 2.0 and widow[1] >= 4 and widow[2] >= 5
+          and all(m[1] <= 2 and m[2] <= 4 for m in (off, bug)), f"widow {widow} off {off} gravebug {bug}")
 
 
 def test_war_flicker_awake():
@@ -14623,6 +14848,89 @@ def test_bubbles_step_off():
           [ln for ln in buf.getvalue().splitlines() if "bubble" in ln][:2])
     check("looting a corpse on our tile in the bubble's reach: from a tile out of it",
           why is None and loot_at is not None and loot_at[:2] not in reach, f"loot_at {loot_at} why {why}")
+
+
+def test_bubbles_held_tile():
+    print("== live 2026-12-27 20:22:49-53 (Tidal Tomb level 2): a clearwater grouper on Logan 2 off, its bubbles round him, "
+          "the pets 9 off on an ocean bedrock: the step out goes onto no tile another mobile stands on (POPS_HELD) and he "
+          "is out before they pop; off, 'stepping to' the grouper's own tile, denied, and popped, as live ==")
+    at, bubbles = (6883, 1966), [(6883, 1966), (6884, 1965), (6881, 1967), (6885, 1968), (6881, 1968), (6884, 1970)]
+
+    def scene(on):
+        w = tidal_world(at, [{"key": "clearwater grouper", "at": [6883, 1968, -126]},
+                             {"key": "ocean bedrock", "at": [6887, 1956, -126]}], z=-126, team="widows")
+        by = {o.key: o for o in w.mobs.values() if o.kind == "monster"}
+        g, rock = by["clearwater grouper"], by["ocean bedrock"]
+        loop, clock, store, patched = hurt_loop(w, 100)
+        for p, xy in zip(w.pets(), ((6887, 1957), (6886, 1957))):
+            w._place(p, (*xy, -126), d=0)
+        sp = next(s for s in g.spec["specials"] if s["kind"] == "bubbles")
+        for m in (g, rock):
+            m.hits = m.hits_max = 10 ** 6
+            m.next_step, m.spec = 1e9, {**m.spec, "step_s": 1e9, "specials": [], "melee": None}
+            w._warm(m, True)
+        g.target, g.threat = w.player.serial, {w.player.serial: 1e9}
+        rock.target, rock.threat = w.pets()[0].serial, {w.pets()[0].serial: 1e9}
+        hurts, buf, was = _log_hurts(w), io.StringIO(), tamer.POPS_HELD
+        tamer.POPS_HELD = on
+        try:
+            with contextlib.redirect_stdout(buf):
+                clock.advance(0.5)
+                loop.hurt_t[w.player.serial] = tamer.time.monotonic()      # its swing at 20:22:48.46, a point off
+                w.player.stam = w.player.stam_max - 3                      # his stamina: no shove
+                for b in bubbles:
+                    w._bubble_land(g.serial, (*b, -126), sp)
+                clock.advance(0.1)
+                end = clock.monotonic() + 2.5
+                while clock.monotonic() < end:
+                    if not loop.team.stand_off(loop.state()):
+                        clock.advance(0.2)
+        finally:
+            tamer.POPS_HELD = was
+            store.close()
+            simclock.uninstall(patched)
+        return "stepping to (6883, 1968)" in buf.getvalue(), sum(n for _, v, k, n in hurts if k == "bubble" and v is w.player), \
+            tuple(w.player.pos[:2]), [ln[9:90] for ln in buf.getvalue().splitlines() if "bubbles" in ln][:3]
+    on, off = scene(True), scene(False)
+    check("no step onto the grouper's tile and no pop on him; without the rule that tile again, and popped",
+          not on[0] and on[1] == 0 and off[0] and off[1] > 0, f"on {on} off {off}")
+
+
+def test_zone_dropped_flag():
+    print("== live 2026-12-27 20:14:14 (Tidal Tomb level 3): a giant astral zoa on the pets, its war flag off for a moment "
+          "between two casts as the cover from its shot is planned: no tile within its burst's reach of them "
+          "(ZONE_WAR_HOLD); off, 2 off them as live (-43 2 s later) ==")
+    def scene(on, idle_s=0.4):
+        w = tidal_world((7163, 2188), [{"key": "giant astral zoa", "at": [7168, 2183, -50]}], z=-50, team="widows")
+        zoa = next(o for o in w.mobs.values() if o.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100)
+        was, tamer.ZONE_WAR_HOLD = tamer.ZONE_WAR_HOLD, on
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                for p in w.pets():
+                    w._place(p, (7168, 2184, -50), d=0)
+                zoa.hits = zoa.hits_max = 10 ** 6
+                zoa.next_step, zoa.spec = 1e9, {**zoa.spec, "step_s": 1e9, "melee": None, "ranged": None, "specials": []}
+                zoa.target, zoa.threat = w.pets()[0].serial, {w.pets()[0].serial: 1e6}
+                w._warm(zoa, True)
+                clock.advance(0.2)
+                loop.team.view(loop.state())                 # seen in war mode
+                zoa.target, zoa.threat = None, {}
+                w._warm(zoa, False)                          # the flag's drop
+                clock.advance(idle_s)
+                zone = loop.team.area_zone(loop.state())
+                loop.team.cover_t = -1e9
+                walked = loop.team.cover(loop.state())
+        finally:
+            tamer.ZONE_WAR_HOLD = was
+            store.close()
+            simclock.uninstall(patched)
+        return zone.get((7168, 2184), 0), walked, sim_cheb(w.player.pos, (7168, 2184))
+    on, off, over = scene(True), scene(False), scene(True, tamer.aggro.WAR_HOLD_S + 0.5)
+    check("the pets keep their zone of 4 through the drop, the cover's tile out of it; without the rule no zone and the "
+          "cover within 3 of them; none once the hold is over",
+          on[0] == 4 and on[2] >= 4 and off[0] == 0 and off[1] and off[2] <= 3 and over[0] == 0,
+          f"on {on} off {off} over {over}")
 
 
 def test_tidal_backlash():

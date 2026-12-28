@@ -15581,3 +15581,61 @@ nothing in his hands) came into view 18 off at (7168, 2181), running straight at
   rope thrown, ~26k gold on him. The ghost run home as built: Totem in 3 s, home 18 s after the death.
 
 The fix: the leg is the gate's flight (`loop_hunt.FLEE_TELEPORTER`; docs/HUNT_LOOP.md "The gate a level up").
+
+## The war flag's drops in a fight (nightly 2026-12-28)
+
+The war flag (0x40 in 0x20/0x78) of a monster the pets fight goes off and comes back all the time. Six Tidal Tomb captures
+(20261221_154232 to 20261226_112042, 16 types with a pet of ours within 3 of it at the drop): 5,413 drops under 20 s,
+99 % of them under 2 s, medians 0.32 s (giant astral zoa) to 0.72 s (razorfin). Between them (the last three captures) it is on
+for 0.06-0.42 s in 80 % of 2,792 stretches and 8-56 s in the rest: long stretches, and runs of flicks. [INFERENCE] The runs are our Peacemaking on a
+monster the pets go on hitting (docs/SIM.md "Tidal Tomb: what the pets take on level 3": back at war 2.7 s after).
+
+- Its spells go on through a drop: 143 of 1,176 animations 10 of giant astral zoas by the pets came with the flag off, none of
+  its casts (animation 4), and a spell cast before the drop lands 3.1-3.7 s after its cast.
+- So a rule that reads the flag as it is now sees no awake monster for a moment, every few seconds. `aggro.View` has held it
+  2 s since 2026-12-12 (`WAR_HOLD_S`); `Team.area_zone` and `target_zone` read it raw till 2026-12-28 (noted as "not changed"
+  under "Tidal Tomb level 2: dead to a frenzyfin from 2 tiles"). Live 2026-12-27 20:14:14 the cover from a giant astral
+  zoa's shot was planned in such a drop: 2 off the pets it was on, its burst (radius 3) -43. `tamer.ZONE_WAR_HOLD`.
+- Still raw: `their_fights`, `sprayers`, `elsewhere_at`.
+- The simulator's flag drops only when a monster is pacified or loses its target: no flicks. Its batches can't show what the
+  hold is worth.
+
+## Tidal Tomb: three more types swing from 2 tiles (nightly 2026-12-28)
+
+Twelve captures (20261218_190918 to 20261226_112042): a '-N' on one of ours at the instant of a monster's animation (none
+other within 6 of it animating), the distance then; for the razorfin only single numbers of 20 or more, so neither its spin (on
+all beside it) nor its bleed (8-12).
+
+| type | from 1 | from 2 | of these with both unmoved 1 s |
+|---|---|---|---|
+| razorfin, action 5 | 84 | 78 | 33 |
+| kelpdweller, action 5 | 30 | 83 | 21 |
+| clearwater grouper, action 5 | 70 | 7 | 2 |
+| clearwater grouper, action 10 | 12 | 61 | 0 |
+
+`melee_observed.<type>.reach` 2 for the three (it was the default 1): the runner keeps 4 off them, not 3, and counts one 2 off
+that hits him as on him. Live 2026-12-27: a razorfin -27 from 2 off (19:46:37), a clearwater grouper -15 from 2 off with
+both still (20:22:48).
+
+## Tidal Tomb: the kelpdwellers dive (nightly 2026-12-28)
+
+Both kelpdwellers go under in a fight and strike as they come up (the wiki's "Stealth X"). Six captures (20261221_081633 to
+20261226_112042, WorldRuntime replays, those within 14 of Logan): 178 dives of giant kelpdwellers on level 3, 48 of
+kelpdwellers on level 2. Neither simulator nor runner knew: the runner's log read "gone after 4.2 s" and named the target again
+later, so its fight clock had 9 s for a giant one that takes 18.7 s from the first number to its death.
+
+| (p10 / median / p90) | giant kelpdweller | kelpdweller |
+|---|---|---|
+| war flag to the first dive, s | 1.1 / 3.2 / 7.6 (n=83) | 0.8 / 2.8 / 4.4 (n=29) |
+| from dive to dive, s | 15.1 / 15.6 / 17.8 (n=95) | 15.1 / 15.9 / 17.4 (n=19) |
+| under, s | 3.4 / 4.1 / 6.5 | 3.3 / 3.7 / 5.2 |
+| comes up from where it went under, tiles | 1 / 3 / 6 | 1 / 2 / 4 |
+| its strike on FlUOrencePugh | 124 / 141 / 164 (n=115) | 43 / 53 / 58 (n=35) |
+
+- **The cue:** none before it (its animations 5 and 10 are its swings); a 0x1D, no text. **The strike:** up 2 off the nearest of
+  ours, its animation 5 and one number within 0.02 s, in 146 of 178 and 46 of 48; twice its swing.
+- **On Logan none in the 226** [INFERENCE: it takes the one it fights, and the pets had it each time]. Alone with one,
+  expect about 45 (twice the 21-23 its swings took off him).
+- **The simulator:** `specials` "dive" on its own clock (`every_s`, `first_s`, `strike_chance`; the voidfins' is called by their
+  spin); test_sim `test_kelpdweller_dive`. **The runner** reads the same entry: a kind that comes back (`aggro.comes_back`: the
+  patrol waits for it), and, once one has struck him, off the tile it went under on (`tamer.DIVERS`, 8 tiles).

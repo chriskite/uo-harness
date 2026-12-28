@@ -5323,7 +5323,8 @@ class HuntLoop:
         review hunt-20261224-141006-5bb5 finding 1, Tidal Tomb 3: 1-2 tiles past a giant astral zoa idle at (7157, 2195)
         in a passage 20 wide, -43 and -42 on two leaves of that run, -40 and -36 on two of the next). Never stops the
         walk. One out of view keeps its zone to the leg's end (dropped with it, the route turned back toward it: round
-        in circles, 7 of 96 leaves), one awake or gone from near us loses it. `st` None: the leg's end, all gone."""
+        in circles, 7 of 96 leaves), one awake or gone from near us loses it. And one round each awake melee monster in
+        another player's fight (Team.theirs_aside). `st` None: the leg's end, all gone."""
         aside = self.mover.aside
         if st is None or LEAVE_IDLE_R <= 0:
             aside.clear()
@@ -5331,12 +5332,15 @@ class HuntLoop:
         v = self.team.view(st) if self.team is not None else aggro.View(self, st)
         idle = {m["serial"]: tuple(m["pos"][:2]) for m in v.mobs if not m["war"] and not m["never"]}
         seen = {m["serial"] for m in v.mobs}
-        for s in [s for s, (xy, _) in aside.items() if s not in idle and (s in seen or cheb(xy, v.pos) <= LEAVE_SEEN_R)]:
+        for s in [s for s, (xy, _) in aside.items() if not isinstance(s, str) and s not in idle
+                  and (s in seen or cheb(xy, v.pos) <= LEAVE_SEEN_R)]:
             del aside[s]
         for s, xy in idle.items():
             if s not in aside or cheb(aside[s][0], xy) >= 2:
                 aside[s] = (xy, LEAVE_IDLE_R)
                 self.mover.replan_requested = True
+        if self.team is not None:
+            self.team.theirs_aside(st, v)
 
     def passes_hostile(self, path, spots: dict, here, aged: bool = True):
         """The serial of a hostile player the route `path` passes (comes within RED_PASS_R of, nearer than we

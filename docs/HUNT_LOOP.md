@@ -1440,6 +1440,12 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    ours within `RANGED_S` 8 s. Live 2026-12-26 07:53:42-46 a combustive zoa on a blue player, 12 off our pets, stopped
    the loot walk 3 tiles short, and three steps off our own pets, who follow, took Logan 15 off the corpse. test_sim
    `test_their_zoa_corpse`.
+   **Past their melee monsters, not between them** (`tamer.THEIRS_ASIDE`, `Team.theirs_aside`, since 2026-12-28; playbook
+   P16, P2): on every walk that asks `pull_check` (a patrol, a fought leg, an approach) each awake melee monster in another
+   player's fight that no pet of ours fights is a zone of its keep (its reach + `MELEE_MARGIN`) in `Mover.aside`: the route
+   swings round it for a few steps, it never stops there. Live 2026-12-27 20:09:37-40 (hunt-20261227-195643-72a9, Tidal
+   Tomb level 2) the walk on went 1 off a frenzyfin and a razorfin, both passed over as a blue player's: the razorfin's
+   spin -22 and 50 of bleed. test_sim `test_past_their_fins`.
    **An ally's fight is left alone** (since 2026-10-28; user: "detect when a player already killing a mob is an ally
    (member of DTF or an allied guild, a 'green' player) and not attack that mob. Goal is to avoid 'kill stealing'
    allies or looting their kills"): a monster in war mode within `ELSEWHERE_R` 2 of an ally (`threats.ally`: notoriety
@@ -2325,7 +2331,10 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    before the vet supplies). Mid-channel only with a monster in war mode within its melee reach of us (since
    2026-12-13, `SPACING_ON_US`; a step keeps the channel and its reach, and every pet stays within `--vet-range` - 1):
    live 2026-12-13 17:59:49-18:00:05 an executioner stood beside Logan through two vet channels and he never stepped off
-   it (docs/NOTES.md "The Ossuary: dead to an executioner's executions, level 2"). Not once the fight is over: until 2026-10-24 it went on for
+   it (docs/NOTES.md "The Ossuary: dead to an executioner's executions, level 2"). The way there too keeps out of every awake
+   melee monster's swing (its reach + 1, off at once from one that reaches us where we stand), any way when there is none
+   (`SPACING_WAY`, since 2026-12-28; playbook P2; live 2026-12-27 20:02:20 the step off a scourgeon beside him went round
+   it, 1 and 2 off it: -25 and a Pressure stack; test_sim `test_spacing_way`). Not once the fight is over: until 2026-10-24 it went on for
    `FIGHT_LINGER_S` after the last monster, so after every kill Logan stepped off the guarding pets as they came back
    to him, every 1.5 s, before looting (user: "stepping off the tank repeatedly when there are no monsters around";
    simulator 170 such steps a game hour, now 92, all in fights; test_sim `test_no_spacing_after_fight`). The crawl
@@ -4116,6 +4125,10 @@ moongate, and never near a red one).
       ranks its tiles off fire the same way after the vet range. Live 2026-12-16 14:38:27-31 (hunt-20261216-143248-b5b5,
       run review finding 1) the step off an embalmer's puddle went 1 tile into its sight 8 off; test_sim
       `test_embalmer_unseen_steps`.
+    - Never onto or through a tile another mobile stands on, and out of the swing of a melee monster on us where a tile is
+      (`POPS_HELD`, `Team.held_tiles`, since 2026-12-28; `out_of_fire` the same for the held tiles). Live 2026-12-27
+      20:22:50 (hunt-20261227-195643-72a9) "bubbles at (6883, 1966): stepping to (6883, 1968)", the tile of the grouper on
+      him, the shove denied 23 times in 2 s: its bubble -37, its swing -30. test_sim `test_bubbles_held_tile`.
     - It runs first in `stand_off`: mid-fight, mid-channel, and before a potion unless one is ready (`potion_first`).
       It also runs between a loot's lifts, and from `out_of_fire` in the care.
     - Log: "bubbles at (x, y): stepping to (x, y)", the bubble's tile and ours. With no such tile, once per bubble:
@@ -4170,7 +4183,10 @@ moongate, and never near a red one).
     2026-12-12): a monster's war flag drops for a moment when the pet it fights dies or it switches targets (live
     16:25:13 a greater frenzyfin's for 0.62 s at LayMore's death; the duck called it "the idle greater frenzyfin" 3 off
     and it killed Logan 3 s later; capture 20261212_135714: 75 % of such drops by a pet within 1.31 s; test_sim
-    `test_war_flicker_awake`). At most `DUCK_REPEAT` (3) ducks from one monster with no kill between, then on past it
+    `test_war_flicker_awake`). The zones round what it hits (`area_zone`, `target_zone`) hold through the drop the same
+    (`tamer.ZONE_WAR_HOLD`, `Team.awake`, since 2026-12-28; docs/NOTES.md "The war flag's drops in a fight"; live
+    2026-12-27 20:14:14 a cover ended 2 off the pets a giant astral zoa was on, no zone round them for the 0.4 s its flag
+    was off: -43; test_sim `test_zone_dropped_flag`). At most `DUCK_REPEAT` (3) ducks from one monster with no kill between, then on past it
     ("duck: out of the idle ...'s eyes 3 times with no kill; going on past it"; since 2026-12-12: with a pet stuck 9 off
     the walk out and the duck took turns 44 times, simulator test_sim `test_ossuary_hunt`).
   - **Apart in the hold** (`Team.apart`; `APART`). Holding for a monster whose hit lands on everyone beside its target

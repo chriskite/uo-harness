@@ -614,6 +614,11 @@ AREA_HIT_R, CALM_HITS = _area_hits()
 # 12 off, the loot walk 3 off the storm, "out of the area hits' reach": -12, -10, -11, -8. Playbook P2, P3
 CALM_ZONE = True              # a switch for the simulator
 CALM_ZONE_S = 5.0
+# ...and every other type's area hit, round itself or round its target, for aggro.WAR_HOLD_S after its flag went (Team.awake;
+# playbook P1, P2): the flag drops between casts (docs/NOTES.md "Tidal Tomb: ..., the zone held through a dropped flag").
+# Live 2026-12-27 20:14:14 (hunt-20261227-195643-72a9) a giant astral zoa's was off for 0.4 s as the cover from its shot
+# was planned: "to (7170, 2186), 7 steps, out of its shot", 2 off the pets it burst 2 s later, -43. A switch for the simulator
+ZONE_WAR_HOLD = True
 # ...and Peacemaking goes at another monster on the pets before one of CALM_HITS (bard_target): run review
 # hunt-20261225-125526-0afa finding 5, 18 of 32 tries at winter storms, which went on striking (13:21:27). Playbook P20
 CALM_HITS_LAST = True         # a switch for the simulator
@@ -753,6 +758,12 @@ THEIRS_KEEP = True            # a switch for the simulator
 # 12 off our pets: "an area hit's reach came over the tile we'd loot from" 3 tiles short of a corpse, and three steps off
 # our own pets, who follow, took Logan 15 off it. A switch for the simulator.
 THEIRS_PETS_FREE = True
+# An awake melee monster in another player's fight is a zone of its keep (melee_zone's: its reach + MELEE_MARGIN) that the
+# walks swing round for a few steps (Mover.aside, set by pull_check; theirs_aside; playbook P2, P16: past their fight, not
+# through what their monster hits). Live 2026-12-27 20:09:37-40 (hunt-20261227-195643-72a9, Tidal Tomb level 2) the walk on
+# went between a frenzyfin a blue player fought and a razorfin his vampire fought, 1 off both: the razorfin's spin -22 and
+# 50 of bleed. A switch for the simulator
+THEIRS_ASIDE = True
 # A hit centred on its target with no radius (a scenario `burst`, `center` "target", `radius` 0, a number on Logan) still
 # lands on everyone on its target's own tile (the simulator's World._burst: within 0 of it), and a pet on guard that
 # casts from where it stands fights from our tile or one beside it. Simulator, Ossuary level 3 (seed 3109 of block
@@ -1954,6 +1965,11 @@ SPACING_REPEAT_S = 1.5
 SEEK_LOOSE_R = 15             # an awake monster no pet is on this close: the step off the tank goes no nearer it (spacing)
 SPACING_ON_US = True          # the step off the tank mid-channel too with a monster on us (Team.spacing); a switch for the
 #                               simulator
+# The way of that step too out of every awake melee monster's swing (its reach + 1; from one that reaches us here farther off
+# at once), any way when there is none, and the walk round their keep (around_melee; playbook P2). Live 2026-12-27 20:02:20
+# (hunt-20261227-195643-72a9, Tidal Tomb level 2) "keeping off the tank: (6842, 2020)" from beside a scourgeon went round
+# it, 1 off and then 2 off it and a kelpdweller: its jaws -25 and a Pressure stack. A switch for the simulator
+SPACING_WAY = True
 # An awake monster that fights in melee (no caster, no ranged monster) and isn't on us (Team.melee_zone): the walks'
 # tiles (to_pet's vet tile, the dip, the duck, the reposition, the step off the tank) keep its melee reach
 # (aggro.melee_reach) + MELEE_MARGIN off it, 3 at least, as an area hit's reach is kept (ClearOf). Live 2026-12-12
@@ -2092,6 +2108,8 @@ CASTER_CLOSE = 2              # (docs/SIM.md "The Ossuary: four run-review rules
 POPS_UNSHOT = True            # (docs/SIM.md "The Ossuary: four run-review rules (2026-12-16)") the steps off a puddle,
 #                              a bubble or fire: the fewest casters' spells there first (a switch
 #                              for the simulator)
+POPS_HELD = True              # ...and never onto or through another mobile's tile, and out of the swing of a melee monster
+#                              on us where a tile is (out_of_pops, out_of_fire; a switch for the simulator)
 RANGED_R = 13                 # a ranged monster in war mode this close in sight is shooting at us (the purger's barrage: 12)
 #                              Either one farther for a type whose shots were measured landing farther (shot_r,
 #                              aggro.shot_reach: the witch harpy's 14, the volt wisp's 15)
@@ -4557,10 +4575,7 @@ class Team:
         # stamina and a hit under fire takes a point. Live 2026-11-03 23:20:59 (hunt-20261103-224044-73bd) the cover
         # from an insane reanimator's shot chose (5511, 652), where a Discorded abomination stood; the shove was refused
         # at 24/25 and Logan stood 6 s at (5512, 652) in the shot, 47 -> 8 (docs/NOTES.md "A cover onto an abomination")
-        me = h.me(st)
-        held = {(m["x"], m["y"]) for key, m in st["world"]["mobiles"].items()
-                if m.get("x") is not None and not m.get("dead") and serial_of(key) not in self.roster
-                and serial_of(key) != me}
+        held = self.held_tiles(st)
         # a type whose measured reach is past the rule's (shot_r) named with it: "the witch harpy (reach 14)"
         kinds = ", ".join(sorted({m["kind"] + (f" (reach {shot_r(m)})" if shot_r(m) > (CASTER_R if m["caster"]
                                                                                       else RANGED_R) else "")
@@ -4771,15 +4786,22 @@ class Team:
         # the tank toward a slush coming on, then -40 and -27)
         loose = [m["pos"][:2] for m in v.mobs if m["war"] and cheb(m["pos"], v.pos) <= SEEK_LOOSE_R
                  and not any(cheb(p, m["pos"]) <= ALONE_R for p in pets)]
-        for t, k in self.tiles_within(v, SPACING_STEPS).items():
-            if k == 0 or t[:2] in fire or not clear(t) or any(cheb(t, n) < SPACING_R for n in near) \
-                    or any(cheb(t, p) > self.a.vet_range - 1 for p in pets) \
-                    or any(cheb(t, m) < cheb(v.pos, m) for m in loose) \
-                    or (shy and self.shot_at(v, shy, t)):     # not into an awake purger's or blightmare's shot (cover)
-                continue
-            c = (round(v.stand_score(t)), k)
-            if best_c is None or c < best_c:
-                best, best_c = t, c
+        # SPACING_WAY: by a way out of every awake melee monster's swing, off at once from one that reaches us here; else any
+        swings = [(m["pos"], aggro.melee_reach(m["kind"]) + 1) for m in v.mobs
+                  if m["war"] and not m["caster"] and not m["ranged"]]
+        lims = [(c, r if cheb(v.pos, c) >= r else cheb(v.pos, c) + 1) for c, r in swings]
+        for way in ((lambda n: all(cheb(n, c) >= r for c, r in lims)), None) if SPACING_WAY else (None,):
+            for t, k in self.tiles_within(v, SPACING_STEPS, through=way).items():
+                if k == 0 or t[:2] in fire or not clear(t) or any(cheb(t, n) < SPACING_R for n in near) \
+                        or any(cheb(t, p) > self.a.vet_range - 1 for p in pets) \
+                        or any(cheb(t, m) < cheb(v.pos, m) for m in loose) \
+                        or (shy and self.shot_at(v, shy, t)):     # not into an awake purger's or blightmare's shot (cover)
+                    continue
+                c = (round(v.stand_score(t)), k)
+                if best_c is None or c < best_c:
+                    best, best_c = t, c
+            if best is not None:
+                break
         if best is None or self.spray_wait(st):
             return False                  # none, or a wave due beside us: the step after it (spray_wait)
         label = "off the tank"
@@ -4787,8 +4809,9 @@ class Team:
         self.count("spacing")
         log(f"keeping off the tank: {best[:2]}, {SPACING_R}+ from the pets and what fights them")
         try:
-            h.mover.walk_to(lambda: best[:2], 0, label, max_moves=2 * SPACING_STEPS, max_route=2 * SPACING_STEPS,
-                            mobile_wait=0, stop=lambda s: self.spray_stop(s) or self.free_stop(s))
+            with self.around_melee(st) if SPACING_WAY else contextlib.nullcontext():
+                h.mover.walk_to(lambda: best[:2], 0, label, max_moves=2 * SPACING_STEPS, max_route=2 * SPACING_STEPS,
+                                mobile_wait=0, stop=lambda s: self.spray_stop(s) or self.free_stop(s))
         except Abort as e:
             if not str(e).startswith(label):
                 raise
@@ -5399,6 +5422,7 @@ class Team:
         SHOT_STOP also a step before an awake monster's shot or the reach round another player's fight (shot_ahead)."""
         budget = self.a.pull_budget
         v = self.view(st)
+        self.theirs_aside(st, v)
         if budget > 0:
             why = v.overpull(budget, self.theirs_near(st, v) if THEIRS_SIGHT else ())
         else:
@@ -6911,6 +6935,14 @@ class Team:
             out = {t: k for t, k in out.items() if k == 0 or t[:2] not in field}
         return out
 
+    def held_tiles(self, st) -> set:
+        """The tiles other mobiles stand on, our pets aside (they don't block): no step out of anything goes onto or
+        through one, a shove needs full stamina and a hit under fire takes a point."""
+        me = self.h.me(st)
+        return {(m["x"], m["y"]) for key, m in st["world"]["mobiles"].items()
+                if m.get("x") is not None and not m.get("dead") and serial_of(key) not in self.roster
+                and serial_of(key) != me}
+
     def out_of_pops(self, st, near=None) -> bool:
         """Standing within reach of a GROUND_POPS item (pop_tiles: within BUBBLE_R of a clearwater grouper's bubble, on an
         embalmer's puddle): the nearest tile within BUBBLE_STEPS out of every such reach and fire, off an area hitter's
@@ -6920,7 +6952,10 @@ class Team:
         (a pop is 31-45 on Logan; a step shortens the channel's reach to 1, wiki Veterinary). Live 2026-10-28
         21:13:48-58 (capture 20261028_182147) Logan looted at (6950, 2010) while bubbles landed beside him: -40 at
         21:13:50.85, -42 at 21:13:58.75, each 1.9 s after its bubble showed. Live 2026-12-15 11:38:38.43 he stood on an
-        embalmer's puddle when the mixture caught fire, -33."""
+        embalmer's puddle when the mixture caught fire, -33. Never onto or through a tile another mobile stands on
+        (held_tiles), and out of the swing of a melee monster on us where a tile is (melee_on_us): live 2026-12-27
+        20:22:50 (hunt-20261227-195643-72a9) "bubbles at (6883, 1966): stepping to (6883, 1968)", the grouper's own tile,
+        the shove denied 23 times in 2 s beside it: its bubble -37, its swing -30."""
         h = self.h
         bub = self.pop_tiles(st)
         if not bub:
@@ -6936,9 +6971,11 @@ class Team:
         # live 2026-12-16 14:38:27-31 (hunt-20261216-143248-b5b5, run review finding 1) the step off an embalmer's
         # puddle went into its sight 8 off, the reposition out of it 4 steps while it closed, its spell -20
         close = CASTER_CLOSE if POPS_UNSHOT else 0
+        held, on = self.held_tiles(st) if POPS_HELD else (), self.melee_on_us(st) if POPS_HELD else ()
         ok = [(self.zone_depth(zone, t), self.casting_at(v, t, close) if POPS_UNSHOT else 0,
-               near is not None and cheb(t, near[0]) > near[1], any(cheb(t, p) > self.a.vet_range for p in keep), k, t)
-              for t, k in self.tiles_within(v, BUBBLE_STEPS).items()
+               near is not None and cheb(t, near[0]) > near[1], any(cheb(t, p) > self.a.vet_range for p in keep),
+               sum(cheb(t, c) <= r for c, r in on), k, t)
+              for t, k in self.tiles_within(v, BUBBLE_STEPS, through=lambda n: n[:2] not in held).items()
               if k and t[:2] not in fire and t[:2] not in zone]
         if not ok:
             if self.bubble_stay != at:
@@ -6946,7 +6983,7 @@ class Team:
             self.bubble_stay = at
             return False
         self.bubble_stay = None
-        best = min(ok)[5]
+        best = min(ok)[-1]
         label = f"out of {what}"
         h.doing("reposition", f"Stepping out of {what} to {best[0]},{best[1]}", best[:2])
         self.count(f"{name}_steps")
@@ -6981,12 +7018,12 @@ class Team:
         trapped = v.pos[:2] not in fire               # in a spike-trap field (trap_field): out by the fewest steps
         steps = TRAP_OUT_STEPS if trapped else FIRE_STEPS
         keep = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"] and p["dist"] <= self.a.vet_range]
-        zone = self.charge_zone(st)
+        zone, held = self.charge_zone(st), self.held_tiles(st) if POPS_HELD else ()
         close = CASTER_CLOSE if POPS_UNSHOT else 0
         ok = [(k, any(cheb(t, p) > self.a.vet_range for p in keep), t) if trapped else
               (any(cheb(t, p) > self.a.vet_range for p in keep), self.casting_at(v, t, close) if POPS_UNSHOT else 0,
                k, t)
-              for t, k in self.tiles_within(v, steps).items()
+              for t, k in self.tiles_within(v, steps, through=lambda n: n[:2] not in held).items()
               if k and t[:2] not in fire and t[:2] not in zone]
         if not ok:
             return False
@@ -7125,10 +7162,15 @@ class Team:
         ours = self.h.frac(me)
         return all(ours <= p["frac"] for p in self.pets(st) if not p["dead"] and p["dist"] <= self.a.vet_range)
 
+    def awake(self, serial: int, mob: dict) -> bool:
+        """The monster `mob` is in war mode, or was within aggro.WAR_HOLD_S (ZONE_WAR_HOLD; war_seen, aggro.View's)."""
+        return bool((mob.get("flags") or 0) & aggro.WAR) \
+            or ZONE_WAR_HOLD and time.monotonic() - self.war_seen.get(serial, -1e9) < aggro.WAR_HOLD_S
+
     def still_hits(self, serial: int, mob: dict, kind: str) -> bool:
-        """The monster `mob` is in war mode, or one of CALM_HITS pacified by our song or in war mode within CALM_ZONE_S: its
-        hit on everyone near it goes on without the flag (CALM_ZONE)."""
-        if (mob.get("flags") or 0) & aggro.WAR:
+        """The monster `mob` is awake (awake), or one of CALM_HITS pacified by our song or in war mode within CALM_ZONE_S:
+        its hit on everyone near it goes on without the flag (CALM_ZONE)."""
+        if self.awake(serial, mob):
             return True
         if not CALM_ZONE or kind not in CALM_HITS:
             return False
@@ -7873,6 +7915,24 @@ class Team:
             out.append((s, kind, theirs[0], {c: wide[1], theirs[1]: wide[1]}))
         return out
 
+    def theirs_aside(self, st, v) -> None:
+        """THEIRS_ASIDE: Mover.aside holds a zone of its keep round each awake melee monster in another player's fight
+        (elsewhere_at) that no pet of ours fights and that isn't on us, moved with it; the rest of these zones go."""
+        aside, keep = self.h.mover.aside, {}
+        for m in v.mobs if THEIRS_ASIDE else ():
+            s = m["serial"]
+            if not m["war"] or m["caster"] or m["ranged"] or s in v.attacking or self.pets_fight(st, s):
+                continue
+            mob = st["world"]["mobiles"].get(f"0x{s:08X}")
+            if mob is not None and self.elsewhere_at(st, mob, s) is not None:
+                keep[f"theirs:{s}"] = (tuple(m["pos"][:2]), aggro.melee_reach(m["kind"]) + MELEE_MARGIN - 1)
+        for k in [k for k in aside if isinstance(k, str) and k.startswith("theirs:") and k not in keep]:
+            del aside[k]
+        for k, (xy, r) in keep.items():
+            if k not in aside or cheb(aside[k][0], xy) >= 2:
+                aside[k] = (xy, r)                     # inside: nearer than its keep, as around_melee
+                self.h.mover.replan_requested = True
+
     def theirs_alone(self, st, serial: int) -> bool:
         """`serial`, in another player's fight (their_fights), has nothing to do with us: no pet of ours fights it
         (pets_fight), it isn't on us (attackers), no shot of its at Logan or a pet of ours within RANGED_S."""
@@ -7904,7 +7964,6 @@ class Team:
         2026-12-16 22:38:50-52 (hunt-20261216-213850-725a, run review finding 3): "passing over a silicite ...
         Beattleguise has it at 15%", the patrol and the step off the tank went on to 2 off it, its shards -19 and the
         bleed."""
-        import threats
         world = st["world"]
         labels = world.get("labels") or {}
         pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"]]
@@ -7917,8 +7976,7 @@ class Team:
             zone[c] = max(zone.get(c, 0), r)
         for key, mob in world["mobiles"].items():
             s = serial_of(key)
-            if s in self.roster or s in self.h.dead or mob.get("x") is None \
-                    or not (mob.get("flags") or 0) & threats.FLAG_WARMODE:
+            if s in self.roster or s in self.h.dead or mob.get("x") is None or not self.awake(s, mob):
                 continue
             kind = type_key(labels.get(key) or mob.get("name"))
             c = (mob["x"], mob["y"])
