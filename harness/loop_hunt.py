@@ -726,6 +726,12 @@ LEAD_IN = False               # on the walk in's legs too (walk_in_stop): off, t
 # FIRST_HIT_S), 'All Follow Me' and on (lead_apart; the step-in's apart). docs/SIM.md "Cavernam: the frigid hornbeast's
 # frost blast (nightly 2026-12-18)"
 LEAD_TELE = True
+# ...and on a planned leave's --leave-via legs, the whole way, by a monster whose reach is this or more (0: off; P5, P6):
+# live 2026-12-27 19:35:53 (hunt-20261227-191651-c8d6 finding 4) the leave with a full pack ran along y 2189 onto an idle
+# tidal sea serpent (reach 3) at (7186, 2190), some 40 steps from the teleporter, the pets 3 behind: -26 as it woke.
+# Off: at 2 on Tidal Tomb 3, 96 paired seeds, runs with a Logan death 9 -> 10, value an hour 177,459 -> 174,164, damage on
+# him 331 -> 335 an hour (docs/SIM.md "Tidal Tomb: the run review of 2026-12-27")
+LEAD_LEAVE_REACH = 0
 LEAD_STEPS = 4                # tamer.STEP_IN_WALK
 LEAD_CLOSE_S = 2.0            # no step-back tile with a pet more than a tile off: this long for them to close up (a tile
 #                               each 0.21 s on follow), then planned again
@@ -8800,8 +8806,9 @@ class HuntLoop:
         `tile`) an awake shy shooter's shot reaching us (Team.shot_here) within TELE_DASH_R route steps of it (SHOT_AT),
         else (the walk in's legs) a monster in war mode coming at us (coming; WALK_IN_COMING or pets_first_leg, not
         deprived of oxygen) -> "coming: <kind> in war mode N tiles off", else a lagging pet, else (the walk in's legs:
-        LEAD_IN or pets_first_leg, LEAD_TELE) an idle melee monster by the way ahead with us in front (idle_ahead), else
-        (the walk in's legs) a barding song due (SONG_DUE). The run's end asked for: walk_in_over."""
+        LEAD_IN or pets_first_leg, LEAD_TELE; a leave's: of reach LEAD_LEAVE_REACH or more) an idle melee monster by the
+        way ahead with us in front (idle_ahead), else (the walk in's legs) a barding song due (SONG_DUE). The run's end
+        asked for: walk_in_over."""
         self.walk_in_over(st)
         if tile is None:
             self.leave_zones(st)
@@ -8816,6 +8823,8 @@ class HuntLoop:
         lead = tile is not None and (LEAD_IN or first or LEAD_TELE and (n := self.steps_to(st, tile)) is not None
                                      and n <= TELE_DASH_R)
         if why := self.pets_lagging(st) or (self.idle_ahead(st) if lead else None):
+            return why
+        if tile is None and LEAD_LEAVE_REACH > 0 and (why := self.idle_ahead(st, LEAD_LEAVE_REACH)):
             return why
         return SONG_DUE if tamer.SONGS_ON_WALK and tile is not None and self.team is not None \
             and self.team.song_due(st) is not None else None
@@ -9155,7 +9164,7 @@ class HuntLoop:
         g["gave_up"] = True
         return None
 
-    def idle_ahead(self, st) -> str | None:
+    def idle_ahead(self, st, min_reach: int = LEAD_MIN_REACH) -> str | None:
         """A planned walk's stop (leave_by_gate's, walk_in_stop): an idle melee monster (aggro.melee) whose reach
         (aggro.melee_reach: the giant pincer crab's 2, else 1) plus LEAD_MARGIN covers one of the walk's next LEAD_LOOK
         route tiles (Mover.route) in its sight, with us in front there (the pets followed step by step, tamer.follow: none
@@ -9179,7 +9188,7 @@ class HuntLoop:
             if m["war"] or m["never"] or m["serial"] in self.led or not aggro.melee(m["kind"]):
                 continue
             reach = aggro.melee_reach(m["kind"])
-            if reach < LEAD_MIN_REACH:
+            if reach < min_reach:
                 continue
             reach += LEAD_MARGIN
             if cheb(m["pos"], here) > reach + len(ahead):

@@ -581,7 +581,10 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
     with a way round its shot, the walks took the short way through it: nine walks in 13 s, each 3-4 steps into its
     sight, stopped, the cover back. Spells begun in those moments landed after: 43, 43, then 48 after a step into its
     sight at 57 hits for a Discordance; dead. That step is refused now below --heal-at at a caster not on our pets
-    (`BARD_STEP_HURT_UNSHOT`). Simulator, Tidal Tomb 3, 192 paired seeds: 8 runs played differently, 6 to 5 with a Logan
+    (`BARD_STEP_HURT_UNSHOT`). Nor nearer an awake melee monster no pet holds yet, to within its reach + 4
+    (`BARD_STEP_NO_NEARER`, since 2026-12-27; playbook P2, P3, P20; "... nearer an awake melee monster no pet holds yet";
+    live 19:46:36 a step from 4 to 3 off a razorfin closing on him: -27, -31 and 48 of bleed; test_sim
+    `test_bard_step_coming`; docs/SIM.md "Tidal Tomb: the run review of 2026-12-27"). Simulator, Tidal Tomb 3, 192 paired seeds: 8 runs played differently, 6 to 5 with a Logan
     death, 122,233 to 122,378 an hour; the step's rule never came up. test_sim `test_patrol_round_awake_shot` (the live
     nine walks on the old code, none on the new), `test_bard_step_hurt`.
     **A way round through a kept-out room is none** once two walks stopped in such a shot within 15 s (`SHOT_BOX_N`,

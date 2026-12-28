@@ -10599,6 +10599,73 @@ def test_bard_step_hurt():
           [out[k][0] for k in ((57, True), (57, False), (100, True))] == [False, True, True], str(out))
 
 
+def test_bard_step_coming():
+    print("== live 2026-12-27 19:46:36 (Tidal Tomb level 2's arrival): a razorfin awake 4 off, no pet holding it, out of "
+          "Logan's sight: no bard step nearer it; with the rule off, or once a pet holds it, one ==")
+    me, at = (6834, 2080), (6838, 2081)
+
+    def scene(rule, held):
+        w = tidal_world(me, [{"key": "razorfin", "at": [*at, -18]}], z=-18, team="widows")
+        fin = next(o for o in w.mobs.values() if o.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100)
+        for p in w.pets():
+            w._place(p, (6838, 2082, -18), d=0)
+        old, tamer.BARD_STEP_NO_NEARER = tamer.BARD_STEP_NO_NEARER, rule
+        sees, scored = tamer.aggro.View.we_see, tamer.aggro.View.stand_score
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                w._warm(fin, True)
+                st = loop.state()
+                if held:
+                    loop.hurt_t[w.pets()[0].serial] = tamer.time.monotonic()
+                # out of sight from here, seen from every tile nearer it (live's (6835, 2081))
+                tamer.aggro.View.we_see = lambda v, m, t, r: sim_cheb(t, m["pos"]) < sim_cheb(me, m["pos"])
+                tamer.aggro.View.stand_score = lambda v, t: 1.0 if t[:2] == me else 0.0
+                got = loop.team.bard_step(st, fin.serial)
+                why = loop.team.step_why
+        finally:
+            tamer.BARD_STEP_NO_NEARER = old
+            tamer.aggro.View.we_see, tamer.aggro.View.stand_score = sees, scored
+            store.close()
+            simclock.uninstall(patched)
+        return got, w.player.pos[:2], why
+    out = {k: scene(*k) for k in ((True, False), (False, False), (True, True))}
+    check("no step while it is loose; one with the rule off and one once a pet holds it",
+          [v[0] for v in out.values()] == [False, True, True] and out[True, False][1] == me
+          and "coming" in out[True, False][2][0], str(out))
+
+
+def test_leave_leads_reach():
+    print("== live 2026-12-27 19:35:53 (Tidal Tomb level 3): the planned leave's leg past a tidal sea serpent idle at "
+          "(7186, 2190), Logan in front: the leg stops for the pets first (LEAD_LEAVE_REACH); off, it goes on ==")
+    import loop_hunt
+
+    def scene(reach):
+        w = tidal_world((7196, 2189), [{"key": "tidal sea serpent", "at": [7186, 2190, -50]}], z=-50, team="widows")
+        loop, clock, store, patched = hurt_loop(w, 100)
+        old, loop_hunt.LEAD_LEAVE_REACH = loop_hunt.LEAD_LEAVE_REACH, reach
+        said = []
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                loop.team.follow()
+                while (why := loop.walk_leg("to the teleporter", (7162, 2219), loop.walk_in_stop, shut_out=False)):
+                    said.append(why)
+                    if not why.startswith(loop_hunt.IDLE_AHEAD) and len(said) < 20:
+                        loop.wait_pets("to the teleporter", None)
+                        continue
+                    break
+                at = w.player.pos[:2]
+                loop.leave_zones(None)
+        finally:
+            loop_hunt.LEAD_LEAVE_REACH = old
+            store.close()
+            simclock.uninstall(patched)
+        return any(s.startswith(loop_hunt.IDLE_AHEAD) for s in said), sim_cheb(at, (7186, 2190)), said[-1:]
+    on, off = scene(2), scene(0)
+    check("stopped more than 3 off it for the pets; without the rule no such stop", on[0] and on[1] > 3 and not off[0],
+          f"on {on} off {off}")
+
+
 def test_leave_round_idle():
     print("== the leave from Tidal Tomb level 3 past the giant astral zoa idle at (7157, 2195), a passage 20 wide (live "
           "2026-12-24 14:18:20, 14:28:47, 16:29:51, 17:35:59: 1-2 off it each time, -36 to -43): the route swings "
@@ -26032,7 +26099,8 @@ def main():
               test_scorch_mid_dip,
               test_standoff_cover_shuttle, test_standoff_melee_on_us, test_wipe_regroup_no_leave,
               test_shot_at_us_guard, test_idle_pets_chased, test_astral_mark, test_pouch_check, test_wipe_regroup_followed, test_leave_round_idle, test_patrol_round_awake_shot,
-              test_bard_step_hurt, test_patrol_round_one_shot_tile,
+              test_bard_step_hurt, test_bard_step_coming, test_leave_leads_reach,
+              test_patrol_round_one_shot_tile,
               test_no_dip_after_two_wipes,
               test_leave_hold_melee, test_hand_command, test_own_command_read_late, test_hand_guard_stops_leave,
               test_loot_walk_awake, test_loot_walk_pets_fighting,

@@ -220,6 +220,26 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   number on Logan within 2: 0. Strikes 1 of 5, spins 5 as before.
   2026-12-27 (nightly, a replay of capture 20261226_071252's Tidal Tomb stretches): no greater voidfin animated in view.
 
+### passed-over-diver: a voidfin another player led in, passed over, then up beside Logan
+
+- **Added**: 2026-12-27, run review hunt-20261227-191651-c8d6 finding 3: 19:47:20-32 on Tidal Tomb level 2 Logan stood 12
+  s at (6881, 2020), 10 off his pets; a blue ran in with a voidfin behind (7 off at 19:47:29, "passing over a voidfin:
+  ... its fight and loot are theirs"), ran on, and it dived and came up 2 off Logan: -29, then the stand-off into a
+  combustive zoa's shot, -35.
+- **Where**: tidal_tomb, levels 2 and 3; voidfin, greater voidfin.
+- **Question**: how often does a diver passed over as another player's come up at Logan, and does moving to the pets' far
+  side (within 5 of them) when it goes under cost less than its strike?
+- **Until then**: a passed-over diver counts for nothing till it has struck him (`tamer.DIVER_STRUCK`). Three wider
+  rules lost: docs/NOTES.md "Tidal Tomb level 2: dead to an unseen voidfin" (runs with a death 10 -> 12 and 4 -> 8 of
+  96 with the walk to the pets and the peace). Read it before building a fourth.
+- **Look**: in the night's Tidal Tomb task logs, each "passing over a voidfin" or "a greater voidfin"; the next 15 s in
+  `python harness/play_review.py --task <task_id> --moment HH:MM:SS`: did it go under, where did it come up, a number on
+  Logan, how far were his pets.
+- **Decide**: at 10 such pass-overs with 3 or more strikes on Logan: the walk only for a passed-over one that goes under
+  within its swim and strike of him (`tamer.DIVERS`: 9) with no pet of ours nearer it, not in an area hitter's reach nor
+  a shot, behind a switch; 96 paired seeds of Tidal Tomb 3 with `--others`, kept by AGENTS.md's rule. Under 3: close it.
+- **Evidence so far**: 2026-12-27: 1 pass-over, 1 strike (the one above).
+
 ### flight-guard-a-level-down: the pets guard on a flight once the reds are a level behind
 
 - **Added**: 2026-12-19, run review hunt-20261219-133617-976d finding 1: live 13:51:08-27 a red at Tidal Tomb level
@@ -244,6 +264,8 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   level 3 on the walk in; level 2 16:47:54 to the moongate 16:48:06): 0 on Logan, a red on level 2 within 18 by the
   gate (16:48:04-06). 2 of the 5 leaves.
   2026-12-27 (nightly, the four TT logs of 2026-12-26): seven leaves, all with the loot, none for a red. Still 2 of the 5.
+  2026-12-27 (hunt-20261227-191651-c8d6 19:55): a red leave that died on level 3, never through the teleporter: not one
+  of them. Since 8ad2719b that leg is the gate's flight (`FLEE_TELEPORTER`): more of these leaves get through.
 
 ### aegis-l4-parity: Aegis Keep level 4, the simulator against the user's hand play
 

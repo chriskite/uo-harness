@@ -5158,6 +5158,18 @@ it is dead (live 70); the plain walk then stands 1 off him 6 s after the leave, 
   round takes 15 s more and the red's damage is higher (4,059 -> 6,309). Over the four sets 37 -> 26 of 144.
 - the deaths left are mostly on level 2, he through the teleporter after Logan and a monster there with him.
 
+### Tidal Tomb: the run review of 2026-12-27
+
+hunt-20261227-191651-c8d6's findings 2 and 4, each alone against both off: `run.py --scenario tidal_tomb --level 3 --others
+--prior` the main store, 96 paired seeds from 17 (79 game hours an arm). Finding 1 is the red flight above; 3 is
+docs/NIGHTLY_TODO.md `passed-over-diver`.
+
+- off: runs with a Logan death 9, damage on him 331 an hour, value 177,459 an hour, pet deaths 133.
+- `tamer.BARD_STEP_NO_NEARER` (no bard step nearer an awake melee monster no pet holds): 7, 309, 177,276, 119; 35 runs
+  played differently, value +2,514 +- 4,891 a run. **On.**
+- `loop_hunt.LEAD_LEAVE_REACH` 2 (the pets first by an idle monster of reach 2+ on a planned leave's `--leave-via` legs):
+  10, 335, 174,164, 134; 30 runs differ, value -2,039 +- 3,381 a run. **Off.**
+
 ### Tidal Tomb level 2: dead with both pets down (2026-12-19 21:15)
 
 Live 2026-12-19 21:15:06-16.70 (hunt-20261219-203304-a3c8, run review findings 1 and 3): both pets dead at the moongate

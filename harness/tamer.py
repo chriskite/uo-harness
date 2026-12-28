@@ -2046,6 +2046,13 @@ BARD_STEP_TARGET_SHY_WL = True
 # 57 hits, "giant astral zoa out of our sight: stepping to (7120, 2096)" into its sight 10 off for a Discordance: -48,
 # dead. At one on the pets too: 192 simulated runs, 55 played differently, pet deaths 61 -> 74, no gain
 BARD_STEP_HURT_UNSHOT = True
+# Nor nearer an awake melee monster that no pet holds yet (pet_attackers), to within its keep (melee_reach + MELEE_MARGIN)
+# and BARD_STEP_COMING_X more: it is coming, and it comes past the pets at him (playbook P2, P3, P20). Live 2026-12-27
+# 19:46:36 (hunt-20261227-191651-c8d6 finding 2, Tidal Tomb level 2's arrival) "razorfin out of our sight: stepping to
+# (6835, 2081)", from 4 off it to 3, it closing: its swing -27 and spin -31 within 0.7 s, 48 of bleed, the song cancelled.
+# Tidal Tomb 3, 96 paired seeds: runs with a Logan death 9 -> 7, damage on him 331 -> 309 an hour, value as before
+BARD_STEP_NO_NEARER = True    # a switch for the simulator
+BARD_STEP_COMING_X = 2
 # Three steps the song isn't worth (playbook P10, P20), BARD_STEP_HELD's narrow form (nightly 2026-12-26), each only for the
 # step, the songs from where we stand go on:
 # - into the shot of a monster that the cover or the reposition walked us out of within BARD_LEFT_S (left_shot), unless a
@@ -11779,6 +11786,11 @@ class Team:
             (BARD_STEP_TARGET_SHY_WL and getattr(self.a, "winterlands", None))
             or (BARD_STEP_HURT_UNSHOT and h.frac(st["world"]["self"]) < self.a.heal_at
                 and serial not in self.pet_attackers(st))) else None
+        loose = []                        # the awake melee monsters no pet holds, with the reach of their keep
+        if BARD_STEP_NO_NEARER:
+            on_pets = self.pet_attackers(st)
+            loose = [(o["pos"], aggro.melee_reach(o["kind"]) + MELEE_MARGIN + BARD_STEP_COMING_X) for o in v.mobs
+                     if o["war"] and not o["caster"] and not o["ranged"] and o["serial"] not in on_pets]
         left, lone, wide = [], [], None   # BARD_STEP_SAFE: whose shot we just left; the awake shooters no pet is on; the
         #                                   volleys' reach round the pets we stand out of
         if BARD_STEP_SAFE:
@@ -11824,6 +11836,7 @@ class Team:
             rule = "area" if not clear(t) else "fire" if t[:2] in fire \
                 else "vet" if any(cheb(t, p) > self.a.vet_range for p in in_range) \
                 else "melee" if any(cheb(t, n) <= near_r for n in near) \
+                else "coming" if any(cheb(t, p) < min(cheb(v.pos, p), r + 1) for p, r in loose) \
                 else "stealth" if v.stealth_closed(t, pets=[]) \
                 else "shot" if shy and self.shot_at(v, self.on_us_at(shy, pw, t), t) \
                 else "channel" if chan and channel_on(t) \
@@ -11848,6 +11861,7 @@ class Team:
                      "vet": f"out of --vet-range {self.a.vet_range} of a pet",
                      "melee": "beside a monster in the fight" if BARD_STEP_MELEE_ONLY
                      else f"within {SPACING_R - 1} of a monster in the fight or a pet (spacing)",
+                     "coming": "nearer an awake melee monster no pet holds yet",
                      "stealth": "by a lurking stealther's spawn spot",
                      "shot": "in an awake shooter's shot",
                      "channel": "in the sight of a channelling hierarch or as its likely target",
