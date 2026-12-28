@@ -2121,6 +2121,89 @@ def test_ally_left_alone():
           f"{corpse and corpse['noto']} opens {w.metrics['ally_corpse_opens']}")
 
 
+def test_ally_spin():
+    print("== allies: one spin the first time one is within 14 tiles, a spin back after each of theirs; never for a "
+          "stranger, never in a fight ==")
+    # user 2026-12-28: "the first time we see a given ally (e.g. Horsehoe Bae) within 14 tiles of us on a run, we give
+    # them a friendly spin. Then, any time the runner sees an ally do a spin, we do a spin after a short human reaction
+    # delay". The players are fed to the world model alone: the simulated server leaves them where they stand
+    w = world_with([], seed=3)
+    loop, clock, store, patched = hurt_loop(w, 100)
+    link, (x, y) = loop.link, w.player.pos[:2]
+    bae, stranger, second, bat = 0x000033F9, 0x000033FA, 0x000033FB, 0x002C7F01
+
+    def u32(n):
+        return n.to_bytes(4, "big")
+
+    def mob(serial, px, py, noto, flags, body=0x190, name=None):
+        link.rt.feed_packet("s2c", b"\x20" + u32(serial) + u32(body) + bytes([noto, 0, 0, flags]) + u32(px) + u32(py)
+                            + b"\x00\x00\x02" + bytes(4))
+        if name:
+            link.rt.feed_packet("s2c", b"\x98\x00\x25" + u32(serial) + name.encode().ljust(30, b"\x00"))
+
+    def spin_of(serial, px, py, steps):
+        d = 2
+        for k in steps:
+            clock.advance(0.1)
+            d = (d + k) % 8
+            link.rt.feed_packet("s2c", b"\x77" + u32(serial) + u32(px) + u32(py) + bytes(4) + bytes([0x80 | d]))
+
+    def turns():
+        return [(t, p[1] & 7) for t, p in link.sent if p[0] == 0x02]
+
+    def watch(s):
+        """The runner's state reads and ally_spin for `s` seconds -> (spins done, our turns sent meanwhile)."""
+        before, n, end = loop.totals.get("ally_spins", 0), len(turns()), clock.monotonic() + s
+        while clock.monotonic() < end:
+            loop.ally_spin(loop.state())
+            clock.advance(0.3)
+        return loop.totals.get("ally_spins", 0) - before, turns()[n:]
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            mob(stranger, x + 3, y, 1, 0x20, name="Some Body")
+            mob(bae, x + 15, y, 2, 0x20, name="Horseshoe Bae")
+            far = watch(5)
+            mob(bae, x + 14, y, 2, 0x20)
+            t0 = clock.time()
+            near = watch(5)
+            again = watch(30)
+            mob(bae, x + 16, y, 2, 0x20)
+            watch(2)
+            mob(bae, x + 10, y, 2, 0x20)
+            back = watch(10)
+            spin_of(stranger, x + 3, y, [2, 2, 2, 2, 2])
+            not_ally = watch(5)
+            mob(bae, x + 16, y, 2, 0x20)          # in view, past the greeting's reach: her spins still count
+            spin_of(bae, x + 16, y, [-2, -1, -3, -2])
+            t1 = clock.time()
+            reply = watch(6)
+            mob(bat, x + 4, y, 3, 0x40, body=0x27, name="a mongbat")       # in war mode
+            mob(second, x + 5, y, 2, 0x20, name="Dear Esther")
+            fight = watch(8)
+            link.rt.feed_packet("s2c", b"\x1d" + u32(bat))
+            calm = watch(5)
+            # on a walk: between two steps, and the walk still arrives
+            link.rt.feed_packet("s2c", b"\x1d" + u32(bae))
+            loop.greet.greeted.clear()
+            goal, n = (x + 4, y + 4), loop.totals["ally_spins"]
+            loop.mover.walk_to(lambda: goal, 1, "a walk past her")
+            walked = (loop.totals["ally_spins"] - n, max(abs(w.player.x - goal[0]), abs(w.player.y - goal[1])))
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    check("15 tiles off: none; within 14: one, after a reaction, once a run (seen again after leaving too)",
+          far == (0, []) and near[0] == 1 and near[1][0][0] - t0 >= 0.3 and again[0] == back[0] == 0,
+          f"far {far} near {near} again {again} back {back}")
+    check("a stranger's spin: not answered", not_ally == (0, []), str(not_ally))
+    ds = [d for _, d in reply[1]]
+    check("hers, 16 tiles off: answered once, her way round, a reaction after it",
+          reply[0] == 1 and 0.3 <= reply[1][0][0] - t1 <= 3 and all(5 <= (b - a) % 8 <= 7 for a, b in zip(ds, ds[1:])),
+          f"{reply} t1 {t1}")
+    check("a monster in war mode 4 tiles off: none; with it gone, the new ally gets his", fight == (0, [])
+          and calm[0] == 1, f"fight {fight} calm {calm}")
+    check("on a walk: greeted between steps, and the walk arrives", walked[0] == 1 and walked[1] <= 1, str(walked))
+
+
 def test_ally_call_off():
     print("== our pets on a monster, then an ally (green) attacks it: the pets called off it, no more damage of ours ==")
     # user 2026-12-21: "for allies and named players let's call off even if they come attack our mob"; 'All Guard Me'
@@ -26045,7 +26128,7 @@ def main():
               test_idle_pet, test_lone_pet_kill, test_pet_shot, test_countess_held_pet, test_countess_reguard, test_loot_lift_gap,
               test_loot_open_pace,
               test_loot_bag, test_loot_bag_popped,
-              test_loot_off_area_hitter, test_loot_chased, test_ally_left_alone, test_kill_unseen_once,
+              test_loot_off_area_hitter, test_loot_chased, test_ally_left_alone, test_ally_spin, test_kill_unseen_once,
               test_theirs_passed_over, test_theirs_from_range,
               test_patrol_off_passed_over_area_hitter, test_walk_past_purger_on_another, test_patrol_due,
               test_home_drops_waypoint, test_stay_over, test_vanish_wait,

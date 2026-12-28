@@ -1909,11 +1909,12 @@ SPIN_DIRS = {"cw": 1, "clockwise": 1, "right": 1,
 
 
 def spin(io, human=None, *, direction: str = "cw", turns: int = SPIN_DEFAULT_TURNS, run: bool = True,
-         wait_gate: bool = False) -> dict:
+         wait_gate: bool = False, cut=None) -> dict:
     """Spin in place at ClassicUO's 100 ms turn cadence (cw = +1..3 mod 8, ccw = -1..3 mod 8), matching a
     human circling the mouse (~3 revolutions in ~1 s; live 2026-12-27 session_20261227_221215).
     `io` is any object with `send(pkt) -> str` and `state() -> dict` (e.g. an `agent_link.Link`, or
-    `SimpleNamespace(send=ctl.send, state=stc.state)` from `ctl.py`).
+    `SimpleNamespace(send=ctl.send, state=stc.state)` from `ctl.py`); with a `movement()` (Link) that light read
+    is used instead. `cut()`: asked before every turn; a truthy answer ends the spin there (`stopped`).
     Every 0x02 advances 1-3 octants (never 0, never 4/180°), so direction is unambiguous and the server
     only turns us without stepping off our tile (RunUO Mobile.Move; proxy MoveAuthority)."""
     tok = (direction or "").strip().lower()
@@ -1925,13 +1926,15 @@ def spin(io, human=None, *, direction: str = "cw", turns: int = SPIN_DEFAULT_TUR
     if human is None:
         from humanize import Human
         human = Human("normal")
-    read_state = (lambda: io.state(full=False)) if isinstance(io, Link) else io.state
+    read_state = getattr(io, "movement", None) or io.state
     pos = (read_state().get("movement") or {}).get("pos")
     if pos is None or len(pos) < 4:
         raise ValueError("player position or facing unknown")
     start, target, accum, turned, facings, stop = list(pos), turns * 8, 0, 0, [], None
     sent_at = 0.0
     while accum < target:
+        if cut is not None and (stop := cut()):
+            break
         before = list(pos)
         mag = human.rng.choice(SPIN_STEP_WEIGHTS) if human.p.enabled else 2
         d = (before[3] + step * mag) % 8

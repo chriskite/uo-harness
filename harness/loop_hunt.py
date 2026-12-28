@@ -170,6 +170,7 @@ import pathfind  # noqa: E402
 import regear as regear_mod  # noqa: E402
 import healer  # noqa: E402
 import moongate  # noqa: E402
+import greet  # noqa: E402
 import oxygen  # noqa: E402
 import pouch  # noqa: E402
 import hands_off  # noqa: E402
@@ -182,6 +183,7 @@ import mount as mount_mod  # noqa: E402
 import stationary  # noqa: E402
 import tamer  # noqa: E402
 import task_wrap  # noqa: E402
+from agent_link import spin as spin_in_place  # noqa: E402
 from agent_link import (Abort, GatePaused, Link, Mover, WalkFailed, WalkShut, bank_opened, cheb,  # noqa: E402
                         containers_to_open, find_banker, log, same_floor, serial_of)
 from humanize import PROFILES, Human  # noqa: E402
@@ -869,6 +871,7 @@ GHOST_GUMP_WAIT_S = 3.0       # an offer after the walk stopped; a toggle's gump
 GHOST_RES_WAIT_S = 8.0        # Accept -> the body a living one (live 0.04 s; ctl.RESURRECT_WAIT_S)
 GHOST_PET_RES_WAIT_S = 5.0    # the pets' Accept -> them alive (live 0.04 s)
 GHOST_MANA_WAIT_S = 300.0     # after the resurrection (mana 10, ~0.4 a second live) for escape.RECALL_MANA
+SPIN_CALM_R = 8               # no spin with an ally while a monster in war mode is this near (spin_calm)
 PET_BUSY_R = 2                # a pet in war mode this close to a monster in war mode is fighting it (patrol_hold)
 WL_CONDUCTOR_R = 2            # --winterlands: within this of the train conductor for his menu
 WL_GUMP_WAIT_S = 4.0          # ... for each of his two menus
@@ -1273,6 +1276,7 @@ class HuntLoop:
         self.team = tamer.Team(self) if args.pets else None   # --pets: the pet team fights (tamer.py)
         self.lag = lag_mod.LagGuard()  # the proxy's round trips (movement.lag): hold while lagged (lag_watch)
         self.lag_leaving = False     # lag_leave fired: it holds, a monster near or not, until the lag clears
+        self.greet = greet.Greeter(self.human)   # the spins we owe allies (ally_spin)
 
     # ------------------------------------------------------------ reporting
     def doing(self, kind: str, text: str, target=None, serial=None):
@@ -1315,7 +1319,66 @@ class HuntLoop:
         self.pop_pouch(st)                  # a Paralyze first: nothing else moves us while it holds
         self.drink_on_the_move(st)          # before drink_on_the_run's cure and vet supplies: the heal potion first
         self.vet_on_the_move(st)
-        return self.drink_on_the_run(st)
+        self.greet.see(st, self.link.events, self.link.event_t)
+        return self.drink_on_the_run(st) or (self.mover.walks > 0 and self.ally_spin(st))
+
+    # ------------------------------------------------------------ spins with allies
+    def spin_calm(self, st) -> bool:
+        """Whether we may stand and spin for a second: not fleeing, leaving or fighting, nothing on us or the pets, no
+        monster in war mode within SPIN_CALM_R, our hits above the heal's threshold, free to move, no lag."""
+        if self.ghost or self.escaping or self.fleeing or self.walking_out or self.pk_flight or self.walk_fighting \
+                or self.lag.on or self.paralyzed(st) or self.mover.held(st):
+            return False
+        world, pos = st["world"], self.pos(st)
+        if world["self"].get("hits") is not None and self.frac(world["self"]) < self.heal_at_now():
+            return False
+        if self.attackers(st) or (self.team is not None and self.team.view(st).engaged()):
+            return False
+        return not any((m.get("flags") or 0) & aggro.WAR and m.get("x") is not None
+                       and cheb(pos, (m["x"], m["y"])) <= SPIN_CALM_R and combat.attackable(world, key)[0]
+                       for key, m in world["mobiles"].items())
+
+    def ally_spin(self, st) -> bool:
+        """The spin we owe an ally (greet.Greeter: their first time within greet.GREET_R this run, or a spin of theirs),
+        once a person's reaction has passed and it is calm (spin_calm); until then it waits. Standing (tick, rest,
+        wait_pk) and between the steps of a walk (check_guards). A hit, a swing or a spell on us, or "... is attacking
+        you!", cuts it short. True when we spun (a second has gone by: `st` is old)."""
+        who = self.greet.ready(st)
+        if who is None or not self.spin_calm(st):
+            return False
+        me, mark = self.me(st), len(self.link.events)
+
+        def cut() -> str | None:
+            for e in self.link.events[mark:]:
+                kind = e.get("ev")
+                if (kind == "damage" and serial_of(e["serial"]) == me) \
+                        or (kind == "swing" and serial_of(e["defender"]) == me) or threats.spell_on_us(e, me)[0] \
+                        or (kind == "speech_heard" and (e.get("text") or "").endswith(ATTACKED_BY)):
+                    return "under attack"
+            return None
+        reply = who["why"] == "reply"
+        self.doing("greet", f"Spinning back at {who['name']}" if reply else f"Spinning hello to {who['name']}",
+                   serial=who["serial"])
+        res = spin_in_place(self.link, self.human, direction=who["direction"] or self.human.rng.choice(("cw", "ccw")),
+                            cut=cut)
+        log(f"{'spun back at' if reply else 'spun hello to'} {who['name']} ({res['direction']}, {res['turned']} turns)"
+            + (f"; cut short: {res['stopped']}" if not res["ok"] else ""))
+        self.memory.job_event("hunt", "ally_spin", {**who, "serial": key_of(who["serial"]), "ok": res["ok"],
+                                                    "direction": res["direction"], "stopped": res["stopped"]},
+                              **self._where(st))
+        if res["ok"]:
+            self.count("ally_spins")
+            self.greet.spun(st)
+        else:
+            self.greet.cut_short()
+        return True
+
+    def spin_before_recall(self):
+        """At home, before the recall in: a spin owed to an ally here goes out first, its reaction waited for. No state
+        is read with none owed."""
+        if (due := self.greet.next_due()) is not None:
+            time.sleep(max(0.0, due - time.monotonic()))
+            self.ally_spin(self.state())
 
     def paralyzed(self, st) -> bool:
         """A Paralyze on us: its buff (PARALYZE_ICON) before the end the server gave it."""
@@ -7150,6 +7213,7 @@ class HuntLoop:
         self.check_potions()
         self.check_charges()
         self.save_outfit()
+        self.spin_before_recall()
         if self.team is not None:
             self.team.follow()
         self.doing("enter", f"Recalling to {rune or 'the default rune'}")
@@ -9972,7 +10036,7 @@ class HuntLoop:
         if time.monotonic() < end:
             log(f"a hostile player at the hunt: waiting {end - time.monotonic():.0f} s more before going back")
         while time.monotonic() < end and not self.finished():
-            self.state()
+            self.ally_spin(self.state())
             self.doing("wait", f"Waiting before going back ({end - time.monotonic():.0f} s; a hostile player "
                                f"was at the hunt)")
             time.sleep(min(2.0, max(0.0, end - time.monotonic())))
@@ -10068,6 +10132,8 @@ class HuntLoop:
                     + ("" if pets_ok else ", pets hurt") + f" after {self.args.rest_timeout:.0f} s")
                 return False
             if self.team is not None and self.team.vet(st):
+                continue
+            if self.ally_spin(st):
                 continue
             if self.frac(me) < self.args.rest_to and not (self.team is not None and healing.magery(me) <= 0) \
                     and healing.choose(st["world"], self.me(st), False, self.args.gheal_min_missing,
@@ -10774,6 +10840,8 @@ class HuntLoop:
             if reason[1] == "info":
                 return True
             return not self.go_back(reason)
+        if self.ally_spin(st):
+            return False
         if self.combat_step(st, attackers, winding):
             return False
         if self.team is not None and self.crawl is not None and self.team.busy_healing(st):

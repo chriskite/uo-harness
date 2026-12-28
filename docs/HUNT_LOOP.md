@@ -4848,6 +4848,26 @@ or invulnerable players in view: no `speech_nearby`, no `gm_suspected` from the 
 triage, and `--quiet` / `--triage-url` are gone. The lumber runner keeps its hold. Store rows from
 before still carry `speech_hold` / `speech_clear` events, and the Jobs page still counts them.
 
+## Spins with allies (user 2026-12-28)
+
+User: "the first time we see a given ally (e.g. Horsehoe Bae) within 14 tiles of us on a run, we give them a
+friendly spin. Then, any time the runner sees an ally do a spin, we do a spin after a short human reaction delay."
+
+- **Who:** a player of our guild or alliance (`threats.ally`), not a pet, a ghost or staff.
+- **Owed** (`harness/greet.py` `Greeter`, fed by every state read): a hello per ally per run, within `GREET_R` (14);
+  an answer to the world model's `spin` event of an ally anywhere in view (docs/NOTES.md "Players' spins"). Each is
+  due a person's reaction later (`human.reaction("read")`). One spin of ours answers every spin seen before it and
+  greets every ally within 14 tiles, who all saw it.
+- **Done** (`HuntLoop.ally_spin`, `agent_link.spin`: three turns in ~1.1 s, the answer going their way round): in a tick,
+  between two steps of any walk (`check_guards`, the walk goes on after), at home in `rest` and `wait_pk`, and just
+  before the recall in (`spin_before_recall`).
+- **Only when calm** (`spin_calm`): not fleeing, walking out, leaving, a ghost, held or lagged; nothing on us or the
+  pets, no monster in war mode within `SPIN_CALM_R` (8), hits above `--heal-at`. Until then it waits: a hello for as
+  long as the ally is within 14 tiles, an answer `REPLY_KEEP_S` (15 s). A hit, a swing or a spell on us cuts the spin
+  short; the hello is tried again `RETRY_S` later.
+- Job event `ally_spin`, total `ally_spins`. Test: test_sim `test_ally_spin`; the event: test_world_units
+  `test_spin_event`.
+
 ## Memory
 
 One episode per visit (loop `hunt`): `visit`, `t_start`/`t_end`, `spot`, `fight_spot`, `route_steps`

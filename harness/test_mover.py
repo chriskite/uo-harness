@@ -1240,6 +1240,17 @@ def test_spin():
           and all(s in (1, 2, 3) for s in steps_ccw)
           and all(0.099 <= g <= 0.105 for g in gaps),
           f"{res} steps={steps_ccw} gaps={[round(g, 4) for g in gaps]}")
+    # the real Link: its light movement() read (Link.state takes no argument: spin(Link) raised until 2026-12-28)
+    real = agent_link.Link.__new__(agent_link.Link)
+    fake, reads = FakeLink(start=(10, 20), facing=2), []
+    real.events, real.send = [], fake.send
+    real._query = lambda snapshot: reads.append(snapshot) or fake.state()
+    res = agent_link.spin(real, Human("off"), turns=1)
+    check("over a real Link: spins on light reads only", res["ok"] and reads and not any(reads), f"{res} {reads}")
+    asked = []
+    res = agent_link.spin(link, Human("off"), cut=lambda: asked.append(1) or (len(asked) > 2 and "under attack"))
+    check("cut: the spin ends there and says why",
+          (res["ok"], res["turned"], res["stopped"]) == (False, 2, "under attack"), str(res))
     for bad in ({"direction": "north"}, {"turns": 0}, {"turns": 99}):
         try:
             agent_link.spin(link, Human("off"), **bad)

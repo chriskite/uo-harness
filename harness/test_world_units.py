@@ -870,6 +870,39 @@ def test_mobile_routing():
                                                    if e["ev"] in ("death", "resurrect")]), (False, ["resurrect"]))
 
 
+def test_spin_event():
+    print("== a player's spin: turns in place to a full turn (0x77) ==")
+    now = [100.0]
+    rt = WorldRuntime(clock=lambda: now[0])
+    p20 = lambda s, flags, d: bytes.fromhex(  # noqa: E731
+        "20" f"{s:08x}" "00000190" "02" "83ea" f"{flags:02x}" "00000064" "00000064" "0000" f"{d:02x}" "00000000")
+
+    def turns(steps, s=0x33F9, gap=0.1, flags=0x20, start=0, x=100, step_at=None):
+        """The `spin` directions as `s` makes `steps` octant turns `gap` apart; `step_at`: that turn also moves it."""
+        now[0] += 10
+        rt.feed_packet("s2c", p20(s, flags, start))
+        d, got = start, []
+        for i, k in enumerate(steps):
+            now[0] += gap
+            d = (d + k) % 8
+            x += i == step_at
+            rt.feed_packet("s2c", bytes.fromhex(f"77{s:08x}{x:08x}0000006400000000{d | 0x80:02x}"))
+            got += [e["direction"] for e in rt.drain_events() if e["ev"] == "spin"]
+        return got
+    eq("Horseshoe Bae's, live 2026-12-21 20:45:26: one, clockwise", turns([3, 3, 2, 1]), ["cw"])
+    eq("three turns round without a pause: still one", turns([2, 1, 1, 3, 2, 2, 1, 3, 2, 1, 2, 2, 2]), ["cw"])
+    eq("her counterclockwise one, 2026-12-08 20:22:07", turns([-1, -1, -1, -1, -4]), ["ccw"])
+    eq("one that starts with a turn back (2026-12-21 20:44:47)", turns([4, -3, 2, 1, 4, 3, 2, 2, 2, 3]), ["cw"])
+    eq("an octant at a time, half a second apart", turns([1] * 8, gap=0.5), ["cw"])
+    eq("a second spin after a pause is another", turns([2, 2, 2, 2]) + turns([2, 2, 2, 2]), ["cw", "cw"])
+    eq("looking about (Gablin, 12-26): none", turns([1, 1, -1, -1, 1, -1, 1, 1, -1, -1]), [])
+    eq("about-faces only (Fitzl, 12-23): none", turns([4, 4, 4, 4]), [])
+    eq("turns 0.7 s apart: none", turns([2, 2, 2, 2], gap=0.7), [])
+    eq("a step in the middle: none", turns([2, 2, 2, 2], step_at=2), [])
+    eq("short of a full turn: none", turns([2, 2, 3]), [])
+    eq("not a player (no flag 0x20): none", turns([2, 2, 2, 2], s=0x44, flags=0), [])
+
+
 def _var(pid, body_hex):
     body = bytes.fromhex(body_hex)
     return bytes([pid]) + (3 + len(body)).to_bytes(2, "big") + body
@@ -881,6 +914,7 @@ def _asc(s):
 
 
 def test_tracking_packets():
+
     print("== 0x7C menu / 0xBA quest arrow / 0xFF sub 0x1A (hand-built) ==")
     # 0xBA V10 (14): display, x u32, y u32, serial u32
     pkt = bytes.fromhex("ba" "01" "04050607" "08090a0b" "0c0d0e0f")
@@ -1466,7 +1500,7 @@ TESTS = [test_fixed_s2c, test_fixed_c2s, test_character_status_11,
          test_skills_3a, test_world_item_1a, test_container_content_3c,
          test_corpse_equipment_89, test_healthbar_16_17, test_gumps_b0_dd,
          test_dialect_ff, test_c2s_procedural, test_mobile_parsers, test_cliloc, test_bonded_pet_dead, test_title_tags,
-         test_vendor_popup_command, test_tracking_packets,
+         test_vendor_popup_command, test_tracking_packets, test_spin_event,
          test_mobile_routing, test_truncation, test_runtime_edges,
          test_event_semantics, test_status_requested, test_pruning, test_worn_layers,
          test_corpse_notoriety, test_buff_end, test_effect_c0, test_pouch_pop_near_self, test_effect_windup]

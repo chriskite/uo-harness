@@ -244,6 +244,14 @@ Facts learned during the 2026-09-27 research session that don't belong in the re
   `run=1` every 99–105 ms at ClassicUO's 100 ms `TURN_DELAY`, advancing 1–3 octants per tick; `proxy.py`
   `TURN_STEP_S = 0.1` also allows 100 ms turns on foot); `ctl.REVEALING` permits `"script"`/`"macro"` for
   Razor answers. Laya removed from `harness/stack.py` (user 2026-12-27).
+- **Players' spins (2026-12-28).** Another player's turn in place comes as a 0x77 with the same tile and a new
+  facing, one per client turn (~100 ms, 1-4 octants each), so a mouse spin comes to a full turn in ~0.3 s. The
+  state port shows only the latest facing: a reader polling it misses them, so the world model counts them itself
+  (`world/runtime.py` `_note_turn`) and emits `spin {serial, direction: cw|ccw}` once a spin. The rule: turns
+  within 0.6 s of each other with no step, 8 octants net, 75 % of all the turning one way, two turns at least
+  that aren't about-faces. Over the 60 newest captures it found guildmates spinning at each other (Horseshoe Bae and
+  four others 2026-12-21 20:44:20-47) and passed over players looking about (Gablin's `1 1 -1 -1 1 -1`) and one
+  flipping back and forth (Fitzl, about-faces only). The proxy must be restarted to emit it.
 - Frontend toolchain: **Bun 1.4.2** installed 2026-09-29 (user-level, `irm bun.sh/install.ps1 | iex`) at `~\.bun\bin\bun.exe`, added to the user PATH (new terminals only; in the agent's git-bash shell call it via PowerShell or the full path). There is no Node/npm on this machine. The visualizer frontend (docs/VISUALIZER.md) uses Bun for install/bundle/test: React + TSX.
 
 ## CAPTCHA facts (wiki)

@@ -29,7 +29,7 @@ import re
 import time
 
 from . import parsers
-from .state import SHOT_KEEP_S, StateStore, GumpState
+from .state import _PLAYER_FLAG, SHOT_KEEP_S, StateStore, GumpState
 
 # direction constants
 C2S = "c2s"
@@ -66,6 +66,13 @@ STRIKE_GRAPHICS = frozenset((0x3709, 0x36B0, 0x36BD))
 # of that tile (docs/NOTES.md "Tidal Tomb: the combustive zoas' spells"); a blightwalker's gore, on the tile it bursts on
 # 2.1-3.0 s later, blighting everyone within 1 (docs/NOTES.md "The Ossuary: the blightwalker's disease (2026-12-15)")
 WINDUP_R = 5
+# A player's spin: turns in place, each within SPIN_GAP_S of the last, that come to a full turn (SPIN_OCTANTS) with
+# SPIN_SHARE of all their turning one way. Two turns at least that aren't about-faces: an about-face has no direction,
+# and a player flipping back and forth isn't spinning. Measured over the 60 newest captures to 2026-12-28 (the client
+# turns every 100 ms, 1-4 octants at a time, so a mouse spin is seen in ~0.3 s): docs/NOTES.md "Players' spins"
+SPIN_GAP_S = 0.6
+SPIN_OCTANTS = 8
+SPIN_SHARE = 0.75
 
 
 def title_tags(text: str, hue: int | None) -> dict:
@@ -92,6 +99,9 @@ class WorldRuntime:
         self.pending_walks: list[tuple[int, int]] = []
         # corpses already reported by `mobile_death` (0xDEAD repeats per corpse)
         self.corpses: collections.OrderedDict[int, None] = collections.OrderedDict()
+        # players turning in place: serial -> [last turn's t, net octants (+ clockwise), all octants, turns that
+        # aren't about-faces, the spin was reported] (_note_turn)
+        self.turning: dict[int, list] = {}
 
     def drain_events(self):
         out, self.events = self.events, []
@@ -277,6 +287,33 @@ def _set_self_position(s, f):
     s.position_absolute = True
 
 
+def _note_turn(rt, f):
+    """Before a mobile's new position and facing are stored: a player's turn in place, and `spin {serial, direction}`
+    once when they come to a full turn (SPIN_OCTANTS). A step, a pause or a turn back past where it began starts over."""
+    s, now = f["serial"], rt.state.now
+    m = rt.state.mobiles.get(s)
+    if m is None or now is None or not (m.flags or 0) & _PLAYER_FLAG or (m.x, m.y) != (f["x"], f["y"]):
+        rt.turning.pop(s, None)
+        return
+    k = ((f["dir"] & 7) - m.direction) % 8 if m.direction is not None else 0
+    if k == 0:
+        return
+    e = rt.turning.get(s)
+    if e is None or now - e[0] > SPIN_GAP_S:
+        e = rt.turning[s] = [now, 0, 0, 0, False]
+    about = k == 4
+    k = (4 if e[1] >= 0 else -4) if about else k - 8 if k > 4 else k
+    if e[1] * k < 0 and abs(k) >= abs(e[1]):
+        e[1:] = [0, 0, 0, False]
+    e[0] = now
+    e[1] += k
+    e[2] += abs(k)
+    e[3] += not about
+    if not e[4] and e[3] >= 2 and abs(e[1]) >= max(SPIN_OCTANTS, SPIN_SHARE * e[2]):
+        e[4] = True
+        rt._emit("spin", serial=s, direction="cw" if e[1] > 0 else "ccw")
+
+
 def _h_update_player(rt, f):
     """0x20: self when the serial matches, otherwise a nearby mobile. For self
     it carries the body: a change to or from a ghost body emits `death` /
@@ -293,6 +330,7 @@ def _h_update_player(rt, f):
             rt._emit("resurrect" if was_dead else "death", body=s.body, x=s.x, y=s.y, z=s.z)
         rt.prune()
         return
+    _note_turn(rt, f)
     rt.state.upsert_mobile(f["serial"], graphic=f["graphic"], hue=f["hue"],
                            flags=f["flags"], notoriety=f["notoriety"],
                            x=f["x"], y=f["y"], z=f["z"],
@@ -306,6 +344,7 @@ def _h_mobile_move(rt, f):
         _set_self_position(s, f)
         rt.prune()
     else:
+        _note_turn(rt, f)
         rt.state.upsert_mobile(f["serial"], x=f["x"], y=f["y"], z=f["z"],
                                direction=f["dir"] & 7)
 

@@ -993,7 +993,8 @@ spells"; real `c0 00 00000000 00000000 00007b7f 00001aec 00000811 ffffffab 00001
 20261101_124620 16:54:53.82); `sound {sound,
 x, y, z}` from S2C 0x54 (Outlands 18 B: mode u8, sound u16, volume u16, x/y u32, z i32; real
 `54 01 0307 0000 00000654 0000060d 00000032`, 20261004_113229) within 2 tiles of self; `swing` and
-`damage` as before; `death` stays the self-ghost event.
+`damage` as before; `death` stays the self-ghost event; `spin {serial, direction}` once per spin in place of
+another player (0x77 facings on one tile, `_note_turn`; docs/NOTES.md "Players' spins").
 
 **Evidence that it matches the client (session 20261001_214649, timed replay,
 `harness/test_world_replay.py`):** every one of the 395 range prunes coincides with the client's
