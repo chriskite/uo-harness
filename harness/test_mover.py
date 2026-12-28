@@ -1220,6 +1220,34 @@ def test_fields():
           f"{msg} denies {link.denies} refused {mv.refused_steps} denied {mv.denied}")
 
 
+def test_spin():
+    """agent_link.spin: reusable in-place spin over a Link-like object (100 ms cadence, 1-3 octants, no move)."""
+    print("== spin: reusable in-place spin at 100 ms cadence ==")
+    link = FakeLink(start=(10, 20), facing=2)
+    sent_t = []
+    orig_send = link.send
+    def timed_send(pkt):
+        sent_t.append((time.monotonic(), pkt))
+        return orig_send(pkt)
+    link.send = timed_send
+    res = agent_link.spin(link, Human("normal", seed=7), direction="ccw", turns=3)
+    gaps = [b[0] - a[0] for a, b in zip(sent_t, sent_t[1:])]
+    dirs = [p[1] & 7 for _, p in sent_t]
+    steps_ccw = [(a - b) % 8 for a, b in zip([2] + dirs, dirs)]
+    check("ccw 3 rev: ok, >= 24 octants, stayed on (10, 20), 1-3 octant ccw steps, ~100 ms cadence",
+          res["ok"] and res["direction"] == "ccw" and res["octants"] >= 24
+          and link.here == [10, 20] and res["to"][:2] == [10, 20]
+          and all(s in (1, 2, 3) for s in steps_ccw)
+          and all(0.099 <= g <= 0.105 for g in gaps),
+          f"{res} steps={steps_ccw} gaps={[round(g, 4) for g in gaps]}")
+    for bad in ({"direction": "north"}, {"turns": 0}, {"turns": 99}):
+        try:
+            agent_link.spin(link, Human("off"), **bad)
+            check(f"bad spin args {bad} raise ValueError", False)
+        except ValueError:
+            check(f"bad spin args {bad} raise ValueError", True)
+
+
 def main():
     test_no_walk_into_known_wall()
     test_door()
@@ -1253,6 +1281,7 @@ def main():
     test_step_back_lands_home()
     test_moongate_gumps()
     test_gate_pause()
+    test_spin()
     print(f"\nmover: {'ALL PASS' if not FAILURES else f'{len(FAILURES)} FAILURES'}")
     return 0 if not FAILURES else 1
 

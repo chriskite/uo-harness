@@ -1894,3 +1894,95 @@ class Mover:
             log(f"{label}: trying the way through {', '.join(map(str, tried))} again "
                 f"({'stamina full' if full else 'no mobile on it now'})")
         return bool(tried)
+
+
+DIR_NAMES = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+# Live human right-click spins (2026-12-27, session_20261227_221215 00:18:56-00:20:09):
+# 2.5-3.4 revolutions in ~1.0 s, 0x02 run=1 at ClassicUO's 100 ms TURN_DELAY (measured 99-105 ms, n=31),
+# advancing 1-3 octants per 100 ms tick (mean 2.2).
+SPIN_DEFAULT_TURNS = 3
+SPIN_MAX_TURNS = 6
+SPIN_TURN_S = 0.100
+SPIN_STEP_WEIGHTS = (1, 2, 2, 3, 3)
+SPIN_DIRS = {"cw": 1, "clockwise": 1, "right": 1,
+             "ccw": -1, "counterclockwise": -1, "counter-clockwise": -1, "anticlockwise": -1, "left": -1}
+
+
+def spin(io, human=None, *, direction: str = "cw", turns: int = SPIN_DEFAULT_TURNS, run: bool = True,
+         wait_gate: bool = False) -> dict:
+    """Spin in place at ClassicUO's 100 ms turn cadence (cw = +1..3 mod 8, ccw = -1..3 mod 8), matching a
+    human circling the mouse (~3 revolutions in ~1 s; live 2026-12-27 session_20261227_221215).
+    `io` is any object with `send(pkt) -> str` and `state() -> dict` (e.g. an `agent_link.Link`, or
+    `SimpleNamespace(send=ctl.send, state=stc.state)` from `ctl.py`).
+    Every 0x02 advances 1-3 octants (never 0, never 4/180°), so direction is unambiguous and the server
+    only turns us without stepping off our tile (RunUO Mobile.Move; proxy MoveAuthority)."""
+    tok = (direction or "").strip().lower()
+    if tok not in SPIN_DIRS:
+        raise ValueError(f"direction {direction!r}: must be cw/clockwise or ccw/counterclockwise")
+    if not isinstance(turns, int) or isinstance(turns, bool) or not 1 <= turns <= SPIN_MAX_TURNS:
+        raise ValueError(f"turns {turns!r} out of range 1-{SPIN_MAX_TURNS}")
+    step = SPIN_DIRS[tok]
+    if human is None:
+        from humanize import Human
+        human = Human("normal")
+    read_state = (lambda: io.state(full=False)) if isinstance(io, Link) else io.state
+    pos = (read_state().get("movement") or {}).get("pos")
+    if pos is None or len(pos) < 4:
+        raise ValueError("player position or facing unknown")
+    start, target, accum, turned, facings, stop = list(pos), turns * 8, 0, 0, [], None
+    sent_at = 0.0
+    while accum < target:
+        before = list(pos)
+        mag = human.rng.choice(SPIN_STEP_WEIGHTS) if human.p.enabled else 2
+        d = (before[3] + step * mag) % 8
+        if d == before[3]:
+            stop = "invariant: target direction equals current facing"
+            break
+        if human.p.enabled and sent_at > 0:
+            wait = sent_at + SPIN_TURN_S + human.rng.uniform(0.0, 0.003) - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+        pkt = actions.walk(d, run=run)
+        deadline = time.monotonic() + MOVE_GATE_WAIT_S
+        gated_t0 = None
+        while True:
+            resp = io.send(pkt)
+            if resp == "OK":
+                if gated_t0 is not None and hasattr(io, "gate_reopened"):
+                    io.gate_reopened(gated_t0)
+                break
+            if resp.startswith(MOVE_GATE) and "stalled" not in resp and time.monotonic() <= deadline:
+                time.sleep(OUTCOME_POLL_S if "pacing" in resp else 0.1)
+                continue
+            if wait_gate and resp.startswith(GATE_WAIT):
+                if getattr(io, "end_on_pause", False) and hasattr(io, "check_pause"):
+                    io.check_pause(resp)
+                if gated_t0 is None:
+                    log(f"agent gate closed ({resp[4:]}); waiting")
+                    gated_t0 = time.monotonic()
+                time.sleep(GATE_POLL_S)
+                deadline = time.monotonic() + MOVE_GATE_WAIT_S
+                continue
+            break
+        if resp != "OK":
+            stop = resp
+            break
+        sent_at = time.monotonic()
+        end = time.monotonic() + OUTCOME_WAIT_S
+        while True:
+            st = read_state()
+            if (st.get("movement") or {}).get("inflight", 0) == 0 or time.monotonic() > end:
+                break
+            time.sleep(OUTCOME_POLL_S)
+        pos = (st.get("movement") or {}).get("pos") or before
+        if list(pos[:2]) != before[:2]:
+            stop = "moved off tile unexpectedly"
+            break
+        if pos[3] != d:
+            stop = f"turn to {DIR_NAMES[d]} not confirmed (still {DIR_NAMES[pos[3]]})"
+            break
+        accum += mag
+        turned += 1
+        facings.append(DIR_NAMES[d])
+    return {"ok": accum >= target, "direction": "cw" if step > 0 else "ccw", "turns": turns,
+            "octants": accum, "turned": turned, "facings": facings, "from": start, "to": pos, "stopped": stop}

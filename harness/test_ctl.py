@@ -978,8 +978,9 @@ def test_run_act(proxy):
           and fr == [actions.walk(d, run=True) for d in (0, 6, 4, 2)], f"{out} {fr}")
     code, out = c("act", "spin", "ccw", "--human", "off")
     fr = [p for _, p in proxy.take()]
+    import agent_link
     check("spin default turns (3 rev) ccw in place: 24 octants, never leaves tile",
-          code == 0 and out.get("ok") and out.get("turns") == ctl.SPIN_DEFAULT_TURNS
+          code == 0 and out.get("ok") and out.get("turns") == agent_link.SPIN_DEFAULT_TURNS
           and out.get("octants") == 24 and len(fr) == 12
           and out.get("to") == [100, 100, 0, 2], str(out))
     code, out = c("act", "spin", "cw", "2", "--human", "normal", "--seed", "7")
