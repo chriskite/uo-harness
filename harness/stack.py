@@ -1,7 +1,7 @@
 """Bring up the harness's long-lived services and keep them up (user request 2026-10-04;
 docs/PLAN.md "One supervisor for the stack", docs/NOTES.md "Stack supervisor").
 
-  python harness/stack.py up [--no-viz] [--no-laya] [--no-bridge] [--no-cpuwatch] [--no-nat] [--viz-host H]
+  python harness/stack.py up [--no-viz] [--no-bridge] [--no-cpuwatch] [--no-nat] [--viz-host H]
   python harness/stack.py status
   python harness/stack.py restart <service>
   python harness/stack.py down
@@ -17,7 +17,6 @@ docs/PLAN.md "One supervisor for the stack", docs/NOTES.md "Stack supervisor").
           again.
   viz     harness/viz_server.py --live --host 0.0.0.0 (the LAN; allow_viz_lan.ps1), up when :8080
           listens. `--viz-host 127.0.0.1` keeps it on this machine.
-  laya    harness/triage.py serve, up when /health on :25970 answers.
   bridge  harness/telegram_bridge.py run (the overseer chat on Telegram); skipped while no bot
           token is configured.
   cpuwatch  harness/cpu_watch.py run: moves busy harness Python processes off the game's chiplet
@@ -32,9 +31,10 @@ user), the overseer session, the hourly backup task, the Discord tooling.
 
 Children get their own process group and a bootstrap that maps SIGBREAK to KeyboardInterrupt, so
 a stop is CTRL_BREAK -> each service's own Ctrl-C path (the proxy flushes the memory store), then
-`taskkill /T /F` after a grace period, also on the port owners seen while it ran (laya-serve.exe
-outlives its Python wrapper otherwise). CTRL_BREAK needs a console: start `up` from one. `down`
-stops bridge, laya, viz, then the proxy; the NAT keeps running (elevated; close its window).
+`taskkill /T /F` after a grace period, also on the port owners seen while it ran (so child port
+owners cannot outlive their Python wrapper). CTRL_BREAK needs a console: start `up` from one.
+`down` stops cpuwatch, bridge, viz, then the proxy; the NAT keeps running (elevated; close its
+window).
 
 Files under logs/stack/: <service>.log (each start appends a header), stack.log, state.json
 (written every tick, read by `status`), and the request files `stop` / `restart-<service>`.
@@ -50,7 +50,6 @@ import subprocess
 import sys
 import time
 import traceback
-import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -62,7 +61,7 @@ FLAP_N, FLAP_WINDOW_S = 5, 600
 NAT_PORT = 25943
 NAT_SCRIPT = os.path.join(ROOT, "start_proxy_nat.ps1")
 NAT_TIMEOUT_S = 90
-SERVICES = ("proxy", "viz", "laya", "bridge", "cpuwatch")
+SERVICES = ("proxy", "viz", "bridge", "cpuwatch")
 # The child bootstrap: CTRL_BREAK becomes KeyboardInterrupt (Python's default for SIGBREAK is to
 # die without cleanup), and the script's folder goes first on sys.path as for `python script.py`.
 BOOT = ("import os, runpy, signal, sys; signal.signal(signal.SIGBREAK, signal.default_int_handler); "
@@ -174,14 +173,6 @@ def find_procs(fragment):
     return [int(x) for x in out.split() if x.isdigit() and int(x) != os.getpid()]
 
 
-def laya_ok():
-    try:
-        with urllib.request.urlopen("http://127.0.0.1:25970/health", timeout=3) as r:
-            return r.status == 200
-    except Exception:
-        return False
-
-
 def bridge_configured():
     """None when the bridge has a token, else why not (telegram.json or UO_TELEGRAM_TOKEN)."""
     import telegram_bridge
@@ -261,7 +252,6 @@ def default_services(viz_host="0.0.0.0"):
                           "--memory-db", "harness/data/harness.db"],
                 ports=(25941, 25942, 2593), ready_s=90, grace_s=20),
         Service("viz", viz, ports=(8080,), ready_s=60),
-        Service("laya", ["harness/triage.py", "serve"], ports=(25970,), probe=laya_ok, ready_s=240, grace_s=15),
         Service("bridge", ["harness/telegram_bridge.py", "run"], find="telegram_bridge.py run",
                 skip=bridge_configured, ready_s=10),
         Service("cpuwatch", ["harness/cpu_watch.py", "run"], find="cpu_watch.py run", ready_s=10),
@@ -594,7 +584,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="bring up and supervise the harness services")
     sub = ap.add_subparsers(dest="cmd", required=True)
     up = sub.add_parser("up", help="start everything and keep it up (foreground; Ctrl-C = down)")
-    for name in ("viz", "laya", "bridge", "cpuwatch", "nat"):
+    for name in ("viz", "bridge", "cpuwatch", "nat"):
         up.add_argument(f"--no-{name}", action="store_true", help=f"don't run {name}")
     up.add_argument("--viz-host", default="0.0.0.0",
                     help="viz_server --host (default 0.0.0.0, the LAN: run allow_viz_lan.ps1 once; 127.0.0.1 = local only)")
@@ -610,7 +600,7 @@ def main(argv=None):
             print(f"a supervisor already runs (pid {live['pid']}): python harness/stack.py status", file=sys.stderr)
             return 1
         sys.path.insert(0, HERE)
-        disabled = [n for n in ("viz", "laya", "bridge", "cpuwatch") if getattr(a, f"no_{n}")]
+        disabled = [n for n in ("viz", "bridge", "cpuwatch") if getattr(a, f"no_{n}")]
         Stack(default_services(a.viz_host), disabled=disabled, nat=not a.no_nat).run()
         return 0
     if a.cmd == "status":
@@ -623,7 +613,7 @@ def main(argv=None):
         print(f"restart of {a.service} requested")
         return 0
     open(stop_path(), "w").close()
-    print("stop requested; the supervisor stops bridge, laya, viz, then the proxy")
+    print("stop requested; the supervisor stops cpuwatch, bridge, viz, then the proxy")
     return 0
 
 

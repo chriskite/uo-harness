@@ -689,6 +689,16 @@ async def injection_test():
         reply = await ctl_inject(actions.walk(6, run=True))
         check("immediate second agent walk refused by pacing",
               reply.startswith(b"ERR walk gated: pacing"), reply)
+        # MoveAuthority allows 100 ms turn-in-place cadence on foot (ClassicUO TURN_DELAY),
+        # while keeping 200 ms for an on-foot forward step
+        import proxy as proxy_mod
+        ma = proxy_mod.MoveAuthority()
+        ma.on_self_position(100, 100, 0, 2)
+        ma.last_walk_at = 10.0
+        check("on-foot turn at 0.11 s allowed (TURN_STEP_S = 0.1 s)",
+              ma.agent_walk_block(10.11, run=True, mounted=False, direction=4) is None)
+        check("on-foot forward step at 0.11 s still gated (RUN_STEP_S = 0.2 s)",
+              (ma.agent_walk_block(10.11, run=True, mounted=False, direction=2) or "").startswith("walk gated: pacing"))
 
         # ordering probe: real client keepalive interleaved after injections
         keepalive_plain = bytes.fromhex("ff000700000003")

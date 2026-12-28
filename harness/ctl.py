@@ -125,7 +125,13 @@ NEARBY_RANGE = 18
 NEARBY_MAX = 30
 ATTACKER_WINDOW_S = 10.0             # status.attackers: a swing at us this recent
 WALK_MAX_STEPS = 20
-SPIN_MAX_TURNS = 3
+# Live human right-click spins (2026-12-27, session_20261227_221215 00:18:56-00:20:09):
+# 2.5-3.4 revolutions in ~1.0 s, 0x02 run=1 at ClassicUO's 100 ms TURN_DELAY (measured 99-105 ms, n=31),
+# advancing 1-3 octants per 100 ms tick (mean 2.2).
+SPIN_DEFAULT_TURNS = 3
+SPIN_MAX_TURNS = 6
+SPIN_TURN_S = 0.100
+SPIN_STEP_WEIGHTS = (1, 2, 2, 3, 3)
 SPIN_DIRS = {"cw": 1, "clockwise": 1, "right": 1,
              "ccw": -1, "counterclockwise": -1, "counter-clockwise": -1, "anticlockwise": -1, "left": -1}
 LAYER_BACKPACK = 0x15
@@ -1115,12 +1121,13 @@ def _act_walk(a, ctl: Control, stc: StateConn) -> dict:
 
 
 def _act_spin(a, ctl: Control, stc: StateConn) -> dict:
-    """Turn in place through all 8 directions (cw = +1 mod 8, ccw = -1 mod 8), `rotations` full spins.
-    Every 0x02 goes out in a direction different from our current facing, so the server only turns us
-    and never steps off our tile (RunUO Mobile.Move; proxy MoveAuthority)."""
+    """Spin in place at ClassicUO's 100 ms turn cadence (cw = +1..3 mod 8, ccw = -1..3 mod 8), matching a
+    human circling the mouse (~3 revolutions in ~1 s; live 2026-12-27 session_20261227_221215). Every 0x02
+    advances 1-3 octants (never 0, never 4/180°), so direction is unambiguous and the server only turns us
+    without stepping off our tile (RunUO Mobile.Move; proxy MoveAuthority)."""
     if len(a.args) > 2:
         raise CtlError("spin [cw|ccw] [turns]")
-    step, rotations = 1, 1
+    step, rotations = 1, SPIN_DEFAULT_TURNS
     if len(a.args) == 1:
         tok = a.args[0].lower()
         if tok in SPIN_DIRS:
@@ -1145,26 +1152,27 @@ def _act_spin(a, ctl: Control, stc: StateConn) -> dict:
     pos = stc.state()["movement"].get("pos")
     if pos is None or len(pos) < 4:
         raise CtlError("player position or facing unknown")
-    start, total, turned, facings, stop = list(pos), rotations * 8, 0, [], None
+    start, target, accum, turned, facings, stop = list(pos), rotations * 8, 0, 0, [], None
     run = not a.walk
     sent_at = 0.0
-    for _ in range(total):
+    while accum < target:
         before = list(pos)
-        d = (before[3] + step) % 8
+        mag = human.rng.choice(SPIN_STEP_WEIGHTS) if human.p.enabled else 2
+        d = (before[3] + step * mag) % 8
         if d == before[3]:
             stop = "invariant: target direction equals current facing"
             break
-        st = stc.state()
-        human.pace_step(run, sent_at, bool(st["movement"].get("mounted")))
-        if human.p.enabled and turned > 0:
-            time.sleep(human.rng.uniform(0.05, 0.18))
+        if human.p.enabled and sent_at > 0:
+            wait = sent_at + SPIN_TURN_S + human.rng.uniform(0.0, 0.003) - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
         pkt = actions.walk(d, run=run)
         deadline = time.monotonic() + MOVE_GATE_WAIT_S
         while True:
             resp = ctl.send(pkt)
             if not resp.startswith("ERR walk gated:") or "stalled" in resp or time.monotonic() > deadline:
                 break
-            time.sleep(0.02 if "pacing" in resp else 0.1)
+            time.sleep(0.01 if "pacing" in resp else 0.1)
         if resp != "OK":
             stop = resp
             break
@@ -1174,7 +1182,7 @@ def _act_spin(a, ctl: Control, stc: StateConn) -> dict:
             st = stc.state()
             if st["movement"].get("inflight", 0) == 0 or time.monotonic() > end:
                 break
-            time.sleep(0.05)
+            time.sleep(0.01)
         pos = st["movement"].get("pos") or before
         if list(pos[:2]) != before[:2]:
             stop = "moved off tile unexpectedly"
@@ -1182,11 +1190,12 @@ def _act_spin(a, ctl: Control, stc: StateConn) -> dict:
         if pos[3] != d:
             stop = f"turn to {DIR_NAMES[d]} not confirmed (still {DIR_NAMES[pos[3]]})"
             break
+        accum += mag
         turned += 1
         facings.append(DIR_NAMES[d])
     direction = "cw" if step > 0 else "ccw"
-    return {"ok": turned == total, "direction": direction, "turns": rotations, "turned": turned, "total": total,
-            "facings": facings, "from": start, "to": pos, "stopped": stop}
+    return {"ok": accum >= target, "direction": direction, "turns": rotations, "octants": accum,
+            "turned": turned, "facings": facings, "from": start, "to": pos, "stopped": stop}
 
 
 def cmd_act(a, mem):
@@ -1202,7 +1211,7 @@ def cmd_act(a, mem):
         note = (f"moved {out['moved']}/{out['steps']} {out['dir_name']}"
                 + (f" (stopped: {out['stopped']})" if out.get("stopped") else ""))
     elif a.name == "spin":
-        note = (f"spun {out['direction']} {out['turned']}/{out['total']} facings"
+        note = (f"spun {out['direction']} {out['turns']} rev ({out['turned']} turns)"
                 + (f" (stopped: {out['stopped']})" if out.get("stopped") else ""))
     else:
         note = out.get("reply", "")

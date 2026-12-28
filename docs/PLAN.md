@@ -1280,9 +1280,11 @@ as a test over the committed captures). THREATS.md §1 and OVERSEER.md describe 
     urgent Telegram via `telegram_bridge.py`), urgent `staff_speech`, remember the speaker for follow-up lines,
     and enter `staff_hold` with `spoke=True` (no 15 s silent timeout). Also fixed same-tick sighting+speech so
     `staff_hold` catches it with `holding=True` and `spoke=True`.
-  - **In-place spinning (`ctl act spin [cw|ccw] [turns=1]`):** added to `ctl.ACTS` and `ctl.HOLD_ACTS` (works
-    while a harvest job holds, keeping `staff_speech` active). Turns through all 8 directions (`+1` mod 8 cw,
-    `-1` mod 8 ccw) via `0x02` with `d != pos[3]` invariant so it never steps off the tile.
+  - **In-place spinning (`ctl act spin [cw|ccw] [turns=3]`):** added to `ctl.ACTS` and `ctl.HOLD_ACTS` (works
+    while a harvest job holds, keeping `staff_speech` active). Matches the user's live right-click spins
+    (`session_20261227_221215` 00:18:56–00:20:09: ~3 revolutions in ~1.0 s at ClassicUO's 100 ms `TURN_DELAY`,
+    advancing 1–3 octants per tick, `d != pos[3]` invariant so it never steps off the tile; `proxy.py`
+    `TURN_STEP_S = 0.1` allows 100 ms turns on foot too). Laya removed from `harness/stack.py` (user 2026-12-27).
   - **`ctl.REVEALING`:** allowed `"script"`/`"macro"` so the Seer can answer GM questions about sanctioned
     Razor scripts (`"jaseowns lumber script"`) while keeping all harness/bot/AI/python/code/testing words
     refused. Updated `docs/OVERSEER.md §5` with how to answer Secretman's questions and spin requests.

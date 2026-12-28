@@ -239,8 +239,11 @@ Facts learned during the 2026-09-27 research session that don't belong in the re
   bodies (`0x3DB`/`0x3DF`) are on-sight staff marks (`threats.staff_marked`, `speech_guard.staff_marks`);
   `speech_guard.afk_check` / `staff_check_speech` catches AFK-check questions and spin requests even from
   hidden/unmarked speakers (1 hit across 4.77M DB `speech_heard` rows: `"you there?"`); `ctl act spin
-  [cw|ccw] [turns]` spins in place (allowed during harvest `speech_nearby` holds); `ctl.REVEALING` permits
-  `"script"`/`"macro"` for Razor answers.
+  [cw|ccw] [turns=3]` spins in place (allowed during harvest `speech_nearby` holds) matching the user's live
+  right-click spins (`session_20261227_221215` 00:18:56–00:20:09: 2.5–3.4 revolutions in ~1.0 s, `0x02`
+  `run=1` every 99–105 ms at ClassicUO's 100 ms `TURN_DELAY`, advancing 1–3 octants per tick; `proxy.py`
+  `TURN_STEP_S = 0.1` also allows 100 ms turns on foot); `ctl.REVEALING` permits `"script"`/`"macro"` for
+  Razor answers. Laya removed from `harness/stack.py` (user 2026-12-27).
 - Frontend toolchain: **Bun 1.4.2** installed 2026-09-29 (user-level, `irm bun.sh/install.ps1 | iex`) at `~\.bun\bin\bun.exe`, added to the user PATH (new terminals only; in the agent's git-bash shell call it via PowerShell or the full path). There is no Node/npm on this machine. The visualizer frontend (docs/VISUALIZER.md) uses Bun for install/bundle/test: React + TSX.
 
 ## CAPTCHA facts (wiki)

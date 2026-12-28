@@ -962,28 +962,36 @@ def test_run_act(proxy):
     code, out = c("act", "say", "x" * (ctl.SAY_MAX + 1), "--human", "off")
     check("over-long speech refused", code == 1 and proxy.take() == [], str(out))
     proxy.pos = [100, 100, 0, 2]
-    code, out = c("act", "spin", "cw", "--human", "off")
+    code, out = c("act", "spin", "cw", "1", "--human", "off")
     fr = [p for _, p in proxy.take()]
-    check("spin cw while the job holds: turns through all 8 facings clockwise without leaving the tile",
-          code == 0 and out.get("ok") and out.get("direction") == "cw" and out.get("turned") == 8
-          and out.get("facings") == ["SE", "S", "SW", "W", "NW", "N", "NE", "E"]
+    check("spin cw 1 while the job holds: turns clockwise in place without leaving the tile",
+          code == 0 and out.get("ok") and out.get("direction") == "cw" and out.get("octants") == 8
+          and out.get("facings") == ["S", "W", "N", "E"]
           and out.get("from")[:2] == [100, 100] and out.get("to") == [100, 100, 0, 2]
-          and fr == [actions.walk(d, run=True) for d in (3, 4, 5, 6, 7, 0, 1, 2)], f"{out} {fr}")
-    code, out = c("act", "spin", "counterclockwise", "--human", "off")
+          and fr == [actions.walk(d, run=True) for d in (4, 6, 0, 2)], f"{out} {fr}")
+    code, out = c("act", "spin", "counterclockwise", "1", "--human", "off")
     fr = [p for _, p in proxy.take()]
-    check("spin counterclockwise while the job holds: all 8 facings ccw in place",
-          code == 0 and out.get("ok") and out.get("direction") == "ccw" and out.get("turned") == 8
-          and out.get("facings") == ["NE", "N", "NW", "W", "SW", "S", "SE", "E"]
+    check("spin counterclockwise 1 while the job holds: turns ccw in place",
+          code == 0 and out.get("ok") and out.get("direction") == "ccw" and out.get("octants") == 8
+          and out.get("facings") == ["N", "W", "S", "E"]
           and out.get("to") == [100, 100, 0, 2]
-          and fr == [actions.walk(d, run=True) for d in (1, 0, 7, 6, 5, 4, 3, 2)], f"{out} {fr}")
-    code, out = c("act", "spin", "ccw", "2", "--human", "off")
+          and fr == [actions.walk(d, run=True) for d in (0, 6, 4, 2)], f"{out} {fr}")
+    code, out = c("act", "spin", "ccw", "--human", "off")
     fr = [p for _, p in proxy.take()]
-    check("spin ccw 2: 16 facings (two full spins in place)",
-          code == 0 and out.get("ok") and out.get("turned") == 16 and len(fr) == 16
+    check("spin default turns (3 rev) ccw in place: 24 octants, never leaves tile",
+          code == 0 and out.get("ok") and out.get("turns") == ctl.SPIN_DEFAULT_TURNS
+          and out.get("octants") == 24 and len(fr) == 12
           and out.get("to") == [100, 100, 0, 2], str(out))
+    code, out = c("act", "spin", "cw", "2", "--human", "normal", "--seed", "7")
+    fr = [p for _, p in proxy.take()]
+    dirs = [p[1] & 7 for p in fr]
+    steps_cw = [(b - a) % 8 for a, b in zip([2] + dirs, dirs)]
+    check("spin normal profile: 1-3 octants cw per 100 ms tick, >= 16 octants, never leaves tile",
+          code == 0 and out.get("ok") and out.get("octants") >= 16 and out.get("to")[:2] == [100, 100]
+          and all(s in (1, 2, 3) for s in steps_cw), f"{out} {steps_cw}")
     code, out = c("act", "spin", "sideways", "--human", "off")
     check("spin bad direction refused, nothing sent", code == 1 and proxy.take() == [], str(out))
-    code, out = c("act", "spin", "cw", "4", "--human", "off")
+    code, out = c("act", "spin", "cw", "7", "--human", "off")
     check("spin turns out of range refused, nothing sent", code == 1 and proxy.take() == [], str(out))
     code, out = c("act", "walk", "2", "1", "--human", "off")
     check("other acts stay refused while the job holds", code == 1 and "say" in out.get("error", "")
