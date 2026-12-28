@@ -5145,6 +5145,19 @@ plays as live with the switch off.
   for his Song of Discordance: [20, 28, 24] and [20, 28, 25]. The soulcatcher's: docs/NOTES.md "Tidal Tomb: the
   soulcatcher marks its target's tile (nightly 2026-12-26)".
 
+### Tidal Tomb level 3: dead to a red on the way to the teleporter up (2026-12-27 19:55)
+
+`sim/fight1955.py`: the live layout and the red's live first steps, the razorfin dead at its live second (docs/NOTES.md, the
+same title). A keep of 6 round it until then is fitted: the first route 170 steps (live 171), 70-72 from (7181, 2150) once
+it is dead (live 70); the plain walk then stands 1 off him 6 s after the leave, as live. Off / on (`FLEE_TELEPORTER`):
+
+- the live layout, seeds 1-48: runs with a Logan death 11 -> 5, home by the gate 37 -> 43, lowest hits median 36 -> 42,
+  ropes 0 -> 101, the walk 38 -> 46 s, pets left behind 0 -> 2.
+- with a keep of 4 (the first route 60 steps, past the razorfin and the red at once; not live), seeds 1-24 11 -> 9, 25-72
+  9 -> 9, with none 6 -> 3: running past him early costs the simulator's red little (his casts want a stand), the long way
+  round takes 15 s more and the red's damage is higher (4,059 -> 6,309). Over the four sets 37 -> 26 of 144.
+- the deaths left are mostly on level 2, he through the teleporter after Logan and a monster there with him.
+
 ### Tidal Tomb level 2: dead with both pets down (2026-12-19 21:15)
 
 Live 2026-12-19 21:15:06-16.70 (hunt-20261219-203304-a3c8, run review findings 1 and 3): both pets dead at the moongate

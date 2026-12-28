@@ -4316,6 +4316,30 @@ def test_tidal_red_unseen():
                      f"reds {r['by_reds']}" for r, n in zip(rows, stood)))
 
 
+def test_tidal_red_leave_via():
+    print("== Tidal Tomb level 3, a red on the way to the teleporter up (--leave-via): away from him, never back into him "
+          "when the short way opens; seeds 1, 3, 13 ==")
+    # live 2026-12-27 19:55:13-25 (hunt-20261227-191651-c8d6): 171 steps the long way round a greater razorfin, then, it
+    # dead, 70 back south into the red 12 behind: beside him 6 s after the leave, dead (docs/NOTES.md "Tidal Tomb level 3:
+    # dead to a red on the way to the teleporter up"). sim/fight1955.py; FLEE_TELEPORTER off: 1 off him in seed 1
+    from sim import fight1955
+    import loop_hunt
+    rows = {}
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        for rule, some in ((True, (1, 3, 13)), (False, (1,))):
+            old, loop_hunt.FLEE_TELEPORTER = loop_hunt.FLEE_TELEPORTER, rule
+            try:
+                rows[rule] = [fight1955.one(seed) for seed in some]
+            finally:
+                loop_hunt.FLEE_TELEPORTER = old
+
+    def near(r):                                 # the nearest he came in the first 8 s
+        return min(d for t, _, reds in r["red"] if t <= 8 for _, d in reds)
+    check("4+ off him the first 8 s, up the teleporter alive; the plain walk 2 or less off him",
+          all(near(r) >= 4 and r["up"] and not r["dead"] for r in rows[True]) and near(rows[False][0]) <= 2,
+          str({k: [(r["seed"], near(r), r["up"], r["dead"], r["low"]) for r in v] for k, v in rows.items()}))
+
+
 def test_tidal_blocked_flight():
     print("== Tidal Tomb level 2, a field across the only way out with TAZZY on us: the pets on him, away from him and "
           "healing, through the gate once the field and the heat of battle are over; seeds 1-3 ==")
@@ -25928,7 +25952,8 @@ def main():
               test_bard_sight, test_bard_peek, test_bard_peek_corner, test_bard_kill_tile_spot, test_bard_skip_logged,
               test_bard_other_on_pets, test_bard_provoke, test_bard_provoke_wide, test_bard_provoke_on_pets,
               test_rope_sight, test_red_flight,
-              test_red_out_of_view, test_red_walled, test_tidal_red_unseen, test_tidal_blocked_flight,
+              test_red_out_of_view, test_red_walled, test_tidal_red_unseen, test_tidal_red_leave_via,
+              test_tidal_blocked_flight,
               test_rope_cancel_attacked, test_rope_combat_cooldown, test_rope_ranged, test_red_caster_sight,
               test_red_hamstring, test_red_breaks_recall, test_red_follows_teleporter, test_ossuary_reds,
               test_red_paralyze_dump, test_pouch_breaks_paralyze, test_red_rope_quiet, test_gold_banked,

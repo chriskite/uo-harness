@@ -3832,7 +3832,14 @@ moongate, and never near a red one).
     (7161, 2221), 11:36:55 the gate at (6897, 1992)). While the walk rules find no route to the gate (the planner never
     routes over a teleporter), the leave first steps onto the `--leave-via` teleporter still ahead that they reach
     (`HuntLoop.leave_up`): a planned leave as the walk in goes (`walk_in_legs`, no song), a hurt leave or a hostile
-    player's at flight pace (`walk_in_rush`). Then the gate as below. Once through one, a hurt leave isn't called off
+    player's at flight pace (`walk_in_rush`). Then the gate as below. **With a hostile player known that leg is the gate's
+    flight** (`FLEE_TELEPORTER`, `HuntLoop.rush_to`, since 2026-12-27; playbook P13, P12): `flee_out` with the teleporter
+    as its goal, so never toward him, a leg away first, a rope when one is worth it; the walk in's `--enter-via` legs from
+    a red too. Its lines are the gate's under the leg's label: "to the teleporter at 7161,2221: the way passes <red> at
+    (x, y) (N tiles off): away from them first, toward (x, y)". The heat of battle doesn't hold it, as it holds a
+    moongate [INFERENCE: no teleporter refused for it was seen]. Before, the leg knew nothing of him: live 2026-12-27
+    19:55:16 it turned back into the red behind, dead (docs/NOTES.md "Tidal Tomb level 3: dead to a red on the way to the
+    teleporter up"; docs/SIM.md, the same title; test_sim `test_tidal_red_leave_via`). Once through one, a hurt leave isn't called off
     for being healed: before that, the simulator's hurt leaves healed on level 2 and hunted there for the rest of the
     run. Level 3: `--enter-via 6609 2060 --enter-via 6884 1929 --fight-via 6884 1929 --leave-gate 6897 1992
     --leave-via 7161 2221 --gate-dest Totem`.

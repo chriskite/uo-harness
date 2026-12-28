@@ -15541,3 +15541,21 @@ by 306 s, a coin 0.01 stone), where a live visit's whole stay in the dungeon, le
 simulated walk in, not the
 weight model, is the gap to close first; with it, PACK_WEIGHT would end the visits on a full pack as live (the batch's
 level 3 visits last ~20 min to live's ~7, and crawl zone 5 three times as long).
+
+## Tidal Tomb level 3: dead to a red on the way to the teleporter up (live 2026-12-27 19:55:13-25, hunt-20261227-191651-c8d6)
+
+Logan at (7184, 2163), 100/100, both widows 5 off on a greater razorfin at 8 % hits, when Super Razlo Bros (red, a caster:
+nothing in his hands) came into view 18 off at (7168, 2181), running straight at him (capture 20261226_112042, replayed).
+
+- **The way**: the leave from level 3 is a level up, onto the `--leave-via` teleporter (7161, 2221) first. That leg
+  (`walk_in_rush`) asked only for idle monsters' zones, never for the red's: his danger zone, the check that a way passes
+  him, the leg away and the rope are all `flee_out`'s, which ran for the leg to a moongate only.
+- **19:55:14.25-16.86**: 171 steps the long way north, the razorfin in the short way: 13 tiles gained to (7181, 2150), the
+  red 13 off behind.
+- **19:55:16.36** the razorfin died; "danger ahead changed; replanning": 70 steps, back south. 4 off him at 19:55:17.88, 1
+  at 18.49. One step refused at (7182, 2160) with him on it or beside it, 1.2 s stood.
+- **His kit**: his maximum hits 100 -> 89, "has applied telekinesis to you" with "An explosion potion has stuck to you!"
+  -26, melee -4 and -4, casts -30 and -24, a last -20 from 11 off. Dead at 19:55:25.5 at (7168, 2179), 52 tiles short; no
+  rope thrown, ~26k gold on him. The ghost run home as built: Totem in 3 s, home 18 s after the death.
+
+The fix: the leg is the gate's flight (`loop_hunt.FLEE_TELEPORTER`; docs/HUNT_LOOP.md "The gate a level up").

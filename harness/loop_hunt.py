@@ -454,6 +454,10 @@ FLIGHT_REGROUP_S = 8.0        # ...beside the gate after a guard, still no hosti
 # on the level behind (live 13:51:11 "281 -> 282 tiles from the nearest hostile player"); one who follows through comes
 # into view and counts again
 FLEE_FORGET = False
+# a flight's leg to a teleporter (walk_in_rush: --leave-via, the walk in's --enter-via) with a hostile player known goes as
+# the leg to a gate does (flee_out: away from him first when the way passes him, ropes); False: the plain walk of before
+# 2026-12-27, which knew nothing of him (docs/NOTES.md "Tidal Tomb level 3: dead to a red on the way to the teleporter up")
+FLEE_TELEPORTER = True
 RED_PASS_R = SPELL_RANGE      # a route to the gate that comes this close to one, nearer than we stand, passes it...
 RED_RUN_TPS = 5               # ...and as many more tiles a second it has been out of view (running: a step every 0.2 s)
 # ...when he can also cut it off: be within RED_REACH_R of one of its tiles before we step there (cut_step). His pace
@@ -6491,7 +6495,7 @@ class HuntLoop:
             raise Abort(f"to {what}: no route to it from {tuple(self.pos(st)[:2])} after the --leave-via teleporters")
         return False
 
-    def flee_out(self, gate, near, through, choose=None, gates=()):
+    def flee_out(self, gate, near, through, choose=None, gates=(), head="to the moongate", teleporter=False):
         """The flight from hostile players to beside the leave gate (`near`; leave_by_gate, severity urgent): their
         danger zones on the Mover (hostile_zones: the routes bend round them), a look at the way every
         FLEE_LEG_STEPS while any is known (hostile_spots), and at once when one we didn't know of comes into view.
@@ -6517,6 +6521,8 @@ class HuntLoop:
         (lure_weight), the guards on every hold (flee_hold); once the way is open again (or the gate reached) "All
         Follow Me" so the pets come through with us. `gates` (several --leave-gate): a dead end only when the way to
         every one of them passes them (dead_end's `others`).
+        `teleporter`: `gate` is a teleporter to step onto, not a moongate (walk_in_rush, `head` its label in the log): no
+        heat of battle keeps us from it, and its walk swings round the idle monsters (leave_zones) as it did before.
         -> (gate, beside it) of the gate the flight ended at."""
         t_end = time.monotonic() + FLEE_MAX_S
         leg = {"start": 0, "known": set(), "past": False}
@@ -6528,6 +6534,8 @@ class HuntLoop:
                 return "through the gate"
             spots = self.hostile_spots(s)
             self.hostile_zones(spots, s)
+            if teleporter:
+                self.leave_zones(s)
             self.flight_guard(s, spots, gate)
             if not self.flight_guarded and (not leg["past"] or self.ranged_fight(s)) and self.rope_worth(s):
                 return "a rope is worth it"
@@ -6548,7 +6556,7 @@ class HuntLoop:
             if stuck["why"] is None:
                 return
             stuck["why"] = None
-            log(f"to the moongate: {why}; 'All Follow Me', on to the gate")
+            log(f"{head}: {why}; 'All Follow Me', on to the gate")
             if self.team is not None:
                 if self.team.kill_order is not None and self.team.kill_order in self.hostile_seen:
                     self.hob_mark()
@@ -6580,14 +6588,14 @@ class HuntLoop:
                             # no player of ours to fight (gone, dead, unseen) and monsters on us while we wait: the
                             # pets guard (Team.guard, its own pace); 'All Follow Me' again once the way opens
                             self.team.guard()
-                hob = self.hob_left(st) if stuck["why"] is None else 0.0
+                hob = self.hob_left(st) if stuck["why"] is None and not teleporter else 0.0
                 if hob > 0:
                     # the gate refuses us till it's over ("Wouldst thou flee during the heat of battle??"; user
                     # 2026-11-30: "we can't gate out while we have 'heat of battle' from attacking a player"): away
                     # from him meanwhile, never fighting him; with no one in view, beside the gate
                     if not hob_said[0]:
                         hob_said[0] = True
-                        log(f"to the moongate: the heat of battle on us {hob:.0f} s more (our pets on a player): no "
+                        log(f"{head}: the heat of battle on us {hob:.0f} s more (our pets on a player): no "
                             f"moongate till it's over; away from them meanwhile")
                     if self.team is not None and hob <= HOB_REGROUP_S:
                         if not self.team.on_follow:
@@ -6606,7 +6614,7 @@ class HuntLoop:
                     leg["start"], leg["known"] = self.mover.steps, set(spots)
                     try:
                         self.mover.walk_to(lambda: to, 0, "away till the heat of battle is over" if found else
-                                           "to the moongate", urgent=True, max_moves=max(250, 3 * self.out_steps),
+                                           head, urgent=True, max_moves=max(250, 3 * self.out_steps),
                                            stop=stop)
                     except WalkFailed as e:
                         log(f"away till the heat of battle is over: {e}")
@@ -6615,7 +6623,7 @@ class HuntLoop:
                     continue
                 if hob_said[0]:
                     hob_said[0] = False
-                    log("to the moongate: the heat of battle over; on to the gate")
+                    log(f"{head}: the heat of battle over; on to the gate")
                     if self.team is not None and not self.team.on_follow:
                         self.team.follow("urgent", wait=False)
                 if cheb(here, gate) <= 1:
@@ -6630,11 +6638,11 @@ class HuntLoop:
                     cut = self.exposed(path, spots) if path else 0
                     if (alt[3], not alt[2]) < (cut, passes):     # fewer steps of it a red can cut off (exposed)
                         why = f"is cut off {cut} steps before it" if cut else "passes them"
-                        say(f"to the moongate: the way to {gate} {why}; to the one at {alt[0]} instead"
+                        say(f"{head}: the way to {gate} {why}; to the one at {alt[0]} instead"
                             + (f" (cut off {alt[3]} before it)" if alt[3] else ""))
                         gate, near = alt[0], alt[1]
                         unstick(f"to the one at {gate}")
-                goal, label = near, "to the moongate"
+                goal, label = near, head
                 leg["past"] = False
                 shelter, cover = cover, None
                 off_route = False                 # a rope off the route only when it's cut off (rope_jump)
@@ -6642,7 +6650,7 @@ class HuntLoop:
                     path, _ = self.mover.plan(st, nav.within(near, 0), mobiles=False)
                     s = self.passes_hostile(path, spots, here)
                     if s is not None and self.exposed(path, spots) == 0:
-                        say(f"to the moongate: {len(path) - 1} steps, there before "
+                        say(f"{head}: {len(path) - 1} steps, there before "
                             f"{self.hostile_seen[s][2] if s in self.hostile_seen else f'0x{s:X}'} can cut it off")
                     elif s is not None:
                         off_route = True
@@ -6654,12 +6662,12 @@ class HuntLoop:
                             # no rope from melee ones: it lands only farther off, back into the dead end (fight2001);
                             # from ranged ones it may land along the way, past them (rope_jump, ranged_fight)
                             leg["past"] = True
-                            say(f"to the moongate: the way passes {who} at {xy} ({cheb(here, xy)} tiles off) and every "
+                            say(f"{head}: the way passes {who} at {xy} ({cheb(here, xy)} tiles off) and every "
                                 f"way from here does (a dead end): past them at once, round them as far as the way "
                                 f"allows")
                         elif tile is not None:
                             goal, label = tile, "away from them"
-                            say(f"to the moongate: the way passes {who} at {xy} ({cheb(here, xy)} tiles off): away "
+                            say(f"{head}: the way passes {who} at {xy} ({cheb(here, xy)} tiles off): away "
                                 f"from them first, toward {tile}")
                         elif fleeing and min(cheb(here, p) for p in spots.values()) >= FLEE_FAR_R:
                             # far from them, and they're out of view: a way clear of where they were last seen, not
@@ -6669,17 +6677,17 @@ class HuntLoop:
                             # them a few seconds on, so the stand lasted till they came)
                             alt = self.last_seen_way(st, spots, gates or (gate,)) if self.out_of_view(spots) else None
                             if alt is None:
-                                say(f"to the moongate: the way passes {who} at {xy}; {FLEE_FAR_R}+ tiles from them "
+                                say(f"{head}: the way passes {who} at {xy}; {FLEE_FAR_R}+ tiles from them "
                                     f"here, looking again")
                                 self.flee_hold(FLEE_HOLD_S)
                                 continue
-                            say(f"to the moongate: the way passes {who} at {xy}, out of view; "
+                            say(f"{head}: the way passes {who} at {xy}, out of view; "
                                 + (f"to the one at {alt[0]} instead" if alt[0] != gate else "on")
                                 + ", its way clear of where they were last seen")
                             gate, near = unseen[0] = alt
                             goal, off_route = near, False
                         else:
-                            say(f"to the moongate: no way round {who} at {xy} ({cheb(here, xy)} tiles off) "
+                            say(f"{head}: no way round {who} at {xy} ({cheb(here, xy)} tiles off) "
                                 f"{'left' if fleeing else f'after {FLEE_MAX_S:.0f} s'}: past them, round them as "
                                 f"far as the way allows")
                     elif shelter is not None and path is None:
@@ -6696,7 +6704,7 @@ class HuntLoop:
                         st = self.link.state()
                         field = self.field_cut(st, near)
                         if field is not None and (alt := self.open_gate(st, gate, gates, choose)) is not None:
-                            say(f"to the moongate: {e}: a {combat.item_name(field) or 'field'} at ({field['x']}, "
+                            say(f"{head}: {e}: a {combat.item_name(field) or 'field'} at ({field['x']}, "
                                 f"{field['y']}) cuts the way; to the one at {alt[0]} instead, its way open and clear "
                                 f"of them")
                             gate, near = alt
@@ -6705,7 +6713,7 @@ class HuntLoop:
                         if field is None and choose is not None and (alt := choose(st)) is not None \
                                 and alt[0] != gate and alt[0] not in blocked:
                             blocked.add(gate)
-                            say(f"to the moongate: {e}; to the one at {alt[0]} instead")
+                            say(f"{head}: {e}; to the one at {alt[0]} instead")
                             gate, near = alt[0], alt[1]
                             unstick(f"to the one at {gate}")
                             continue
@@ -6734,7 +6742,7 @@ class HuntLoop:
                                     if left is not None and left < BLOCKED_KILL_LEFT_S else
                                     f"the pets on {foes[0][1]}, away from him meanwhile" if foes else
                                     "away from them meanwhile, the pets on the one attacking us once in sight")
-                            log(f"to the moongate: blocked ({stuck['why']}"
+                            log(f"{head}: blocked ({stuck['why']}"
                                 + ("" if left is None else f", ~{left:.0f} s to go")
                                 + f"; no other gate's way open and clear of them): {plan}")
                         stuck["item"] = field
@@ -6763,7 +6771,8 @@ class HuntLoop:
                     continue
                 if goal == near and stuck["why"] is not None and (stuck["at"] is None or opened(self.link.state())):
                     unstick(f"the way from {here} is open again")
-                if why == "through the gate" or (not why and goal == near and self.hob_left(self.link.state()) <= 0):
+                if why == "through the gate" or (not why and goal == near
+                                                     and (teleporter or self.hob_left(self.link.state()) <= 0)):
                     return gate, near
             unstick("the flight's legs spent")
             return gate, near
@@ -7831,9 +7840,9 @@ class HuntLoop:
                 near = tuple(path[-2]) if path and len(path) >= 2 else tuple(tile[:2]) if path else None
                 if near is None:
                     raise Abort(f"{label}: no route onto it")
-                self.mover.walk_to(lambda: near, 0, label, urgent=True, stop=self.leave_zones)
-                self.flight_regroup(tile, label)
-                self.onto(tile, label)
+                if not self.rush_to(tile, near, label):
+                    self.flight_regroup(tile, label)
+                    self.onto(tile, label)
                 if self.team is not None:
                     self.team.landed(self.state(), "in", leaving=True)
                 if FLEE_FORGET:
@@ -7841,6 +7850,29 @@ class HuntLoop:
                 i += 1
         finally:
             self.fleeing = self.walking_out = self.pk_flight = False
+
+    def rush_to(self, tile, near, label: str) -> bool:
+        """walk_in_rush's walk to `near`, beside the teleporter `tile`: with a hostile player known (hostile_spots; one
+        who comes into view on the way too) the gate's flight (flee_out, FLEE_TELEPORTER): never toward him, a rope
+        when one is worth it. Live 2026-12-27 19:55:13-25 (hunt-20261227-191651-c8d6, Tidal Tomb level 3) the plain walk
+        turned back into the red 12 tiles behind when the razorfin on the short way died: dead 30 steps from the
+        teleporter up. -> True when a step took us through it on the way."""
+        jump = {"last": tuple(self.pos(self.link.state())[:2]), "through": False}
+
+        def through(s) -> bool:
+            here = tuple(self.pos(s)[:2])
+            jump["through"] |= cheb(jump["last"], here) > GATE_THROUGH_R
+            jump["last"] = here
+            return jump["through"]
+
+        def stop(s):
+            self.leave_zones(s)
+            return "a hostile player in view" if FLEE_TELEPORTER and self.hostile_spots(s) else None
+        if not (FLEE_TELEPORTER and self.hostile_spots(self.link.state())) \
+                and not self.mover.walk_to(lambda: near, 0, label, urgent=True, stop=stop):
+            return False
+        self.flee_out(tuple(tile[:2]), near, through, head=label, teleporter=True)
+        return through(self.link.state())
 
     def forget_behind(self, label):
         """Through a teleporter in a flight (walk_in_rush; FLEE_FORGET): the hostile players out of view dropped from
