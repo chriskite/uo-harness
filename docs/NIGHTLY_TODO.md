@@ -117,6 +117,8 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   docs/SIM.md).
 - **Evidence so far**: 2026-12-27 (nightly, four Tidal Tomb runs of 2026-12-26, seven walks in): one met (08:45:46-51,
   hunt-20261226-084514-34cc), killed 5 s after it was sent at, no ooze on Logan.
+  2026-12-28 (nightly, two runs of 2026-12-27, eleven walks in): six met, three killed on the way, three run past in war mode
+  6-8 off with 3-12 steps to the teleporter; no number on Logan on level 1 at all.
 
 ### time-headless-slam: FIX: the greater headless's ground slam on Logan (Time Dungeon level 1)
 
@@ -156,6 +158,13 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   the death of 07:26:19 with the pets left behind), black ice 0.09 / 0.02 (2, orders from 10 and 12 off; the rule against
   them is new since), snow serpent 0.06 / 0.01 (2, its burrow's trail unread by the runner), wintergrip 0.08 / 0.04 (6);
   bleed 0.18 / 0.26 is inside 1.5 x now. The event's dates (docs/HUNT_LOOP.md "Winterlands") end 12-26.
+  2026-12-28 (nightly, 2026-12-27's runner time, live / simulated share, the simulator with the widows' charge and the
+  kelpdwellers' dive of that night): Tidal Tomb 3, 1.00 h, a few numbers a source, no source near ten: giant combustive zoa 0.26 / 0.31,
+  giant astral zoa 0.21 / 0.25 and greater frenzyfin 0.10 / 0.12 agree now; a player (one red, the death of 19:55:25) 0.27 / 0
+  (the batches run without `--reds`), astral zoa 0.10 / 0 (one number, 40; a level-2 type), tidal sea
+  serpent 0.06 / 0.02; bleed 0 / 0.06, drowned buccaneer 0 / 0.05, giant toxic zoa 0 / 0.05 (one buccaneer and no giant toxic
+  zoa met that day). colossal scourgeon 0 / 0.03 and colossal pincer crab 0 / 0.03: the scourgeon's 0.11 went with the
+  fights standing on top of Logan.
 
 ### tt3-crowd: FIX: the simulator's Tidal Tomb levels 2 and 3 are nearly empty of other players
 
@@ -185,6 +194,9 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   gate, 6.3 live against 4.5 simulated; 0.03, and 192 pairs.
   2026-12-27 (nightly, the four TT logs of 2026-12-26): 2, 4, 4, 4, 5 and 7 kills on the six hunts home (4.3 a trip), the
   simulated 4.5: the gap was not there that day. 0.03 not run.
+  2026-12-28 (nightly, capture 20261226_112042's Tidal Tomb evening): one or more in view 9.9 / 23.3 / 13.4 % of the time on
+  levels 1 / 2 / 3 (0.07 / 0.72 / 0.80 h) to the simulated 17.7 / 24.8 / 17.2; 34 kills on nine hunts home (3.8 a trip) to its
+  4.5. The crowd and the way home hold. 0.03 not run.
 
 ### greater-voidfin-strike-on-logan: what does a greater voidfin's strike take off Logan?
 
@@ -219,6 +231,7 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   animation 5, Logan within 2 at 13 of them; a number on a pet within 2 at 57, on Logan 0. The hue-1063 splash with a
   number on Logan within 2: 0. Strikes 1 of 5, spins 5 as before.
   2026-12-27 (nightly, a replay of capture 20261226_071252's Tidal Tomb stretches): no greater voidfin animated in view.
+  2026-12-28 (nightly, capture 20261226_112042's): none met.
 
 ### passed-over-diver: a voidfin another player led in, passed over, then up beside Logan
 
@@ -239,6 +252,9 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   within its swim and strike of him (`tamer.DIVERS`: 9) with no pet of ours nearer it, not in an area hitter's reach nor
   a shot, behind a switch; 96 paired seeds of Tidal Tomb 3 with `--others`, kept by AGENTS.md's rule. Under 3: close it.
 - **Evidence so far**: 2026-12-27: 1 pass-over, 1 strike (the one above).
+  2026-12-28 (nightly, the day's two logs): two more, both by walking on past it: hunt-20261227-191651-c8d6 19:28:52, on a blue
+  player 8 off, 19 s after it 14 off and fighting on; hunt-20261227-195643-72a9 20:53:22, on another's black widow 6-9 off. No
+  dive at Logan, no number. 3 of 10 pass-overs, 1 strike.
 
 ### flight-guard-a-level-down: the pets guard on a flight once the reds are a level behind
 
@@ -266,6 +282,7 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   2026-12-27 (nightly, the four TT logs of 2026-12-26): seven leaves, all with the loot, none for a red. Still 2 of the 5.
   2026-12-27 (hunt-20261227-191651-c8d6 19:55): a red leave that died on level 3, never through the teleporter: not one
   of them. Since 8ad2719b that leg is the gate's flight (`FLEE_TELEPORTER`): more of these leaves get through.
+  2026-12-28 (nightly): ten more leaves, all with the loot or at the run's end. Still 2 of the 5.
 
 ### aegis-l4-parity: Aegis Keep level 4, the simulator against the user's hand play
 
