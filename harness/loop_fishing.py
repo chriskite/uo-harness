@@ -53,9 +53,10 @@ import threats  # noqa: E402
 import task_wrap as tw  # noqa: E402
 
 TICK_S = 0.25
-EVADE_CLEAR_S = 30.0
+EVADE_CLEAR_S = 6.0
+PLAYER_EVADE_DIST = 100
 PLAYER_MEMORY_TTL_S = 120.0
-PLAYER_SPOT_AVOID_R = 115.0
+PLAYER_SPOT_AVOID_R = 100.0
 SPOT_ARRIVAL_R = 5.5
 CORPSE_LOOT_REACH = 3.5
 DOCK_ARRIVAL_R = 5.0
@@ -487,10 +488,10 @@ class FishingLoop:
             x, y, z = m.get("x"), m.get("y"), m.get("z")
             if x is not None and y is not None and (z is None or z <= -1):
                 threats.append((x, y))
-                hazards.append(ocean_nav.Hazard(x, y, radius=110.0, weight=120.0, hard=False, kind="player_unknown"))
+                hazards.append(ocean_nav.Hazard(x, y, radius=PLAYER_SPOT_AVOID_R, weight=120.0, hard=False, kind="player_unknown"))
         self._remember_player_ships(threats, now)
         for _, (px, py) in self.player_memory:
-            hazards.append(ocean_nav.Hazard(px, py, radius=130.0, weight=160.0, hard=False, kind="player_recent"))
+            hazards.append(ocean_nav.Hazard(px, py, radius=PLAYER_SPOT_AVOID_R, weight=140.0, hard=False, kind="player_recent"))
         return spy, hazards, threats
 
     def _humanized_spyglass_click(self, spy: fs.SpyglassState, spy_g: dict, btn: int, now: float) -> bool:
@@ -1555,7 +1556,7 @@ class FishingLoop:
             if entering_evade or spy_refreshed or not self.route or ocean_nav.ocean_dist(pos, self.route[-1]) <= 24:
                 if spy_refreshed:
                     self.last_spy_scan_t = scan_t
-                ev_wp = self.om.evasion_waypoint(pos, player_threats, hazards=hazards, dist=180)
+                ev_wp = self.om.evasion_waypoint(pos, player_threats, hazards=hazards, dist=PLAYER_EVADE_DIST)
                 if ev_wp is not None:
                     self.evade_target = ev_wp
                     self._plan_route(pos, ev_wp, hazards)

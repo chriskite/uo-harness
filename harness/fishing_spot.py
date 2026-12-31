@@ -300,7 +300,7 @@ def spyglass_hazards(spy: SpyglassParsed, origin: tuple[float, float]) -> tuple[
         elif r.kind in ("player_unknown", "player_infamous"):
             ex, ey = r.est_pos(origin)
             threats.append((ex, ey))
-            hazards.append(Hazard(ex, ey, radius=110.0, weight=120.0, hard=False, kind=r.kind))
+            hazards.append(Hazard(ex, ey, radius=100.0, weight=120.0, hard=False, kind=r.kind))
     return hazards, threats
 
 
@@ -334,10 +334,10 @@ def pick_fishing_spot(
         for hz in ship_hazards:
             if hz.kind.startswith("player_"):
                 d = ocean_dist(est, (hz.x, hz.y))
-                if d < 115.0:
+                if d < 100.0:
                     blocked_by_ship = True
                     break
-                if d < hz.radius + 30.0:
+                if d < hz.radius + 15.0:
                     hz_pen += 250.0
             elif hz.kind in ("npc_ship", "ship_hull"):
                 d = ocean_dist(est, (hz.x, hz.y))
