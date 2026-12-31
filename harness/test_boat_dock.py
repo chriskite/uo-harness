@@ -157,7 +157,7 @@ class TestBoatDock(unittest.TestCase):
         io = FakeIO([
             (_st([REAL_DOCKED_GUMP]), []),
             (_st(cursor_id=0x02BC9001), []),
-            (_st(), [{"ev": "speech_heard", "text": "That location is blocked."}]),
+            (_st(), [{"ev": "speech_heard", "text": "A ship cannot be placed there. You must try another location."}]),
             (_st([REAL_DOCKED_GUMP]), []),
             (_st(cursor_id=0x02BC9002), []),
             (_st(), [{"ev": "speech_heard", "text": "You launch the ship."}]),

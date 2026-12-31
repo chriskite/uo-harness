@@ -541,7 +541,8 @@ def launch_ship(
                     cooldown_s = parse_wait_seconds(txt) or 15.0
                     break
                 if targeted_cursor is not None and (
-                    "that location" in low or "cannot place" in low or "blocked" in low
+                    "that location" in low or "cannot place" in low or "cannot be placed" in low
+                    or "try another location" in low or "blocked" in low
                     or "too far" in low or "line of sight" in low
                 ):
                     placement_rejected = True

@@ -769,10 +769,11 @@ class FishingLoop:
             self._set_intent(f"Launch cooldown ({int(rem)}s) at {target.dock['name']}", "launch",
                              target=(target.dock["x"], target.dock["y"]), spot=target.dock["name"])
 
-        # If standing under a dockhouse roof or behind walls (e.g. Saltshore Docks), step to an open pier edge
+        # If standing under a dockhouse roof or behind walls (e.g. Saltshore Docks), step to an open pier edge.
+        # Skip for DTF Guild House where target.landing (DTF_LAUNCH_STAND) is already the verified NE shore tile.
         dm_hit = boat_dock.find_dockmaster_mobile(st["world"])
         mpos = (st.get("movement") or {}).get("pos")
-        if dm_hit is not None and mpos and len(mpos) >= 3:
+        if target.method != "dtf_walk" and dm_hit is not None and mpos and len(mpos) >= 3:
             stand = boat_dock.find_launch_stand_tile(
                 (int(mpos[0]), int(mpos[1]), int(mpos[2])),
                 (int(dm_hit[1]["x"]), int(dm_hit[1]["y"])),
