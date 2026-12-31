@@ -506,8 +506,8 @@ export function MapGrid({
       ctx.stroke();
     }
 
-    // Underlay: walk memory (tiles shaded, edges faint, blocked red ticks; skipped at wide ocean zoom).
-    if (z >= 2) {
+    // Underlay: walk memory (tiles shaded, edges faint, blocked red ticks; skipped at wide ocean zoom or while boating).
+    if (z >= 2 && !s.boatOverlay) {
       ctx.fillStyle = "rgba(45, 212, 191, 0.14)";
       ctx.beginPath();
       for (const layer of s.layers) {
