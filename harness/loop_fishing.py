@@ -30,7 +30,8 @@ from dataclasses import dataclass, field
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import actions  # noqa: E402
-from agent_link import Abort, Link, log, serial_of  # noqa: E402
+from agent_link import Abort, Link, Mover, log, serial_of  # noqa: E402
+from humanize import Human  # noqa: E402
 import alerts  # noqa: E402
 import boat_alarm  # noqa: E402
 import boat_ctl  # noqa: E402
@@ -45,6 +46,7 @@ import healing  # noqa: E402
 import home as home_mod  # noqa: E402
 from memory import DEFAULT_DB, Memory  # noqa: E402
 import ocean_nav  # noqa: E402
+import places  # noqa: E402
 import speech_guard  # noqa: E402
 import task_wrap as tw  # noqa: E402
 
@@ -495,6 +497,36 @@ class FishingLoop:
         return None
 
     # ------------------------------------------------------------ land launch & home restock
+    def _recall_own_rune(self, st: dict, rune_name: str | None) -> dict:
+        """Recall using one of our backpack runebooks/runetomes (preferring the remembered book holding `rune_name`)."""
+        w = st["world"]
+        s = w.get("self") or {}
+        me = combat._serial(s["serial"]) if s.get("serial") else 0
+        books = escape_mod.find_books(w, me)
+        if not books:
+            raise boat_dock.DockError("no runebook or runetome in backpack to recall")
+        book = books[0][0]
+        if rune_name and self.mem is not None:
+            held = {b for b, _ in books}
+            for kb in places.known_books(self.mem, s.get("name")):
+                bs = int(kb["serial"], 16)
+                if bs in held and any(escape_mod.rune_matches(r.get("name") or "", rune_name) for r in (kb.get("runes") or ())):
+                    book = bs
+                    break
+        res = escape_mod.escape(self.io, book, attempts=3, log=log, rune=rune_name)
+        if not res.get("ok"):
+            raise boat_dock.DockError(f"recall to {rune_name!r} failed: {res.get('failure')}")
+        st2, _ = self.io.poll()
+        return st2
+
+    def _walk_land(self, goal: tuple[int, int], radius: int, label: str):
+        """Walk on land via `Mover` when running against a live `LinkIO`."""
+        link = getattr(self.io, "link", None)
+        if link is None or self.mem is None:
+            return
+        mover = Mover(link, self.mem, Human(1.0), max_blocked=20, doors=True)
+        mover.walk_to(lambda: goal, radius, label, max_moves=160)
+
     def _ensure_launched(self, st: dict) -> dict:
         """If starting on land, launch `cfg.ship_name` from `cfg.launch_dock` (DTF or any DTF-tome dock)
         and execute `Boat Startup`."""
@@ -526,23 +558,47 @@ class FishingLoop:
             except Exception as e:
                 log(f"home spyglass restock skipped: {e}")
 
-        # If not within 18 tiles of a dockmaster yet, recall via home/DTF library to the launch dock
+        # If not within 18 tiles of the target dockmaster yet, recall via home/DTF library to the launch dock
+        _, pos, _, _ = self._me_and_boat(st)
         if boat_dock.find_dockmaster_mobile(st["world"]) is None:
+            lib_rune = home_mod.library_rune(h)
+            if lib_rune and (pos is None or max(abs(pos[0] - lib_rune["landing"][0]), abs(pos[1] - lib_rune["landing"][1])) > 25):
+                self._set_intent(f"Recalling to {lib_rune['name']}", "travel", target=tuple(lib_rune["landing"][:2]))
+                st = self._recall_own_rune(st, lib_rune["name"])
             if target.method == "dtf_tome_recall" and target.tome_serial and target.rune_name:
-                # First ensure we are in DTF guild house to reach the library tome
-                lib_rune = home_mod.library_rune(h)
-                if lib_rune and (pos is None or max(abs(pos[0] - lib_rune["landing"][0]), abs(pos[1] - lib_rune["landing"][1])) > 25):
-                    escape_mod.recall(self.io, rune=lib_rune["name"])
+                if target.tome_pos is not None:
+                    self._set_intent(f"Walking to {target.tome_title}", "travel", target=target.tome_pos)
+                    self._walk_land(target.tome_pos, 2, f"to {target.tome_title}")
                     st, _ = self.io.poll()
-                escape_mod.recall(self.io, int(target.tome_serial, 16), rune=target.rune_name)
+                self._set_intent(f"Recalling to {target.dock['name']}", "travel", target=(target.dock["x"], target.dock["y"]))
+                res_r = escape_mod.escape(self.io, int(target.tome_serial, 16), attempts=3, log=log, rune=target.rune_name)
+                if not res_r.get("ok"):
+                    raise boat_dock.DockError(f"library recall to {target.rune_name!r} failed: {res_r.get('failure')}")
                 st, _ = self.io.poll()
-            elif target.method == "dtf_walk":
-                lib_rune = home_mod.library_rune(h)
-                if lib_rune and (pos is None or max(abs(pos[0] - lib_rune["landing"][0]), abs(pos[1] - lib_rune["landing"][1])) > 25):
-                    escape_mod.recall(self.io, rune=lib_rune["name"])
+                if boat_dock.find_dockmaster_mobile(st["world"]) is None:
+                    self._walk_land((target.dock["x"], target.dock["y"]), 6, f"to {target.dock['name']}")
                     st, _ = self.io.poll()
+            elif target.method == "dtf_walk" and target.landing is not None:
+                self._set_intent(f"Walking to {target.dock['name']}", "travel", target=target.landing)
+                self._walk_land(target.landing, 6, f"to {target.dock['name']}")
+                st, _ = self.io.poll()
 
-        res = boat_dock.launch_ship(self.io, self.cfg.ship_name, clock=self.clock, sleep=self.sleep)
+        def _on_launch_wait(rem: float, st_w: dict, evs_w: list[dict]):
+            hard, _ = self._stop_requested()
+            if hard:
+                raise Abort("stop requested during launch cooldown")
+            me_w, _, _, _ = self._me_and_boat(st_w)
+            staff = self._check_staff(st_w["world"], me_w, evs_w, self.clock())
+            if staff is not None:
+                self._juncture("gm_suspected", "urgent", f"Possible staff at launch dock: {staff}")
+                alerts.staff()
+                raise Abort(f"staff suspected: {staff}")
+            self._set_intent(f"Launch cooldown ({int(rem)}s) at {target.dock['name']}", "launch",
+                             target=(target.dock["x"], target.dock["y"]), spot=target.dock["name"])
+
+        res = boat_dock.launch_ship(
+            self.io, self.cfg.ship_name, on_wait=_on_launch_wait, clock=self.clock, sleep=self.sleep,
+        )
         st = res["state"]
         start_res = boat_dock.startup_ship(self.io, clock=self.clock, sleep=self.sleep)
         self.hold_serial = start_res["hold"]
@@ -689,8 +745,7 @@ class FishingLoop:
                     boat_dock.dock_ship(self.io, clock=self.clock, sleep=self.sleep)
                     h = home_mod.for_character(s.get("name"))
                     if h:
-                        escape_mod.recall(self.io, rune=h.get("rune"))
-                        st_home, _ = self.io.poll()
+                        st_home = self._recall_own_rune(st, h.get("rune"))
                         if home_mod.at_home(
                             (st_home["world"]["self"].get("x"), st_home["world"]["self"].get("y")),
                             st_home["world"]["self"].get("map"), h
@@ -702,7 +757,7 @@ class FishingLoop:
                             except Exception as e:
                                 log(f"home special-net deposit skipped: {e}")
                             try:
-                                dropoff_mod.run(self.io, h)
+                                dropoff_mod.run(self.io, Human(1.0), h["dropoff"])
                             except Exception as e:
                                 log(f"home dropoff skipped: {e}")
                             try:
@@ -927,7 +982,6 @@ def main(argv=None):
         log(f"fishing finished: {res}")
     finally:
         mem.close()
-        link.close()
 
 
 if __name__ == "__main__":

@@ -268,6 +268,7 @@ class LaunchTarget:
     method: str              # "dtf_walk" (already at DTF GH) | "dtf_tome_recall" (recall via DTF dock tome)
     tome_serial: str | None = None
     tome_title: str | None = None
+    tome_pos: tuple[int, int] | None = None
     rune_name: str | None = None
     landing: tuple[int, int] | None = None
 
@@ -313,11 +314,13 @@ def resolve_launch_dock(query: str | None = None, *, mem_con=None) -> LaunchTarg
             best_rune = r
     if best_rune is None:
         raise DockError(f"dockmaster {dm['name']!r} ({dm['x']},{dm['y']}) has no matching rune in DTF dock tomes")
+    tp = best_rune.get("tome_pos")
     return LaunchTarget(
         dock=dm,
         method="dtf_tome_recall",
         tome_serial=best_rune["tome"],
         tome_title=best_rune["tome_title"],
+        tome_pos=(int(tp[0]), int(tp[1])) if tp and len(tp) >= 2 else None,
         rune_name=best_rune["name"],
         landing=(int(best_rune["x"]), int(best_rune["y"])),
     )
