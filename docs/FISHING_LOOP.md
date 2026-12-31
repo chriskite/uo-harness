@@ -176,12 +176,12 @@ Ports `Minimum Viable Pooner - Spyglass and Fish.razor` + adds ship/crew surviva
 
 ### 3.6 Castaway rescue
 
-- If a `castaway` mobile (`notoriety 7`, label contains `"castaway"`) is at the Fishing Spot:
-  1. Finish fishing until at least one sea monster has been uncovered & killed (or spot fished out; `#4431`).
-  2. Single-click (`0x09`) to read destination town from label (`(Corpse Creek)`, `(Cambria)`, etc.) if not already in `world.labels`.
-  3. Move within 8 tiles, send `Accept Escort` context menu (`0xBF sub 0x13` → `0xBF sub 0x15`) or `"I will take thee"`.
-  4. Verify castaway is riding aboard `world.boats[own_ship].passengers` (or `"Let us return to <Town>!"`).
-  5. Route to that town's coastal public Dockmaster / Guard Zone until `"Thank the gods, I've arrived home!"` → resume normal loop (Shipping Crate if also near bank trigger!).
+- If a `castaway` mobile (`notoriety 7`, label contains `"castaway"`) is at the Fishing Spot (or already aboard after restart; max 2 aboard per `#12656`):
+  1. Finish fishing until spot fished out (clearing any sea-monster spawn first `#12655`).
+  2. Single-click (`0x09`) to read destination town (`parse_castaway_town()`). **Skip `Corpse Creek`** (lawless town).
+  3. Deck-walk / nudge within `8` tiles (`#12655`), say `"I will take thee"`, and confirm the castaway boarded `world.boats[own_ship].passengers` (retrying if `"danger still lurks"`).
+  4. Route to the closest non-lawless Dockmaster serving that town (`boat_dock.pick_town_dock`), open the Dockmaster on arrival (`#12655` — completes rescue even where Guard Zones don't reach open water), and **piggyback a `Shipping Crate`** (`250 gp`, zero launch cooldown) whenever Hold has loot.
+  5. Passing within `14` tiles of any friendly (non-lawless) Dockmaster in `sail` or `to_spot` with `>= 1` Special Fishing Net or `>= 20` Hold items also triggers an opportunistic `Shipping Crate` (`60 s` per-dock cooldown).
 
 ### 3.7 Safety rails, telemetry & Overseer integration
 

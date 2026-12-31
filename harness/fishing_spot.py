@@ -695,6 +695,45 @@ def plan_hold_dump(
 
 
 # ---------------------------------------------------------------- Castaway rescue
+CASTAWAY_TOWNS = (
+    "Corpse Creek",
+    "Horseshoe Bay",
+    "Anchor's Rest",
+    "Shelter Island",
+    "Southreach Inn",
+    "Sunken City",
+    "Old Jhelom",
+    "Prevalia",
+    "Andaria",
+    "Cambria",
+    "Terran",
+    "Outpost",
+    "Riverrun",
+)
+
+
+def parse_castaway_town(text: str | None) -> str | None:
+    """Extract a Castaway's destination town from a single-click label or speech line
+    (e.g. 'Kelsey the castaway (Prevalia)' or 'Please take me to Horseshoe Bay!')."""
+    if not text:
+        return None
+    tm = _TOWN_RE.search(text)
+    if tm:
+        cand = tm.group(1).strip()
+        if cand and "castaway" not in cand.lower():
+            return cand
+    low = text.lower()
+    for town in CASTAWAY_TOWNS:
+        if town.lower() in low:
+            return town
+    return None
+
+
+def is_lawless_town(town: str | None) -> bool:
+    """True for lawless castaway destinations we intentionally skip (Corpse Creek)."""
+    return bool(town and "corpse creek" in town.lower())
+
+
 @dataclass(frozen=True)
 class CastawayInfo:
     serial: int
@@ -705,19 +744,19 @@ class CastawayInfo:
     aboard: bool
 
 
-def find_castaway(
+def find_castaways(
     world: dict,
     ref_pos: tuple[float, float] | None,
     *,
     own_ship_serial: int | None = None,
-) -> CastawayInfo | None:
-    """Find a Castaway NPC aboard our ship or in view at a Fishing Spot."""
+) -> list[CastawayInfo]:
+    """Find all Castaway NPCs aboard our ship or in view at a Fishing Spot (aboard first, then closest)."""
     passengers: set[str] = set()
     if own_ship_serial is not None:
         b = (world.get("boats") or {}).get(f"0x{own_ship_serial:08X}")
         passengers.update((b or {}).get("passengers") or ())
 
-    best = None
+    out: list[CastawayInfo] = []
     for k, m in (world.get("mobiles") or {}).items():
         if m.get("notoriety") != 7:
             continue
@@ -728,17 +767,28 @@ def find_castaway(
         if x is None or y is None:
             continue
         aboard = k in passengers
-        tm = _TOWN_RE.search(lbl)
-        info = CastawayInfo(
+        town = parse_castaway_town(lbl) or parse_castaway_town(m.get("name"))
+        out.append(CastawayInfo(
             serial=combat._serial(k),
             name=m.get("name") or lbl,
-            town=tm.group(1).strip() if tm else None,
+            town=town,
             x=int(x),
             y=int(y),
             aboard=aboard,
-        )
-        if aboard:
-            return info
-        if best is None or (ref_pos is not None and max(abs(x - ref_pos[0]), abs(y - ref_pos[1])) < max(abs(best.x - ref_pos[0]), abs(best.y - ref_pos[1]))):
-            best = info
-    return best
+        ))
+    out.sort(key=lambda c: (
+        0 if c.aboard else 1,
+        max(abs(c.x - ref_pos[0]), abs(c.y - ref_pos[1])) if ref_pos is not None else 0,
+    ))
+    return out
+
+
+def find_castaway(
+    world: dict,
+    ref_pos: tuple[float, float] | None,
+    *,
+    own_ship_serial: int | None = None,
+) -> CastawayInfo | None:
+    """Find the highest-priority Castaway NPC aboard our ship or in view at a Fishing Spot."""
+    hits = find_castaways(world, ref_pos, own_ship_serial=own_ship_serial)
+    return hits[0] if hits else None

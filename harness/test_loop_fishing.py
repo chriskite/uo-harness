@@ -359,6 +359,87 @@ class TestLoopFishing(unittest.TestCase):
         self.assertEqual(runner.step_once(st, [], now[0]), "to_spot")
         self.assertEqual(runner.target_spot, (340, 240))
 
+    def test_castaway_single_click_skips_corpse_creek_boards_safe_and_piggybacks_crate(self):
+        om = _synthetic_ocean()
+        now = [200.0]
+
+        # 1. Single-click reveals Corpse Creek -> MUST skip and NOT say 'I will take thee'!
+        st_cc = _ship_state(240, 240, facing=2)
+        st_cc["world"]["mobiles"]["0x00810001"] = {"name": "Kelsey the castaway", "x": 244, "y": 240, "z": -5, "notoriety": 7}
+
+        class ClickIO:
+            def __init__(self, st, click_reply: str, board_on_say: bool = False):
+                self.st = st
+                self.click_reply = click_reply
+                self.board_on_say = board_on_say
+                self.sent = []
+                self.evs = []
+
+            def poll(self):
+                e = list(self.evs)
+                self.evs.clear()
+                return self.st, e
+
+            def send(self, pkt: bytes):
+                self.sent.append(pkt)
+                if pkt[0] == 0x09:
+                    ser = int.from_bytes(pkt[1:5], "big")
+                    self.st["world"].setdefault("labels", {})[f"0x{ser:08X}"] = self.click_reply
+                elif pkt[0] == 0x03 and b"I will take thee" in pkt and self.board_on_say:
+                    self.st["world"]["boats"][f"0x{SHIP:08X}"]["passengers"].append("0x00810002")
+
+        io_cc = ClickIO(st_cc, "Kelsey the castaway (Corpse Creek)")
+        runner_cc = lf.FishingLoop(
+            io_cc, om, lf.FishingConfig(),
+            clock=lambda: now[0], wall=lambda: now[0], sleep=lambda dt: now.__setitem__(0, now[0] + dt),
+        )
+        ca_cc = fs.find_castaway(st_cc["world"], (240, 240), own_ship_serial=SHIP)
+        boarded, town, _ = runner_cc._try_board_castaway(ca_cc, st_cc, (240, 240), SHIP, st_cc["world"]["boats"][f"0x{SHIP:08X}"], [], now[0])
+        self.assertFalse(boarded)
+        self.assertEqual(town, "Corpse Creek")
+        self.assertIn(0x00810001, runner_cc.skipped_castaways)
+        self.assertFalse(any(p[0] == 0x03 and b"I will take thee" in p for p in io_cc.sent))
+
+        # 2. Single-click reveals Prevalia -> boards on 'I will take thee', delivers to Prevalia dock, piggybacks Shipping Crate!
+        st_ok = _ship_state(240, 240, facing=2, special_nets=2, hold_items=15)
+        st_ok["world"]["mobiles"]["0x00810002"] = {"name": "Nora the castaway", "x": 244, "y": 240, "z": -5, "notoriety": 7}
+        io_ok = ClickIO(st_ok, "Nora the castaway (Prevalia)", board_on_say=True)
+        runner_ok = lf.FishingLoop(
+            io_ok, om, lf.FishingConfig(),
+            clock=lambda: now[0], wall=lambda: now[0], sleep=lambda dt: now.__setitem__(0, now[0] + dt),
+        )
+        ca_ok = fs.find_castaway(st_ok["world"], (240, 240), own_ship_serial=SHIP)
+        boarded2, town2, st_after = runner_ok._try_board_castaway(ca_ok, st_ok, (240, 240), SHIP, st_ok["world"]["boats"][f"0x{SHIP:08X}"], [], now[0])
+        self.assertTrue(boarded2)
+        self.assertEqual(town2, "Prevalia")
+        self.assertTrue(any(p[0] == 0x03 and b"I will take thee" in p for p in io_ok.sent))
+
+        # 3. Already-aboard castaway in sail phase triggers delivery automatically, and arrival piggybacks Shipping Crate!
+        runner_dry = lf.FishingLoop(
+            ScriptedIO(st_after), om, lf.FishingConfig(dry_run=True),
+            clock=lambda: now[0], wall=lambda: now[0], sleep=lambda dt: now.__setitem__(0, now[0] + dt),
+        )
+        runner_dry.castaway_towns[0x00810002] = "Prevalia"
+        # Fake a local Prevalia dockmaster inside our synthetic ocean map
+        dm_prev = {"id": "pub_prevalia_south", "name": "Prevalia South", "kind": "public", "x": 260, "y": 240}
+        orig_pick = lf.boat_dock.pick_town_dock
+        try:
+            lf.boat_dock.pick_town_dock = lambda t, p, o, **kw: (dm_prev, (258, 240)) if t == "Prevalia" else None
+            self.assertEqual(runner_dry.step_once(st_after, [], now[0]), "castaway")
+            self.assertEqual(runner_dry.castaway_escort_town, "Prevalia")
+            # Arrive at Prevalia dockmaster -> rescues castaway & piggybacks Shipping Crate!
+            st_after["world"]["boats"][f"0x{SHIP:08X}"]["x"] = 256
+            st_after["world"]["self"]["x"] = 256
+            st_after["movement"]["pos"][0] = 256
+            st_after["world"]["mobiles"]["0x0078D1EF"] = {"name": "Dockmaster", "x": 260, "y": 240, "z": 6, "notoriety": 7}
+            st_after["world"]["labels"]["0x0078D1EF"] = "Roderick the dockmaster"
+            now[0] += 1.0
+            self.assertEqual(runner_dry.step_once(st_after, [], now[0]), "sail")
+            self.assertEqual(runner_dry.stats.castaways_rescued, 1)
+            self.assertEqual(runner_dry.stats.crates_sent, 1)
+        finally:
+            lf.boat_dock.pick_town_dock = orig_pick
+
     def test_ossuarian_sightless_seer_monster_does_not_trigger_staff_alarm(self):
         st = _ship_state(x=4260, y=1334)
         st["world"]["mobiles"]["0x008B6156"] = {

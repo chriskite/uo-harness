@@ -235,6 +235,64 @@ def find_dockmaster_mobile(world: dict, ref_pos: tuple[float, float] | None = No
     return best
 
 
+def pick_town_dock(
+    town: str,
+    pos: tuple[float, float],
+    ocean_map: OceanMap,
+    *,
+    mem_con=None,
+    exclude_lawless: bool = True,
+) -> tuple[dict, tuple[int, int]] | None:
+    """Pick the closest friendly (non-lawless) Dockmaster serving `town` (e.g. 'Prevalia' picks
+    whichever of Prevalia South / Prevalia West is closer) with a valid water approach tile."""
+    if not town:
+        return None
+    if exclude_lawless and fs.is_lawless_town(town):
+        return None
+    q = town.strip().lower()
+    dms = dockmasters.load_dockmasters(mem_con)
+    best = None
+    best_d = None
+    for d in dms:
+        if exclude_lawless and d.get("id") in LAWLESS_DOCK_IDS:
+            continue
+        if q not in (d.get("name") or "").lower():
+            continue
+        ap = ocean_map.approach_point((d["x"], d["y"]), min_clearance=2, max_radius=15, prefer_from=pos)
+        if ap is None:
+            continue
+        dist = ocean_dist(pos, ap)
+        if best_d is None or dist < best_d:
+            best_d = dist
+            best = (d, ap)
+    return best
+
+
+def is_friendly_dockmaster_nearby(
+    world: dict,
+    pos: tuple[float, float],
+    *,
+    mem_con=None,
+    max_dist: float = 14.0,
+    exclude_lawless: bool = True,
+) -> dict | None:
+    """Return the nearest non-lawless friendly Dockmaster record when we are within `max_dist`
+    tiles AND a Dockmaster NPC mobile is currently in view."""
+    if find_dockmaster_mobile(world, pos, max_range=int(max_dist) + 4) is None:
+        return None
+    dms = dockmasters.load_dockmasters(mem_con)
+    best = None
+    best_d = max_dist + 1.0
+    for d in dms:
+        if exclude_lawless and d.get("id") in LAWLESS_DOCK_IDS:
+            continue
+        dist = ocean_dist(pos, (d["x"], d["y"]))
+        if dist <= max_dist and dist < best_d:
+            best_d = dist
+            best = d
+    return best
+
+
 def pick_nearest_dock(
     pos: tuple[float, float],
     ocean_map: OceanMap,

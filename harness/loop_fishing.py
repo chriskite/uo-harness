@@ -178,6 +178,11 @@ class FishingLoop:
         self.last_replan_t: float = 0.0
         self.castaway_escort_town: str | None = None
         self.castaway_dest: tuple[int, int] | None = None
+        self.castaway_dock: dict | None = None
+        self.castaway_serial: int | None = None
+        self.castaway_towns: dict[int, str] = {}
+        self.skipped_castaways: set[int] = set()
+        self.last_opportunistic_crate_t: dict[str, float] = {}
         self.last_attack_serial: int | None = None
         self.last_attack_t: float = 0.0
         self.last_track_click_t: float = 0.0
@@ -535,6 +540,164 @@ class FishingLoop:
         if cmd and not self.cfg.dry_run:
             boat_ctl.send_cmd(self.io, cmd)
 
+    # ------------------------------------------------------------ Castaway rescue & opportunistic crate
+    def _resolve_castaway_town(self, ca: fs.CastawayInfo, world: dict) -> str | None:
+        """Read a Castaway's destination town via cached value, existing label, or 0x09 single-click (#12655)."""
+        if ca.town:
+            self.castaway_towns[ca.serial] = ca.town
+            return ca.town
+        if ca.serial in self.castaway_towns:
+            return self.castaway_towns[ca.serial]
+        if self.cfg.dry_run:
+            return None
+        ck = f"0x{ca.serial:08X}"
+        self.io.send(actions.single_click(ca.serial))
+        deadline = self.clock() + 1.2
+        while self.clock() < deadline:
+            self.sleep(0.15)
+            st2, evs2 = self.io.poll()
+            w2 = st2["world"]
+            lbl = (w2.get("labels") or {}).get(ck)
+            town = fs.parse_castaway_town(lbl)
+            if town is None:
+                for ev in evs2:
+                    if ev.get("ev") == "speech_heard" and ev.get("serial") is not None:
+                        if combat._serial(ev["serial"]) == ca.serial:
+                            town = fs.parse_castaway_town(ev.get("text"))
+                            if town:
+                                break
+            if town:
+                self.castaway_towns[ca.serial] = town
+                return town
+        return None
+
+    def _start_castaway_delivery(
+        self,
+        ca: fs.CastawayInfo,
+        town: str,
+        pos: tuple[int, int],
+        hazards: list[ocean_nav.Hazard],
+    ) -> bool:
+        """Route to the closest safe (non-Corpse-Creek) Dockmaster for `town`."""
+        if fs.is_lawless_town(town):
+            self.skipped_castaways.add(ca.serial)
+            log(f"skipping castaway 0x{ca.serial:08X} bound for lawless {town}")
+            return False
+        pick = boat_dock.pick_town_dock(
+            town, pos, self.om, mem_con=self.mem.con if self.mem else None, exclude_lawless=True,
+        )
+        if pick is None:
+            return False
+        town_dm, ap = pick
+        if not self._plan_route(pos, ap, hazards):
+            return False
+        self.castaway_escort_town = town
+        self.castaway_dock = town_dm
+        self.castaway_dest = ap
+        self.castaway_serial = ca.serial
+        self.target_spot = None
+        self.fisher.reset()
+        self.phase = "castaway"
+        log(f"escorting castaway 0x{ca.serial:08X} -> {town} ({town_dm['name']})")
+        return True
+
+    def _try_board_castaway(
+        self,
+        ca: fs.CastawayInfo,
+        st: dict,
+        pos: tuple[int, int],
+        own_ser: int | None,
+        own_boat: dict | None,
+        hazards: list[ocean_nav.Hazard],
+        now: float,
+    ) -> tuple[bool, str | None, dict]:
+        """Verify destination town (skipping Corpse Creek), step/nudge within 8 tiles (#12655),
+        say 'I will take thee', and confirm the Castaway boarded our ship."""
+        w = st["world"]
+        aboard_cnt = sum(1 for c in fs.find_castaways(w, pos, own_ship_serial=own_ser) if c.aboard)
+        if aboard_cnt >= 2:
+            return False, None, st
+        town = self._resolve_castaway_town(ca, w)
+        if town and fs.is_lawless_town(town):
+            self.skipped_castaways.add(ca.serial)
+            log(f"skipping Corpse Creek castaway 0x{ca.serial:08X}")
+            return False, town, st
+        if town is None:
+            # Unknown destination -> don't blindly board (could be Corpse Creek!)
+            self.skipped_castaways.add(ca.serial)
+            return False, None, st
+
+        # Check 8-tile pickup reach from Logan; deck-walk first, then nudge hull once if still > 8t
+        mpos = (st.get("movement") or {}).get("pos")
+        s_xy = (int(mpos[0]), int(mpos[1])) if (mpos and len(mpos) >= 2) else pos
+        d_self = max(abs(ca.x - s_xy[0]), abs(ca.y - s_xy[1]))
+        if d_self > 8:
+            p_deck = self._step_on_deck_toward((ca.x, ca.y), own_boat=own_boat, max_steps=6, allow_sidestep=True, stop_dist=6)
+            if p_deck is not None:
+                s_xy = p_deck
+                d_self = max(abs(ca.x - s_xy[0]), abs(ca.y - s_xy[1]))
+        if d_self > 8 and not self.cfg.dry_run:
+            facing = int((own_boat or {}).get("facing") or 0)
+            des_dir = ocean_nav.ocean_dir(s_xy, (ca.x, ca.y))
+            nudge = boat_ctl.relative_command(facing, des_dir, leg_tiles=0.0, can_turn=False)
+            boat_ctl.send_cmd(self.io, nudge)
+            self.sleep(0.8)
+            boat_ctl.send_cmd(self.io, "[Stop")
+            self.sleep(0.3)
+            st, _ = self.io.poll()
+
+        if self.cfg.dry_run:
+            return True, town, st
+
+        self.io.send(actions.say_ascii("I will take thee"))
+        ck = f"0x{ca.serial:08X}"
+        own_key = f"0x{own_ser:08X}" if own_ser is not None else None
+        deadline = self.clock() + 1.8
+        while self.clock() < deadline:
+            self.sleep(0.2)
+            st, evs = self.io.poll()
+            for ev in evs:
+                if ev.get("ev") == "speech_heard" and "danger still lurks" in (ev.get("text") or "").lower():
+                    return False, town, st
+            w2 = st["world"]
+            pass_set = set(((w2.get("boats") or {}).get(own_key) or {}).get("passengers") or ()) if own_key else set()
+            if ck in pass_set:
+                return True, town, st
+            cm = (w2.get("mobiles") or {}).get(ck)
+            if cm and cm.get("x") is not None and cm.get("y") is not None:
+                if max(abs(int(cm["x"]) - pos[0]), abs(int(cm["y"]) - pos[1])) <= 4 and (cm.get("z") is not None and int(cm["z"]) >= -3):
+                    return True, town, st
+        return False, town, st
+
+    def _piggyback_shipping_crate(self, st: dict, me: int, pos: tuple[int, int], dm: dict, now: float) -> bool:
+        """Whenever already stopped beside a friendly (non-lawless) Dockmaster, dump backpack loot
+        to Hold and fire a Shipping Crate (250 gp, zero launch cooldown) if Hold has loot."""
+        if dm.get("id") in boat_dock.LAWLESS_DOCK_IDS:
+            return False
+        w = st["world"]
+        self._organize_loot(w, me)
+        if not self.cfg.dry_run:
+            st, _ = self.io.poll()
+            w = st["world"]
+        hold_cnt = fs.hold_item_count(w, self.hold_serial)[0] if self.hold_serial is not None else 0
+        nets = fs.count_special_nets(w, me, self.hold_serial)
+        if hold_cnt <= 0 and nets <= 0:
+            return False
+        if not self.cfg.dry_run:
+            try:
+                boat_dock.send_shipping_crate(self.io, clock=self.clock, sleep=self.sleep)
+            except Exception as e:
+                log(f"piggyback shipping crate skipped at {dm.get('name')}: {e}")
+                return False
+        self.stats.crates_sent += 1
+        self._job_event("shipping_crate", pos, dock=dm.get("name"), crates=self.stats.crates_sent,
+                        special_nets=self.stats.special_nets_looted, opportunistic=True)
+        self._prev_special_nets = 0
+        if dm.get("id"):
+            self.last_opportunistic_crate_t[dm["id"]] = now
+        log(f"piggyback Shipping Crate sent at {dm.get('name')} ({hold_cnt} hold items, {nets} nets)")
+        return True
+
     # ------------------------------------------------------------ bank trigger & loot helpers
     def _needs_bank(self, world: dict, me: int, now: float) -> tuple[bool, bool, str]:
         """Return `(should_head_to_dock, must_dock_after_crate, reason)`."""
@@ -803,6 +966,8 @@ class FishingLoop:
                     self._job_event("castaway_rescued", town=self.castaway_escort_town)
                     self.castaway_escort_town = None
                     self.castaway_dest = None
+                    self.castaway_dock = None
+                    self.castaway_serial = None
 
     def _check_staff(self, world: dict, me: int, evs: list[dict], now: float) -> str | None:
         me_key = f"0x{me:08X}" if me else None
@@ -1296,14 +1461,47 @@ class FishingLoop:
                     self._set_intent(f"Heading to {self.target_dock['name']} ({why})", "to_dock",
                                      target=ap, spot=self.target_dock["name"])
 
-        # 4. Deliver Castaway aboard
+        # 4. Deliver Castaway aboard -> open town Dockmaster (#12655) & piggyback Shipping Crate
         if self.phase == "castaway" and self.castaway_dest is not None:
-            self._set_intent(f"Delivering castaway -> {self.castaway_escort_town}", "castaway", target=self.castaway_dest)
-            arrived, stall_abort = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=14.0)
+            dm = self.castaway_dock
+            self._set_intent(f"Delivering castaway -> {self.castaway_escort_town}", "castaway",
+                             target=self.castaway_dest, spot=dm["name"] if dm else self.castaway_escort_town)
+            dm_in_view = boat_dock.find_dockmaster_mobile(w, pos) if dm is not None else None
+            at_town_dm = dm is not None and dm_in_view is not None and ocean_nav.ocean_dist(pos, (dm["x"], dm["y"])) <= 14.0
+            arrived, stall_abort = (True, False) if at_town_dm else self._sail_along_route(
+                pos, own_boat, hazards, now, final_arrival_r=DOCK_ARRIVAL_R,
+            )
             if arrived or stall_abort:
                 self._stop_ship(now)
+                if arrived and dm is not None:
+                    # Wait briefly in case Guard Zone already completed escort; then open town Dockmaster (#12655)
+                    if not self.cfg.dry_run:
+                        self.sleep(0.8)
+                        st_d, evs_d = self.io.poll()
+                        self._note_deaths(evs_d)
+                        try:
+                            boat_dock.open_dockmaster(self.io, clock=self.clock, sleep=self.sleep)
+                        except Exception as e:
+                            log(f"castaway town dockmaster open failed: {e}")
+                        self.sleep(0.4)
+                        st_d, evs_d = self.io.poll()
+                        self._note_deaths(evs_d)
+                        # If escort wasn't already tallied by 'arrived home!', count it when castaway left our ship
+                        if self.castaway_escort_town is not None and self.castaway_serial is not None:
+                            aboard_now = {c.serial for c in fs.find_castaways(st_d["world"], pos, own_ship_serial=own_ser) if c.aboard}
+                            if self.castaway_serial not in aboard_now:
+                                self.stats.castaways_rescued += 1
+                                self._job_event("castaway_rescued", town=self.castaway_escort_town)
+                        self._piggyback_shipping_crate(st_d, me, pos, dm, now)
+                    else:
+                        if self.castaway_escort_town is not None:
+                            self.stats.castaways_rescued += 1
+                            self._job_event("castaway_rescued", town=self.castaway_escort_town)
+                        self._piggyback_shipping_crate(st, me, pos, dm, now)
                 self.castaway_escort_town = None
                 self.castaway_dest = None
+                self.castaway_dock = None
+                self.castaway_serial = None
                 self.phase = "sail"
             return self.phase
 
@@ -1397,22 +1595,14 @@ class FishingLoop:
                     return self.phase
                 # Check if a Castaway is waiting at the spot (now that spawn is cleared)
                 if self.cfg.rescue_castaways:
-                    ca = fs.find_castaway(w, pos, own_ship_serial=own_ser)
-                    if ca is not None and not ca.aboard:
-                        if not self.cfg.dry_run:
-                            self.io.send(actions.say_ascii("I will take thee"))
-                            self.sleep(0.5)
-                        if ca.town:
-                            dms = dockmasters_mod.load_dockmasters(self.mem.con if self.mem else None)
-                            town_dm = next((d for d in dms if ca.town.lower() in d["name"].lower()), None)
-                            if town_dm:
-                                ap = self.om.approach_point((town_dm["x"], town_dm["y"]), min_clearance=2, max_radius=24)
-                                if ap and self._plan_route(pos, ap, hazards):
-                                    self.castaway_escort_town = ca.town
-                                    self.castaway_dest = ap
-                                    self.target_spot = None
-                                    self.phase = "castaway"
-                                    return self.phase
+                    for ca in fs.find_castaways(w, pos, own_ship_serial=own_ser):
+                        if ca.aboard or ca.serial in self.skipped_castaways:
+                            continue
+                        boarded, town, st = self._try_board_castaway(ca, st, pos, own_ser, own_boat, hazards, now)
+                        if boarded and town:
+                            if self._start_castaway_delivery(ca, town, pos, hazards):
+                                return self.phase
+                        break
                 self.target_spot = None
                 self.fisher.reset()
                 self.phase = "sail"
@@ -1467,6 +1657,18 @@ class FishingLoop:
                     self.phase = "sail"
             return self.phase
 
+        # 6b. Opportunistic Shipping Crate whenever passing within sight of a friendly (non-lawless) Dockmaster
+        if self.phase in ("sail", "to_spot"):
+            near_dm = boat_dock.is_friendly_dockmaster_nearby(
+                w, pos, mem_con=self.mem.con if self.mem else None, max_dist=14.0, exclude_lawless=True,
+            )
+            if near_dm is not None and (now - self.last_opportunistic_crate_t.get(near_dm["id"], -1e9)) >= 60.0:
+                hold_cnt = fs.hold_item_count(w, self.hold_serial)[0] if self.hold_serial is not None else 0
+                nets_now = fs.count_special_nets(w, me, self.hold_serial)
+                if nets_now >= 1 or hold_cnt >= 20:
+                    self._stop_ship(now)
+                    self._piggyback_shipping_crate(st, me, pos, near_dm, now)
+
         # 7. Sailing to locked Fishing Spot (also adopt a newly locked closer Fishing Spot arrow if we switched)
         if self.phase == "to_spot" and self.target_spot is not None:
             arrow = (w.get("tracking") or {}).get("arrow")
@@ -1505,8 +1707,16 @@ class FishingLoop:
                 self.phase = "fish"
             return self.phase
 
-        # 8. SailSearch: lock a Fishing Spot from Spyglass or patrol fresh ocean
+        # 8. SailSearch: deliver any Castaway already aboard (e.g. after restart or 2nd castaway),
+        #    else lock a Fishing Spot from Spyglass or patrol fresh ocean
         self.phase = "sail"
+        if self.cfg.rescue_castaways:
+            for ca in fs.find_castaways(w, pos, own_ship_serial=own_ser):
+                if not ca.aboard or ca.serial in self.skipped_castaways:
+                    continue
+                town = self._resolve_castaway_town(ca, w)
+                if town and self._start_castaway_delivery(ca, town, pos, hazards):
+                    return self.phase
         # Check if a Spyglass tracking arrow just locked an exact Fishing Spot
         arrow = (w.get("tracking") or {}).get("arrow")
         if arrow and "fishing spot" in (arrow.get("text") or "").lower():
