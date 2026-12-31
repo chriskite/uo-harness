@@ -107,8 +107,11 @@ def pick_sea_target(
         # Skip non-combat crew carried on own ship (notoriety 2 already excluded above)
         if k in own_passengers and m.get("notoriety") not in combat.ATTACKABLE_NOTORIETY:
             continue
-        x, y = m.get("x"), m.get("y")
+        x, y, z = m.get("x"), m.get("y"), m.get("z")
         if x is None or y is None:
+            continue
+        # Ignore coastal land mobs (z >= 0 off our ship; sea monsters are at z=-5 and boarders on deck are z=-2)
+        if k not in own_passengers and z is not None and int(z) >= 0:
             continue
         dist = max(abs(x - sx), abs(y - sy))
         if dist > max_range:

@@ -219,6 +219,7 @@ class TestFishingCombat(unittest.TestCase):
         self.assertEqual(t2[0], 0x0085ABBD)
 
         del w["mobiles"]["0x0085ABBD"]
+        w["mobiles"]["0x008C2B73"] = {"name": "a mongbat", "x": 4180, "y": 1278, "z": 0, "graphic": 0x0027, "notoriety": 3, "flags": 0x00}
         self.assertIsNone(fc.pick_sea_target(w, ME, own_ship_serial=SHIP))
 
     def test_sustain_priority_weapon_equip_and_ship_repair(self):
