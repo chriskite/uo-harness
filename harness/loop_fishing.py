@@ -821,13 +821,24 @@ class FishingLoop:
         spy, hazards, player_threats = self._collect_hazards_and_threats(w, pos, own_ser, now)
 
         # 1. Player ship evasion overrides everything except survival
+        sc_now = w.get("spyglass_scan")
+        scan_t = sc_now.get("t") if isinstance(sc_now, dict) else None
+        spy_refreshed = scan_t is not None and scan_t != self.last_spy_scan_t
         if player_threats:
-            if self.phase != "evade":
+            entering_evade = self.phase != "evade"
+            if entering_evade:
                 self.stats.player_evasions += 1
                 self._job_event("player_ship_evade", pos, count=len(player_threats))
+                # Always discard any previous spot/dock route immediately so we NEVER keep sailing toward a player!
+                self.route = []
+                self.route_idx = 0
+                self.route_goal = None
+                self.evade_target = None
             self.phase = "evade"
             self.evade_clear_since = None
-            if not self.route or ocean_nav.ocean_dist(pos, self.route[-1]) <= 24:
+            if entering_evade or spy_refreshed or not self.route or ocean_nav.ocean_dist(pos, self.route[-1]) <= 24:
+                if spy_refreshed:
+                    self.last_spy_scan_t = scan_t
                 ev_wp = self.om.evasion_waypoint(pos, player_threats, hazards=hazards, dist=180)
                 if ev_wp is not None:
                     self.evade_target = ev_wp
@@ -848,9 +859,6 @@ class FishingLoop:
             self.phase = "sail"
 
         # 1b. Dynamic route replanning whenever a fresh Spyglass scan arrives (moving NPC ships / clearer path)
-        sc_now = w.get("spyglass_scan")
-        scan_t = sc_now.get("t") if isinstance(sc_now, dict) else None
-        spy_refreshed = scan_t is not None and scan_t != self.last_spy_scan_t
         if spy_refreshed:
             self.last_spy_scan_t = scan_t
             if (

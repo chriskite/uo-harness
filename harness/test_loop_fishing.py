@@ -268,6 +268,42 @@ class TestLoopFishing(unittest.TestCase):
         self.assertTrue(any(b"[Forward" in p for p in io.sent), f"expected [Forward, got {io.sent}")
         self.assertFalse(any(b"[Turn" in p for p in io.sent), f"unexpected turn: {io.sent}")
 
+    def test_player_evade_discards_active_dock_route_immediately(self):
+        om = _synthetic_ocean()
+        st = _ship_state(240, 240, facing=6)  # heading West toward dock
+        io = ScriptedIO(st)
+        now = [800.0]
+        runner = lf.FishingLoop(
+            io, om, lf.FishingConfig(),
+            clock=lambda: now[0], wall=lambda: now[0], sleep=lambda dt: now.__setitem__(0, now[0] + dt),
+        )
+        # Active dock route heading West toward (100, 240)
+        runner.phase = "to_dock"
+        runner.target_dock = {"name": "Test West Dock", "x": 100, "y": 240}
+        runner.route = [(180, 240), (100, 240)]
+        runner.route_idx = 0
+        runner.route_goal = (100, 240)
+
+        # Red/unknown player ship spotted directly West at 55 tiles!
+        st["world"]["gumps"] = [{
+            "serial": "0x08000010",
+            "gump_id": f"0x{fs.GUMP_SPYGLASS:08X}",
+            "open": True,
+            "lines": ["Search", "Continuous Search", "a galleon", "55 Tiles West"],
+            "layout": (
+                "{ button 10 20 2154 2151 1 0 12 }"
+                "{ tilepic 20 120 5363 }{ text 60 120 43 2 }{ text 60 135 2102 3 }"
+            ),
+        }]
+        st["world"]["spyglass_scan"] = {"x": 240, "y": 240, "z": -2, "t": 800.0}
+
+        phase = runner.step_once(st, [], now[0])
+        self.assertEqual(phase, "evade")
+        self.assertIsNotNone(runner.evade_target)
+        # Must discard the West dock route and head EAST (away from West threat)!
+        self.assertGreater(runner.evade_target[0], 240)
+        self.assertGreater(runner.route[-1][0], 240)
+
 
 if __name__ == "__main__":
     unittest.main()
