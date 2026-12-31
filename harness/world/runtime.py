@@ -102,6 +102,8 @@ class WorldRuntime:
         # players turning in place: serial -> [last turn's t, net octants (+ clockwise), all octants, turns that
         # aren't about-faces, the spin was reported] (_note_turn)
         self.turning: dict[int, list] = {}
+        # most recently double-clicked serial (for identifying which dockmaster opened 0xC3F338D5)
+        self._last_dclick: int | None = None
 
     def drain_events(self):
         out, self.events = self.events, []
@@ -662,6 +664,33 @@ def _h_view_range(rt, f):
     rt.prune()
 
 
+_DOCKMASTER_GUMP_ID = 0xC3F338D5
+
+
+def _nearest_dockmaster(rt):
+    """Best-matching dockmaster mobile within 22 tiles of self (preferring the last
+    double-clicked serial if it is a dockmaster)."""
+    s = rt.state.self
+    if s.x is None or s.y is None:
+        return None
+    best = None
+    best_rank = None
+    for ser, m in rt.state.mobiles.items():
+        if m.x is None or m.y is None:
+            continue
+        dist = max(abs(m.x - s.x), abs(m.y - s.y))
+        if dist > 22:
+            continue
+        lbl = rt.state.labels.get(ser) or m.name or ""
+        if "dockmaster" not in lbl.lower():
+            continue
+        rank = (0 if ser == rt._last_dclick else 1, dist)
+        if best_rank is None or rank < best_rank:
+            best_rank = rank
+            best = (ser, lbl, m)
+    return best
+
+
 def _gump_open(rt, f):
     g = GumpState(serial=f["serial"], gump_id=f["gump_id"], x=f["x"],
                   y=f["y"], layout=f["layout"], lines=f["lines"], open=True,
@@ -669,6 +698,12 @@ def _gump_open(rt, f):
     rt.state.open_gump(g)
     rt._emit("gump_open", serial=g.serial, gump_id=g.gump_id, x=g.x, y=g.y,
              layout=g.layout, lines=g.lines)
+    if g.gump_id == _DOCKMASTER_GUMP_ID:
+        hit = _nearest_dockmaster(rt)
+        if hit is not None:
+            ser, lbl, m = hit
+            rt._emit("dockmaster_used", serial=ser, name=lbl, x=m.x, y=m.y,
+                     z=m.z, facet=rt.state.self.map or 0)
 
 
 def _h_open_menu(rt, f):
@@ -768,6 +803,7 @@ def _h_walk(rt, f):
 
 
 def _h_dclick(rt, f):
+    rt._last_dclick = f["serial"]
     rt._emit("dclick", serial=f["serial"])
 
 

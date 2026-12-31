@@ -1058,6 +1058,21 @@ table.evtable {
   border: 1.5px solid #22d3ee;
   background: rgba(34, 211, 238, 0.25);
 }
+.lg-dock-owned {
+  background: #facc15;
+  border: 1.5px solid #fef08a;
+  border-radius: 50%;
+}
+.lg-dock-allied {
+  background: #4ade80;
+  border: 1.5px solid #bbf7d0;
+  border-radius: 50%;
+}
+.lg-dock-public {
+  background: #2dd4bf;
+  border: 1.5px solid #99f6e4;
+  border-radius: 50%;
+}
 .ship-panel .ship-head-badges {
   display: inline-flex;
   gap: 4px;
@@ -1126,6 +1141,24 @@ table.evtable {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.ship-dock-kind {
+  font-weight: 600;
+  margin-left: 4px;
+}
+.ship-dock-clear {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 10.5px;
+  padding: 0 5px;
+  line-height: 1.4;
+}
+.ship-dock-clear:hover {
+  color: var(--text);
+  border-color: var(--muted);
 }
 .ship-radar-list {
   list-style: none;

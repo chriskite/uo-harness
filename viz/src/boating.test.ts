@@ -7,7 +7,9 @@ import {
   GUMP_SPYGLASS,
   classifyMultis,
   classifySpyglassHit,
+  compassBearing,
   detectFishingOverlay,
+  isBoatLandNpc,
   isShipMulti,
   oceanDistance,
   parseShipHud,
@@ -264,5 +266,25 @@ describe("boating helpers", () => {
 
     expect(oceanDistance([4690, 325], [30, 325])).toEqual({ tiles: 40, wrapped: true });
     expect(oceanDistance([256, 826], [262, 829])).toEqual({ tiles: 7, wrapped: false });
+  });
+
+  it("filters land NPCs in boat mode while preserving castaways, crew, monsters, and ocean bearings", () => {
+    // Land invulnerable NPCs (notoriety 7, off-boat, not castaway) are hidden
+    expect(isBoatLandNpc(7, "Amiel the stablemaster", false)).toBe(true);
+    expect(isBoatLandNpc(7, "oAOGo the dockmaster", false)).toBe(true);
+    // Castaways (even off-boat on wreckage) and anyone carried aboard a ship are kept
+    expect(isBoatLandNpc(7, "Kelsey the castaway", false)).toBe(false);
+    expect(isBoatLandNpc(7, "Kelsey the castaway", true)).toBe(false);
+    expect(isBoatLandNpc(7, "Some NPC", true)).toBe(false);
+    // Non-invulnerable mobiles (crew, players, sea monsters, enemy ship crew) are kept
+    expect(isBoatLandNpc(2, "Yenene", false)).toBe(false);
+    expect(isBoatLandNpc(3, "sea serpent", false)).toBe(false);
+    expect(isBoatLandNpc(6, "PK player", false)).toBe(false);
+
+    // Compass bearing handles normal and East-West ocean wrap directions
+    expect(compassBearing([1000, 1000], [1000, 900])).toBe("N");
+    expect(compassBearing([1000, 1000], [1100, 1100])).toBe("SE");
+    expect(compassBearing([4680, 500], [20, 500])).toBe("E");
+    expect(compassBearing([20, 500], [4680, 500])).toBe("W");
   });
 });

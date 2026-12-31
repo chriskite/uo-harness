@@ -170,6 +170,7 @@ import charsel  # noqa: E402
 import facet as facet_mod  # noqa: E402
 import jobs as jobs_mod  # noqa: E402
 import memory as memory_mod  # noqa: E402
+import dockmasters as dockmasters_mod  # noqa: E402
 import nystul as nystul_mod  # noqa: E402
 import nystul_memory  # noqa: E402
 from uo import cliloc  # noqa: E402
@@ -485,6 +486,44 @@ class OverseerDB:
             body = json.dumps({**out, "store": mem is not None}).encode()
             self.fos_cache = (now, body)
             return body
+
+    def dockmasters(self) -> dict:
+        """Friendly dockmasters (owned/allied/public) from seed + harness.db."""
+        with self.lock:
+            mem = self._open(False)
+            items = dockmasters_mod.load_dockmasters(mem.con if mem is not None else None)
+            return {"dockmasters": items, "store": mem is not None}
+
+    def mutate_dockmaster(self, req: dict) -> dict:
+        action = req.get("action") or "upsert"
+        with self.lock:
+            mem = self._open(True)
+            if action == "hide":
+                dm_id = str(req.get("id") or "").strip()
+                if not dm_id:
+                    raise ValueError("id is required")
+                ok = mem.hide_dockmaster(dm_id, bool(req.get("hidden", True)))
+                if not ok:
+                    raise KeyError(f"unknown dockmaster {dm_id!r}")
+                return {"ok": True, "id": dm_id, "dockmasters": mem.dockmasters()}
+            if action == "upsert":
+                name = str(req.get("name") or "").strip()
+                kind = str(req.get("kind") or "allied").strip().lower()
+                if not name:
+                    raise ValueError("name is required")
+                if kind not in dockmasters_mod.KINDS:
+                    raise ValueError(f"kind must be one of {dockmasters_mod.KINDS}")
+                if "x" not in req or "y" not in req:
+                    raise ValueError("x and y are required")
+                x, y = int(req["x"]), int(req["y"])
+                facet = int(req.get("facet", 0))
+                z = None if req.get("z") is None else int(req["z"])
+                row = mem.upsert_dockmaster(
+                    name=name, kind=kind, x=x, y=y, facet=facet, z=z,
+                    serial=req.get("serial"), dm_id=req.get("id"), note=req.get("note"),
+                )
+                return {"ok": True, "dockmaster": row, "dockmasters": mem.dockmasters()}
+            raise ValueError(f"unknown action {action!r}")
 
 
 class DiscordDB:
@@ -864,6 +903,8 @@ class Handler(BaseHTTPRequestHandler):
             self._spot_layer(parse_qs(url.query), self.server.overseer.ore)
         elif url.path == "/api/fos/reapers":
             self._send(200, self.server.overseer.fos_reapers())
+        elif url.path == "/api/dockmasters":
+            self._json(200, self.server.overseer.dockmasters())
         elif url.path == "/api/winterlands":
             self._send(200, self.server.winterlands.get())
         elif url.path == "/api/overseer":
@@ -1094,7 +1135,8 @@ class Handler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         if url.path not in ("/api/playback", "/api/gate", "/api/chat", "/api/captcha", "/api/nystul/ask",
                             "/api/nystul/cancel", "/api/nystul/approve", "/api/nystul/settings",
-                            "/api/nystul/delete", "/api/razor/profile", "/api/sim/jobs", "/api/sim/jobs/cancel"):
+                            "/api/nystul/delete", "/api/razor/profile", "/api/sim/jobs", "/api/sim/jobs/cancel",
+                            "/api/dockmasters"):
             self._json(404, {"error": f"unknown route {url.path}"})
             return
         n = int(self.headers.get("Content-Length") or 0)
@@ -1132,6 +1174,13 @@ class Handler(BaseHTTPRequestHandler):
             self._sim_start(req)
         elif url.path == "/api/sim/jobs/cancel":
             self._sim_cancel(req)
+        elif url.path == "/api/dockmasters":
+            try:
+                self._json(200, self.server.overseer.mutate_dockmaster(req))
+            except KeyError as e:
+                self._json(404, {"ok": False, "error": str(e)})
+            except (TypeError, ValueError) as e:
+                self._json(400, {"ok": False, "error": str(e)})
         else:
             self._playback(req)
 

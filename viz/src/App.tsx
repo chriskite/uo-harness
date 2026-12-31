@@ -27,7 +27,7 @@ import { SelfPanel } from "./components/SelfPanel.tsx";
 import { ShipPanel } from "./components/ShipPanel.tsx";
 import { SimPage } from "./components/SimPage.tsx";
 import { TrafficPanel } from "./components/TrafficPanel.tsx";
-import { classifyMultis, parseShipHud } from "./boating.ts";
+import { classifyMultis, fetchDockmasters, parseShipHud, type Dockmaster } from "./boating.ts";
 import { runnerActive } from "./crawl.ts";
 import { truePosition } from "./walk.ts";
 import { runningHunt } from "./huntjob.ts";
@@ -43,6 +43,7 @@ type Tab = (typeof TABS)[number];
 type MainView = "map" | "live";
 const MAIN_VIEW_KEY = "uo-viz-main";
 const NYSTUL_OPEN_KEY = "uo-viz-nystul-open";
+const TRACKED_DOCK_KEY = "uo-viz-tracked-dock";
 const LEFT_HIDDEN_KEY = "uo-viz-left-hidden";
 const RIGHT_HIDDEN_KEY = "uo-viz-right-hidden";
 const JOB_KEY = "uo-viz-job";
@@ -112,6 +113,24 @@ export function App() {
   const nystul = useNystul();
   const [nyOpen, setNyOpen] = useState(() => localStorage.getItem(NYSTUL_OPEN_KEY) === "1");
   const [leftHidden, setLeftHidden] = useState(() => localStorage.getItem(LEFT_HIDDEN_KEY) === "1");
+  const [dockmasters, setDockmasters] = useState<Dockmaster[]>([]);
+  const [trackedDockId, setTrackedDockId] = useState<string | null>(() => localStorage.getItem(TRACKED_DOCK_KEY) || null);
+  useEffect(() => {
+    let alive = true;
+    void fetchDockmasters()
+      .then((d) => alive && setDockmasters(d.dockmasters ?? []))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const trackedDock = trackedDockId ? (dockmasters.find((d) => d.id === trackedDockId) ?? null) : null;
+  const handleTrackDock = (dm: Dockmaster | null) => {
+    const next = dm ? dm.id : null;
+    setTrackedDockId(next);
+    if (next) localStorage.setItem(TRACKED_DOCK_KEY, next);
+    else localStorage.removeItem(TRACKED_DOCK_KEY);
+  };
   const [rightHidden, setRightHidden] = useState(() => localStorage.getItem(RIGHT_HIDDEN_KEY) === "1");
   const tabbed = useSyncExternalStore(subscribeShort, () => shortScreen.matches);
   const [rightTab, setRightTab] = useState<RightTab>(() => RIGHT_TABS.find((t) => t === localStorage.getItem(RIGHT_TAB_KEY)) ?? "Avatar");
@@ -234,10 +253,23 @@ export function App() {
       {!leftHidden && (
         <aside className="left">
           <SelfPanel viz={viz} />
-          {shipHud && <ShipPanel hud={shipHud} truth={truth} />}
+          {shipHud && (
+            <ShipPanel
+              hud={shipHud}
+              truth={truth}
+              trackedDock={trackedDock}
+              onClearDock={() => handleTrackDock(null)}
+            />
+          )}
           {liveMain ? (
             <Panel title="Map" className="side-map">
-              <MapGrid viz={viz} onSwap={swap} />
+              <MapGrid
+                viz={viz}
+                onSwap={swap}
+                dockmasters={dockmasters}
+                trackedDockId={trackedDockId}
+                onTrackDock={handleTrackDock}
+              />
             </Panel>
           ) : (
             <LivePanel viz={viz} onSwap={swap} />
@@ -255,7 +287,13 @@ export function App() {
         </main>
       ) : (
         <main className="map panel">
-          <MapGrid viz={viz} onSwap={hasLive ? swap : undefined} />
+          <MapGrid
+            viz={viz}
+            onSwap={hasLive ? swap : undefined}
+            dockmasters={dockmasters}
+            trackedDockId={trackedDockId}
+            onTrackDock={handleTrackDock}
+          />
         </main>
       )}
       <SideRail side="right" hidden={rightHidden} label="Avatar · Seer · Nystul" onToggle={toggleRight} />

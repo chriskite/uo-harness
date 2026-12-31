@@ -699,3 +699,55 @@ export function oceanDistance(from: Tile, to: Tile): { tiles: number; wrapped: b
   }
   return { tiles: Math.round(Math.hypot(dx, dy)), wrapped: false };
 }
+
+/** Shortest 8-way compass direction from `from` to `to`, accounting for East-West ocean wrap. */
+export function compassBearing(from: Tile, to: Tile): string {
+  let dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  if (Math.abs(dx) > OCEAN_WRAP_THRESHOLD) {
+    dx = dx > 0 ? dx - 4700 : dx + 4700;
+  }
+  const deg = ((Math.atan2(dy, dx) * 180) / Math.PI + 90 + 360) % 360;
+  const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  return dirs[Math.round(deg / 45) % 8] ?? "N";
+}
+
+export type DockmasterKind = "owned" | "allied" | "public";
+
+export interface Dockmaster {
+  id: string;
+  name: string;
+  kind: DockmasterKind;
+  facet: number;
+  x: number;
+  y: number;
+  z: number | null;
+  serial: HexSerial | null;
+  source: string;
+  note?: string | null;
+  last_used_t?: number | null;
+}
+
+export interface DockmastersResponse {
+  dockmasters: Dockmaster[];
+  store: boolean;
+}
+
+export const DOCKMASTER_COLORS: Record<DockmasterKind, { stroke: string; fill: string; text: string; tag: string }> = {
+  owned: { stroke: "#facc15", fill: "rgba(250, 204, 21, 0.28)", text: "#fef08a", tag: "Owned" },
+  allied: { stroke: "#4ade80", fill: "rgba(74, 222, 128, 0.26)", text: "#bbf7d0", tag: "Allied" },
+  public: { stroke: "#2dd4bf", fill: "rgba(45, 212, 191, 0.22)", text: "#99f6e4", tag: "Public" },
+};
+
+export async function fetchDockmasters(): Promise<DockmastersResponse> {
+  const res = await fetch("/api/dockmasters");
+  if (!res.ok) throw new Error(`/api/dockmasters ${res.status}`);
+  return (await res.json()) as DockmastersResponse;
+}
+
+/** Whether a mobile is a land NPC to hide while in boat mode: invulnerable (notoriety 7)
+ *  mobiles that are not carried on any boat and are not a Castaway. */
+export function isBoatLandNpc(notoriety: number | undefined, caption: string, onBoat: boolean): boolean {
+  if (notoriety !== 7 || onBoat) return false;
+  return !/\bcastaway\b/i.test(caption);
+}

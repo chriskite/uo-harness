@@ -1,5 +1,13 @@
 import { DIR_NAMES } from "../format.ts";
-import { OCEAN_WRAP_THRESHOLD, SPYGLASS_COLORS, oceanDistance, type ShipHud } from "../boating.ts";
+import {
+  DOCKMASTER_COLORS,
+  OCEAN_WRAP_THRESHOLD,
+  SPYGLASS_COLORS,
+  compassBearing,
+  oceanDistance,
+  type Dockmaster,
+  type ShipHud,
+} from "../boating.ts";
 import type { Tile } from "../types.ts";
 import { Badge, Bar, Panel } from "./common.tsx";
 
@@ -9,7 +17,17 @@ function barColor(pct: number, base: string): string {
   return base;
 }
 
-export function ShipPanel({ hud, truth }: { hud: ShipHud; truth: Tile | null }) {
+export function ShipPanel({
+  hud,
+  truth,
+  trackedDock,
+  onClearDock,
+}: {
+  hud: ShipHud;
+  truth: Tile | null;
+  trackedDock?: Dockmaster | null;
+  onClearDock?: () => void;
+}) {
   const facing = hud.facing !== null ? DIR_NAMES[hud.facing] : null;
   const speedText =
     hud.speedTps !== null && hud.speedTps > 0.1
@@ -18,6 +36,8 @@ export function ShipPanel({ hud, truth }: { hud: ShipHud; truth: Tile | null }) 
 
   const spy = hud.spyglass;
   const trackDist = hud.tracking && truth ? oceanDistance(truth, [hud.tracking.x, hud.tracking.y]) : null;
+  const dockDist = trackedDock && truth ? oceanDistance(truth, [trackedDock.x, trackedDock.y]) : null;
+  const dockDir = trackedDock && truth ? compassBearing(truth, [trackedDock.x, trackedDock.y]) : null;
   const playerHits = spy?.hits.filter((h) => h.kind === "player_unknown" || h.kind === "player_infamous") ?? [];
 
   return (
@@ -130,6 +150,43 @@ export function ShipPanel({ hud, truth }: { hud: ShipHud; truth: Tile | null }) 
               {hud.tracking.x},{hud.tracking.y}
               {trackDist
                 ? ` · ${trackDist.tiles}t${trackDist.wrapped || (truth && Math.abs(hud.tracking.x - truth[0]) > OCEAN_WRAP_THRESHOLD) ? " (wrap)" : ""}`
+                : ""}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {trackedDock && (
+        <div className="ship-tracking ship-dock-track">
+          <div className="ship-subhead ship-spy-head">
+            <span>
+              Dockmaster{" "}
+              <span
+                className="ship-dock-kind"
+                style={{ color: DOCKMASTER_COLORS[trackedDock.kind].text }}
+              >
+                {DOCKMASTER_COLORS[trackedDock.kind].tag}
+              </span>
+            </span>
+            {onClearDock && (
+              <button
+                type="button"
+                className="ship-dock-clear"
+                title="clear dockmaster tracking line"
+                onClick={onClearDock}
+              >
+                × clear
+              </button>
+            )}
+          </div>
+          <div className="ship-track-row">
+            <span className="ship-track-label" style={{ color: DOCKMASTER_COLORS[trackedDock.kind].text }}>
+              {trackedDock.name}
+            </span>
+            <span className="mono dim">
+              {trackedDock.x},{trackedDock.y}
+              {dockDist
+                ? ` · ${dockDist.tiles}t${dockDir ? " " + dockDir : ""}${dockDist.wrapped ? " (wrap)" : ""}`
                 : ""}
             </span>
           </div>

@@ -8,15 +8,19 @@ import { runningMining } from "../miningjob.ts";
 import { fetchOre, oreText, type BlockState, type OreResponse } from "../ore.ts";
 import { MultiFootprints, houseAt, type FootprintTile, type House } from "../multis.ts";
 import {
+  DOCKMASTER_COLORS,
   FISHING_CAST_RANGE,
   OCEAN_WRAP_JUMP,
   OCEAN_WRAP_THRESHOLD,
   SPYGLASS_COLORS,
   classifyMultis,
+  compassBearing,
   detectFishingOverlay,
+  isBoatLandNpc,
   oceanDistance,
   parseShipHud,
   radarHitMatchesExact,
+  type Dockmaster,
   type FishingOverlay,
   type ShipHud,
   type ShipMulti,
@@ -129,6 +133,10 @@ interface Scene {
   fishing: FishingOverlay;
   /** Active quest/tracking arrow (Spyglass destination or Tracking skill, 0xFF sub 0x1A). */
   tracking: TrackingArrow | null;
+  /** Friendly dockmasters (owned/allied/public) on this facet when boat overlay is active. */
+  dockmasters: Dockmaster[];
+  /** Currently clicked/pinned friendly dockmaster for bearing line & off-screen chevron. */
+  trackedDock: Dockmaster | null;
   /** Whether the boating/spyglass radar overlay is enabled. */
   boatOverlay: boolean;
   selected: HexSerial | null;
@@ -155,6 +163,8 @@ function buildScene(
   reapers: ReaperLayer | null,
   grounds: GroundsStatus | null,
   boatOn: boolean,
+  allDockmasters: Dockmaster[],
+  trackedDockId: string | null,
 ): Scene {
   const st = viz.state;
   const world = st?.world;
@@ -162,27 +172,42 @@ function buildScene(
   const truth = truePosition(st?.movement, self);
   const div = divergence(st?.movement, self);
   const selfSerial = self?.serial ?? null;
+  const nowT = st?.viz?.playback?.t ?? (st?.viz?.mode === "live" ? Date.now() / 1000 : null);
+  const { houses, ships, ownShip } = classifyMultis(world, selfSerial, truth, nowT);
+  const shipHud = parseShipHud(world, selfSerial, truth, nowT, ownShip);
+  const boatOverlay = boatOn && (shipHud !== null || ships.length > 0);
+  const boatPassengers = new Set<HexSerial>();
+  if (boatOverlay && world?.boats) {
+    for (const b of Object.values(world.boats)) {
+      for (const ps of b.passengers ?? []) boatPassengers.add(ps);
+    }
+  }
   const mobiles: MobileDot[] = [];
   for (const [serial, m] of Object.entries(world?.mobiles ?? {})) {
     if (serial === selfSerial || m.x === undefined || m.y === undefined) continue;
+    const caption = entityCaption(m.name, labelOf(world, viz.agg.labels, serial)) ?? serial;
+    if (boatOverlay && isBoatLandNpc(m.notoriety, caption, boatPassengers.has(serial))) continue;
     const noto = m.notoriety !== undefined ? NOTORIETY[m.notoriety] : undefined;
     mobiles.push({
       serial,
       x: m.x,
       y: m.y,
       color: noto?.color ?? UNKNOWN_NOTORIETY_COLOR,
-      caption: entityCaption(m.name, labelOf(world, viz.agg.labels, serial)) ?? serial,
+      caption,
       hp: hpFraction(m.hits, m.hits_max),
       stale: false,
     });
   }
   // Mobiles the client dropped (out of view or deleted; not dead, not on another facet), the last
   // 30 s of them plus the town NPCs of the session: drawn hollow and dimmed where they were last seen.
-  for (const [serial, m] of Object.entries({ ...world?.npcs, ...world?.last_seen })) {
+  // In boat mode, drop accumulated town/land NPCs (world.npcs) and stale invulnerable land NPCs.
+  const stalePool = boatOverlay ? { ...world?.last_seen } : { ...world?.npcs, ...world?.last_seen };
+  for (const [serial, m] of Object.entries(stalePool)) {
     if (serial === selfSerial || m.x === undefined || m.y === undefined || world?.mobiles[serial]) continue;
     if (m.why === "dead" || m.why === "facet" || (m.facet ?? null) !== (self?.map ?? null)) continue;
-    const noto = m.notoriety !== undefined ? NOTORIETY[m.notoriety] : undefined;
     const caption = entityCaption(m.name, labelOf(world, viz.agg.labels, serial)) ?? serial;
+    if (boatOverlay && isBoatLandNpc(m.notoriety, caption, boatPassengers.has(serial))) continue;
+    const noto = m.notoriety !== undefined ? NOTORIETY[m.notoriety] : undefined;
     mobiles.push({
       serial,
       x: m.x,
@@ -193,10 +218,9 @@ function buildScene(
       stale: true,
     });
   }
-  const nowT = st?.viz?.playback?.t ?? (st?.viz?.mode === "live" ? Date.now() / 1000 : null);
-  const { houses, ships, ownShip } = classifyMultis(world, selfSerial, truth, nowT);
-  const shipHud = parseShipHud(world, selfSerial, truth, nowT, ownShip);
-  const boatOverlay = boatOn && (shipHud !== null || ships.length > 0);
+  const facetId = self?.map ?? 0;
+  const dockmasters = boatOverlay ? allDockmasters.filter((d) => d.facet === facetId) : [];
+  const trackedDock = boatOverlay && trackedDockId ? (dockmasters.find((d) => d.id === trackedDockId) ?? null) : null;
   const fishing = boatOverlay
     ? detectFishingOverlay(world, ownShip)
     : { spots: [], netTiles: [], netCenter: null, absorbedSerials: new Set<HexSerial>() };
@@ -222,6 +246,8 @@ function buildScene(
     shipHud,
     fishing,
     tracking: world?.tracking?.arrow ?? null,
+    dockmasters,
+    trackedDock,
     boatOverlay,
     selected: viz.selected,
     goal: intentGoal(st?.intent, world),
@@ -297,7 +323,19 @@ function useSpotPoll<T extends { error?: string }>(
 }
 
 /** `onSwap`, when given, adds a button that swaps the map with the live view (App). */
-export function MapGrid({ viz, onSwap }: { viz: VizSnapshot; onSwap?: () => void }) {
+export function MapGrid({
+  viz,
+  onSwap,
+  dockmasters = [],
+  trackedDockId = null,
+  onTrackDock,
+}: {
+  viz: VizSnapshot;
+  onSwap?: () => void;
+  dockmasters?: Dockmaster[];
+  trackedDockId?: string | null;
+  onTrackDock?: (dm: Dockmaster | null) => void;
+}) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const initialProj: Projection = localStorage.getItem(PROJECTION_KEY) === "iso" ? "iso" : "topdown";
@@ -382,8 +420,19 @@ export function MapGrid({ viz, onSwap }: { viz: VizSnapshot; onSwap?: () => void
   const [boatOn, setBoatOn] = useState(localStorage.getItem(BOAT_KEY) !== "off");
 
   const scene = useMemo(
-    () => buildScene(viz, layers, groveOn ? grove : null, oreOn ? ore : null, reaperLayer, groundsOn ? groundsState : null, boatOn),
-    [viz, layers, groveOn, grove, oreOn, ore, reaperLayer, groundsOn, groundsState, boatOn],
+    () =>
+      buildScene(
+        viz,
+        layers,
+        groveOn ? grove : null,
+        oreOn ? ore : null,
+        reaperLayer,
+        groundsOn ? groundsState : null,
+        boatOn,
+        dockmasters,
+        trackedDockId,
+      ),
+    [viz, layers, groveOn, grove, oreOn, ore, reaperLayer, groundsOn, groundsState, boatOn, dockmasters, trackedDockId],
   );
   const boatingActive = scene.shipHud !== null || scene.ships.length > 0;
   // Field of Souls: the time left before the ejection (§2.18; the proxy state's `field`, null outside the field).
@@ -1021,6 +1070,106 @@ export function MapGrid({ viz, onSwap }: { viz: VizSnapshot; onSwap?: () => void
         }
         ctx.restore();
       }
+
+      // Friendly dockmasters (owned / allied / public): always shown across ocean zoom levels, clickable to track.
+      if (s.mainFacet && s.dockmasters.length > 0) {
+        const hoveredDock = hitTestDockmaster(s, v);
+        const dockPlaced: Array<[number, number, number, number]> = [];
+        ctx.font = "11px ui-sans-serif, system-ui, sans-serif";
+        const kindRank = (d: Dockmaster) =>
+          s.trackedDock?.id === d.id ? 0 : hoveredDock?.id === d.id ? 1 : d.kind === "owned" ? 2 : d.kind === "allied" ? 3 : 4;
+        const orderedDocks = [...s.dockmasters].sort((a, b) => kindRank(a) - kindRank(b));
+        for (const dm of orderedDocks) {
+          if (!visible(dm.x, dm.y)) continue;
+          const col = DOCKMASTER_COLORS[dm.kind];
+          const [dx, dy] = C(dm.x, dm.y);
+          const isTracked = s.trackedDock?.id === dm.id;
+          const isHovered = hoveredDock?.id === dm.id;
+          const dr = isTracked || isHovered ? 7 : dm.kind === "public" ? 5.5 : 6.5;
+
+          ctx.beginPath();
+          ctx.arc(dx, dy, dr, 0, Math.PI * 2);
+          ctx.fillStyle = col.fill;
+          ctx.fill();
+          ctx.lineWidth = isTracked || isHovered ? 2.25 : 1.75;
+          ctx.strokeStyle = col.stroke;
+          ctx.stroke();
+
+          // Anchor glyph inside the marker: vertical shank + top crossbar + lower fluke arc
+          ctx.lineWidth = 1.25;
+          ctx.strokeStyle = col.text;
+          ctx.beginPath();
+          ctx.moveTo(dx, dy - dr * 0.55);
+          ctx.lineTo(dx, dy + dr * 0.55);
+          ctx.moveTo(dx - dr * 0.4, dy - dr * 0.2);
+          ctx.lineTo(dx + dr * 0.4, dy - dr * 0.2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(dx, dy + dr * 0.08, dr * 0.45, Math.PI * 0.2, Math.PI * 0.8);
+          ctx.stroke();
+
+          if (isHovered && !isTracked) {
+            ctx.beginPath();
+            ctx.arc(dx, dy, dr + 3.5, 0, Math.PI * 2);
+            ctx.strokeStyle = col.text;
+            ctx.lineWidth = 1.25;
+            ctx.stroke();
+          }
+
+          // Label: always for tracked/hovered/owned/allied; for public when readable or uncrowded
+          if (!isTracked && (isHovered || dm.kind !== "public" || z >= 1.1)) {
+            const tw = ctx.measureText(dm.name).width;
+            const lx = dx + dr + 4;
+            for (const oy of [4, -10, 16]) {
+              const ly = dy + oy;
+              const free = dockPlaced.every(([x, y, pw, ph]) => lx + tw < x || lx > x + pw || ly < y || ly - 11 > y + ph);
+              if (free || isHovered) {
+                dockPlaced.push([lx, ly - 11, tw, 13]);
+                label(dm.name, lx, ly, col.text);
+                break;
+              }
+            }
+          }
+        }
+      }
+
+      // Click-pinned friendly dockmaster tracking line + crosshair / off-screen chevron.
+      if (s.trackedDock) {
+        const dm = s.trackedDock;
+        const col = DOCKMASTER_COLORS[dm.kind];
+        const [tx, ty] = C(dm.x, dm.y);
+        const distInfo = s.truth ? oceanDistance(s.truth, [dm.x, dm.y]) : null;
+        const wrapped = Boolean(s.truth && Math.abs(dm.x - s.truth[0]) > OCEAN_WRAP_THRESHOLD);
+        const caption = `${dm.name}${distInfo ? ` ${distInfo.tiles}t` : ""}${wrapped ? " (wrap)" : ""}`;
+        if (s.truth && !wrapped) {
+          ctx.setLineDash([7, 4]);
+          ctx.strokeStyle = col.stroke;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(...C(s.truth[0], s.truth[1]));
+          ctx.lineTo(tx, ty);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        if (visible(dm.x, dm.y)) {
+          const pr = Math.max(9, Math.min(15, z * 0.7));
+          ctx.strokeStyle = col.stroke;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(tx, ty, pr, 0, Math.PI * 2);
+          ctx.moveTo(tx - pr * 1.4, ty);
+          ctx.lineTo(tx + pr * 1.4, ty);
+          ctx.moveTo(tx, ty - pr * 1.4);
+          ctx.lineTo(tx, ty + pr * 1.4);
+          ctx.stroke();
+          ctx.font = "11px ui-sans-serif, system-ui, sans-serif";
+          const tw = ctx.measureText(caption).width;
+          const lx = tx + pr + 5 + tw > W - 6 ? tx - pr - 5 - tw : tx + pr + 5;
+          label(caption, lx, ty - pr * 0.5, col.text);
+        } else {
+          drawOffscreenChevron(dm.x, dm.y, caption, col.stroke);
+        }
+      }
     }
 
     // Active quest / Spyglass tracking arrow (0xFF sub 0x1A): exact world destination.
@@ -1141,7 +1290,9 @@ export function MapGrid({ viz, onSwap }: { viz: VizSnapshot; onSwap?: () => void
     // Mobiles: dots first, then captions placed without overlapping each other
     // (selected and hovered first; a caption with no free slot shows on hover).
     const mr = Math.max(3.5, z * 0.34);
-    const hovered = hitTest(s, v, footprint);
+    const hoveredDock = hitTestDockmaster(s, v);
+    canvas.style.cursor = hoveredDock ? "pointer" : "";
+    const hovered = hoveredDock ? null : hitTest(s, v, footprint);
     const onScreen = s.mobiles.filter((m) => visible(m.x, m.y));
     for (const m of onScreen) {
       ctx.beginPath();
@@ -1301,7 +1452,16 @@ export function MapGrid({ viz, onSwap }: { viz: VizSnapshot; onSwap?: () => void
       const r = s.reapers ? cellText(s.reapers.map, Math.floor(hx), Math.floor(hy)) : null;
       if (r) extra.push(r);
     }
-    if (hovered) {
+    if (hoveredDock) {
+      const dInfo = s.truth ? oceanDistance(s.truth, [hoveredDock.x, hoveredDock.y]) : null;
+      const dDir = s.truth ? compassBearing(s.truth, [hoveredDock.x, hoveredDock.y]) : null;
+      const isTracked = s.trackedDock?.id === hoveredDock.id;
+      hud.push(
+        `dockmaster (${hoveredDock.kind}): ${hoveredDock.name} (${hoveredDock.x},${hoveredDock.y})` +
+          (dInfo ? ` · ${dInfo.tiles}t ${dDir ?? ""}${dInfo.wrapped ? " wrap" : ""}` : "") +
+          (isTracked ? " · click to untrack" : " · click to track"),
+      );
+    } else if (hovered) {
       const m = s.mobiles.find((mm) => mm.serial === hovered);
       const sh = s.ships.find((ss) => ss.serial === hovered);
       const h = s.houses.find((hh) => hh.serial === hovered);
@@ -1488,6 +1648,11 @@ export function MapGrid({ viz, onSwap }: { viz: VizSnapshot; onSwap?: () => void
           v.drag = null;
           if (wasClick) {
             v.hover = local(e);
+            const dmHit = hitTestDockmaster(sceneRef.current, v);
+            if (dmHit && onTrackDock) {
+              onTrackDock(sceneRef.current.trackedDock?.id === dmHit.id ? null : dmHit);
+              return;
+            }
             const hit = hitTest(sceneRef.current, v, footprint);
             if (hit) vizStore.select(hit);
           }
@@ -1656,6 +1821,9 @@ export function MapGrid({ viz, onSwap }: { viz: VizSnapshot; onSwap?: () => void
           <span className="lg lg-player-ship" /> player ship
           <span className="lg lg-fish-spot" /> fishing spot
           <span className="lg lg-fish-net" /> net
+          <span className="lg lg-dock-owned" /> owned dock
+          <span className="lg lg-dock-allied" /> allied dock
+          <span className="lg lg-dock-public" /> public dock
         </div>
       )}
       {groundsState && groundsOn && (
@@ -1793,6 +1961,23 @@ function findDot(s: Scene, serial: HexSerial): Tile | null {
     s.ships.find((d) => d.serial === serial) ??
     s.houses.find((d) => d.serial === serial);
   return m ? [m.x, m.y] : null;
+}
+
+/** Friendly dockmaster under the hover point in screen space (clickable across all zoom levels). */
+function hitTestDockmaster(s: Scene, v: View): Dockmaster | null {
+  if (!v.hover || !s.boatOverlay || !s.mainFacet || s.dockmasters.length === 0) return null;
+  const hitRadiusPx = 12;
+  let best: Dockmaster | null = null;
+  let bestD = hitRadiusPx;
+  for (const dm of s.dockmasters) {
+    const [sx, sy] = toScreen(v.proj, v, dm.x + 0.5, dm.y + 0.5);
+    const d = Math.hypot(sx - v.hover.mx, sy - v.hover.my);
+    if (d <= bestD) {
+      bestD = d;
+      best = dm;
+    }
+  }
+  return best;
 }
 
 /** Entity under the hover point: self, then mobiles, then ground items (nearest within

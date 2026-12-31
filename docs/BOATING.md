@@ -292,3 +292,16 @@ Prerequisite so both live sessions and `20261230_181501` replays retain accurate
    - `viz/src/boating.test.ts` + `viz/src/multis.test.ts` via `npm test` (`vitest`) + `npm run build` (`tsc` + Vite bundle).
 3. **Browser visual verification:**
    - Start `viz_server.py --replay 20261230_181501` on a test port, open in headless browser at key timestamps (ship launch, Spyglass continuous search with Fishing Spots + NPC ships + Unknown Player Ship `a galleon` at `hue 1256`, active fishing spot with 3×3 net & sea serpent, NPC ship encounter, ocean world wrap at `4699 → 31`, zoomed out to `0.5–1 px/tile`), and inspect screenshots + zero console errors.
+
+### Phase 4 — Friendly Dockmasters & Boat-Mode Land-NPC Filtering (Implemented)
+
+- **Why:** In boat mode, `world.npcs` retains up to ~490 yellow invulnerable town/house NPCs across the map (including strangers' coastal rooftop dockmasters at `z=44–50`), cluttering ocean charts. Meanwhile, Outlands does not expose house-access or alliance ownership on a dockmaster's mobile packet (`notoriety == 7` for both public, allied, owned, and private dockmasters).
+- **Seed + Memory Store (`harness/data/dockmasters.json`, `harness/dockmasters.py`, `harness/memory.py` schema v8):**
+  - `harness/data/dockmasters.json`: 29 public dockmasters (seeded from DTF library's `Public Dockmasters` + `Alliance Dockmasters 2` tomes, deduplicated and verified near water) + `DTF Guild House (BigDockEnergy)` (`kind: "allied"`, `4156, 1425`, `0x0078D1EF`).
+  - `harness.db` `dockmasters` table (`id, name, kind, facet, x, y, z, serial, source, note, first_t, last_used_t, hidden`): merges over seed rows by `id`, `serial`, or proximity (`<= 24` tiles on same facet).
+  - **Auto-learning:** `harness/world/runtime.py:_gump_open` emits `dockmaster_used` whenever Dockmaster gump `0xC3F338D5` opens (matching the last dclicked or nearest dockmaster mobile within 22 tiles). `MemoryWriter._write` and `ingest()` persist it into `dockmasters` without downgrading an existing `owned`/`allied`/`public` kind.
+  - **Viz API (`harness/viz_server.py`):** `GET /api/dockmasters` returns the merged list; `POST /api/dockmasters` supports `upsert` (add/reclassify `owned`/`allied`/`public`) and `hide`.
+- **Viz Map & ShipPanel (`viz/src/boating.ts`, `viz/src/components/MapGrid.tsx`, `viz/src/components/ShipPanel.tsx`, `viz/src/App.tsx`):**
+  - **Land-NPC hiding in boat mode:** suppresses `world.npcs` plus live/stale `notoriety === 7` mobiles that are neither carried aboard a ship nor a Castaway (`isBoatLandNpc`). Players, own crew, Castaways, sea monsters, and enemy ship crew remain visible.
+  - **Friendly dockmaster markers:** rendered across all zoom levels (`0.5–64 px/tile`) as anchor-glyph markers color-coded by kind (`owned` gold `#facc15`, `allied` green `#4ade80`, `public` teal `#2dd4bf`), with label de-collision and hover HUD details.
+  - **Click-to-track:** clicking any friendly dockmaster toggles a dashed tracking line + target crosshair (or off-screen edge chevron) with ocean-wrap distance and bearing, mirrored in `ShipPanel` with a one-click `× clear` button (and persisted in `localStorage` across map/live swaps).

@@ -90,11 +90,12 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import dockmasters as dockmasters_mod  # noqa: E402
 import nav  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_DB = os.path.join(ROOT, "harness", "data", "harness.db")
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 UNKNOWN_Z = -32768
 
 SCHEMA = """
@@ -181,6 +182,20 @@ END;
 -- semantic recall (knowledge.py): one embedding of "topic: content" per entry; hash = sha1(model + text)
 CREATE TABLE IF NOT EXISTS knowledge_vec(
     id INTEGER PRIMARY KEY, hash TEXT NOT NULL, vec BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS dockmasters(
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    facet INTEGER NOT NULL DEFAULT 0,
+    x INTEGER NOT NULL,
+    y INTEGER NOT NULL,
+    z INTEGER,
+    serial INTEGER,
+    source TEXT NOT NULL,
+    note TEXT,
+    first_t REAL,
+    last_used_t REAL,
+    hidden INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS lumber_spots(
     id TEXT PRIMARY KEY, status TEXT NOT NULL, data TEXT NOT NULL, reason TEXT,
     source TEXT NOT NULL, created_t REAL NOT NULL, updated_t REAL NOT NULL);
@@ -729,6 +744,46 @@ class Memory:
         return [{"item": item, "price_gp": gp, "t": t, "source": source, "note": note}
                 for item, gp, t, source, note in self.con.execute(sql + " ORDER BY t, id", args)]
 
+    def dockmasters(self, include_hidden: bool = False) -> list[dict]:
+        """Friendly dockmasters (owned/allied/public): seed merged with harness.db rows."""
+        return dockmasters_mod.load_dockmasters(self.con, include_hidden=include_hidden)
+
+    def upsert_dockmaster(self, *, name: str, kind: str, x: int, y: int, facet: int = 0,
+                          z: int | None = None, serial=None, dm_id: str | None = None,
+                          source: str = "user", note: str | None = None, hidden: bool = False) -> dict:
+        if kind not in dockmasters_mod.KINDS:
+            raise ValueError(f"kind must be one of {dockmasters_mod.KINDS}")
+        did = dm_id or dockmasters_mod.slug_id(name, int(x), int(y), kind)
+        now = time.time()
+        ser_int = dockmasters_mod._int_serial(serial)
+        self.con.execute(
+            "INSERT INTO dockmasters(id, name, kind, facet, x, y, z, serial, source, note, first_t, last_used_t, hidden) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) "
+            "ON CONFLICT(id) DO UPDATE SET name=excluded.name, kind=excluded.kind, facet=excluded.facet, "
+            "x=excluded.x, y=excluded.y, z=COALESCE(excluded.z, z), serial=COALESCE(excluded.serial, serial), "
+            "source=excluded.source, note=excluded.note, hidden=excluded.hidden",
+            (did, name.strip(), kind, int(facet), int(x), int(y), z, ser_int, source, note, now, None, int(bool(hidden))),
+        )
+        self.con.commit()
+        return next(r for r in self.dockmasters(include_hidden=True) if r["id"] == did)
+
+    def hide_dockmaster(self, dm_id: str, hidden: bool = True) -> bool:
+        """Hide (or unhide) a seeded or learned dockmaster by id."""
+        cur = self.con.execute("UPDATE dockmasters SET hidden=? WHERE id=?", (int(bool(hidden)), dm_id))
+        if cur.rowcount == 0:
+            seed = next((r for r in dockmasters_mod.load_seed() if r["id"] == dm_id), None)
+            if seed is None:
+                return False
+            self.con.execute(
+                "INSERT INTO dockmasters(id, name, kind, facet, x, y, z, serial, source, note, first_t, last_used_t, hidden) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (seed["id"], seed["name"], seed["kind"], seed["facet"], seed["x"], seed["y"],
+                 seed["z"], dockmasters_mod._int_serial(seed.get("serial")), "user", seed.get("note"),
+                 time.time(), None, int(bool(hidden))),
+            )
+        self.con.commit()
+        return True
+
 
 # ----------------------------------------------------------------------- writer
 class MemoryWriter:
@@ -812,6 +867,8 @@ class MemoryWriter:
                                 (sid, env["seq"], env.get("t"), env.get("origin"),
                                  env["data"].get("ev"), json.dumps(env["data"])))
                     _note_identity(cur, sid, env["data"])
+                    if env["data"].get("ev") == "dockmaster_used":
+                        dockmasters_mod.record_used(cur, env["data"], env.get("t"))
                     rows = walk_rows(env, facet, env.get("t") or time.time())
                     if rows:
                         _upsert_walk(cur, rows)
@@ -861,6 +918,8 @@ def ingest(db: str, logdir: str, tags=None, verbose=True) -> dict:
                             (sid, env["seq"], env.get("t"), env.get("origin"),
                              env["data"].get("ev"), json.dumps(env["data"])))
                 _note_identity(cur, sid, env["data"])
+                if env["data"].get("ev") == "dockmaster_used":
+                    dockmasters_mod.record_used(cur, env["data"], env.get("t"))
                 rows = walk_rows(env, facet, env.get("t") or 0.0)
                 if rows:
                     _upsert_walk(cur, rows)
