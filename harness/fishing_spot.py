@@ -1,0 +1,640 @@
+"""Fishing Spot discovery, net throwing, corpse looting, exotic fish cutting, Hold dumping & Castaways.
+
+Pure state-snapshot helpers + lightweight state machines (docs/FISHING_LOOP.md §3.4 & §3.6),
+matching the user's `Minimum Viable Pooner` Razor scripts and grounded in captures
+`20261230_181501` and `20261230_205751`.
+"""
+from __future__ import annotations
+
+import math
+import re
+from dataclasses import dataclass
+
+import boat_alarm
+import combat
+import healing
+from ocean_nav import Hazard, ocean_dist
+
+# Gump IDs
+GUMP_SPYGLASS = boat_alarm.GUMP_SPYGLASS       # 0xAC42384C
+SPYGLASS_SPOT_ICON = 28837
+SPYGLASS_SHIP_ICON = boat_alarm.SPYGLASS_SHIP_ICON  # 5363
+SPYGLASS_NPC_HUE = boat_alarm.SPYGLASS_NPC_HUE      # 2102
+
+# Item graphics (verified in 20261230_181501, 205751, and Minimum Viable Pooner scripts)
+SPYGLASS_GRAPHIC = 0x14F5            # 5365
+NET_GRAPHIC = 0x0DCA                 # 3530 (both crafted leather nets & special fishing nets; name/hue differs)
+HOLD_HATCH_GRAPHIC = 0x3EB9
+SCISSORS_GRAPHIC = 0x0F9F            # 3999 (Cut Exotic Fish.razor)
+GOLD_GRAPHIC = combat.GOLD_GRAPHIC   # 0x0EED
+DOUBLOON_GRAPHIC = 0x0F33
+REPAIR_KIT_GRAPHIC = 0x649E
+BANDAGE_GRAPHIC = 0x0E21
+SHIP_RUNE_GRAPHIC = 0x1F14
+HARPOON_GRAPHIC = 0x79C1             # 31169
+TRIDENT_GRAPHIC = 0x79C4             # 31172
+FISH_CODEX_GRAPHIC = 0x2E78
+ROPE_GRAPHIC = 0x14FA
+FOOD_TRAY_GRAPHIC = 0x70D5
+RAW_FISH_FILLET_GRAPHIC = 0x1E1C
+RAW_FISH_GRAPHICS = frozenset({0x1E1E, 0x1E1C, 0x09CC, 0x44D1, 0x44D3})
+
+# Clickable Fishing Spot water item graphics (20261230_181501 + Minimum Viable Pooner - Spyglass and Fish.razor)
+FISHING_SPOT_GRAPHICS = frozenset({
+    0x70B9, 0x70C1,                       # floating baskets
+    0x7094,                               # swordfish / school
+    0x3421, 0x3486, 0x348E, 0x34AC, 0x34B0,  # water ripples / rocks
+    0x683B, 0x683E, 0x683F,               # marsh foliage / seaweed
+    0x6BF9,                               # submerged rowboat
+    0x99B1,                               # mushroom formation / coral
+    0x1444,                               # floating barrel wreck
+    0x64A9, 0x4988, 0x7105,               # 25769, 18824, 28933 from MVP Spyglass and Fish.razor
+})
+
+# Exact exotic/aquarium fish graphics from `Minimum Viable Pooner - Cut Exotic Fish.razor`
+EXOTIC_FISH_GRAPHICS = frozenset({
+    15106, 15108, 15124, 17157, 17606,
+    28819, 28820, 28821, 28822, 28823, 28825, 28826, 28828, 28829, 28830,
+    28833, 28835, 28836, 28837, 28838, 28839, 28840, 28841, 28842, 28843, 28845,
+    44209, 44218, 44221, 44227, 44248, 44251, 44260,
+    47231, 47232, 47233, 47234, 47235, 47236, 47237, 47238, 47240, 47241, 47243,
+    47245, 47246, 47247, 47249, 47251, 47252, 47253, 47254, 47255, 47256, 47257,
+    47258, 47259, 47262, 47263, 47267, 47268, 47271, 47283, 47284, 47285,
+})
+
+# Kit graphics NEVER dumped to the Ship's Hold
+KIT_GRAPHICS = frozenset({
+    SPYGLASS_GRAPHIC,
+    REPAIR_KIT_GRAPHIC,
+    SCISSORS_GRAPHIC,
+    BANDAGE_GRAPHIC,
+    SHIP_RUNE_GRAPHIC,
+    HARPOON_GRAPHIC,
+    TRIDENT_GRAPHIC,
+    FISH_CODEX_GRAPHIC,
+    ROPE_GRAPHIC,
+    FOOD_TRAY_GRAPHIC,
+    healing.HEAL_POTION_GRAPHIC,
+    healing.CURE_POTION_GRAPHIC,
+    healing.REFRESH_POTION_GRAPHIC,
+    healing.STRENGTH_POTION_GRAPHIC,
+    0x0F08,   # agility potion
+    0x0F06,   # magic resist potion
+    0x0E79,   # trapped pouch
+    0x22C5,   # runebook
+    0x9F6B,   # rune tome (fallback graphic)
+    0x0EFA,   # spellbook / rune tome
+})
+
+# Compass sector angles on top-down UO facet (+x East, +y South)
+COMPASS_ANGLES = {
+    "north": -math.pi / 2.0,
+    "northeast": -math.pi / 4.0,
+    "east": 0.0,
+    "southeast": math.pi / 4.0,
+    "south": math.pi / 2.0,
+    "southwest": 3.0 * math.pi / 4.0,
+    "west": math.pi,
+    "northwest": -3.0 * math.pi / 4.0,
+}
+
+_TOKEN_RE = re.compile(r"\{\s*([^}]+?)\s*\}")
+_DIST_RE = re.compile(r"(\d+)\s+Tiles?\s+([A-Za-z]+)", re.I)
+_HOLD_CAP_RE = re.compile(r"\[(\d+)/(\d+)\s+items\]", re.I)
+_TOWN_RE = re.compile(r"\(([^)]+)\)")
+_RADIUS_PLAYER_RE = re.compile(r"Player(?:\s*Ships?)?\s*:?\s*\n?\s*(\d+)", re.I)
+_RADIUS_OTHER_RE = re.compile(r"Other\s*:?\s*\n?\s*(\d+)", re.I)
+
+
+def gump_id_int(gump: dict) -> int | None:
+    """Parse `gump['gump_id']` whether hex string ('0xAC42384C' from StateStore.snapshot) or int."""
+    gid = gump.get("gump_id")
+    if isinstance(gid, int):
+        return gid
+    if isinstance(gid, str):
+        try:
+            return int(gid, 0)
+        except ValueError:
+            return None
+    return None
+
+THROW_CADENCE_S = 3.75      # median live throw gap 3.59 s + small safety margin
+BUSY_BACKOFF_S = 0.65       # "Someone is currently fishing" / "You must wait to perform"
+FISHING_RANGE = 12          # verified 4..12 tiles in 20261230_181501
+CORPSE_LOOT_RANGE = 6       # verified 1..6 tiles on water/deck in 20261230_181501
+
+
+# ---------------------------------------------------------------- Spyglass parsing
+@dataclass(frozen=True)
+class SpyglassRow:
+    row_idx: int
+    kind: str               # "fishing_spot" | "npc_ship" | "player_unknown" | "player_friendly" | "player_infamous" | "boss"
+    name: str
+    distance: int
+    direction: str
+    icon: int
+    hue: int
+    track_button: int       # 100 + row_idx
+    map_button: int         # 200 + row_idx
+
+    def est_pos(self, origin: tuple[float, float]) -> tuple[float, float]:
+        ang = COMPASS_ANGLES.get(self.direction.lower(), 0.0)
+        return (origin[0] + math.cos(ang) * self.distance, origin[1] + math.sin(ang) * self.distance)
+
+
+@dataclass
+class SpyglassParsed:
+    serial: int
+    continuous: bool
+    player_radius: int | None
+    other_radius: int | None
+    rows: list[SpyglassRow]
+    toggle_continuous_button: int = 12
+
+
+def _classify_spy_row(icon: int, hue: int) -> str:
+    if icon == SPYGLASS_SPOT_ICON:
+        return "fishing_spot"
+    if icon == SPYGLASS_SHIP_ICON:
+        if hue == SPYGLASS_NPC_HUE:
+            return "npc_ship"
+        if hue in boat_alarm.FRIENDLY_HUES:
+            return "player_friendly"
+        if hue in boat_alarm.INFAMOUS_HUES:
+            return "player_infamous"
+        return "player_unknown"
+    return "boss"
+
+
+def find_spyglass_gump(world: dict) -> dict | None:
+    """Return the latest open Spyglass gump (0xAC42384C) in `world['gumps']`, or None."""
+    for g in reversed(world.get("gumps") or ()):
+        if g.get("open") and gump_id_int(g) == GUMP_SPYGLASS:
+            return g
+    return None
+
+
+def parse_spyglass_gump(gump: dict) -> SpyglassParsed:
+    """Parse Spyglass gump `0xAC42384C` rows, radii, and Continuous Search flag."""
+    layout = gump.get("layout") or ""
+    lines = gump.get("lines") or []
+    joined = "\n".join(lines)
+    continuous = "continuous search: on" in joined.lower() or "stop continuous" in joined.lower()
+    mp = _RADIUS_PLAYER_RE.search(joined)
+    mo = _RADIUS_OTHER_RE.search(joined)
+    player_r = int(mp.group(1)) if mp else None
+    other_r = int(mo.group(1)) if mo else None
+
+    pics: list[tuple[int, int]] = []
+    texts: list[tuple[int, int, str]] = []
+    buttons: list[tuple[int, int]] = []
+    for tok in _TOKEN_RE.findall(layout):
+        parts = tok.split()
+        if not parts:
+            continue
+        cmd = parts[0].lower()
+        try:
+            if cmd in ("tilepic", "tilepichue") and len(parts) >= 4:
+                py, icon = int(parts[2]), int(parts[3])
+                # Skip per-row Track spyglass icon (5365) and Map scroll icon (5357)
+                if icon not in (SPYGLASS_GRAPHIC, 5357):
+                    pics.append((py, icon))
+            elif cmd == "text" and len(parts) >= 5:
+                idx = int(parts[4])
+                if 0 <= idx < len(lines):
+                    texts.append((int(parts[2]), int(parts[3]), lines[idx]))
+            elif cmd == "croppedtext" and len(parts) >= 7:
+                idx = int(parts[6])
+                if 0 <= idx < len(lines):
+                    texts.append((int(parts[2]), int(parts[5]), lines[idx]))
+            elif cmd == "button" and len(parts) >= 8:
+                art_up = int(parts[3])
+                bid = int(parts[7])
+                buttons.append((int(parts[2]), bid))
+                if bid == 12 and art_up in (2154, 211):
+                    continuous = True
+        except ValueError:
+            continue
+
+    rows: list[SpyglassRow] = []
+    row_idx = 0
+    for py, icon in sorted(pics, key=lambda p: p[0]):
+        if icon == SPYGLASS_GRAPHIC:  # header spyglass icon
+            continue
+        near = [(ty, hue, txt) for ty, hue, txt in texts if abs(ty - py) <= 20]
+        if not near:
+            continue
+        name = None
+        hue = SPYGLASS_NPC_HUE
+        dist = None
+        direction = None
+        for _, h, txt in sorted(near, key=lambda r: r[0]):
+            dm = _DIST_RE.search(txt)
+            if dm:
+                dist = int(dm.group(1))
+                direction = dm.group(2)
+            elif "search" not in txt.lower() and "tiles" not in txt.lower() and name is None:
+                name = txt.strip()
+                hue = h
+        if name is None or dist is None or direction is None:
+            continue
+        # Match actual track/map buttons on this row when present, else standard 100+i / 200+i
+        row_btns = [bid for by, bid in buttons if abs(by - py) <= 22]
+        track_btn = next((b for b in row_btns if 100 <= b < 200), 100 + row_idx)
+        map_btn = next((b for b in row_btns if 200 <= b < 300), 200 + row_idx)
+        rows.append(SpyglassRow(
+            row_idx=row_idx,
+            kind=_classify_spy_row(icon, hue),
+            name=name,
+            distance=dist,
+            direction=direction,
+            icon=icon,
+            hue=hue,
+            track_button=track_btn,
+            map_button=map_btn,
+        ))
+        row_idx += 1
+
+    return SpyglassParsed(
+        serial=combat._serial(gump["serial"]),
+        continuous=continuous,
+        player_radius=player_r,
+        other_radius=other_r,
+        rows=rows,
+    )
+
+
+def spyglass_hazards(spy: SpyglassParsed, origin: tuple[float, float]) -> tuple[list[Hazard], list[tuple[float, float]]]:
+    """Convert Spyglass ship rows into `(ocean_hazards, player_threat_positions)`."""
+    hazards: list[Hazard] = []
+    threats: list[tuple[float, float]] = []
+    for r in spy.rows:
+        if r.kind == "npc_ship" and r.distance <= 130:
+            ex, ey = r.est_pos(origin)
+            hazards.append(Hazard(ex, ey, radius=32.0, weight=25.0, hard=False, kind="npc_ship"))
+        elif r.kind in ("player_unknown", "player_infamous"):
+            ex, ey = r.est_pos(origin)
+            threats.append((ex, ey))
+            hazards.append(Hazard(ex, ey, radius=110.0, weight=120.0, hard=False, kind=r.kind))
+    return hazards, threats
+
+
+def pick_fishing_spot(
+    spy: SpyglassParsed,
+    origin: tuple[float, float],
+    *,
+    recent_spots: list[tuple[float, float]] = (),
+    recent_radius: float = 28.0,
+    ship_hazards: list[Hazard] = (),
+) -> SpyglassRow | None:
+    """Pick the best Fishing Spot row from a Spyglass scan, skipping recently fished spots
+    and spots sitting right on top of a hostile NPC/player ship."""
+    best = None
+    best_score = math.inf
+    for r in spy.rows:
+        if r.kind != "fishing_spot":
+            continue
+        est = r.est_pos(origin)
+        if any(ocean_dist(est, prev) <= recent_radius for prev in recent_spots):
+            continue
+        # Penalize spots very close to a known ship hazard
+        hz_pen = 0.0
+        for hz in ship_hazards:
+            d = ocean_dist(est, (hz.x, hz.y))
+            if d < hz.radius:
+                hz_pen += 200.0 if hz.kind != "npc_ship" else 60.0
+        score = r.distance + hz_pen
+        if score < best_score:
+            best_score = score
+            best = r
+    return best
+
+
+# ---------------------------------------------------------------- Spot throwing
+def find_spot_target(
+    world: dict,
+    ref_pos: tuple[float, float],
+    *,
+    max_range: int = FISHING_RANGE,
+) -> tuple[int, dict] | None:
+    """Find the closest clickable Fishing Spot ground item (z <= -2) within `max_range` tiles."""
+    best = None
+    best_d = max_range + 1
+    for k, it in (world.get("items") or {}).items():
+        if it.get("container") is not None or it.get("data_type") == 2:
+            continue
+        if it.get("graphic") not in FISHING_SPOT_GRAPHICS:
+            continue
+        x, y, z = it.get("x"), it.get("y"), it.get("z")
+        if x is None or y is None or (z is not None and z > -2):
+            continue
+        d = max(abs(x - ref_pos[0]), abs(y - ref_pos[1]))
+        if d <= max_range and d < best_d:
+            best_d = d
+            best = (combat._serial(k), it)
+    return best
+
+
+@dataclass
+class ThrowStep:
+    dclick_serial: int | None = None
+    fished_out: bool = False
+    need_closer: bool = False
+    net_broke: bool = False
+    monster_emerged: bool = False
+
+
+class SpotFisher:
+    """Manages net-throwing cadence and server feedback at one Fishing Spot."""
+
+    def __init__(self, *, cadence_s: float = THROW_CADENCE_S):
+        self.cadence_s = cadence_s
+        self.next_throw_t: float = 0.0
+        self.throws: int = 0
+        self.fished_out: bool = False
+        self.need_closer: bool = False
+        self.monster_emerged: bool = False
+        self.net_breaks: int = 0
+
+    def reset(self):
+        self.next_throw_t = 0.0
+        self.throws = 0
+        self.fished_out = False
+        self.need_closer = False
+        self.monster_emerged = False
+
+    def observe(self, events: list[dict], now: float) -> ThrowStep:
+        step = ThrowStep()
+        for ev in events:
+            if ev.get("ev") != "speech_heard":
+                continue
+            txt = (ev.get("text") or "").lower()
+            if "completely fished out" in txt:
+                self.fished_out = True
+                step.fished_out = True
+            elif "must be closer" in txt or "too far away from that location" in txt:
+                self.need_closer = True
+                step.need_closer = True
+            elif "currently fishing that spot" in txt or "must wait to perform" in txt:
+                self.next_throw_t = max(self.next_throw_t, now + BUSY_BACKOFF_S)
+            elif "fishing net has broken" in txt:
+                self.net_breaks += 1
+                step.net_broke = True
+            elif "emerges from the water" in txt:
+                self.monster_emerged = True
+                step.monster_emerged = True
+        return step
+
+    def next_throw(self, world: dict, ref_pos: tuple[float, float], now: float) -> int | None:
+        """Return Fishing Spot item serial to double-click now, or None while waiting."""
+        if self.fished_out or now < self.next_throw_t:
+            return None
+        hit = find_spot_target(world, ref_pos)
+        if hit is None:
+            return None
+        self.next_throw_t = now + self.cadence_s
+        self.throws += 1
+        self.need_closer = False
+        return hit[0]
+
+
+# ---------------------------------------------------------------- Nets, loot, exotic fish & Hold
+def is_special_fishing_net(world: dict, serial_key: str, item: dict) -> bool:
+    """True for single-use Special Fishing Nets (dropped by sea serpents), False for crafted Leather Fishing Nets."""
+    if item.get("graphic") != NET_GRAPHIC:
+        return False
+    nm = (item.get("name") or (world.get("labels") or {}).get(serial_key) or "").lower()
+    if "leather" in nm:
+        return False
+    if "special" in nm:
+        return True
+    # Observed live: crafted leather nets have hue 0 or leather hues with "leather" in name;
+    # unnamed stacked 0x0DCA on sea serpent corpses or with amount > 1 are Special Fishing Nets.
+    return (item.get("amount") or 1) > 1 or bool(item.get("hue"))
+
+
+def is_crafted_leather_net(world: dict, serial_key: str, item: dict) -> bool:
+    """True for reusable crafted Leather Fishing Nets carried in the backpack."""
+    if item.get("graphic") != NET_GRAPHIC:
+        return False
+    return not is_special_fishing_net(world, serial_key, item)
+
+
+def count_special_nets(world: dict, me: int, hold_serial: int | None = None) -> int:
+    """Total Special Fishing Nets across backpack and Ship's Hold (drives the 8-net bank trigger)."""
+    items = world.get("items") or {}
+    total = 0
+    containers = []
+    pack = combat.backpack(items, me)
+    if pack is not None:
+        containers.append(pack)
+    if hold_serial is not None:
+        containers.append(hold_serial)
+    seen: set[str] = set()
+    for cid in containers:
+        for k, it in combat.pack_items(items, cid):
+            if k in seen:
+                continue
+            seen.add(k)
+            if is_special_fishing_net(world, k, it):
+                total += int(it.get("amount") or 1)
+    return total
+
+
+def count_leather_nets(world: dict, me: int) -> int:
+    items = world.get("items") or {}
+    pack = combat.backpack(items, me)
+    if pack is None:
+        return 0
+    return sum(1 for k, it in combat.pack_items(items, pack) if is_crafted_leather_net(world, k, it))
+
+
+def find_hold(world: dict, own_ship_serial: int | None, ref_pos: tuple[float, float] | None) -> int | None:
+    """Locate our ship's Hold hatch (`0x3EB9`) from `world['boats']` passengers or near `ref_pos`."""
+    items = world.get("items") or {}
+    if own_ship_serial is not None:
+        b = (world.get("boats") or {}).get(f"0x{own_ship_serial:08X}")
+        for ps in (b or {}).get("passengers") or ():
+            it = items.get(ps)
+            if it and it.get("graphic") == HOLD_HATCH_GRAPHIC:
+                return combat._serial(ps)
+    if ref_pos is None:
+        return None
+    for k, it in items.items():
+        if it.get("container") is not None or it.get("graphic") != HOLD_HATCH_GRAPHIC:
+            continue
+        x, y = it.get("x"), it.get("y")
+        if x is not None and y is not None and max(abs(x - ref_pos[0]), abs(y - ref_pos[1])) <= 10:
+            return combat._serial(k)
+    return None
+
+
+def hold_item_count(world: dict, hold_serial: int) -> tuple[int, int]:
+    """Return `(item_count, cap)` for the Ship's Hold from its label `[N/125 items]` or loaded items."""
+    hk = f"0x{hold_serial:08X}"
+    it = (world.get("items") or {}).get(hk) or {}
+    lbl = it.get("name") or (world.get("labels") or {}).get(hk) or ""
+    m = _HOLD_CAP_RE.search(lbl)
+    if m:
+        return int(m.group(1)), int(m.group(2))
+    loaded = sum(1 for _, x in combat.pack_items(world.get("items") or {}, hold_serial))
+    return loaded, 125
+
+
+def find_sea_corpses(world: dict, ref_pos: tuple[float, float], *, max_range: int = CORPSE_LOOT_RANGE) -> list[int]:
+    """Non-human sea-monster corpses (`0x2006`) within `max_range` tiles, closest first."""
+    out = []
+    for k, it in (world.get("items") or {}).items():
+        if it.get("container") is not None or it.get("graphic") != combat.CORPSE_GRAPHIC:
+            continue
+        if combat.human_corpse(it):
+            continue
+        x, y = it.get("x"), it.get("y")
+        if x is None or y is None:
+            continue
+        d = max(abs(x - ref_pos[0]), abs(y - ref_pos[1]))
+        if d <= max_range:
+            out.append((d, combat._serial(k)))
+    out.sort()
+    return [s for _, s in out]
+
+
+def plan_corpse_loot(world: dict, corpse_serial: int) -> list[tuple[int, int]]:
+    """Ordered `[(item_serial, amount), ...]` to loot from an opened sea-monster corpse.
+    Prioritizes Special Fishing Nets (0x0DCA), Doubloons (0x0F33), Gold (0x0EED), then rest."""
+    ck = f"0x{corpse_serial:08X}"
+    scored: list[tuple[int, int, int]] = []
+    for k, it in (world.get("items") or {}).items():
+        if it.get("container") != ck:
+            continue
+        g = it.get("graphic")
+        amt = int(it.get("amount") or 1)
+        if g == NET_GRAPHIC:
+            prio = 0
+        elif g == DOUBLOON_GRAPHIC:
+            prio = 1
+        elif g == GOLD_GRAPHIC:
+            prio = 2
+        else:
+            prio = 3
+        scored.append((prio, combat._serial(k), amt))
+    scored.sort()
+    return [(ser, amt) for _, ser, amt in scored]
+
+
+def find_scissors(world: dict, me: int) -> int | None:
+    hits = healing.in_pack(world, me, SCISSORS_GRAPHIC)
+    return hits[0][0] if hits else None
+
+
+def find_exotic_fish(world: dict, me: int) -> list[int]:
+    """Serials of cuttable exotic/aquarium fish in the backpack (Cut Exotic Fish.razor graphics)."""
+    items = world.get("items") or {}
+    pack = combat.backpack(items, me)
+    if pack is None:
+        return []
+    out = []
+    for k, it in combat.pack_items(items, pack):
+        if it.get("graphic") in EXOTIC_FISH_GRAPHICS:
+            out.append(combat._serial(k))
+    return sorted(out)
+
+
+def plan_hold_dump(
+    world: dict,
+    me: int,
+    hold_serial: int,
+    *,
+    loot_bag_serial: int | None = None,
+) -> list[tuple[int, int, int]]:
+    """Plan `[(item_serial, amount, dest_container), ...]` moves from backpack top-level
+    into the Ship's Hold (matching `Minimum Viable Pooner - Dump Loot to Hold.razor`).
+
+    Never dumps Logan's kit (crafted leather nets, spyglasses, repair kits, potions, bandages,
+    scissors, food tray, weapons, runebooks/tomes, codex, ship rune, trapped pouches).
+    """
+    items = world.get("items") or {}
+    pack = combat.backpack(items, me)
+    if pack is None:
+        return []
+    pk = f"0x{pack:08X}"
+    moves: list[tuple[int, int, int]] = []
+    for k, it in items.items():
+        if it.get("container") != pk:
+            continue
+        g = it.get("graphic")
+        if g is None or g in KIT_GRAPHICS:
+            continue
+        if g == NET_GRAPHIC and is_crafted_leather_net(world, k, it):
+            continue
+        nm = (it.get("name") or (world.get("labels") or {}).get(k) or "").lower()
+        # Keep personal bags / runebooks / codices / pouches in pack
+        if any(w in nm for w in ("runebook", "rune tome", "ship rune", "codex", "pouch", "backpack", "bag", "spyglass", "repair kit")):
+            continue
+        amt = int(it.get("amount") or 1)
+        is_unid = "unidentified" in nm
+        dest = (loot_bag_serial or hold_serial) if is_unid else hold_serial
+        moves.append((combat._serial(k), amt, dest))
+    # Prioritize Special Fishing Nets, doubloons, gold first
+    def _prio(mv):
+        it = items.get(f"0x{mv[0]:08X}") or {}
+        g = it.get("graphic")
+        if g == NET_GRAPHIC:
+            return 0
+        if g == DOUBLOON_GRAPHIC:
+            return 1
+        if g == GOLD_GRAPHIC:
+            return 2
+        return 3
+    moves.sort(key=lambda mv: (_prio(mv), mv[0]))
+    return moves
+
+
+# ---------------------------------------------------------------- Castaway rescue
+@dataclass(frozen=True)
+class CastawayInfo:
+    serial: int
+    name: str
+    town: str | None
+    x: int
+    y: int
+    aboard: bool
+
+
+def find_castaway(
+    world: dict,
+    ref_pos: tuple[float, float] | None,
+    *,
+    own_ship_serial: int | None = None,
+) -> CastawayInfo | None:
+    """Find a Castaway NPC aboard our ship or in view at a Fishing Spot."""
+    passengers: set[str] = set()
+    if own_ship_serial is not None:
+        b = (world.get("boats") or {}).get(f"0x{own_ship_serial:08X}")
+        passengers.update((b or {}).get("passengers") or ())
+
+    best = None
+    for k, m in (world.get("mobiles") or {}).items():
+        if m.get("notoriety") != 7:
+            continue
+        lbl = (world.get("labels") or {}).get(k) or m.get("name") or ""
+        if "castaway" not in lbl.lower():
+            continue
+        x, y = m.get("x"), m.get("y")
+        if x is None or y is None:
+            continue
+        aboard = k in passengers
+        tm = _TOWN_RE.search(lbl)
+        info = CastawayInfo(
+            serial=combat._serial(k),
+            name=m.get("name") or lbl,
+            town=tm.group(1).strip() if tm else None,
+            x=int(x),
+            y=int(y),
+            aboard=aboard,
+        )
+        if aboard:
+            return info
+        if best is None or (ref_pos is not None and max(abs(x - ref_pos[0]), abs(y - ref_pos[1])) < max(abs(best.x - ref_pos[0]), abs(best.y - ref_pos[1]))):
+            best = info
+    return best
