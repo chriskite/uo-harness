@@ -140,7 +140,7 @@ Directly ports and improves on `Minimum Viable Pooner - Spyglass and Fish.razor`
 
 - **Finding & locking exact Fishing Spot coordinates:**
   - Read Spyglass gump `0xAC42384C` rows with `tilepic 28837` (`hue 2603`), pick the closest spot that isn't on our recently-fished cooldown list and doesn't sit right next to a hostile NPC/player ship.
-  - Click **`button 100 + row`** to trigger `S2C 0xFF sub 0x1A` (`world.tracking.arrow`), giving the **exact `(x, y, -5)`** tile — no compass-sector guessing!
+  - Click **`button 100 + row`** after a non-blocking humanized reaction delay (`Human.reaction("spyglass_track")`, lognormal median `1.9 s`, clamped `[0.65, 4.8] s`, matching the user's measured `0.38–5.15 s` / median `2.25 s` gump-to-click cadence) to trigger `S2C 0xFF sub 0x1A` (`world.tracking.arrow`), giving the **exact `(x, y, -5)`** tile — no compass-sector guessing!
 - **Net throwing loop:**
   - Once within `10–12` tiles of spot center and stopped, locate a clickable Fishing Spot ground item (`0x70B9`, `0x70C1`, `0x7094`, `0x3421`, `0x3486`, `0x348E`, `0x34AC`, `0x34B0`, `0x683B`, `0x683E`, `0x683F`, `0x6BF9`, `0x99B1`, `0x1444`, plus `Minimum Viable Pooner`'s extra graphics `25769`=`0x64A9`, `18824`=`0x4988`, `28933`=`0x7105`, bedroll/horn/barrel/rowboat/basket/foliage/mushroom/rocks/swordfish).
   - Double-click the spot item every `~3.7–4.0 s` (matching the observed `3.59 s` cadence + small human jitter; pause `0.6 s` on `"Someone is currently fishing"` / `"You must wait to perform"`).

@@ -241,6 +241,42 @@ class TestLoopFishing(unittest.TestCase):
             finally:
                 mem.close()
 
+    def test_spyglass_track_click_waits_for_humanized_reaction_delay(self):
+        om = _synthetic_ocean()
+        st = _ship_state(240, 240, facing=2)
+        st["world"]["gumps"].append({
+            "serial": "0x08007777",
+            "gump_id": f"0x{fs.GUMP_SPYGLASS:08X}",
+            "open": True,
+            "lines": ["A Fishing Spot", "60 Tiles East", "Player", "82", "Other", "164", "Continuous Search"],
+            "layout": (
+                "{ tilepichue 145 45 28837 2603 }{ croppedtext 180 45 150 20 2603 0 }"
+                "{ text 180 63 2036 1 }{ button 355 48 4005 4007 1 0 100 }"
+                "{ button 221 508 2154 2151 1 0 12 }"
+            ),
+        })
+        io = ScriptedIO(st)
+        now = [100.0]
+        from humanize import Human
+        runner = lf.FishingLoop(
+            io, om, lf.FishingConfig(),
+            clock=lambda: now[0], wall=lambda: now[0], sleep=lambda dt: now.__setitem__(0, now[0] + dt),
+            human=Human("normal", seed=42),
+        )
+        # First tick when Fishing Spot appears on Spyglass MUST NOT click immediately!
+        runner.step_once(st, [], now[0])
+        self.assertFalse(any(p[0] == 0xB1 for p in io.sent))
+        # Still must not click after only 0.4s (< 0.65s floor)
+        now[0] += 0.4
+        runner.step_once(st, [], now[0])
+        self.assertFalse(any(p[0] == 0xB1 for p in io.sent))
+        # After humanized delay (<= 4.8s), click fires with button 100!
+        now[0] += 4.6
+        runner.step_once(st, [], now[0])
+        replies = [p for p in io.sent if p[0] == 0xB1]
+        self.assertEqual(len(replies), 1)
+        self.assertEqual(int.from_bytes(replies[0][11:15], "big"), 100)
+
     def test_ossuarian_sightless_seer_monster_does_not_trigger_staff_alarm(self):
         st = _ship_state(x=4260, y=1334)
         st["world"]["mobiles"]["0x008B6156"] = {

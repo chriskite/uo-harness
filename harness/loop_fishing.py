@@ -128,6 +128,7 @@ class FishingLoop:
         wall=time.time,
         sleep=time.sleep,
         intent_fn=None,
+        human: Human | None = None,
     ):
         self.io = io
         self.om = ocean_map
@@ -138,6 +139,7 @@ class FishingLoop:
         self.wall = wall
         self.sleep = sleep
         self._intent_fn = intent_fn
+        self.human = human if human is not None else Human("normal")
 
         self.helm = boat_ctl.BoatHelm()
         self.fisher = fs.SpotFisher()
@@ -175,6 +177,7 @@ class FishingLoop:
         self.last_attack_t: float = 0.0
         self.last_track_click_t: float = 0.0
         self.last_spy_open_t: float = 0.0
+        self._spy_pending: tuple[int, int, float] | None = None  # (spy_serial, btn, ready_at)
         self.last_repair_t: float = 0.0
         self.last_ability_t: float = 0.0
         self.last_intent_key = None
@@ -348,6 +351,26 @@ class FishingLoop:
                 threats.append((x, y))
                 hazards.append(ocean_nav.Hazard(x, y, radius=110.0, weight=120.0, hard=False, kind="player_unknown"))
         return spy, hazards, threats
+
+    def _humanized_spyglass_click(self, spy: fs.SpyglassState, spy_g: dict, btn: int, now: float) -> bool:
+        """Non-blocking humanized reaction delay before clicking a Spyglass gump button
+        (matches user's measured 0.38-5.15s / median 2.25s gump->click latency without blocking evasion/combat)."""
+        pend = self._spy_pending
+        if pend is None or pend[0] != spy.serial or pend[1] != btn:
+            delay = self.human.reaction("spyglass_track")
+            if self.human.p.enabled:
+                delay = max(0.65, min(4.8, delay))
+            self._spy_pending = (spy.serial, btn, now + delay)
+            return False
+        if now < pend[2]:
+            return False
+        self._spy_pending = None
+        if not self.cfg.dry_run:
+            self.io.send(actions.gump_reply(
+                spy.serial, fs.GUMP_SPYGLASS, btn,
+                spy_g.get("layout") or "", spy_g.get("lines") or (),
+            ))
+        return True
 
     # ------------------------------------------------------------ routing & helm execution
     def _plan_route(self, pos: tuple[int, int], goal: tuple[int, int], hazards: list[ocean_nav.Hazard]) -> bool:
@@ -909,24 +932,23 @@ class FishingLoop:
             ):
                 self._plan_route(pos, self.route_goal, hazards)
                 self.last_replan_t = now
-            # If sailing far to a spot and a much closer safe Fishing Spot pops up on Spyglass, switch to it!
-            if (
-                self.phase == "to_spot"
-                and self.target_spot is not None
-                and spy is not None
-                and (now - self.last_track_click_t) >= 5.0
-            ):
-                cur_d = ocean_nav.ocean_dist(pos, self.target_spot)
-                origin = (sc_now["x"], sc_now["y"]) if (sc_now.get("x") is not None and sc_now.get("y") is not None) else pos
-                better = fs.pick_fishing_spot(spy, origin, recent_spots=self.recent_spots, ship_hazards=hazards)
-                if better is not None and better.distance + 40 < cur_d:
-                    spy_g = fs.find_spyglass_gump(w)
-                    if spy_g and not self.cfg.dry_run:
-                        self.io.send(actions.gump_reply(
-                            spy.serial, fs.GUMP_SPYGLASS, better.track_button,
-                            spy_g.get("layout") or "", spy_g.get("lines") or (),
-                        ))
-                        self.last_track_click_t = now
+        # If sailing far to a spot and a much closer safe Fishing Spot pops up on Spyglass, switch to it
+        # (polled outside `spy_refreshed` so the humanized reaction timer fires cleanly on a later tick).
+        if (
+            self.phase == "to_spot"
+            and self.target_spot is not None
+            and spy is not None
+            and (now - self.last_track_click_t) >= 5.0
+        ):
+            cur_d = ocean_nav.ocean_dist(pos, self.target_spot)
+            origin = (sc_now["x"], sc_now["y"]) if (sc_now and sc_now.get("x") is not None and sc_now.get("y") is not None) else pos
+            better = fs.pick_fishing_spot(spy, origin, recent_spots=self.recent_spots, ship_hazards=hazards)
+            if better is not None and better.distance + 40 < cur_d:
+                spy_g = fs.find_spyglass_gump(w)
+                if spy_g and self._humanized_spyglass_click(spy, spy_g, better.track_button, now):
+                    self.last_track_click_t = now
+            elif self._spy_pending is not None and self._spy_pending[1] >= 100:
+                self._spy_pending = None
 
         # 1c. Only break off & steer clear if a hostile NPC ship is within actual aggro/cannon danger (<= 18t);
         #     beyond 18t, A* hazard avoidance curves smoothly around them without fleeing backward.
@@ -1293,35 +1315,31 @@ class FishingLoop:
                     return self.phase
 
         # Ensure Spyglass is open & Continuous Search on
-        if spy is None and (now - self.last_spy_open_t) >= 5.0:
-            spies = healing.in_pack(w, me, fs.SPYGLASS_GRAPHIC)
-            if spies and not self.cfg.dry_run:
-                self.io.send(actions.dclick(spies[0][0]))
-                self.last_spy_open_t = now
-        elif spy is not None:
-            if not spy.continuous and (now - self.last_spy_open_t) >= 5.0 and not self.cfg.dry_run:
-                spy_g = fs.find_spyglass_gump(w)
-                if spy_g:
-                    self.io.send(actions.gump_reply(
-                        spy.serial, fs.GUMP_SPYGLASS, spy.toggle_continuous_button,
-                        spy_g.get("layout") or "", spy_g.get("lines") or (),
-                    ))
+        if spy is None:
+            self._spy_pending = None
+            if (now - self.last_spy_open_t) >= 5.0:
+                spies = healing.in_pack(w, me, fs.SPYGLASS_GRAPHIC)
+                if spies and not self.cfg.dry_run:
+                    self.io.send(actions.dclick(spies[0][0]))
                     self.last_spy_open_t = now
-            # Pick closest safe Fishing Spot and click track button (100+i) to get exact (x, y)
-            if (now - self.last_track_click_t) >= 2.5:
+        elif spy is not None:
+            if not spy.continuous and (now - self.last_spy_open_t) >= 5.0:
+                spy_g = fs.find_spyglass_gump(w)
+                if spy_g and self._humanized_spyglass_click(spy, spy_g, spy.toggle_continuous_button, now):
+                    self.last_spy_open_t = now
+            # Pick closest safe Fishing Spot and click track button (100+i) after a humanized reaction delay
+            elif (now - self.last_track_click_t) >= 2.5:
                 sc = w.get("spyglass_scan")
                 origin = (sc["x"], sc["y"]) if (sc and sc.get("x") is not None) else pos
                 spot_row = fs.pick_fishing_spot(spy, origin, recent_spots=self.recent_spots, ship_hazards=hazards)
                 if spot_row is not None:
                     spy_g = fs.find_spyglass_gump(w)
-                    if spy_g and not self.cfg.dry_run:
-                        self.io.send(actions.gump_reply(
-                            spy.serial, fs.GUMP_SPYGLASS, spot_row.track_button,
-                            spy_g.get("layout") or "", spy_g.get("lines") or (),
-                        ))
-                    self.last_track_click_t = now
-                    self._set_intent(f"Tracking Fishing Spot ({spot_row.distance}t {spot_row.direction})", "sail")
-                    return self.phase
+                    if spy_g and self._humanized_spyglass_click(spy, spy_g, spot_row.track_button, now):
+                        self.last_track_click_t = now
+                        self._set_intent(f"Tracking Fishing Spot ({spot_row.distance}t {spot_row.direction})", "sail")
+                        return self.phase
+                else:
+                    self._spy_pending = None
 
         # No Fishing Spot on Spyglass -> patrol fresh open ocean
         if not self.route:

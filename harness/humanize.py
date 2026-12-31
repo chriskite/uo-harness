@@ -52,6 +52,7 @@ REACTION_MEDIAN = {
     "speak": 1.1,       # arrived -> typed speech sent
     "between": 2.2,     # between steps of a task (conversions, errands, a mover's retry); not the harvest cycle
     "captcha": 11.5,    # captcha shown -> answer submitted (measured human solves: 7.7-17.5 s)
+    "spyglass_track": 1.9,  # Spyglass 0xDD -> Track button 0xB1 (user manual 20261230_181501+205751: n=26, median 2.25s, 0.38-5.15s)
 }
 # the harvest cycle at a Razor script's pace (module docstring): the harvest reply -> the tool's
 # double-click, and its cursor -> the target. No fatigue; SCRIPT_SIGMA instead of the profile's.
