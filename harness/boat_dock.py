@@ -353,9 +353,25 @@ def open_dockmaster(
     dm = find_dockmaster_mobile(world, max_range=max_range)
     if dm is None:
         raise DockError(f"no dockmaster mobile within {max_range} tiles")
-    io.send(actions.dclick(dm[0]))
+    s_me = world.get("self") or {}
+    m_pos = (st.get("movement") or {}).get("pos")
+    ref_x = m_pos[0] if (m_pos and len(m_pos) >= 2) else s_me.get("x")
+    ref_y = m_pos[1] if (m_pos and len(m_pos) >= 2) else s_me.get("y")
+    dm_dist = max(abs(dm[1]["x"] - ref_x), abs(dm[1]["y"] - ref_y)) if (ref_x is not None and ref_y is not None) else 0
 
-    deadline = clock() + timeout_s
+    # At ship-docking distance (>6 tiles, up to 18t), double-click 0x06 is ignored by Outlands;
+    # the context menu (0xBF sub 0x13 -> sub 0x15 entry 1) opens 0xC3F338D5 from up to 18 tiles (verified 181501 & 205751).
+    used_popup = False
+    if dm_dist > 6:
+        io.send(actions.request_popup(dm[0]))
+        sleep(0.25)
+        io.send(actions.popup_selection(dm[0], 1))
+        used_popup = True
+    else:
+        io.send(actions.dclick(dm[0]))
+
+    t0 = clock()
+    deadline = t0 + timeout_s
     all_evs = list(evs)
     while clock() < deadline:
         sleep(0.15)
@@ -364,6 +380,11 @@ def open_dockmaster(
         g = find_dockmaster_gump(st["world"])
         if g is not None:
             return parse_dockmaster_gump(g), st, all_evs
+        if not used_popup and (clock() - t0) >= 1.2:
+            io.send(actions.request_popup(dm[0]))
+            sleep(0.25)
+            io.send(actions.popup_selection(dm[0], 1))
+            used_popup = True
     raise DockError(f"dockmaster {dm[2]!r} did not open gump 0x{GUMP_DOCKMASTER:08X} within {timeout_s:.1f}s")
 
 
