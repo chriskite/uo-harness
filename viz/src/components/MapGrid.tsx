@@ -140,9 +140,10 @@ interface Scene {
   /** Whether the boating/spyglass radar overlay is enabled. */
   boatOverlay: boolean;
   selected: HexSerial | null;
-  /** The agent intent's target tile and phase kind (state-port `intent`). */
+  /** The agent intent's target tile, phase kind, and optional planned waypoint route. */
   goal: Tile | null;
   goalKind: string | null;
+  intentRoute: Tile[];
   /** The running lumber job's grove (/api/lumber/grove) when on this facet, else null. */
   grove: GroveResponse | null;
   /** The running mining job's spot (/api/mining/ore) when on this facet, else null. */
@@ -252,6 +253,7 @@ function buildScene(
     selected: viz.selected,
     goal: intentGoal(st?.intent, world),
     goalKind: st?.intent && intentGoal(st.intent, world) ? (st.intent.kind ?? "target") : null,
+    intentRoute: Array.isArray(st?.intent?.route) ? st.intent.route : [],
     grove: grove?.spot && (grove.spot.facet ?? 0) === (self?.map ?? 0) ? grove : null,
     ore: ore?.spot && (ore.spot.facet ?? 0) === (self?.map ?? 0) ? ore : null,
     mainFacet: (self?.map ?? 0) === 0,
@@ -1395,6 +1397,43 @@ export function MapGrid({
       ctx.stroke();
       label(s.selfName ?? "self", px + r + 3, py - r, "#a5f3fc");
       if (s.selfHp !== null) healthbar(ctx, px, py, r, s.selfHp);
+    }
+
+    // Planned multi-waypoint route from runner intent (e.g. fishing ocean A* path; breaks across East-West wrap).
+    if (s.intentRoute.length > 0) {
+      const col = GOAL_COLORS[s.goalKind ?? ""] ?? DEFAULT_GOAL_COLOR;
+      const pts: Tile[] = s.truth ? [s.truth, ...s.intentRoute] : s.intentRoute;
+      ctx.save();
+      ctx.setLineDash([8, 5]);
+      ctx.strokeStyle = s.goalKind === "evade" ? "rgba(249, 115, 22, 0.9)" : col.line;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      let startedSeg = false;
+      for (let i = 0; i < pts.length; i++) {
+        const pt = pts[i]!;
+        const prev = i > 0 ? pts[i - 1]! : null;
+        if (prev && (Math.abs(pt[0] - prev[0]) > OCEAN_WRAP_THRESHOLD || Math.abs(pt[1] - prev[1]) > OCEAN_WRAP_THRESHOLD)) {
+          startedSeg = false;
+        }
+        const [rx, ry] = C(pt[0], pt[1]);
+        if (!startedSeg) {
+          ctx.moveTo(rx, ry);
+          startedSeg = true;
+        } else {
+          ctx.lineTo(rx, ry);
+        }
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = s.goalKind === "evade" ? "#fdba74" : col.ring;
+      for (const wp of s.intentRoute) {
+        if (!visible(wp[0], wp[1])) continue;
+        const [rx, ry] = C(wp[0], wp[1]);
+        ctx.beginPath();
+        ctx.arc(rx, ry, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
 
     // Agent intent: where it's heading / what it's working on.

@@ -1,0 +1,906 @@
+"""Automated ocean ship fishing runner (docs/FISHING_LOOP.md).
+
+    python harness/loop_fishing.py [--dock dtf|"Winter Harbor"] [--ship "Prom Night"]
+        [--max-nets 8] [--hold-cap 100] [--max-spots 0] [--max-min 0] [--char "Logan Wolf"]
+    (normally started via `./ctl.cmd --char "Logan Wolf" run fishing -- [args]`)
+
+Drives Logan Wolf aboard Prom Night:
+  1. Launch from any friendly Dockmaster (DTF BigDockEnergy or any DTF-tome dockmaster),
+     handling the 3-minute post-travel launch cooldown and running Boat Startup.
+  2. Sweep the ocean with Continuous Spyglass (0xAC42384C), lock exact Fishing Spot
+     coordinates (button 100+i -> 0xFF sub 0x1A), and sail there via East-West wrap A*
+     while steering around islands and NPC ships.
+  3. Throw crafted Leather Fishing Nets until fished out; fight spawned sea monsters
+     (termite > sea serpent > other) with Trident/Harpoon + MVP Pooner sustain & Ship Repair Kit;
+     loot corpses (Special Fishing Nets first), cut exotic fish with scissors, dump loot to Hold,
+     and rescue Castaways to their listed town.
+  4. On Orange/Red player ship spotted: sail directly away into open water until clear >= 30 s.
+  5. At >= 8 Special Fishing Nets (or >= 100/125 Hold items): sail to nearest friendly non-lawless
+     Dockmaster, send a Shipping Crate (250 gp, no launch cooldown) to Logan's House, and keep
+     sailing; only Dock Ship + recall home when supplies run low, hull is critical, or stop requested.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+import time
+from dataclasses import dataclass, field
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import actions  # noqa: E402
+from agent_link import Abort, Link, log, serial_of  # noqa: E402
+import alerts  # noqa: E402
+import boat_alarm  # noqa: E402
+import boat_ctl  # noqa: E402
+import boat_dock  # noqa: E402
+import combat  # noqa: E402
+import dockmasters as dockmasters_mod  # noqa: E402
+import dropoff as dropoff_mod  # noqa: E402
+import escape as escape_mod  # noqa: E402
+import fishing_combat as fc  # noqa: E402
+import fishing_spot as fs  # noqa: E402
+import healing  # noqa: E402
+import home as home_mod  # noqa: E402
+from memory import DEFAULT_DB, Memory  # noqa: E402
+import ocean_nav  # noqa: E402
+import speech_guard  # noqa: E402
+import task_wrap as tw  # noqa: E402
+
+TICK_S = 0.25
+EVADE_CLEAR_S = 30.0
+SPOT_ARRIVAL_R = 10.0
+DOCK_ARRIVAL_R = 12.0
+WAYPOINT_ARRIVAL_R = 8.0
+RECENT_SPOTS_MAX = 18
+VISITED_PATROL_MAX = 24
+STALL_ABORT_LIMIT = 6
+IN_VIEW_NPC_RADIUS = 26.0
+DEFAULT_MAX_NETS = 8
+DEFAULT_HOLD_CAP = 100
+DEFAULT_SHIP_NAME = "Prom Night"
+
+
+@dataclass
+class FishingConfig:
+    ship_name: str = DEFAULT_SHIP_NAME
+    launch_dock: str = "dtf"
+    max_nets: int = DEFAULT_MAX_NETS
+    hold_cap: int = DEFAULT_HOLD_CAP
+    max_spots: int = 0          # 0 = unlimited until stop/low supplies
+    max_min: float = 0.0        # 0 = unlimited
+    max_crates: int = 0         # 0 = unlimited
+    cut_exotic: bool = True
+    rescue_castaways: bool = True
+    hull_repair_at: float = 85.0
+    sails_repair_at: float = 75.0
+    guns_repair_at: float = 75.0
+    hull_retreat_at: float = 45.0
+    evade_clear_s: float = EVADE_CLEAR_S
+    dry_run: bool = False
+
+
+@dataclass
+class FishingStats:
+    spots_fished: int = 0
+    serpents_killed: int = 0
+    kills: int = 0
+    special_nets_looted: int = 0
+    crates_sent: int = 0
+    castaways_rescued: int = 0
+    player_evasions: int = 0
+    net_breaks: int = 0
+    repairs: int = 0
+    stalls: int = 0
+    corpses_looted: int = 0
+    exotic_cut: int = 0
+
+    def tally(self) -> dict[str, int]:
+        return {
+            "spots": self.spots_fished,
+            "serpents": self.serpents_killed,
+            "kills": self.kills,
+            "special_nets": self.special_nets_looted,
+            "crates": self.crates_sent,
+            "castaways": self.castaways_rescued,
+            "evasions": self.player_evasions,
+            "repairs": self.repairs,
+        }
+
+
+class FishingLoop:
+    """End-to-end closed-loop ocean fishing runner."""
+
+    def __init__(
+        self,
+        io,
+        ocean_map: ocean_nav.OceanMap,
+        cfg: FishingConfig,
+        *,
+        mem: Memory | None = None,
+        task_id: str | None = None,
+        clock=time.monotonic,
+        wall=time.time,
+        sleep=time.sleep,
+        intent_fn=None,
+    ):
+        self.io = io
+        self.om = ocean_map
+        self.cfg = cfg
+        self.mem = mem
+        self.task_id = task_id or os.environ.get("UO_TASK_ID")
+        self.clock = clock
+        self.wall = wall
+        self.sleep = sleep
+        self._intent_fn = intent_fn
+
+        self.helm = boat_ctl.BoatHelm()
+        self.fisher = fs.SpotFisher()
+        self.sustain = fc.BoaterSustain()
+        self.stats = FishingStats()
+
+        self.started_wall: float = wall()
+        self.started_mono: float = clock()
+        self.phase: str = "init"
+        self.own_ship_serial: int | None = None
+        self.hold_serial: int | None = None
+        self.route: list[tuple[int, int]] = []
+        self.route_idx: int = 0
+        self.route_goal: tuple[int, int] | None = None
+        self.target_dock: dict | None = None
+        self.target_spot: tuple[int, int] | None = None
+        self.want_dock_after_crate: bool = False
+        self.end_reason: str = "done"
+
+        self.recent_spots: list[tuple[float, float]] = []
+        self.visited_patrol: list[tuple[float, float]] = []
+        self.looted_corpses: set[int] = set()
+        self.evade_clear_since: float | None = None
+        self.evade_target: tuple[int, int] | None = None
+        self.castaway_escort_town: str | None = None
+        self.castaway_dest: tuple[int, int] | None = None
+        self.last_attack_serial: int | None = None
+        self.last_attack_t: float = 0.0
+        self.last_track_click_t: float = 0.0
+        self.last_spy_open_t: float = 0.0
+        self.last_repair_t: float = 0.0
+        self.last_intent_key = None
+        self._prev_special_nets: int | None = None
+
+    # ------------------------------------------------------------ intent & stop helpers
+    def _set_intent(self, text: str, kind: str, target: tuple[int, int] | None = None,
+                    target_serial: int | None = None, spot: str | None = None):
+        if self._intent_fn is None:
+            return
+        route_pts = [[int(x), int(y)] for x, y in self.route[self.route_idx : self.route_idx + 48]] if self.route else None
+        key = (text, kind, target, target_serial, spot, tuple(tuple(p) for p in (route_pts or ())))
+        if key == self.last_intent_key:
+            return
+        self.last_intent_key = key
+        extra = {"loop": "fishing", "started": self.started_wall, "tally": self.stats.tally()}
+        if spot:
+            extra["spot"] = spot
+        if target_serial is not None:
+            extra["target_serial"] = target_serial
+        if route_pts:
+            extra["route"] = route_pts
+        self._intent_fn(text, kind=kind, target=list(target) if target else None, **extra)
+
+    def _stop_requested(self) -> tuple[bool, bool]:
+        """Return `(hard_stop, finish_after_trip)` from task_wrap meta keys."""
+        if self.mem is None or not self.task_id:
+            return False, False
+        hard = bool(tw.meta_get(self.mem, tw.stop_key(self.task_id)))
+        finish = bool(tw.meta_get(self.mem, tw.finish_key(self.task_id)))
+        return hard, finish
+
+    def _time_up(self, now: float) -> bool:
+        if self.cfg.max_min > 0 and (now - self.started_mono) >= self.cfg.max_min * 60.0:
+            return True
+        if self.cfg.max_spots > 0 and self.stats.spots_fished >= self.cfg.max_spots:
+            return True
+        if self.cfg.max_crates > 0 and self.stats.crates_sent >= self.cfg.max_crates:
+            return True
+        return False
+
+    def _job_event(self, kind: str, pos: tuple[int, int] | None = None, **data):
+        if self.mem is None:
+            return
+        x, y = pos if pos else (None, None)
+        self.mem.job_event("fishing", kind, data=data, facet=0, x=x, y=y)
+
+    def _juncture(self, kind: str, severity: str, summary: str, **data):
+        if self.mem is None:
+            return
+        self.mem.juncture("loop_fishing", kind, summary, severity=severity, data=data)
+
+    # ------------------------------------------------------------ world state helpers
+    def _me_and_boat(self, st: dict) -> tuple[int, tuple[int, int] | None, int | None, dict | None]:
+        w = st["world"]
+        s = w.get("self") or {}
+        me = combat._serial(s["serial"]) if s.get("serial") else 0
+        me_key = f"0x{me:08X}" if me else None
+        own_ser = None
+        own_boat = None
+        for bk, b in (w.get("boats") or {}).items():
+            if me_key and me_key in (b.get("passengers") or ()):
+                own_ser = combat._serial(bk)
+                own_boat = b
+                break
+        if own_ser is None and self.own_ship_serial is not None:
+            bk = f"0x{self.own_ship_serial:08X}"
+            if bk in (w.get("boats") or {}):
+                own_ser = self.own_ship_serial
+                own_boat = w["boats"][bk]
+        if own_ser is not None:
+            self.own_ship_serial = own_ser
+        # Position: prefer boat origin when onboard, else movement truth / self
+        pos = None
+        if own_boat and own_boat.get("x") is not None and own_boat.get("y") is not None:
+            pos = (int(own_boat["x"]), int(own_boat["y"]))
+        else:
+            mpos = (st.get("movement") or {}).get("pos")
+            if mpos and len(mpos) >= 2:
+                pos = (int(mpos[0]), int(mpos[1]))
+            elif s.get("x") is not None and s.get("y") is not None:
+                pos = (int(s["x"]), int(s["y"]))
+        if self.hold_serial is None and pos is not None:
+            self.hold_serial = fs.find_hold(w, own_ser, pos)
+        return me, pos, own_ser, own_boat
+
+    def _in_view_ship_hazards(self, world: dict, own_ser: int | None) -> list[ocean_nav.Hazard]:
+        hazards: list[ocean_nav.Hazard] = []
+        own_key = f"0x{own_ser:08X}" if own_ser is not None else None
+        for k, it in (world.get("items") or {}).items():
+            if k == own_key or it.get("container") is not None or it.get("data_type") != 2:
+                continue
+            g = it.get("graphic") or 0
+            z = it.get("z")
+            if z == -5 or g < 0x60 or k in (world.get("boats") or {}):
+                x, y = it.get("x"), it.get("y")
+                if x is not None and y is not None:
+                    hazards.append(ocean_nav.Hazard(x, y, radius=IN_VIEW_NPC_RADIUS, weight=50.0, hard=False, kind="npc_ship"))
+        return hazards
+
+    def _collect_hazards_and_threats(self, world: dict, pos: tuple[int, int], own_ser: int | None, now: float):
+        hazards = self._in_view_ship_hazards(world, own_ser) + self.helm.blocked_hazards(now)
+        threats: list[tuple[float, float]] = []
+        spy_g = fs.find_spyglass_gump(world)
+        spy = fs.parse_spyglass_gump(spy_g) if spy_g is not None else None
+        if spy is not None:
+            sc = world.get("spyglass_scan")
+            origin = (sc["x"], sc["y"]) if (sc and sc.get("x") is not None and sc.get("y") is not None) else pos
+            shz, sth = fs.spyglass_hazards(spy, origin)
+            hazards.extend(shz)
+            threats.extend(sth)
+        # Also include any non-friendly player mobile visually in view on water
+        s = world.get("self") or {}
+        own_key = f"0x{own_ser:08X}" if own_ser is not None else None
+        own_pass = set(((world.get("boats") or {}).get(own_key) or {}).get("passengers") or ())
+        for k, m in (world.get("mobiles") or {}).items():
+            if k == s.get("serial") or k in own_pass:
+                continue
+            if not ((m.get("flags") or 0) & 0x20) or m.get("notoriety") in (2, 7):
+                continue
+            x, y, z = m.get("x"), m.get("y"), m.get("z")
+            if x is not None and y is not None and (z is None or z <= -1):
+                threats.append((x, y))
+                hazards.append(ocean_nav.Hazard(x, y, radius=110.0, weight=120.0, hard=False, kind="player_unknown"))
+        return spy, hazards, threats
+
+    # ------------------------------------------------------------ routing & helm execution
+    def _plan_route(self, pos: tuple[int, int], goal: tuple[int, int], hazards: list[ocean_nav.Hazard]) -> bool:
+        pts = self.om.route(pos, goal, hazards=hazards, min_clearance=2, allow_wrap=True)
+        if not pts:
+            pts = self.om.route(pos, goal, hazards=hazards, min_clearance=1, allow_wrap=True)
+        if not pts:
+            return False
+        self.route = pts
+        self.route_idx = 1 if len(pts) > 1 and ocean_nav.ocean_dist(pos, pts[0]) <= WAYPOINT_ARRIVAL_R else 0
+        self.route_goal = goal
+        return True
+
+    def _sail_along_route(
+        self,
+        pos: tuple[int, int],
+        boat: dict | None,
+        hazards: list[ocean_nav.Hazard],
+        now: float,
+        *,
+        final_arrival_r: float = SPOT_ARRIVAL_R,
+    ) -> tuple[bool, bool]:
+        """Advance along `self.route`. Returns `(arrived, stalled_abort)`."""
+        if not self.route:
+            return False, False
+        facing = int((boat or {}).get("facing") or 0)
+        speed = boat_ctl.boat_speed_tps(boat)
+        while self.route_idx < len(self.route) - 1 and ocean_nav.ocean_dist(pos, self.route[self.route_idx]) <= WAYPOINT_ARRIVAL_R:
+            self.route_idx += 1
+        wp = self.route[self.route_idx]
+        is_last = self.route_idx == len(self.route) - 1
+        arr_r = final_arrival_r if is_last else WAYPOINT_ARRIVAL_R
+        cl_tiles = self.om.clearance_tiles(pos[0], pos[1])
+        act = self.helm.step(pos, facing, wp, arrival_r=arr_r, speed_tps=speed, shore_clearance_tiles=cl_tiles, now=now)
+        if act.command and not self.cfg.dry_run:
+            boat_ctl.send_cmd(self.io, act.command)
+        if act.stalled:
+            self.stats.stalls += 1
+            if self.helm.stall_count >= STALL_ABORT_LIMIT:
+                return False, True
+            if self.route_goal is not None:
+                self._plan_route(pos, self.route_goal, hazards + self.helm.blocked_hazards(now))
+        if act.arrived and is_last:
+            self.route = []
+            self.route_idx = 0
+            return True, False
+        return False, False
+
+    def _stop_ship(self, now: float):
+        cmd = self.helm.stop(now)
+        if cmd and not self.cfg.dry_run:
+            boat_ctl.send_cmd(self.io, cmd)
+
+    # ------------------------------------------------------------ bank trigger & loot helpers
+    def _needs_bank(self, world: dict, me: int, now: float) -> tuple[bool, bool, str]:
+        """Return `(should_head_to_dock, must_dock_after_crate, reason)`."""
+        hard, finish = self._stop_requested()
+        if finish or self._time_up(now):
+            return True, True, "shift limit / finish requested"
+        if fc.emergency_hull_retreat(world, me, hull_floor=self.cfg.hull_retreat_at):
+            return True, True, "critical hull"
+        sup = boat_dock.supply_check(world, me)
+        if not sup.ok:
+            return True, True, "low supplies: " + ", ".join(sup.missing)
+        nets = fs.count_special_nets(world, me, self.hold_serial)
+        if nets >= self.cfg.max_nets:
+            return True, False, f"{nets} special nets (>= {self.cfg.max_nets})"
+        if self.hold_serial is not None:
+            cnt, cap = fs.hold_item_count(world, self.hold_serial)
+            if cnt >= self.cfg.hold_cap:
+                return True, False, f"hold {cnt}/{cap} (>= {self.cfg.hold_cap})"
+        return False, False, ""
+
+    def _run_sustain_and_repair(self, world: dict, me: int, evs: list[dict], now: float) -> bool:
+        """Run one sustain or ship-repair action if due. Returns True if an action was sent."""
+        self.sustain.observe(evs, now)
+        act = self.sustain.step(world, me, now)
+        if act is not None:
+            if not self.cfg.dry_run:
+                for p in act.packets:
+                    self.io.send(p)
+                if act.needs_self_target:
+                    # Wait briefly for bandage 0x6C cursor and target self
+                    s = world.get("self") or {}
+                    end = self.clock() + 1.5
+                    while self.clock() < end:
+                        self.sleep(0.1)
+                        st2, _ = self.io.poll()
+                        cur = (st2["world"].get("target") or {})
+                        if cur.get("active"):
+                            self.io.send(actions.target_object(
+                                cur["cursor_id"], me, s.get("x") or 0, s.get("y") or 0, s.get("z") or 0,
+                                s.get("graphic") or 400, cur.get("cursor_type") or 0,
+                            ))
+                            break
+            return True
+
+        if (now - self.last_repair_t) >= 2.0:
+            rep = fc.plan_ship_repair(
+                world, me,
+                hull_at=self.cfg.hull_repair_at,
+                sails_at=self.cfg.sails_repair_at,
+                guns_at=self.cfg.guns_repair_at,
+            )
+            if rep is not None:
+                what, pkt = rep
+                self.last_repair_t = now
+                if not self.cfg.dry_run:
+                    self.io.send(pkt)
+                if what.startswith("repair_"):
+                    self.stats.repairs += 1
+                return True
+        return False
+
+    def _loot_nearby_corpses(self, world: dict, me: int, pos: tuple[int, int]) -> int:
+        """Open & loot nearby sea-monster corpses into backpack. Returns items moved."""
+        pack = combat.backpack(world.get("items") or {}, me)
+        if pack is None:
+            return 0
+        moved = 0
+        for cser in fs.find_sea_corpses(world, pos):
+            if cser in self.looted_corpses:
+                continue
+            self.looted_corpses.add(cser)
+            if self.cfg.dry_run:
+                continue
+            self.io.send(actions.dclick(cser))
+            self.sleep(0.4)
+            st, _ = self.io.poll()
+            loot = fs.plan_corpse_loot(st["world"], cser)
+            for iser, amt in loot:
+                self.io.send(actions.lift(iser, amt))
+                self.sleep(0.25)
+                self.io.send(actions.drop(iser, 0xFFFF, 0xFFFF, 0, container=pack))
+                self.sleep(0.3)
+                moved += 1
+            if loot:
+                self.stats.corpses_looted += 1
+        return moved
+
+    def _organize_loot(self, world: dict, me: int):
+        """Cut exotic fish with scissors and dump loot from backpack into Ship's Hold."""
+        if self.cfg.dry_run:
+            return
+        # 1. Cut exotic fish into fillets (Cut Exotic Fish.razor)
+        if self.cfg.cut_exotic:
+            scissors = fs.find_scissors(world, me)
+            if scissors is not None:
+                for fser in fs.find_exotic_fish(world, me):
+                    self.io.send(actions.dclick(scissors))
+                    end = self.clock() + 1.5
+                    while self.clock() < end:
+                        self.sleep(0.1)
+                        st2, _ = self.io.poll()
+                        cur = st2["world"].get("target") or {}
+                        if cur.get("active"):
+                            self.io.send(actions.target_object(cur["cursor_id"], fser, 0, 0, 0, 0, cur.get("cursor_type") or 0))
+                            self.stats.exotic_cut += 1
+                            self.sleep(0.6)
+                            break
+                st, _ = self.io.poll()
+                world = st["world"]
+
+        # 2. Dump loot to Ship's Hold
+        if self.hold_serial is not None:
+            for iser, amt, dest in fs.plan_hold_dump(world, me, self.hold_serial):
+                self.io.send(actions.lift(iser, amt))
+                self.sleep(0.25)
+                self.io.send(actions.drop(iser, 0xFFFF, 0xFFFF, 0, container=dest))
+                self.sleep(0.3)
+
+    def _track_special_nets_delta(self, world: dict, me: int):
+        cur = fs.count_special_nets(world, me, self.hold_serial)
+        if self._prev_special_nets is not None and cur > self._prev_special_nets:
+            self.stats.special_nets_looted += (cur - self._prev_special_nets)
+        self._prev_special_nets = cur
+
+    def _note_deaths(self, evs: list[dict]):
+        for ev in evs:
+            if ev.get("ev") == "mobile_death":
+                self.stats.kills += 1
+                if "sea serpent" in (ev.get("name") or "").lower():
+                    self.stats.serpents_killed += 1
+            elif ev.get("ev") == "speech_heard":
+                txt = (ev.get("text") or "").lower()
+                if "arrived home!" in txt and self.castaway_escort_town:
+                    self.stats.castaways_rescued += 1
+                    self._job_event("castaway_rescued", town=self.castaway_escort_town)
+                    self.castaway_escort_town = None
+                    self.castaway_dest = None
+
+    def _check_staff(self, world: dict, me: int, evs: list[dict], now: float) -> str | None:
+        me_key = f"0x{me:08X}" if me else None
+        for k in (world.get("mobiles") or ()):
+            if k == me_key:
+                continue
+            si = speech_guard.sighting(world, k)
+            if speech_guard.staff_hints(si):
+                return f"sighting {speech_guard.what(si)}"
+        for ev in evs:
+            who = speech_guard.speaker(world, ev, now)
+            if who is not None and speech_guard.staff_check_speech(who):
+                return f"speech {speech_guard.what(who)}"
+        return None
+
+    # ------------------------------------------------------------ land launch & home restock
+    def _ensure_launched(self, st: dict) -> dict:
+        """If starting on land, launch `cfg.ship_name` from `cfg.launch_dock` (DTF or any DTF-tome dock)
+        and execute `Boat Startup`."""
+        me, pos, own_ser, own_boat = self._me_and_boat(st)
+        if own_boat is not None:
+            log(f"already onboard ship 0x{own_ser:08X} at {pos}")
+            return st
+
+        target = boat_dock.resolve_launch_dock(self.cfg.launch_dock, mem_con=self.mem.con if self.mem else None)
+        self._set_intent(f"Launching {self.cfg.ship_name} at {target.dock['name']}", "launch",
+                         target=(target.dock["x"], target.dock["y"]), spot=target.dock["name"])
+        if self.cfg.dry_run:
+            log(f"[dry-run] would launch {self.cfg.ship_name} from {target.dock['name']} ({target.method})")
+            return st
+
+        # If not within 18 tiles of a dockmaster yet, recall via home/DTF library to the launch dock
+        if boat_dock.find_dockmaster_mobile(st["world"]) is None:
+            h = home_mod.for_character((st["world"].get("self") or {}).get("name"))
+            if target.method == "dtf_tome_recall" and target.tome_serial and target.rune_name:
+                # First ensure we are in DTF guild house to reach the library tome
+                lib_rune = home_mod.library_rune(h)
+                if lib_rune and (pos is None or max(abs(pos[0] - lib_rune["landing"][0]), abs(pos[1] - lib_rune["landing"][1])) > 25):
+                    escape_mod.recall(self.io, rune=lib_rune["name"])
+                    st, _ = self.io.poll()
+                escape_mod.recall(self.io, int(target.tome_serial, 16), rune=target.rune_name)
+                st, _ = self.io.poll()
+            elif target.method == "dtf_walk":
+                lib_rune = home_mod.library_rune(h)
+                if lib_rune and (pos is None or max(abs(pos[0] - lib_rune["landing"][0]), abs(pos[1] - lib_rune["landing"][1])) > 25):
+                    escape_mod.recall(self.io, rune=lib_rune["name"])
+                    st, _ = self.io.poll()
+
+        res = boat_dock.launch_ship(self.io, self.cfg.ship_name, clock=self.clock, sleep=self.sleep)
+        st = res["state"]
+        start_res = boat_dock.startup_ship(self.io, clock=self.clock, sleep=self.sleep)
+        self.hold_serial = start_res["hold"]
+        return start_res["state"]
+
+    # ------------------------------------------------------------ single tick step (testable!)
+    def step_once(self, st: dict, evs: list[dict], now: float) -> str:
+        """Advance the ocean state machine by one tick. Returns current phase or `'done'`/`'stopped'`."""
+        w = st["world"]
+        s = w.get("self") or {}
+        if s.get("dead"):
+            self.end_reason = "dead"
+            self._juncture("death", "urgent", "Logan died while fishing")
+            return "stopped"
+
+        hard_stop, _ = self._stop_requested()
+        if hard_stop:
+            self._stop_ship(now)
+            self.end_reason = "stopped"
+            return "stopped"
+
+        me, pos, own_ser, own_boat = self._me_and_boat(st)
+        if pos is None:
+            return self.phase
+
+        self._note_deaths(evs)
+        self._track_special_nets_delta(w, me)
+
+        # Staff on sight/speech safety rail (speech_guard.sighting + speaker/staff_check_speech)
+        staff_reason = self._check_staff(w, me, evs, now)
+        if staff_reason is not None:
+            self._stop_ship(now)
+            self._juncture("gm_suspected", "urgent", f"Possible staff while fishing: {staff_reason}")
+            alerts.staff()
+            self.end_reason = "staff_hold"
+            return "stopped"
+
+        # Sustain & ship repair always run first
+        self._run_sustain_and_repair(w, me, evs, now)
+
+        spy, hazards, player_threats = self._collect_hazards_and_threats(w, pos, own_ser, now)
+
+        # 1. Player ship evasion overrides everything except survival
+        if player_threats:
+            if self.phase != "evade":
+                self.stats.player_evasions += 1
+                self._job_event("player_ship_evade", pos, count=len(player_threats))
+            self.phase = "evade"
+            self.evade_clear_since = None
+            if not self.route or ocean_nav.ocean_dist(pos, self.route[-1]) <= 24:
+                ev_wp = self.om.evasion_waypoint(pos, player_threats, hazards=hazards, dist=180)
+                if ev_wp is not None:
+                    self.evade_target = ev_wp
+                    self._plan_route(pos, ev_wp, hazards)
+            self._set_intent(f"Evading player ship ({len(player_threats)})", "evade", target=self.evade_target)
+            self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=16.0)
+            return self.phase
+
+        if self.phase == "evade":
+            if self.evade_clear_since is None:
+                self.evade_clear_since = now
+            if (now - self.evade_clear_since) < self.cfg.evade_clear_s:
+                self._set_intent("Clearing player ship", "evade", target=self.evade_target)
+                self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=16.0)
+                return self.phase
+            self.evade_clear_since = None
+            self.route = []
+            self.phase = "sail"
+
+        # 2. Active sea-monster combat (termite > sea serpent > other)
+        target_mob = fc.pick_sea_target(w, me, own_ship_serial=own_ser)
+        if target_mob is not None and self.phase in ("fish", "fight", "to_spot", "sail"):
+            tser, tmob, tlbl = target_mob
+            self.phase = "fight"
+            self._stop_ship(now)
+            self._set_intent(f"Fighting {tlbl}", "fight", target=(tmob["x"], tmob["y"]), target_serial=tser)
+            if not self.cfg.dry_run and (tser != self.last_attack_serial or (now - self.last_attack_t) >= 2.5):
+                for pkt in fc.attack_sequence(w, tser):
+                    self.io.send(pkt)
+                self.last_attack_serial = tser
+                self.last_attack_t = now
+            return self.phase
+
+        if self.phase == "fight" and target_mob is None:
+            self.last_attack_serial = None
+            self._loot_nearby_corpses(w, me, pos)
+            self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
+
+        # 3. Check bank / dock / restock triggers whenever not mid-docking
+        if self.phase not in ("to_dock", "dock"):
+            need_dock, must_dock, why = self._needs_bank(w, me, now)
+            if need_dock:
+                pick = boat_dock.pick_nearest_dock(pos, self.om, mem_con=self.mem.con if self.mem else None)
+                if pick is not None:
+                    self.target_dock, ap = pick
+                    self.want_dock_after_crate = must_dock
+                    self._plan_route(pos, ap, hazards)
+                    self.phase = "to_dock"
+                    self._set_intent(f"Heading to {self.target_dock['name']} ({why})", "to_dock",
+                                     target=ap, spot=self.target_dock["name"])
+
+        # 4. Deliver Castaway aboard
+        if self.phase == "castaway" and self.castaway_dest is not None:
+            self._set_intent(f"Delivering castaway -> {self.castaway_escort_town}", "castaway", target=self.castaway_dest)
+            arrived, stall_abort = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=14.0)
+            if arrived or stall_abort:
+                self._stop_ship(now)
+                self.castaway_escort_town = None
+                self.castaway_dest = None
+                self.phase = "sail"
+            return self.phase
+
+        # 5. Navigate to Dockmaster -> Shipping Crate (and Dock + Home if needed)
+        if self.phase == "to_dock" and self.target_dock is not None:
+            dm = self.target_dock
+            ap = self.route_goal or (dm["x"], dm["y"])
+            self._set_intent(f"Sailing to {dm['name']}", "to_dock", target=ap, spot=dm["name"])
+            arrived, stall_abort = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=DOCK_ARRIVAL_R)
+            if stall_abort:
+                self._juncture("stuck_at_sea", "attention", f"Stalled sailing to dock {dm['name']}", pos=list(pos))
+                self.end_reason = "stalled"
+                return "stopped"
+            if arrived or ocean_nav.ocean_dist(pos, (dm["x"], dm["y"])) <= DOCK_ARRIVAL_R + 2:
+                self._stop_ship(now)
+                self.phase = "dock"
+            return self.phase
+
+        if self.phase == "dock":
+            self._set_intent(f"Unloading at {self.target_dock['name'] if self.target_dock else 'dock'}", "dock",
+                             spot=self.target_dock["name"] if self.target_dock else None)
+            self._organize_loot(w, me)
+            if not self.cfg.dry_run:
+                boat_dock.send_shipping_crate(self.io, clock=self.clock, sleep=self.sleep)
+            self.stats.crates_sent += 1
+            self._job_event("shipping_crate", pos, dock=self.target_dock["name"] if self.target_dock else None,
+                            crates=self.stats.crates_sent, special_nets=self.stats.special_nets_looted)
+            self._prev_special_nets = 0
+
+            # Re-check whether to Dock + go home or sail straight back out!
+            _, finish = self._stop_requested()
+            sup = boat_dock.supply_check(w, me)
+            if self.want_dock_after_crate or finish or self._time_up(now) or not sup.ok:
+                if not self.cfg.dry_run:
+                    boat_dock.dock_ship(self.io, clock=self.clock, sleep=self.sleep)
+                    h = home_mod.for_character(s.get("name"))
+                    if h:
+                        escape_mod.recall(self.io, rune=h.get("rune"))
+                        st_home, _ = self.io.poll()
+                        if home_mod.at_home(
+                            (st_home["world"]["self"].get("x"), st_home["world"]["self"].get("y")),
+                            st_home["world"]["self"].get("map"), h
+                        ):
+                            try:
+                                dropoff_mod.run(self.io, h)
+                            except Exception as e:
+                                log(f"home dropoff skipped: {e}")
+                self.end_reason = "done" if (finish or self._time_up(now)) else "restock"
+                self._set_intent(f"Docked & home ({self.end_reason})", "done")
+                return "done"
+            # Crate-and-continue: zero launch cooldown!
+            self.target_dock = None
+            self.want_dock_after_crate = False
+            self.route = []
+            self.phase = "sail"
+            return self.phase
+
+        # 6. Fishing an active Fishing Spot
+        if self.phase == "fish":
+            step = self.fisher.observe(evs, now)
+            if step.net_broke:
+                self.stats.net_breaks += 1
+            if step.fished_out:
+                self.stats.spots_fished += 1
+                if self.target_spot is not None:
+                    self.recent_spots = (self.recent_spots + [self.target_spot])[-RECENT_SPOTS_MAX:]
+                self._loot_nearby_corpses(w, me, pos)
+                self._organize_loot(w, me)
+                # Check if a Castaway is waiting at the spot (now that spawn is cleared)
+                if self.cfg.rescue_castaways:
+                    ca = fs.find_castaway(w, pos, own_ship_serial=own_ser)
+                    if ca is not None and not ca.aboard:
+                        if not self.cfg.dry_run:
+                            self.io.send(actions.say_ascii("I will take thee"))
+                            self.sleep(0.5)
+                        if ca.town:
+                            dms = dockmasters_mod.load_dockmasters(self.mem.con if self.mem else None)
+                            town_dm = next((d for d in dms if ca.town.lower() in d["name"].lower()), None)
+                            if town_dm:
+                                ap = self.om.approach_point((town_dm["x"], town_dm["y"]), min_clearance=2, max_radius=24)
+                                if ap and self._plan_route(pos, ap, hazards):
+                                    self.castaway_escort_town = ca.town
+                                    self.castaway_dest = ap
+                                    self.target_spot = None
+                                    self.phase = "castaway"
+                                    return self.phase
+                self.target_spot = None
+                self.fisher.reset()
+                self.phase = "sail"
+                return self.phase
+
+            if step.need_closer and self.target_spot is not None:
+                self._plan_route(pos, self.target_spot, hazards)
+                self.phase = "to_spot"
+                return self.phase
+
+            dser = self.fisher.next_throw(w, pos, now)
+            self._set_intent(f"Fishing spot ({self.fisher.throws} throws, {self.stats.special_nets_looted} nets)",
+                             "fish", target=self.target_spot)
+            if dser is not None and not self.cfg.dry_run:
+                self.io.send(actions.dclick(dser))
+            elif dser is None and fs.find_spot_target(w, pos) is None and self.fisher.throws > 0:
+                # Spot items vanished -> treated as fished out
+                self.fisher.fished_out = True
+            return self.phase
+
+        # 7. Sailing to locked Fishing Spot
+        if self.phase == "to_spot" and self.target_spot is not None:
+            self._set_intent(f"Sailing to Fishing Spot {self.target_spot[0]},{self.target_spot[1]}",
+                             "to_spot", target=self.target_spot)
+            arrived, stall_abort = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=SPOT_ARRIVAL_R)
+            if stall_abort:
+                self.recent_spots = (self.recent_spots + [self.target_spot])[-RECENT_SPOTS_MAX:]
+                self.target_spot = None
+                self.route = []
+                self.helm.reset()
+                self.phase = "sail"
+                return self.phase
+            if arrived or fs.find_spot_target(w, pos) is not None:
+                self._stop_ship(now)
+                self.fisher.reset()
+                self.phase = "fish"
+            return self.phase
+
+        # 8. SailSearch: lock a Fishing Spot from Spyglass or patrol fresh ocean
+        self.phase = "sail"
+        # Check if a Spyglass tracking arrow just locked an exact Fishing Spot
+        arrow = (w.get("tracking") or {}).get("arrow")
+        if arrow and "fishing spot" in (arrow.get("text") or "").lower():
+            ax, ay = int(arrow["x"]), int(arrow["y"])
+            if not any(ocean_nav.ocean_dist((ax, ay), prev) <= 24.0 for prev in self.recent_spots):
+                ap = self.om.approach_point((ax, ay), min_clearance=2, max_radius=12, prefer_from=pos) or (ax, ay)
+                if self._plan_route(pos, ap, hazards):
+                    self.target_spot = (ax, ay)
+                    self.phase = "to_spot"
+                    return self.phase
+
+        # Ensure Spyglass is open & Continuous Search on
+        if spy is None and (now - self.last_spy_open_t) >= 5.0:
+            spies = healing.in_pack(w, me, fs.SPYGLASS_GRAPHIC)
+            if spies and not self.cfg.dry_run:
+                self.io.send(actions.dclick(spies[0][0]))
+                self.last_spy_open_t = now
+        elif spy is not None:
+            if not spy.continuous and (now - self.last_spy_open_t) >= 5.0 and not self.cfg.dry_run:
+                spy_g = fs.find_spyglass_gump(w)
+                if spy_g:
+                    self.io.send(actions.gump_reply(
+                        spy.serial, fs.GUMP_SPYGLASS, spy.toggle_continuous_button,
+                        spy_g.get("layout") or "", spy_g.get("lines") or (),
+                    ))
+                    self.last_spy_open_t = now
+            # Pick closest safe Fishing Spot and click track button (100+i) to get exact (x, y)
+            if (now - self.last_track_click_t) >= 2.5:
+                sc = w.get("spyglass_scan")
+                origin = (sc["x"], sc["y"]) if (sc and sc.get("x") is not None) else pos
+                spot_row = fs.pick_fishing_spot(spy, origin, recent_spots=self.recent_spots, ship_hazards=hazards)
+                if spot_row is not None:
+                    spy_g = fs.find_spyglass_gump(w)
+                    if spy_g and not self.cfg.dry_run:
+                        self.io.send(actions.gump_reply(
+                            spy.serial, fs.GUMP_SPYGLASS, spot_row.track_button,
+                            spy_g.get("layout") or "", spy_g.get("lines") or (),
+                        ))
+                    self.last_track_click_t = now
+                    self._set_intent(f"Tracking Fishing Spot ({spot_row.distance}t {spot_row.direction})", "sail")
+                    return self.phase
+
+        # No Fishing Spot on Spyglass -> patrol fresh open ocean
+        if not self.route:
+            self.visited_patrol = (self.visited_patrol + [pos])[-VISITED_PATROL_MAX:]
+            pwp = self.om.patrol_waypoint(pos, visited=self.visited_patrol, hazards=hazards)
+            if pwp is not None:
+                self._plan_route(pos, pwp, hazards)
+        self._set_intent("Patrolling ocean for Fishing Spots", "sail", target=self.route_goal)
+        arrived, stall_abort = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=18.0)
+        if arrived or stall_abort:
+            self.route = []
+            self.helm.reset()
+        return self.phase
+
+    # ------------------------------------------------------------ full run loop
+    def run(self) -> dict:
+        t0 = self.wall()
+        st, evs = self.io.poll()
+        try:
+            st = self._ensure_launched(st)
+            self.phase = "sail"
+            while True:
+                now = self.clock()
+                res = self.step_once(st, evs, now)
+                if res in ("done", "stopped"):
+                    break
+                self.sleep(TICK_S)
+                st, evs = self.io.poll()
+        except (Abort, boat_dock.DockError) as e:
+            self.end_reason = f"abort: {e}"
+            log(f"fishing loop aborted: {e}")
+            self._stop_ship(self.clock())
+            self._set_intent(f"Stopped: {e}", "stopped")
+        finally:
+            t1 = self.wall()
+            summary = {
+                "t_start": t0,
+                "t_end": t1,
+                "ship": self.cfg.ship_name,
+                "launch_dock": self.cfg.launch_dock,
+                "end_reason": self.end_reason,
+                "duration_s": round(t1 - t0, 1),
+                **self.stats.tally(),
+                "net_breaks": self.stats.net_breaks,
+                "stalls": self.stats.stalls,
+                "exotic_cut": self.stats.exotic_cut,
+            }
+            if self.mem is not None:
+                self.mem.episode("fishing", summary)
+        return summary
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description="Automated Outlands ocean ship fishing runner (docs/FISHING_LOOP.md)")
+    p.add_argument("--dock", default="dtf", help="Launch dockmaster (default: dtf; or any friendly/DTF-tome dockmaster)")
+    p.add_argument("--ship", default=DEFAULT_SHIP_NAME, help="Ship name in Dockmaster menu (default: Prom Night)")
+    p.add_argument("--max-nets", type=int, default=DEFAULT_MAX_NETS, help="Special Fishing Nets before Shipping Crate")
+    p.add_argument("--hold-cap", type=int, default=DEFAULT_HOLD_CAP, help="Ship's Hold item count before Shipping Crate")
+    p.add_argument("--max-spots", type=int, default=0, help="Stop after fishing this many spots (0 = unlimited)")
+    p.add_argument("--max-min", type=float, default=0.0, help="Stop after this many minutes (0 = unlimited)")
+    p.add_argument("--max-crates", type=int, default=0, help="Stop after sending this many Shipping Crates (0 = unlimited)")
+    p.add_argument("--no-cut-exotic", action="store_true", help="Keep aquarium/exotic fish whole instead of cutting")
+    p.add_argument("--no-castaways", action="store_true", help="Skip Castaway rescues")
+    p.add_argument("--dry-run", action="store_true", help="Read state and plan routes without sending C2S packets")
+    p.add_argument("--char", default=os.environ.get("UO_CHAR"), help="Character name or serial")
+    p.add_argument("--db", default=DEFAULT_DB, help="Harness memory SQLite path")
+    p.add_argument("--control-port", type=int, default=25941)
+    p.add_argument("--state-port", type=int, default=25942)
+    args = p.parse_args(argv)
+
+    cfg = FishingConfig(
+        ship_name=args.ship,
+        launch_dock=args.dock,
+        max_nets=args.max_nets,
+        hold_cap=args.hold_cap,
+        max_spots=args.max_spots,
+        max_min=args.max_min,
+        max_crates=args.max_crates,
+        cut_exotic=not args.no_cut_exotic,
+        rescue_castaways=not args.no_castaways,
+        dry_run=args.dry_run,
+    )
+    om = ocean_nav.OceanMap.load()
+    link = Link(args.control_port, args.state_port, char=args.char)
+    mem = Memory(args.db)
+    try:
+        io = escape_mod.LinkIO(link)
+        st, _ = io.poll()
+        me_ser = (st.get("world") or {}).get("self", {}).get("serial")
+        if me_ser:
+            mem.char_serial = serial_of(me_ser)
+        runner = FishingLoop(io, om, cfg, mem=mem, intent_fn=link.intent)
+        res = runner.run()
+        log(f"fishing finished: {res}")
+    finally:
+        mem.close()
+        link.close()
+
+
+if __name__ == "__main__":
+    main()

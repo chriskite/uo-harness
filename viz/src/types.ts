@@ -303,6 +303,8 @@ export interface AgentIntent {
   tally?: Record<string, number>;
   /** Hunt runs: when the run began (epoch s). */
   started?: number;
+  /** Planned waypoints (e.g. fishing ocean A* route). */
+  route?: Tile[];
   /** Proxy wall clock (epoch s) when this step started (kept across merged updates). */
   since: number;
   /** History entries only: when the next intent replaced it (or it was cleared). */

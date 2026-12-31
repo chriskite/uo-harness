@@ -1,6 +1,6 @@
 # FISHING_LOOP.md — Automated ocean ship fishing runner (plan & specification)
 
-Status (2026-12-30): **Phases F1–F3 implemented & verified offline** (`ocean_nav.py`, `boat_ctl.py`, `fishing_spot.py`, `fishing_combat.py`, `boat_dock.py`, `test_ocean_nav.py`, `test_fishing_f2.py`, `test_boat_dock.py`); Phase F4 (`loop_fishing.py`, `ctl.py`, viz) next. Builds on `docs/BOATING.md`, `harness/dockmasters.py`, `harness/boat_alarm.py`, and the user's `Minimum Viable Pooner` Razor scripts.
+Status (2026-12-30): **Phases F1–F4 implemented & verified offline** (`ocean_nav.py`, `boat_ctl.py`, `fishing_spot.py`, `fishing_combat.py`, `boat_dock.py`, `loop_fishing.py`, `ctl.py` `TASKS["fishing"]`, `viz` `FishingJobPanel` + ocean route overlay, `.omp/skills/fishing-shift/SKILL.md`); ready for supervised single-spot live trial. Builds on `docs/BOATING.md`, `harness/dockmasters.py`, `harness/boat_alarm.py`, and the user's `Minimum Viable Pooner` Razor scripts.
 
 ---
 

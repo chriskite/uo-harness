@@ -735,6 +735,11 @@ class SessionTap:
             if isinstance(started, (int, float)) and not isinstance(started, bool) \
                     and math.isfinite(started) and started > 0:
                 clean["started"] = started
+            route = intent.get("route")                      # planned waypoints [[x, y], ...] (e.g. ocean route)
+            if isinstance(route, list) and 0 < len(route) <= 64 and all(
+                isinstance(p, list) and len(p) == 2 and all(isinstance(v, int) for v in p) for p in route
+            ):
+                clean["route"] = route
             cur = self.intent
             same = (cur is not None and clean.get("kind") is not None
                     and all(cur.get(k) == clean.get(k) for k in ("kind", "target", "target_serial", "loop", "trip")))

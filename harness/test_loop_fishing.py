@@ -1,0 +1,241 @@
+"""End-to-end offline tests for harness/loop_fishing.py (Phase F4)."""
+import os
+import sys
+import tempfile
+import unittest
+
+import numpy as np
+
+os.environ["UO_QUIET"] = "1"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import boat_dock as bd  # noqa: E402
+import ctl  # noqa: E402
+import fishing_combat as fc  # noqa: E402
+import fishing_spot as fs  # noqa: E402
+import healing  # noqa: E402
+import loop_fishing as lf  # noqa: E402
+from memory import Memory  # noqa: E402
+import ocean_nav  # noqa: E402
+
+ME = 0x00104A60
+PACK = 0x445E9F92
+SHIP = 0x753A1A16
+HOLD = 0x753A1A19
+DM_SER = 0x0078D1EF
+
+
+class ScriptedIO:
+    def __init__(self, state: dict):
+        self.state = state
+        self.sent: list[bytes] = []
+        self.next_events: list[dict] = []
+        self.on_send = None
+
+    def send(self, pkt: bytes):
+        self.sent.append(pkt)
+        if self.on_send is not None:
+            self.on_send(pkt)
+
+    def poll(self):
+        evs, self.next_events = self.next_events, []
+        return self.state, evs
+
+
+def _synthetic_ocean() -> ocean_nav.OceanMap:
+    # 120x120 cells = 480x480 tiles of open ocean (small coast at top-left)
+    grid = np.ones((120, 120), dtype=np.bool_)
+    grid[:4, :] = False
+    grid[-4:, :] = False
+    return ocean_nav.OceanMap.from_sailable(grid)
+
+
+def _ship_state(x=240, y=240, facing=2, *, special_nets=0, spyglasses=2, leather_nets=2, hold_items=10) -> dict:
+    pk = f"0x{PACK:08X}"
+    hk = f"0x{HOLD:08X}"
+    items = {
+        pk: {"graphic": 0x0E75, "container": f"0x{ME:08X}", "layer": 0x15},
+        "0x40000001": {"graphic": fc.TRIDENT_GRAPHIC, "container": f"0x{ME:08X}", "layer": 0x02},
+        hk: {"graphic": fs.HOLD_HATCH_GRAPHIC, "x": x + 2, "y": y, "z": -5, "name": f"[{hold_items}/125 items]"},
+        "0x40000010": {"graphic": fc.REPAIR_KIT_GRAPHIC, "container": pk},
+        "0x40000011": {"graphic": fc.BANDAGE_GRAPHIC, "container": pk, "amount": 50},
+        "0x40000012": {"graphic": healing.HEAL_POTION_GRAPHIC, "container": pk, "amount": 15},
+        "0x40000013": {"graphic": healing.CURE_POTION_GRAPHIC, "container": pk, "amount": 10},
+        "0x40000014": {"graphic": fs.SCISSORS_GRAPHIC, "container": pk},
+    }
+    for i in range(spyglasses):
+        items[f"0x4000010{i}"] = {"graphic": fs.SPYGLASS_GRAPHIC, "container": pk, "name": "agapite spyglass"}
+    for i in range(leather_nets):
+        items[f"0x4000020{i}"] = {"graphic": fs.NET_GRAPHIC, "container": pk, "name": "exceptional leather fishing net"}
+    if special_nets > 0:
+        items["0x40000300"] = {"graphic": fs.NET_GRAPHIC, "container": hk, "hue": 1152, "amount": special_nets, "name": "special fishing net"}
+
+    return {
+        "movement": {"pos": [x, y, -2, facing]},
+        "world": {
+            "self": {
+                "serial": f"0x{ME:08X}", "name": "Logan Wolf", "x": x, "y": y, "z": -2, "map": 0,
+                "hits": 100, "hits_max": 100, "stam": 100, "stam_max": 100, "mana": 100, "mana_max": 100,
+                "poisoned": False, "dead": False, "warmode": False,
+                "skills": {str(fc.CHIVALRY_SKILL_ID): {"value": 1200}},
+            },
+            "mobiles": {},
+            "items": items,
+            "labels": {},
+            "gumps": [
+                {"serial": "0x1", "gump_id": f"0x{fc.GUMP_SHIP_STATUS:08X}", "open": True, "layout": "",
+                 "lines": ["Prom Night", "Hull", "3290/3290", "100%", "Sails", "2809/2809", "100%", "Guns", "2869/2869", "100%"]},
+                {"serial": "0x2", "gump_id": f"0x{fc.GUMP_SHIP_ABILITIES:08X}", "open": True, "layout": "", "lines": ["Ready"]},
+            ],
+            "buffs": {f"0x{ME:08X}": {}},
+            "tracking": {"hunting": False, "arrow": None, "hits": []},
+            "boats": {
+                f"0x{SHIP:08X}": {
+                    "facing": facing, "moving": facing, "speed": 16, "x": x, "y": y, "z": -5,
+                    "passengers": [f"0x{ME:08X}", hk],
+                }
+            },
+        },
+    }
+
+
+class TestLoopFishing(unittest.TestCase):
+    def test_ctl_registers_fishing_task(self):
+        self.assertIn("fishing", ctl.TASKS)
+        self.assertTrue(os.path.basename(ctl.TASKS["fishing"]) == "loop_fishing.py")
+
+    def test_spot_lock_sail_fight_fish_and_player_evasion(self):
+        om = _synthetic_ocean()
+        st = _ship_state(240, 240, facing=2)
+        io = ScriptedIO(st)
+        intents = []
+        now = [100.0]
+        cfg = lf.FishingConfig(evade_clear_s=5.0)
+        runner = lf.FishingLoop(
+            io, om, cfg,
+            clock=lambda: now[0], wall=lambda: now[0], sleep=lambda dt: now.__setitem__(0, now[0] + dt),
+            intent_fn=lambda text, **kw: intents.append((text, kw)),
+        )
+
+        # 1. Exact Spyglass tracking arrow locks Fishing Spot at (300, 240) -> plans route & transitions to to_spot
+        st["world"]["tracking"]["arrow"] = {"x": 300, "y": 240, "z": -5, "text": "[Spyglass] A Fishing Spot"}
+        p1 = runner.step_once(st, [], now[0])
+        self.assertEqual(p1, "to_spot")
+        self.assertTrue(len(runner.route) >= 1)
+
+        # 2. Sail step publishes route in intent & issues [Forward
+        now[0] += 0.5
+        p2 = runner.step_once(st, [], now[0])
+        self.assertEqual(p2, "to_spot")
+        self.assertTrue(any("route" in kw for _, kw in intents))
+
+        # 3. Arrive beside spot with clickable Fishing Spot item -> transitions to fish & throws net
+        st["world"]["boats"][f"0x{SHIP:08X}"]["x"] = 294
+        st["world"]["self"]["x"] = 294
+        st["world"]["items"]["0x74D5E7E6"] = {"graphic": 0x683E, "x": 300, "y": 240, "z": -5}
+        now[0] += 0.5
+        self.assertEqual(runner.step_once(st, [], now[0]), "fish")
+        now[0] += 0.5
+        self.assertEqual(runner.step_once(st, [], now[0]), "fish")
+        self.assertEqual(runner.fisher.throws, 1)
+
+        # 4. Sea serpent spawns -> switches to fight, attacks, then death -> returns to fish!
+        st["world"]["mobiles"]["0x0085ABBD"] = {"name": "sea serpent", "x": 298, "y": 240, "graphic": 150, "notoriety": 3, "flags": 0x40}
+        now[0] += 0.5
+        self.assertEqual(runner.step_once(st, [], now[0]), "fight")
+        self.assertEqual(runner.last_attack_serial, 0x0085ABBD)
+        del st["world"]["mobiles"]["0x0085ABBD"]
+        now[0] += 1.0
+        self.assertEqual(runner.step_once(st, [{"ev": "mobile_death", "serial": 0x85ABBD, "name": "a sea serpent corpse"}], now[0]), "fish")
+        self.assertEqual(runner.stats.serpents_killed, 1)
+
+        # 5. Orange player ship appears on Spyglass -> immediately switches to evade!
+        st["world"]["gumps"].append({
+            "serial": "0x08005555",
+            "gump_id": f"0x{fs.GUMP_SPYGLASS:08X}",
+            "open": True,
+            "lines": ["a galleon", "80 Tiles East", "Player", "82", "Other", "164", "Continuous Search"],
+            "layout": "{ tilepichue 145 45 5363 1256 }{ croppedtext 180 45 150 20 1256 0 }{ text 180 63 2036 1 }{ button 221 508 2154 2151 1 0 12 }",
+        })
+        now[0] += 1.0
+        self.assertEqual(runner.step_once(st, [], now[0]), "evade")
+        self.assertEqual(runner.stats.player_evasions, 1)
+
+        # 6. Clear player ship from Spyglass -> waits evade_clear_s (5s) then resumes heading to spot
+        st["world"]["gumps"].pop()
+        now[0] += 1.0
+        self.assertEqual(runner.step_once(st, [], now[0]), "evade")
+        now[0] += 6.0
+        self.assertEqual(runner.step_once(st, [], now[0]), "to_spot")
+
+    def test_eight_nets_triggers_shipping_crate_and_continue_then_low_supplies_docks_and_records_episode(self):
+        om = _synthetic_ocean()
+        st = _ship_state(240, 240, facing=2, special_nets=8)
+        io = ScriptedIO(st)
+        now = [500.0]
+
+        with tempfile.TemporaryDirectory() as td:
+            mem = Memory(os.path.join(td, "test.db"))
+            try:
+                # Seed one friendly dockmaster right on our synthetic ocean at (260, 240)
+                mem.upsert_dockmaster(name="Test Dock", kind="allied", x=260, y=240, dm_id="allied_test")
+                cfg = lf.FishingConfig(max_nets=8, dry_run=True)
+                runner = lf.FishingLoop(
+                    io, om, cfg, mem=mem,
+                    clock=lambda: now[0], wall=lambda: now[0], sleep=lambda dt: now.__setitem__(0, now[0] + dt),
+                )
+                # 8 special nets triggers to_dock (with want_dock_after_crate=False -> crate-and-continue!)
+                st["world"]["boats"][f"0x{SHIP:08X}"]["x"] = 252
+                st["world"]["self"]["x"] = 252
+                p = runner.step_once(st, [], now[0])
+                self.assertEqual(p, "dock")
+                self.assertFalse(runner.want_dock_after_crate)
+
+                # Unload tick sends Shipping Crate and returns to sail (NOT done!)
+                now[0] += 1.0
+                del st["world"]["items"]["0x40000300"]  # hold emptied by shipping crate
+                p_after = runner.step_once(st, [], now[0])
+                self.assertEqual(p_after, "sail")
+                self.assertEqual(runner.stats.crates_sent, 1)
+
+                # Now remove all spyglasses -> low supplies forces Dock Ship & returns "done"
+                del st["world"]["items"]["0x40000100"]
+                del st["world"]["items"]["0x40000101"]
+                now[0] += 1.0
+                self.assertEqual(runner.step_once(st, [], now[0]), "dock")
+                self.assertTrue(runner.want_dock_after_crate)
+                now[0] += 1.0
+                self.assertEqual(runner.step_once(st, [], now[0]), "done")
+                self.assertEqual(runner.end_reason, "restock")
+                jevs = mem.job_events("fishing")
+                self.assertTrue(any(e["kind"] == "shipping_crate" for e in jevs))
+            finally:
+                mem.close()
+
+    def test_staff_sighting_stops_ship_and_posts_gm_juncture(self):
+        om = _synthetic_ocean()
+        st = _ship_state(240, 240, facing=2)
+        # Invulnerable player (flags 0x20, notoriety 7) -> speech_guard staff_marks!
+        st["world"]["mobiles"]["0x00000777"] = {
+            "name": "Seer Owyn", "x": 245, "y": 240, "graphic": 400, "notoriety": 7, "flags": 0x20,
+        }
+        io = ScriptedIO(st)
+        now = [600.0]
+        with tempfile.TemporaryDirectory() as td:
+            mem = Memory(os.path.join(td, "test.db"))
+            try:
+                runner = lf.FishingLoop(
+                    io, om, lf.FishingConfig(), mem=mem,
+                    clock=lambda: now[0], wall=lambda: now[0], sleep=lambda dt: now.__setitem__(0, now[0] + dt),
+                )
+                res = runner.step_once(st, [], now[0])
+                self.assertEqual(res, "stopped")
+                self.assertEqual(runner.end_reason, "staff_hold")
+                open_j = mem.con.execute("SELECT kind, severity FROM junctures WHERE acked_t IS NULL").fetchall()
+                self.assertEqual(open_j, [("gm_suspected", "urgent")])
+            finally:
+                mem.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
