@@ -952,7 +952,7 @@ class FishingLoop:
                         self._loot_nearby_corpses(w, me, pos)
                         if cser not in self.looted_corpses:
                             facing = int((own_boat or {}).get("facing") or 0)
-                            des_dir = boat_ctl.heading_to_dir(cpos[0] - s_xy[0], cpos[1] - s_xy[1])
+                            des_dir = ocean_nav.ocean_dir(s_xy, cpos)
                             nudge = boat_ctl.relative_command(facing, des_dir, leg_tiles=0.0, can_turn=False)
                             if not self.cfg.dry_run:
                                 boat_ctl.send_cmd(self.io, nudge)
