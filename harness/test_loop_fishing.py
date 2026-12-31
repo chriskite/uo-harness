@@ -842,6 +842,44 @@ class TestLoopFishing(unittest.TestCase):
         finally:
             lf.boat_dock.pick_town_dock = orig_pick
 
+    def test_dock_too_far_nudges_closer_and_retries_shipping_crate(self):
+        """Reproduces live 15:08:56 Saltshore Docks failure ('That dockmaster is too far away.' at 14t):
+        to_dock must not stop at 14t, and if DockTooFarError fires in dock phase, runner walks toward
+        dockmaster, nudges hull closer, and retries cleanly."""
+        om = _synthetic_ocean()
+        st = _ship_state(240, 226, facing=2)  # 14t north of dockmaster at (240, 240)
+        st["world"]["mobiles"]["0x00005AE9"] = {"name": "Shandy", "x": 240, "y": 240, "z": 1, "notoriety": 7}
+        st["world"]["labels"]["0x00005AE9"] = "Shandy the dockmaster"
+        io = ScriptedIO(st)
+        now = [1300.0]
+        runner = lf.FishingLoop(
+            io, om, lf.FishingConfig(),
+            clock=lambda: now[0], wall=lambda: now[0], sleep=lambda dt: now.__setitem__(0, now[0] + dt),
+        )
+        # 1. At 14t, to_dock must NOT stop prematurely into `dock`!
+        runner.phase = "to_dock"
+        runner.target_dock = {"id": "allied_saltshore", "name": "Saltshore Docks", "kind": "allied", "x": 240, "y": 240}
+        runner.route = [(240, 232)]
+        runner.route_idx = 0
+        runner.route_goal = (240, 232)
+        self.assertEqual(runner.step_once(st, [], now[0]), "to_dock")
+
+        # 2. If DockTooFarError happens during dock action, _dock_action_with_close_in nudges South ([Right when facing East) and retries!
+        calls = [0]
+        def flaky_crate():
+            calls[0] += 1
+            if calls[0] == 1:
+                raise lf.boat_dock.DockTooFarError("That dockmaster is too far away.")
+            return {"ok": True}
+
+        io.sent.clear()
+        res = runner._dock_action_with_close_in(
+            flaky_crate, st, (240, 240), st["world"]["boats"][f"0x{SHIP:08X}"], now[0],
+        )
+        self.assertTrue(res["ok"])
+        self.assertEqual(calls[0], 2)
+        self.assertTrue(any(b"[Right" in p for p in io.sent), f"expected [Right nudge South, got {io.sent}")
+
 
 if __name__ == "__main__":
     unittest.main()

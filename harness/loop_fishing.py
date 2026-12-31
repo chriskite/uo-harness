@@ -749,6 +749,39 @@ class FishingLoop:
                     return True, town, st
         return False, town, st
 
+    def _dock_action_with_close_in(self, action_fn, st: dict, dm_xy: tuple[int, int] | None, own_boat: dict | None, now: float):
+        """Run a Dockmaster action (Shipping Crate / Dock Ship), walking Logan to the deck rail facing
+        the Dockmaster first and nudging the hull closer if the server replies 'too far away'."""
+        dm_now = boat_dock.find_dockmaster_mobile(st["world"])
+        if dm_now is not None and dm_now[1].get("x") is not None and dm_now[1].get("y") is not None:
+            dm_xy = (int(dm_now[1]["x"]), int(dm_now[1]["y"]))
+        if dm_xy is not None:
+            self._step_on_deck_toward(dm_xy, own_boat=own_boat, max_steps=10, allow_sidestep=True, stop_dist=4)
+        last_err = None
+        for attempt in range(3):
+            try:
+                return action_fn()
+            except boat_dock.DockTooFarError as e:
+                last_err = e
+                if dm_xy is None or attempt >= 2:
+                    raise
+                st_c, _ = self.io.poll()
+                _, pos_c, _, boat_c = self._me_and_boat(st_c)
+                if pos_c is None:
+                    raise
+                facing = int((boat_c or own_boat or {}).get("facing") or 0)
+                des_dir = ocean_nav.ocean_dir(pos_c, dm_xy)
+                nudge = boat_ctl.relative_command(facing, des_dir, leg_tiles=0.0, can_turn=False)
+                log(f"dockmaster too far ({pos_c} -> {dm_xy}); nudging {nudge}")
+                boat_ctl.send_cmd(self.io, nudge)
+                self.sleep(0.85)
+                boat_ctl.send_cmd(self.io, "[Stop")
+                self.sleep(0.35)
+                st_c, _ = self.io.poll()
+                _, _, _, boat_c = self._me_and_boat(st_c)
+                self._step_on_deck_toward(dm_xy, own_boat=boat_c, max_steps=10, allow_sidestep=True, stop_dist=4)
+        raise last_err
+
     def _piggyback_shipping_crate(self, st: dict, me: int, pos: tuple[int, int], dm: dict, now: float) -> bool:
         """Whenever already stopped beside a friendly (non-lawless) Dockmaster, dump backpack loot
         to Hold and fire a Shipping Crate (250 gp, zero launch cooldown) if Hold has loot."""
@@ -764,8 +797,13 @@ class FishingLoop:
         if hold_cnt <= 0 and nets <= 0:
             return False
         if not self.cfg.dry_run:
+            _, _, _, boat_now = self._me_and_boat(st)
+            dm_xy = (int(dm["x"]), int(dm["y"])) if (dm.get("x") is not None and dm.get("y") is not None) else None
             try:
-                boat_dock.send_shipping_crate(self.io, clock=self.clock, sleep=self.sleep)
+                self._dock_action_with_close_in(
+                    lambda: boat_dock.send_shipping_crate(self.io, clock=self.clock, sleep=self.sleep),
+                    st, dm_xy, boat_now, now,
+                )
             except Exception as e:
                 log(f"piggyback shipping crate skipped at {dm.get('name')}: {e}")
                 return False
@@ -1993,7 +2031,19 @@ class FishingLoop:
             dm = self.target_dock
             ap = self.route_goal or (dm["x"], dm["y"])
             dm_in_view = boat_dock.find_dockmaster_mobile(w, pos)
-            if dm_in_view is not None and ocean_nav.ocean_dist(pos, (dm["x"], dm["y"])) <= 14.0:
+            dm_xy = (
+                (int(dm_in_view[1]["x"]), int(dm_in_view[1]["y"]))
+                if (dm_in_view is not None and dm_in_view[1].get("x") is not None and dm_in_view[1].get("y") is not None)
+                else (int(dm["x"]), int(dm["y"]))
+            )
+            s_xy = (
+                (int(s["x"]), int(s["y"]))
+                if (s.get("x") is not None and s.get("y") is not None)
+                else pos
+            )
+            dm_cheb = max(abs(s_xy[0] - dm_xy[0]), abs(s_xy[1] - dm_xy[1]))
+            # Outlands Dockmaster interaction range is <= 12t (14t triggers 'That dockmaster is too far away.')
+            if dm_in_view is not None and dm_cheb <= 11:
                 self._stop_ship(now)
                 self.phase = "dock"
                 return self.phase
@@ -2013,12 +2063,12 @@ class FishingLoop:
                 self.end_reason = "stalled"
                 return "stopped"
             if arrived:
-                if dm_in_view is not None or ocean_nav.ocean_dist(pos, (dm["x"], dm["y"])) <= 15.0:
+                if dm_in_view is not None and dm_cheb <= 12:
                     self._stop_ship(now)
                     self.phase = "dock"
                 else:
-                    # Approach point was still outside 18-tile Dockmaster sight range: close directly onto tighter water
-                    tight = self.om.approach_point((dm["x"], dm["y"]), min_clearance=1, max_radius=14, prefer_from=pos)
+                    # Approach point was still outside Dockmaster interaction range: close onto tighter water
+                    tight = self.om.approach_point(dm_xy, min_clearance=1, max_radius=11, prefer_from=pos)
                     if tight and tight != self.route_goal:
                         self._plan_route(pos, tight, hazards)
                     else:
@@ -2030,8 +2080,16 @@ class FishingLoop:
             self._set_intent(f"Unloading at {self.target_dock['name'] if self.target_dock else 'dock'}", "dock",
                              spot=self.target_dock["name"] if self.target_dock else None)
             self._organize_loot(w, me)
+            dm_xy = (
+                (int(self.target_dock["x"]), int(self.target_dock["y"]))
+                if (self.target_dock and self.target_dock.get("x") is not None and self.target_dock.get("y") is not None)
+                else None
+            )
             if not self.cfg.dry_run:
-                boat_dock.send_shipping_crate(self.io, clock=self.clock, sleep=self.sleep)
+                self._dock_action_with_close_in(
+                    lambda: boat_dock.send_shipping_crate(self.io, clock=self.clock, sleep=self.sleep),
+                    st, dm_xy, own_boat, now,
+                )
             self.stats.crates_sent += 1
             self._job_event("shipping_crate", pos, dock=self.target_dock["name"] if self.target_dock else None,
                             crates=self.stats.crates_sent, special_nets=self.stats.special_nets_looted)
@@ -2042,7 +2100,10 @@ class FishingLoop:
             sup = boat_dock.supply_check(w, me)
             if self.want_dock_after_crate or finish or self._time_up(now) or not sup.ok:
                 if not self.cfg.dry_run:
-                    boat_dock.dock_ship(self.io, clock=self.clock, sleep=self.sleep)
+                    self._dock_action_with_close_in(
+                        lambda: boat_dock.dock_ship(self.io, clock=self.clock, sleep=self.sleep),
+                        st, dm_xy, own_boat, now,
+                    )
                     h = home_mod.for_character(s.get("name"))
                     if h:
                         st_home = self._recall_own_rune(st, h.get("rune"))
@@ -2181,10 +2242,10 @@ class FishingLoop:
                     self.phase = "sail"
             return self.phase
 
-        # 6b. Opportunistic Shipping Crate whenever passing within sight of a friendly (non-lawless) Dockmaster
+        # 6b. Opportunistic Shipping Crate whenever passing within interaction range of a friendly (non-lawless) Dockmaster
         if self.phase in ("sail", "to_spot"):
             near_dm = boat_dock.is_friendly_dockmaster_nearby(
-                w, pos, mem_con=self.mem.con if self.mem else None, max_dist=14.0, exclude_lawless=True,
+                w, pos, mem_con=self.mem.con if self.mem else None, max_dist=11.0, exclude_lawless=True,
             )
             if near_dm is not None and (now - self.last_opportunistic_crate_t.get(near_dm["id"], -1e9)) >= 60.0:
                 hold_cnt = fs.hold_item_count(w, self.hold_serial)[0] if self.hold_serial is not None else 0

@@ -58,6 +58,10 @@ class DockError(Exception):
     """A Dockmaster launch / Shipping Crate / Dock step could not complete."""
 
 
+class DockTooFarError(DockError):
+    """Server replied 'That dockmaster is too far away.' — caller should close in and retry."""
+
+
 # ---------------------------------------------------------------- Dockmaster gump parsing
 @dataclass(frozen=True)
 class DockedShip:
@@ -258,7 +262,7 @@ def pick_town_dock(
             continue
         if q not in (d.get("name") or "").lower():
             continue
-        ap = ocean_map.approach_point((d["x"], d["y"]), min_clearance=2, max_radius=15, prefer_from=pos)
+        ap = _dock_approach_point(ocean_map, (d["x"], d["y"]), pos)
         if ap is None:
             continue
         dist = ocean_dist(pos, ap)
@@ -293,6 +297,27 @@ def is_friendly_dockmaster_nearby(
     return best
 
 
+def _dock_approach_point(
+    ocean_map: OceanMap,
+    dock_xy: tuple[int, int],
+    prefer_from: tuple[float, float],
+) -> tuple[int, int] | None:
+    """Choose a sailable water tile within Outlands Dockmaster interaction range (<= 11t Chebyshev).
+    Prefers min_clearance=2 when <= 11t, falling back to min_clearance=1 so wide piers like
+    Saltshore Docks land at 9t instead of 13-14t ('That dockmaster is too far away.')."""
+    ap2 = ocean_map.approach_point(dock_xy, min_clearance=2, max_radius=12, prefer_from=prefer_from)
+    if ap2 is not None and max(abs(ap2[0] - dock_xy[0]), abs(ap2[1] - dock_xy[1])) <= 11:
+        return ap2
+    ap1 = ocean_map.approach_point(dock_xy, min_clearance=1, max_radius=12, prefer_from=prefer_from)
+    if ap1 is not None:
+        return ap1
+    return (
+        ap2
+        or ocean_map.approach_point(dock_xy, min_clearance=1, max_radius=15, prefer_from=prefer_from)
+        or ocean_map.approach_point(dock_xy, min_clearance=1, max_radius=20, prefer_from=prefer_from)
+    )
+
+
 def pick_nearest_dock(
     pos: tuple[float, float],
     ocean_map: OceanMap,
@@ -313,11 +338,7 @@ def pick_nearest_dock(
             continue
         if exclude_lawless and dm.get("id") in LAWLESS_DOCK_IDS:
             continue
-        ap = (
-            ocean_map.approach_point((dm["x"], dm["y"]), min_clearance=2, max_radius=15, prefer_from=pos)
-            or ocean_map.approach_point((dm["x"], dm["y"]), min_clearance=1, max_radius=15, prefer_from=pos)
-            or ocean_map.approach_point((dm["x"], dm["y"]), min_clearance=1, max_radius=20, prefer_from=pos)
-        )
+        ap = _dock_approach_point(ocean_map, (dm["x"], dm["y"]), pos)
         if ap is None:
             continue
         d = ocean_dist(pos, ap)
@@ -890,6 +911,8 @@ def send_shipping_crate(io, *, max_wait_s: float = 18.0, clock=time.monotonic, s
                     return {"ok": True, "message": txt, "state": st}
                 if "nothing in your ship's hold" in low or "hold is empty" in low:
                     return {"ok": True, "empty": True, "message": txt, "state": st}
+                if "too far away" in low or "must be closer" in low:
+                    raise DockTooFarError(txt)
                 if "must wait" in low:
                     wait_s = parse_wait_seconds(txt) or 2.0
                     break
@@ -924,6 +947,8 @@ def dock_ship(io, *, max_wait_s: float = 20.0, clock=time.monotonic, sleep=time.
                 low = txt.lower()
                 if "you dock the ship at the dockmaster" in low:
                     return {"ok": True, "message": txt, "state": st}
+                if "too far away" in low or "must be closer" in low:
+                    raise DockTooFarError(txt)
                 if "not been stationary long enough" in low or "must wait" in low:
                     wait_s = parse_wait_seconds(txt) or 2.0
                     break
