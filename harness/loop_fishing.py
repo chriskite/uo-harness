@@ -930,7 +930,7 @@ class FishingLoop:
                     self.phase = "loot_corpse"
                     return self.phase
 
-        # 2c. Sail right beside a distant sea-monster corpse to loot its Special Fishing Net!
+        # 2c. Sail / hull-nudge right beside a sea-monster corpse to loot its Special Fishing Net!
         if self.phase == "loot_corpse":
             if self.target_corpse is None or self.target_corpse[0] in self.looted_corpses:
                 self.target_corpse = None
@@ -942,24 +942,45 @@ class FishingLoop:
                     self.target_corpse = None
                     self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
                 else:
-                    self._set_intent(f"Sailing to loot sea corpse 0x{cser:08X}", "loot_corpse", target=cpos)
-                    if ocean_nav.ocean_dist(pos, cpos) <= CORPSE_LOOT_REACH + 1.0:
-                        arrived, stall_abort = True, False
-                    else:
-                        if not self.route:
-                            self.route, self.route_idx, self.route_goal = [cpos], 0, cpos
-                        arrived, stall_abort = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=CORPSE_LOOT_REACH)
-                    if arrived or stall_abort:
+                    self._set_intent(f"Reaching sea corpse 0x{cser:08X}", "loot_corpse", target=cpos)
+                    mpos_c = (st.get("movement") or {}).get("pos")
+                    s_xy = (int(mpos_c[0]), int(mpos_c[1])) if (mpos_c and len(mpos_c) >= 2) else pos
+                    d_self = max(abs(cpos[0] - s_xy[0]), abs(cpos[1] - s_xy[1]))
+                    if d_self <= 6:
+                        # Within 6 tiles: deck-step first, then nudge hull sideways/forward without turning!
                         self._stop_ship(now)
                         self._loot_nearby_corpses(w, me, pos)
+                        if cser not in self.looted_corpses:
+                            facing = int((own_boat or {}).get("facing") or 0)
+                            des_dir = boat_ctl.heading_to_dir(cpos[0] - s_xy[0], cpos[1] - s_xy[1])
+                            nudge = boat_ctl.relative_command(facing, des_dir, leg_tiles=0.0, can_turn=False)
+                            if not self.cfg.dry_run:
+                                boat_ctl.send_cmd(self.io, nudge)
+                                self.sleep(0.55)
+                                boat_ctl.send_cmd(self.io, "[Stop")
+                                self.sleep(0.25)
+                            st_l, _ = self.io.poll()
+                            _, pos_l, _, _ = self._me_and_boat(st_l)
+                            if pos_l is not None:
+                                self._loot_nearby_corpses(st_l["world"], me, pos_l)
                         st_l, _ = self.io.poll()
                         self._organize_loot(st_l["world"], me)
                         tries = self.corpse_attempts.get(cser, 0) + (0 if cser in self.looted_corpses else 1)
                         self.corpse_attempts[cser] = tries
-                        if stall_abort or cser in self.looted_corpses or tries >= 3:
+                        if cser in self.looted_corpses or tries >= 6:
                             self.looted_corpses.add(cser)
                             self.target_corpse = None
                             self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
+                    else:
+                        if not self.route:
+                            self.route, self.route_idx, self.route_goal = [cpos], 0, cpos
+                        arrived, stall_abort = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=CORPSE_LOOT_REACH)
+                        if arrived or stall_abort:
+                            self._stop_ship(now)
+                            if stall_abort:
+                                self.looted_corpses.add(cser)
+                                self.target_corpse = None
+                                self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
                     return self.phase
 
         # 3. Check bank / dock / restock triggers whenever not mid-docking
@@ -1154,9 +1175,13 @@ class FishingLoop:
                 self.helm.reset()
                 self.phase = "sail"
                 return self.phase
-            # Wait until close enough (SPOT_ARRIVAL_R) so spawned sea serpents die within loot range
-            if arrived or (fs.find_spot_target(w, pos) is not None and ocean_nav.ocean_dist(pos, self.target_spot) <= SPOT_ARRIVAL_R + 1.5):
+            # Stop and fish as soon as we're within 8.5t with a clickable prop OR bumped into the spot reef!
+            if arrived or (
+                fs.find_spot_target(w, pos) is not None
+                and (ocean_nav.ocean_dist(pos, self.target_spot) <= 8.5 or self.helm.stall_count >= 1)
+            ):
                 self._stop_ship(now)
+                self.helm.stall_count = 0
                 self.fisher.reset()
                 self.fish_entered_t = now
                 self.phase = "fish"
