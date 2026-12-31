@@ -768,8 +768,8 @@ def cmd_stop(a, mem):
         # or store; the hunt runner: HuntLoop.finished, as at time up: the fights on us, the loot, out with the
         # pets, home, exit 0; the Hunting Grounds runner: no new run once this one ends, exit 0 in town); task_done
         # wakes `wait` when it has
-        if e.get("task") not in ("lumber", "hunt", "mining", "hg"):
-            raise CtlError(f"--after-trip is honoured by lumber, mining, hunt and hg runs only ({tid} is "
+        if e.get("task") not in ("lumber", "hunt", "mining", "hg", "fishing"):
+            raise CtlError(f"--after-trip is honoured by lumber, mining, hunt, hg and fishing runs only ({tid} is "
                            f"{e.get('task')}); plain stop")
         tw.meta_set(mem, tw.finish_key(tid), json.dumps({"task_id": tid, "t": time.time()}))
         mem.chat_post("overseer", f"stop --after-trip {tid}", "action",
@@ -777,7 +777,9 @@ def cmd_stop(a, mem):
         how = {"lumber": "the run ends its trip at home (convert, store) and exits 0",
                "mining": "the run ends its leg at home in the house (ingots into the resource stockpile) and "
                          "exits 0",
-               "hg": "the Hunting Grounds runner plays out this run (permit) and starts no other; exits 0 in town"}.get(
+               "hg": "the Hunting Grounds runner plays out this run (permit) and starts no other; exits 0 in town",
+               "fishing": "the fishing run finishes its current fight/corpse, sails to the nearest friendly dockmaster, "
+                          "sends a Shipping Crate, docks the ship, recalls home to deposit Special Fishing Nets & drop off, and exits 0"}.get(
             e.get("task"),
             "the hunt finishes the fight on us and its loot, leaves the way it leaves at time up and exits 0 at home")
         return {"ok": True, "task_id": tid, "after_trip": True, "next": f"{how}: wait for its task_done"}
