@@ -308,7 +308,7 @@ Prerequisite so both live sessions and `20261230_181501` replays retain accurate
 
 ### Phase 5 — Nautical Player-Ship Alarm (Implemented)
 
-- **Synthesized nautical sound (`harness/alerts.py:foghorn`, `sound_wav("foghorn")`):** 1.45 s 16-bit mono WAV (`22050 Hz`): three rapid, urgent bronze ship's bell strikes (`G5` = `783.99 Hz` with marine bell partials and slight crescendo at `0.00 s`, `0.17 s`, `0.34 s`).
+- **Synthesized nautical sound (`harness/alerts.py:foghorn`, `sound_wav("foghorn")`):** 1.55 s 16-bit mono WAV (`22050 Hz`): three rapid, urgent bronze ship's bell strikes (`F5` = `698.46 Hz` with warm bronze bell partials at `0.00 s`, `0.17 s`, `0.34 s`).
 - **Proxy live watcher (`harness/boat_alarm.py:PlayerShipWatch`, hooked into `harness/proxy.py:SessionTap`):**
   - Watches both **Spyglass gumps (`0xAC42384C`)** for non-friendly player ships (ship icon `5363` with hue != NPC `2102` and != friendly green — e.g. orange `1256` Unknown or red Infamous) and **direct in-view visual sightings** (non-friendly player mobiles `flags & 0x20` on water / aboard another ship while onboard).
   - Anti-spam hysteresis: fires on first contact (`0 → ≥1`), on count increase, or when closing inside `60` tiles; re-arms after `15 s` clear. Emits `player_ship_spotted` and plays `alerts.foghorn()` on PC speakers in live sessions (`tap.alarms = True`, never in replays).

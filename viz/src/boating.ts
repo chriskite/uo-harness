@@ -804,27 +804,21 @@ function playWebAudioFoghorn(): void {
   master.gain.setValueAtTime(0.55, t0);
   master.connect(ctx.destination);
 
-  // Urgent 3-strike brass ship's bell (G5 = 783.99 Hz + bronze partials)
+  // Urgent 3-strike brass ship's bell (F5 = 698.46 Hz + warm bronze partials)
   const bellPartials: Array<[number, number, number]> = [
-    [0.5, 0.14, 0.55],
-    [1.0, 0.42, 0.42],
-    [1.19, 0.24, 0.32],
-    [1.5, 0.16, 0.26],
-    [2.0, 0.22, 0.2],
-    [2.76, 0.15, 0.13],
-    [3.48, 0.1, 0.08],
+    [1.0, 0.35, 0.5],
+    [1.19, 0.18, 0.38],
+    [2.0, 0.16, 0.25],
+    [2.76, 0.11, 0.16],
   ];
-  const strikes = [0, 0.17, 0.34];
-  for (let i = 0; i < strikes.length; i++) {
-    const strike = strikes[i]!;
-    const accent = 1 + 0.08 * i;
+  for (const strike of [0, 0.17, 0.34]) {
     for (const [ratio, amp, decay] of bellPartials) {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = "sine";
-      osc.frequency.setValueAtTime(783.99 * ratio, t0 + strike);
+      osc.frequency.setValueAtTime(698.46 * ratio, t0 + strike);
       g.gain.setValueAtTime(0.0001, t0 + strike);
-      g.gain.linearRampToValueAtTime(amp * accent, t0 + strike + 0.003);
+      g.gain.linearRampToValueAtTime(amp, t0 + strike + 0.005);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + strike + decay * 2.2);
       osc.connect(g).connect(master);
       osc.start(t0 + strike);

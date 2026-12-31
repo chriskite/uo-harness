@@ -61,15 +61,15 @@ TOLL_PARTIALS = ((0.5, 0.5, 1.6), (1.0, 1.0, 1.0), (1.19, 0.45, 0.7), (1.5, 0.3,
                  (2.74, 0.25, 0.3))
 TOLL_LEN_S = 2.8
 TOLL_LEVEL = 0.8                  # the partials rarely line up: peaks ~0.65 of full scale
-# foghorn(): urgent 3-strike rapid brass ship's bell (G5 bronze partials, sharp clapper attack)
+# foghorn(): urgent 3-strike rapid brass ship's bell (F5 bronze partials)
 SHIP_BELL_STRIKES = (0.0, 0.17, 0.34)
-SHIP_BELL_HZ = 783.99
+SHIP_BELL_HZ = 698.46
 SHIP_BELL_PARTIALS = (
-    (0.50, 0.30, 0.55), (1.00, 1.00, 0.42), (1.19, 0.55, 0.32),
-    (1.50, 0.38, 0.26), (2.00, 0.52, 0.20), (2.76, 0.36, 0.13), (3.48, 0.24, 0.08),
+    (0.50, 0.35, 0.65), (1.00, 1.00, 0.45), (1.19, 0.50, 0.34),
+    (1.50, 0.32, 0.28), (2.00, 0.42, 0.22), (2.76, 0.28, 0.14), (3.48, 0.16, 0.08),
 )
-FOGHORN_LEN_S = 1.45
-FOGHORN_LEVEL = 0.85
+FOGHORN_LEN_S = 1.55
+FOGHORN_LEVEL = 0.82
 
 _wavs: dict[str, bytes] = {}
 _sound_lock = threading.Lock()   # one synthesized sound at a time: a second waits for the first to finish
@@ -158,18 +158,16 @@ def _foghorn_samples():
     for i in range(n):
         t = i / RATE
         bell = 0.0
-        for idx, start in enumerate(SHIP_BELL_STRIKES):
+        for start in SHIP_BELL_STRIKES:
             if t >= start:
                 u = t - start
-                atk = min(1.0, u / 0.0025)
-                # Slight crescendo on the third strike for urgency
-                accent = 1.0 + 0.08 * idx
-                bell += accent * atk * sum(
+                atk = min(1.0, u / 0.004)
+                bell += atk * sum(
                     a * math.exp(-u / d) * math.sin(2 * math.pi * SHIP_BELL_HZ * r * u)
                     for r, a, d in SHIP_BELL_PARTIALS
                 )
         fade = min(1.0, (FOGHORN_LEN_S - t) / 0.08)
-        yield FOGHORN_LEVEL * fade * math.tanh(1.15 * bell / bell_total)
+        yield FOGHORN_LEVEL * fade * math.tanh(0.85 * bell / bell_total)
 
 
 _BUILDERS = {"eerie": _eerie_samples, "spirit": _spirit_samples, "toll": _toll_samples, "foghorn": _foghorn_samples}
