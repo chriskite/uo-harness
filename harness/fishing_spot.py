@@ -296,7 +296,7 @@ def spyglass_hazards(spy: SpyglassParsed, origin: tuple[float, float]) -> tuple[
     for r in spy.rows:
         if r.kind == "npc_ship" and r.distance <= 130:
             ex, ey = r.est_pos(origin)
-            hazards.append(Hazard(ex, ey, radius=24.0, weight=30.0, hard=False, kind="npc_ship"))
+            hazards.append(Hazard(ex, ey, radius=28.0, weight=45.0, hard=False, kind="npc_ship"))
         elif r.kind in ("player_unknown", "player_infamous"):
             ex, ey = r.est_pos(origin)
             threats.append((ex, ey))

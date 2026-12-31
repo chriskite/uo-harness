@@ -63,7 +63,10 @@ WAYPOINT_ARRIVAL_R = 8.0
 RECENT_SPOTS_MAX = 18
 VISITED_PATROL_MAX = 24
 STALL_ABORT_LIMIT = 6
-IN_VIEW_NPC_RADIUS = 26.0
+IN_VIEW_NPC_RADIUS = 32.0
+NPC_CLOSE_DANGER_R = 22.0
+NPC_ROUTE_LOOKAHEAD_TILES = 75.0
+NPC_ROUTE_REPLAN_R = 26.0
 DEFAULT_MAX_NETS = 8
 DEFAULT_HOLD_CAP = 100
 DEFAULT_SHIP_NAME = "Prom Night"
@@ -329,22 +332,83 @@ class FishingLoop:
         return me, pos, own_ser, own_boat
 
     def _in_view_ship_hazards(self, world: dict, own_ser: int | None) -> list[ocean_nav.Hazard]:
-        """Hostile in-view ships only: ship multis have graphic < 0x60 (house multis like stilt
-        houses on water have graphic >= 0x60 and must NOT be treated as NPC ships)."""
+        """Hostile in-view ships only: prefer live `world.boats` (`0xF6`) coordinates over initial
+        `world.items` (`0xF3`) spawn coords so moving NPC ships are tracked accurately; ship multis
+        have graphic < 0x60 (stilt houses >= 0x60 are excluded)."""
         hazards: list[ocean_nav.Hazard] = []
         own_key = f"0x{own_ser:08X}" if own_ser is not None else None
         boats = world.get("boats") or {}
-        for k, it in (world.get("items") or {}).items():
-            if k == own_key or it.get("container") is not None or it.get("data_type") != 2:
+        items = world.get("items") or {}
+        seen: set[str] = set()
+        # 1. Live moving/tracked boats from S2C 0xF6
+        for k, b in boats.items():
+            if k == own_key:
+                continue
+            x, y = b.get("x"), b.get("y")
+            if x is None or y is None:
+                continue
+            seen.add(k)
+            hazards.append(ocean_nav.Hazard(x, y, radius=14.0, weight=250.0, hard=True, kind="ship_hull"))
+            hazards.append(ocean_nav.Hazard(x, y, radius=IN_VIEW_NPC_RADIUS, weight=85.0, hard=False, kind="npc_ship"))
+        # 2. Stationary ship multis seen via S2C 0xF3 that haven't sent 0xF6 yet
+        for k, it in items.items():
+            if k == own_key or k in seen or it.get("container") is not None or it.get("data_type") != 2:
                 continue
             g = it.get("graphic") or 0
-            if g < 0x60 or k in boats:
+            if g < 0x60:
                 x, y = it.get("x"), it.get("y")
                 if x is not None and y is not None:
-                    # Inner hard hull bubble prevents physical ship collisions; outer soft zone curves smoothly clear
-                    hazards.append(ocean_nav.Hazard(x, y, radius=7.5, weight=200.0, hard=True, kind="ship_hull"))
-                    hazards.append(ocean_nav.Hazard(x, y, radius=IN_VIEW_NPC_RADIUS, weight=50.0, hard=False, kind="npc_ship"))
+                    hazards.append(ocean_nav.Hazard(x, y, radius=14.0, weight=250.0, hard=True, kind="ship_hull"))
+                    hazards.append(ocean_nav.Hazard(x, y, radius=IN_VIEW_NPC_RADIUS, weight=85.0, hard=False, kind="npc_ship"))
         return hazards
+
+    @staticmethod
+    def _route_hits_npc(
+        pos: tuple[float, float],
+        route: list[tuple[int, int]],
+        route_idx: int,
+        hazards: list[ocean_nav.Hazard],
+        *,
+        lookahead_tiles: float = NPC_ROUTE_LOOKAHEAD_TILES,
+        danger_r: float = NPC_ROUTE_REPLAN_R,
+    ) -> bool:
+        """True if the upcoming `lookahead_tiles` of `route` pass within `danger_r` tiles of any NPC ship."""
+        if not route:
+            return False
+        npcs = [(hz.x, hz.y) for hz in hazards if hz.kind in ("npc_ship", "ship_hull")]
+        if not npcs:
+            return False
+        pts: list[tuple[float, float]] = [(float(pos[0]), float(pos[1]))]
+        rem = lookahead_tiles
+        cur = pts[0]
+        for wp in route[min(route_idx, len(route) - 1):]:
+            seg = ocean_nav.ocean_dist(cur, wp)
+            if seg <= 1e-6:
+                continue
+            if seg >= rem:
+                frac = rem / seg
+                dx = ocean_nav.wrap_dx(cur[0], wp[0])
+                dy = wp[1] - cur[1]
+                pts.append((cur[0] + dx * frac, cur[1] + dy * frac))
+                break
+            pts.append((float(wp[0]), float(wp[1])))
+            rem -= seg
+            cur = pts[-1]
+        for a, b in zip(pts, pts[1:]):
+            dx = ocean_nav.wrap_dx(a[0], b[0])
+            dy = b[1] - a[1]
+            seg_len2 = dx * dx + dy * dy
+            for nx, ny in npcs:
+                if seg_len2 <= 1e-6:
+                    d = ocean_nav.ocean_dist(a, (nx, ny))
+                else:
+                    adx = ocean_nav.wrap_dx(a[0], nx)
+                    ady = ny - a[1]
+                    t = max(0.0, min(1.0, (adx * dx + ady * dy) / seg_len2))
+                    d = math.hypot(adx - t * dx, ady - t * dy)
+                if d <= danger_r:
+                    return True
+        return False
 
     def _in_view_spot_hazards(self, world: dict) -> list[ocean_nav.Hazard]:
         """Cluster in-view Fishing Spot water props (`FISHING_SPOT_GRAPHICS`, z <= 3) into hard
@@ -1510,17 +1574,28 @@ class FishingLoop:
             self.route = []
             self.phase = "sail"
 
-        # 1b. Dynamic route replanning whenever a fresh Spyglass scan arrives (moving NPC ships / clearer path)
+        # 1b. Dynamic route replanning whenever a fresh Spyglass scan arrives OR an NPC ship blocks
+        #     our upcoming path (including during open-ocean `sail` patrol!).
         if spy_refreshed:
             self.last_spy_scan_t = scan_t
             if (
-                self.phase in ("to_spot", "to_dock", "castaway")
+                self.phase in ("sail", "to_spot", "to_dock", "castaway")
                 and self.route_goal is not None
                 and ocean_nav.ocean_dist(pos, self.route_goal) > 16.0
                 and (now - self.last_replan_t) >= 5.0
             ):
                 self._plan_route(pos, self.route_goal, hazards)
                 self.last_replan_t = now
+        elif (
+            self.phase in ("sail", "to_spot", "to_dock", "castaway")
+            and self.route
+            and self.route_goal is not None
+            and ocean_nav.ocean_dist(pos, self.route_goal) > 16.0
+            and (now - self.last_replan_t) >= 1.5
+            and self._route_hits_npc(pos, self.route, self.route_idx, hazards)
+        ):
+            self._plan_route(pos, self.route_goal, hazards)
+            self.last_replan_t = now
         # If sailing far to a spot and a much closer safe Fishing Spot pops up on Spyglass, switch to it
         # (polled outside `spy_refreshed` so the humanized reaction timer fires cleanly on a later tick).
         if (
@@ -1539,20 +1614,40 @@ class FishingLoop:
             elif self._spy_pending is not None and self._spy_pending[1] >= 100:
                 self._spy_pending = None
 
-        # 1c. Only break off & steer clear if a hostile NPC ship is within actual aggro/cannon danger (<= 18t);
-        #     beyond 18t, A* hazard avoidance curves smoothly around them without fleeing backward.
+        # 1c. Break off & steer cleanly away if any hostile NPC ship is within close danger (<= 22t);
+        #     beyond 22t, proactive A* replanning (1b) curves smoothly around them without fleeing backward.
         close_npcs: list[tuple[float, float]] = []
         for hz in hazards:
-            if hz.kind == "npc_ship" and ocean_nav.ocean_dist(pos, (hz.x, hz.y)) <= 18.0:
+            if hz.kind == "npc_ship" and ocean_nav.ocean_dist(pos, (hz.x, hz.y)) <= NPC_CLOSE_DANGER_R:
                 close_npcs.append((hz.x, hz.y))
         if close_npcs and self.phase not in ("to_dock", "dock"):
-            self.npc_evade_until = now + 3.5
-            if self.target_spot is not None and any(ocean_nav.ocean_dist(self.target_spot, np) <= 22.0 for np in close_npcs):
+            self.npc_evade_until = now + 4.0
+            if self.target_spot is not None and any(ocean_nav.ocean_dist(self.target_spot, np) <= 24.0 for np in close_npcs):
                 self.recent_spots = (self.recent_spots + [self.target_spot])[-RECENT_SPOTS_MAX:]
                 self.target_spot = None
                 self.fisher.reset()
-            if self.phase == "fish" or not self.route or ocean_nav.ocean_dist(pos, self.route[-1]) <= 14.0:
-                away = self.om.evasion_waypoint(pos, close_npcs, hazards=hazards, dist=38)
+            # Check whether our current route actually heads away from `close_npcs`; if not (e.g. an active
+            # long patrol or to_spot leg pointing straight into them!), immediately replace it with a fresh
+            # evasion route long enough (>= 18t) for BoatHelm to turn the bow and sprint away at full speed!
+            need_fresh_evade = (
+                self.phase == "fish"
+                or not self.route
+                or ocean_nav.ocean_dist(pos, self.route[-1]) <= 14.0
+                or self._route_hits_npc(pos, self.route, self.route_idx, hazards, lookahead_tiles=45.0, danger_r=NPC_CLOSE_DANGER_R)
+            )
+            if not need_fresh_evade and self.route:
+                nxt = self.route[min(self.route_idx, len(self.route) - 1)]
+                rdx = ocean_nav.wrap_dx(pos[0], nxt[0])
+                rdy = nxt[1] - pos[1]
+                rlen = math.hypot(rdx, rdy)
+                nearest = min(close_npcs, key=lambda np_xy: ocean_nav.ocean_dist(pos, np_xy))
+                adx = ocean_nav.wrap_dx(nearest[0], pos[0])
+                ady = pos[1] - nearest[1]
+                alen = math.hypot(adx, ady)
+                if rlen > 1e-3 and alen > 1e-3 and (rdx * adx + rdy * ady) / (rlen * alen) < 0.2:
+                    need_fresh_evade = True
+            if need_fresh_evade:
+                away = self.om.evasion_waypoint(pos, close_npcs, hazards=hazards, dist=48)
                 if away is not None:
                     self._plan_route(pos, away, hazards)
                     self.phase = "sail"

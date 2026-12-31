@@ -681,6 +681,67 @@ class TestLoopFishing(unittest.TestCase):
         cmds = [p for p in io.sent if b"[" in p]
         self.assertTrue(any(b"[Right" in p for p in cmds), f"expected [Right hull shift, got {cmds}")
 
+    def test_close_npc_ships_override_active_patrol_route_and_use_live_boat_coords(self):
+        """Reproduces live 14:16:11 incident: Prom Night patrolling West on a long `sail` route
+        toward (40, 240) when 2 NPC ships appear in `world.boats` (live 0xF6 coords) directly ahead
+        at 15t and 21t West. Must use live boat coords (not stale item coords) and immediately
+        replace the westward patrol route with an evasion route away from both NPC ships."""
+        om = _synthetic_ocean()
+        st = _ship_state(260, 240, facing=6)  # heading West
+        # Live moving NPC ships in `world.boats` directly ahead to the West (stale item far away)
+        st["world"]["items"]["0x76B69726"] = {"graphic": 0x07, "data_type": 2, "x": 100, "y": 100, "z": -5}
+        st["world"]["boats"]["0x76B69726"] = {"x": 246, "y": 245, "z": -5, "facing": 0, "moving": 0, "speed": 38}
+        st["world"]["boats"]["0x75CBEC45"] = {"x": 240, "y": 248, "z": -5, "facing": 0, "moving": 0, "speed": 38}
+        io = ScriptedIO(st)
+        now = [1000.0]
+        runner = lf.FishingLoop(
+            io, om, lf.FishingConfig(),
+            clock=lambda: now[0], wall=lambda: now[0], sleep=lambda dt: now.__setitem__(0, now[0] + dt),
+        )
+        runner.own_ship_serial = SHIP
+        runner.hold_serial = HOLD
+        runner.phase = "sail"
+        # Existing long patrol route pointing straight West through both NPC ships!
+        runner.route = [(200, 240), (120, 240), (40, 240)]
+        runner.route_idx = 0
+        runner.route_goal = (40, 240)
+
+        phase = runner.step_once(st, [], now[0])
+        self.assertEqual(phase, "sail")
+        # Patrol goal (40, 240) MUST have been replaced by an evasion waypoint moving AWAY from (246, 245)
+        self.assertIsNotNone(runner.route_goal)
+        self.assertNotEqual(runner.route_goal, (40, 240))
+        self.assertGreater(
+            lf.ocean_nav.ocean_dist(runner.route_goal, (246, 245)),
+            lf.ocean_nav.ocean_dist((260, 240), (246, 245)) + 15.0,
+        )
+
+    def test_proactive_npc_route_replan_bends_around_ahead_npc_during_sail(self):
+        """When an NPC ship sits 45t straight ahead on an active `sail` route (beyond the 22t
+        close-evasion radius), proactive route checking must replan a curved detour around it
+        immediately without waiting for a Spyglass refresh."""
+        om = _synthetic_ocean()
+        st = _ship_state(300, 240, facing=6)  # heading West
+        st["world"]["boats"]["0x76B69726"] = {"x": 255, "y": 240, "z": -5, "facing": 0, "moving": 0, "speed": 38}
+        io = ScriptedIO(st)
+        now = [1000.0]
+        runner = lf.FishingLoop(
+            io, om, lf.FishingConfig(),
+            clock=lambda: now[0], wall=lambda: now[0], sleep=lambda dt: now.__setitem__(0, now[0] + dt),
+        )
+        runner.own_ship_serial = SHIP
+        runner.hold_serial = HOLD
+        runner.phase = "sail"
+        runner.route = [(280, 240), (255, 240), (200, 240), (140, 240)]
+        runner.route_idx = 0
+        runner.route_goal = (140, 240)
+
+        runner.step_once(st, [], now[0])
+        # Route goal stays (140, 240), but intermediate waypoints must curve well clear of (255, 240)
+        self.assertEqual(runner.route_goal, (140, 240))
+        min_d = min(lf.ocean_nav.ocean_dist(wp, (255, 240)) for wp in runner.route)
+        self.assertGreater(min_d, 14.0, f"expected replanned route to clear NPC ship, got {runner.route}")
+
 
 if __name__ == "__main__":
     unittest.main()
