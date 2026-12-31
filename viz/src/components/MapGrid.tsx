@@ -825,8 +825,8 @@ export function MapGrid({
       }
     }
 
-    // Trail of true positions (break segment on ocean world wrap or recall teleport > OCEAN_WRAP_JUMP tiles).
-    if (s.trail.length > 1) {
+    // Walk-step trail (ev === "step"; hidden while boating so deck steps don't leave walk paths in the ocean).
+    if (s.trail.length > 1 && !s.boatOverlay) {
       ctx.lineWidth = Math.max(1.5, Math.min(3, z / 10));
       for (let i = 1; i < s.trail.length; i++) {
         const a = s.trail[i - 1]!;
@@ -1832,9 +1832,13 @@ export function MapGrid({
         )}
       </div>
       <div className="map-legend">
-        <span className="lg lg-walk" /> walked
-        <span className="lg lg-blocked" /> blocked
-        <span className="lg lg-trail" /> trail
+        {!scene.boatOverlay && (
+          <>
+            <span className="lg lg-walk" /> walked
+            <span className="lg lg-blocked" /> blocked
+            <span className="lg lg-trail" /> trail
+          </>
+        )}
         <span className="lg lg-self" /> true pos
         <span className="lg lg-ghost" /> world model
         <span className="lg lg-item" /> ground item
