@@ -69,14 +69,14 @@ export function ShipPanel({
               }
               onClick={onToggleAlarm}
             >
-              {alarmOn ? "horn on" : "horn off"}
+              {alarmOn ? "bell on" : "bell off"}
             </button>
           )}
           {onTestAlarm && (
             <button
               type="button"
               className="ship-alarm-btn"
-              title="Test the nautical ship's bell + foghorn alarm"
+              title="Test the urgent 3-strike ship's bell alarm"
               onClick={onTestAlarm}
             >
               test

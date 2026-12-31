@@ -794,62 +794,44 @@ export function stepPlayerShipAlarm(
 
 let cachedFoghornAudio: HTMLAudioElement | null = null;
 
-/** Synthesize brass ship's bell + dual-tone marine foghorn via Web Audio API (fallback if /api/sound/foghorn.wav is unavailable). */
+/** Synthesize urgent 3-strike brass ship's bell via Web Audio API (fallback if /api/sound/foghorn.wav is unavailable). */
 function playWebAudioFoghorn(): void {
   const AC = window.AudioContext;
   if (!AC) return;
   const ctx = new AC();
   const t0 = ctx.currentTime + 0.02;
   const master = ctx.createGain();
-  master.gain.setValueAtTime(0.45, t0);
+  master.gain.setValueAtTime(0.55, t0);
   master.connect(ctx.destination);
 
-  // Brass ship's bell double-strike (F5 = 698.46 Hz + bronze partials)
+  // Urgent 3-strike brass ship's bell (G5 = 783.99 Hz + bronze partials)
   const bellPartials: Array<[number, number, number]> = [
-    [1.0, 0.35, 0.5],
-    [1.19, 0.18, 0.38],
-    [2.0, 0.16, 0.25],
-    [2.76, 0.11, 0.16],
+    [0.5, 0.14, 0.55],
+    [1.0, 0.42, 0.42],
+    [1.19, 0.24, 0.32],
+    [1.5, 0.16, 0.26],
+    [2.0, 0.22, 0.2],
+    [2.76, 0.15, 0.13],
+    [3.48, 0.1, 0.08],
   ];
-  for (const strike of [0, 0.25]) {
+  const strikes = [0, 0.17, 0.34];
+  for (let i = 0; i < strikes.length; i++) {
+    const strike = strikes[i]!;
+    const accent = 1 + 0.08 * i;
     for (const [ratio, amp, decay] of bellPartials) {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = "sine";
-      osc.frequency.setValueAtTime(698.46 * ratio, t0 + strike);
+      osc.frequency.setValueAtTime(783.99 * ratio, t0 + strike);
       g.gain.setValueAtTime(0.0001, t0 + strike);
-      g.gain.linearRampToValueAtTime(amp, t0 + strike + 0.005);
+      g.gain.linearRampToValueAtTime(amp * accent, t0 + strike + 0.003);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + strike + decay * 2.2);
       osc.connect(g).connect(master);
       osc.start(t0 + strike);
       osc.stop(t0 + strike + decay * 2.3);
     }
   }
-
-  // Deep dual-tone marine diaphone foghorn (Bb2 + Db3 minor-third brass chord, filtered sawtooth)
-  const hStart = t0 + 0.52;
-  const hEnd = t0 + 2.25;
-  const filter = ctx.createBiquadFilter();
-  filter.type = "lowpass";
-  filter.frequency.setValueAtTime(520, hStart);
-  filter.connect(master);
-
-  for (const [hz, amp] of [[58.27, 0.22], [116.54, 0.42], [138.59, 0.34]] as const) {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = "sawtooth";
-    osc.frequency.setValueAtTime(hz, hStart);
-    osc.frequency.setValueAtTime(hz, hEnd - 0.3);
-    osc.frequency.exponentialRampToValueAtTime(hz * 0.935, hEnd);
-    g.gain.setValueAtTime(0.0001, hStart);
-    g.gain.linearRampToValueAtTime(amp, hStart + 0.09);
-    g.gain.setValueAtTime(amp, hEnd - 0.28);
-    g.gain.exponentialRampToValueAtTime(0.0001, hEnd);
-    osc.connect(g).connect(filter);
-    osc.start(hStart);
-    osc.stop(hEnd + 0.05);
-  }
-  window.setTimeout(() => void ctx.close(), 2600);
+  window.setTimeout(() => void ctx.close(), 1700);
 }
 
 /** Play the nautical player-ship alarm (server-synthesized WAV, falling back to Web Audio API). */
