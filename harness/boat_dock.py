@@ -252,7 +252,11 @@ def pick_nearest_dock(
             continue
         if exclude_lawless and dm.get("id") in LAWLESS_DOCK_IDS:
             continue
-        ap = ocean_map.approach_point((dm["x"], dm["y"]), min_clearance=2, max_radius=24, prefer_from=pos)
+        ap = (
+            ocean_map.approach_point((dm["x"], dm["y"]), min_clearance=2, max_radius=15, prefer_from=pos)
+            or ocean_map.approach_point((dm["x"], dm["y"]), min_clearance=1, max_radius=15, prefer_from=pos)
+            or ocean_map.approach_point((dm["x"], dm["y"]), min_clearance=1, max_radius=20, prefer_from=pos)
+        )
         if ap is None:
             continue
         d = ocean_dist(pos, ap)

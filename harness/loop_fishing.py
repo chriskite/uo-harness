@@ -54,7 +54,7 @@ TICK_S = 0.25
 EVADE_CLEAR_S = 30.0
 SPOT_ARRIVAL_R = 5.5
 CORPSE_LOOT_REACH = 3.5
-DOCK_ARRIVAL_R = 12.0
+DOCK_ARRIVAL_R = 5.0
 WAYPOINT_ARRIVAL_R = 8.0
 RECENT_SPOTS_MAX = 18
 VISITED_PATROL_MAX = 24
@@ -1071,14 +1071,32 @@ class FishingLoop:
             dm = self.target_dock
             ap = self.route_goal or (dm["x"], dm["y"])
             self._set_intent(f"Sailing to {dm['name']}", "to_dock", target=ap, spot=dm["name"])
+            dm_in_view = boat_dock.find_dockmaster_mobile(w, pos)
+            if dm_in_view is not None and ocean_nav.ocean_dist(pos, (dm["x"], dm["y"])) <= 14.0:
+                self._stop_ship(now)
+                self.phase = "dock"
+                return self.phase
             arrived, stall_abort = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=DOCK_ARRIVAL_R)
             if stall_abort:
+                if dm_in_view is not None:
+                    self._stop_ship(now)
+                    self.phase = "dock"
+                    return self.phase
                 self._juncture("stuck_at_sea", "attention", f"Stalled sailing to dock {dm['name']}", pos=list(pos))
                 self.end_reason = "stalled"
                 return "stopped"
-            if arrived or ocean_nav.ocean_dist(pos, (dm["x"], dm["y"])) <= DOCK_ARRIVAL_R + 2:
-                self._stop_ship(now)
-                self.phase = "dock"
+            if arrived:
+                if dm_in_view is not None or ocean_nav.ocean_dist(pos, (dm["x"], dm["y"])) <= 15.0:
+                    self._stop_ship(now)
+                    self.phase = "dock"
+                else:
+                    # Approach point was still outside 18-tile Dockmaster sight range: close directly onto tighter water
+                    tight = self.om.approach_point((dm["x"], dm["y"]), min_clearance=1, max_radius=14, prefer_from=pos)
+                    if tight and tight != self.route_goal:
+                        self._plan_route(pos, tight, hazards)
+                    else:
+                        self._stop_ship(now)
+                        self.phase = "dock"
             return self.phase
 
         if self.phase == "dock":

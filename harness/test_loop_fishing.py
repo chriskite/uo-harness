@@ -184,9 +184,14 @@ class TestLoopFishing(unittest.TestCase):
                     io, om, cfg, mem=mem,
                     clock=lambda: now[0], wall=lambda: now[0], sleep=lambda dt: now.__setitem__(0, now[0] + dt),
                 )
-                # 8 special nets triggers to_dock (with want_dock_after_crate=False -> crate-and-continue!)
+                # At (240, 240) — 20t from dockmaster, out of 18t dclick sight — stays in to_dock
+                self.assertEqual(runner.step_once(st, [], now[0]), "to_dock")
+                # Move within 8t with Dockmaster mobile in view -> enters dock (crate-and-continue!)
                 st["world"]["boats"][f"0x{SHIP:08X}"]["x"] = 252
                 st["world"]["self"]["x"] = 252
+                st["world"]["mobiles"]["0x0078D1EF"] = {"x": 260, "y": 240, "z": 0, "notoriety": 7, "name": "Test Dockmaster"}
+                st["world"]["labels"]["0x0078D1EF"] = "Test the dockmaster"
+                now[0] += 1.0
                 p = runner.step_once(st, [], now[0])
                 self.assertEqual(p, "dock")
                 self.assertFalse(runner.want_dock_after_crate)
