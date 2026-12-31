@@ -68,6 +68,7 @@ class FishingConfig:
     launch_dock: str = "dtf"
     max_nets: int = DEFAULT_MAX_NETS
     hold_cap: int = DEFAULT_HOLD_CAP
+    target_spyglasses: int = boat_dock.TARGET_SPYGLASSES
     max_spots: int = 0          # 0 = unlimited until stop/low supplies
     max_min: float = 0.0        # 0 = unlimited
     max_crates: int = 0         # 0 = unlimited
@@ -421,7 +422,7 @@ class FishingLoop:
             for iser, amt in loot:
                 self.io.send(actions.lift(iser, amt))
                 self.sleep(0.25)
-                self.io.send(actions.drop(iser, 0xFFFF, 0xFFFF, 0, container=pack))
+                self.io.send(actions.drop(iser, combat.DROP_AUTO, combat.DROP_AUTO, 0, container_serial=pack))
                 self.sleep(0.3)
                 moved += 1
             if loot:
@@ -456,7 +457,7 @@ class FishingLoop:
             for iser, amt, dest in fs.plan_hold_dump(world, me, self.hold_serial):
                 self.io.send(actions.lift(iser, amt))
                 self.sleep(0.25)
-                self.io.send(actions.drop(iser, 0xFFFF, 0xFFFF, 0, container=dest))
+                self.io.send(actions.drop(iser, combat.DROP_AUTO, combat.DROP_AUTO, 0, container_serial=dest))
                 self.sleep(0.3)
 
     def _track_special_nets_delta(self, world: dict, me: int):
@@ -509,9 +510,20 @@ class FishingLoop:
             log(f"[dry-run] would launch {self.cfg.ship_name} from {target.dock['name']} ({target.method})")
             return st
 
+        # If starting at Logan's House, top up spyglasses from the main house chest pouch before departing
+        h = home_mod.for_character((st["world"].get("self") or {}).get("name"))
+        s_now = st["world"].get("self") or {}
+        if h and home_mod.at_home((s_now.get("x"), s_now.get("y")), s_now.get("map"), h):
+            try:
+                boat_dock.restock_spyglasses_from_chest(
+                    self.io, h, target_count=self.cfg.target_spyglasses, clock=self.clock, sleep=self.sleep,
+                )
+                st, _ = self.io.poll()
+            except Exception as e:
+                log(f"home spyglass restock skipped: {e}")
+
         # If not within 18 tiles of a dockmaster yet, recall via home/DTF library to the launch dock
         if boat_dock.find_dockmaster_mobile(st["world"]) is None:
-            h = home_mod.for_character((st["world"].get("self") or {}).get("name"))
             if target.method == "dtf_tome_recall" and target.tome_serial and target.rune_name:
                 # First ensure we are in DTF guild house to reach the library tome
                 lib_rune = home_mod.library_rune(h)
@@ -683,6 +695,12 @@ class FishingLoop:
                                 dropoff_mod.run(self.io, h)
                             except Exception as e:
                                 log(f"home dropoff skipped: {e}")
+                            try:
+                                boat_dock.restock_spyglasses_from_chest(
+                                    self.io, h, target_count=self.cfg.target_spyglasses, clock=self.clock, sleep=self.sleep,
+                                )
+                            except Exception as e:
+                                log(f"home spyglass restock skipped: {e}")
                 self.end_reason = "done" if (finish or self._time_up(now)) else "restock"
                 self._set_intent(f"Docked & home ({self.end_reason})", "done")
                 return "done"

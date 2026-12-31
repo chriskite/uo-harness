@@ -191,6 +191,39 @@ class TestBoatDock(unittest.TestCase):
         self.assertFalse(rep2.ok)
         self.assertTrue(any("spyglasses" in m for m in rep2.missing))
 
+    def test_restock_spyglasses_from_pouch_in_main_house_chest(self):
+        now = [300.0]
+        def clock(): return now[0]
+        def sleep(dt): now[0] += dt
+
+        chest = 0x4AE0DD2C
+        pouch_ser = 0x50000001
+        home = {"chest": {"serial": f"0x{chest:08X}"}}
+
+        def _make_st(containers=(), reveal_pouch=False):
+            st = _land_state()
+            w = st["world"]
+            w["containers"] = list(containers)
+            w["items"][f"0x{chest:08X}"] = {"graphic": 0x0E41, "x": 3575, "y": 3250, "z": 23}
+            if f"0x{chest:08X}" in containers:
+                w["items"][f"0x{pouch_ser:08X}"] = {"graphic": 0x0E79, "container": f"0x{chest:08X}"}
+            if reveal_pouch:
+                for i in range(4):
+                    w["items"][f"0x5000010{i}"] = {"graphic": fs.SPYGLASS_GRAPHIC, "container": f"0x{pouch_ser:08X}"}
+            return st
+
+        io = FakeIO([
+            (_make_st(), []),                                                   # initial poll
+            (_make_st(), []),                                                   # _open_container_wait(chest) initial poll -> dclick chest
+            (_make_st([f"0x{chest:08X}"]), []),                                 # chest opened -> sees pouch
+            (_make_st([f"0x{chest:08X}"]), []),                                 # _open_container_wait(pouch) initial poll -> dclick pouch
+            (_make_st([f"0x{chest:08X}", f"0x{pouch_ser:08X}"], True), []),     # pouch opened -> 4 spyglasses revealed
+        ])
+        res = bd.restock_spyglasses_from_chest(io, home, target_count=3, clock=clock, sleep=sleep)
+        self.assertEqual(res, {"have": 3, "taken": 3, "short": 0})
+        # Two container opens (0x06 chest, 0x06 pouch) + 3 x (0x07 lift + 0x08 drop)
+        self.assertEqual([p[0] for p in io.sent], [0x06, 0x06, 0x07, 0x08, 0x07, 0x08, 0x07, 0x08])
+
     @unittest.skipUnless(os.path.exists(os.path.join(uomap.INSTALL, "map0.uoo")), "map0.uoo not installed")
     def test_pick_nearest_dock_excludes_lawless_corpse_creek(self):
         om = ocean_nav.OceanMap.load()

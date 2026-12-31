@@ -128,7 +128,9 @@ Uses `harness/dockmasters.py` + `harness/places.py` (`rune_libraries.json`) + `h
     - **If supplies OK & shift continues:** sail straight back out into `SailSearch` (**0 launch cooldown!**).
     - **If low on supplies or shift ending:** click **`Dock Ship` (`button 7`)** (wait out stationary 5 s / combat 10 s timer if prompted), confirm `"You dock the ship at the dockmaster."`, then recall to **Logan's House** (`3575, 3251, 6`).
 - **Home unpack & restock (`Logan's House` at `3575, 3251, 6`):**
-  - Open any **Shipping Crate** containers on the Shipping Crate tile `(3573, 3249, 6)` (2 tiles from landing!) and move contents to backpack/chest, run `dropoff.py` (`New Drop Off` tomes, stockpile, bank deposit safe, magic item recycler, Storage Shelf `0x6CEB65CD` resupply), plus pull spare **spyglasses** (`0x14F5`), **leather fishing nets** (`0x0DCA`), and **ship repair kits** (`0x649E`) from Logan's designated boat supply container (exact serial/container to verify on first live test!).
+  - Run `dropoff.py` (`New Drop Off` tomes, stockpile, bank deposit safe, magic item recycler, and **Storage Shelf `0x6CEB65CD` Resupply** — which automatically resupplies **crafted leather fishing nets**, **ship repair kits**, potions, bandages, and food).
+  - Call `boat_dock.restock_spyglasses_from_chest()` to open the main house chest (`0x4AE0DD2C`) and its stored **pouch (`0x0E79`)** to pull spare **spyglasses (`0x14F5`)** up to `target_spyglasses` (default `5`).
+  - Shipping Crate containers on `(3573, 3249, 6)` are detected by `find_home_shipping_crates()`.
 
 ### 3.4 Fishing Spot cycle, loot & exotic fish cutting (`harness/fishing_spot.py`)
 
@@ -204,7 +206,7 @@ Ports `Minimum Viable Pooner - Spyglass and Fish.razor` + adds ship/crew surviva
 
 ## 5. Open operational details to verify before F3/F4 live trials
 
-1. **House supply containers for restock:** Which container(s) at Logan's House (`3575, 3251, 6`) hold spare **spyglasses** (`0x14F5`), **crafted leather fishing nets** (`0x0DCA`), and **ship repair kits** (`0x649E`) — and does the Storage Shelf (`0x6CEB65CD`) loadout already cover potions/bandages/fish feast for Logan's fishing kit?
+1. **House supply containers for restock (confirmed 2026-12-30):** **Leather fishing nets** and **ship repair kits** come from **Storage Shelf (`0x6CEB65CD`) Resupply** (`dropoff.py`); **spyglasses (`0x14F5`)** live in a **pouch (`0x0E79`) inside the main house chest (`0x4AE0DD2C`)** (`boat_dock.restock_spyglasses_from_chest`).
 2. **Unpacking Shipping Crates at home:** In `20261230_205751` we saw `"Shipping Crate tile for house located at (3573, 3249, 6)"` — capture one manual unpack of a Shipping Crate at `(3573, 3249, 6)` so we confirm its exact container graphic/serial behavior (does each `250 gp` click create a new wooden crate item on `(3573, 3249, 6)` that vanishes when emptied?).
 3. **Fishing Codex active abilities (confirmed 2026-12-30):** Keep combat simple first (weapon + crew + MVP Pooner sustain; defer `[Rouse`/`[Scourge`/`[Buoy`).
 4. **Harpoon vs. Trident (confirmed 2026-12-30):** Accept whichever of **trident (`0x79C4`)** or **harpoon (`0x79C1`)** is equipped or in backpack (never abort if only one is present).

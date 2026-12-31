@@ -17,7 +17,9 @@ import dockmasters as dockmasters_mod
 import fishing_combat as fc
 import fishing_spot as fs
 import healing
+import home as home_mod
 import places
+import pouch
 from ocean_nav import OceanMap, ocean_dist
 
 GUMP_DOCKMASTER = 0xC3F338D5         # 3287496917
@@ -28,6 +30,7 @@ DOCKMASTER_RANGE = 18
 
 HOME_SHIPPING_CRATE_TILE = (3573, 3249)   # observed live 20261230_181501 & 205751 at Logan's House
 CRATE_GRAPHICS = frozenset({0x0E3C, 0x0E3D, 0x0E3E, 0x0E3F, 0x0E7E, 0x09A9})
+TARGET_SPYGLASSES = 5                     # ~1+ hr Continuous Search (~3 used per 42 min in 181501)
 
 STARTUP_COMMANDS = (
     "[Embark",
@@ -588,3 +591,80 @@ def supply_check(
     )
     missing = [f"{k} ({counts[k]}<{lo})" for k, lo in floors if counts[k] < lo]
     return SupplyReport(ok=(len(missing) == 0), missing=missing, counts=counts)
+
+
+def _open_container_wait(io, serial: int, *, timeout_s: float = 2.0, clock=time.monotonic, sleep=time.sleep) -> dict:
+    """Double-click container `serial` and wait until it appears in `world['containers']`."""
+    st, _ = io.poll()
+    ck = f"0x{serial:08X}"
+    if ck in (st["world"].get("containers") or ()):
+        return st
+    io.send(actions.dclick(serial))
+    end = clock() + timeout_s
+    while clock() < end:
+        sleep(0.15)
+        st, _ = io.poll()
+        if ck in (st["world"].get("containers") or ()):
+            return st
+    return st
+
+
+def restock_spyglasses_from_chest(
+    io,
+    home: dict,
+    *,
+    target_count: int = TARGET_SPYGLASSES,
+    clock=time.monotonic,
+    sleep=time.sleep,
+) -> dict:
+    """Top up spyglasses (0x14F5) in backpack from the pouch inside Logan's main house chest
+    (0x4AE0DD2C). Leather fishing nets & ship repair kits come from Storage Shelf Resupply."""
+    st, _ = io.poll()
+    w = st["world"]
+    me_ser = (w.get("self") or {}).get("serial")
+    if not me_ser:
+        return {"have": 0, "taken": 0, "short": target_count}
+    me = combat._serial(me_ser)
+    pack = combat.backpack(w.get("items") or {}, me)
+    if pack is None:
+        return {"have": 0, "taken": 0, "short": target_count}
+
+    have = len(healing.in_pack(w, me, fs.SPYGLASS_GRAPHIC))
+    need = max(0, target_count - have)
+    if need == 0:
+        return {"have": have, "taken": 0, "short": 0}
+
+    chest = home_mod.chest_serial(home)
+    st = _open_container_wait(io, chest, clock=clock, sleep=sleep)
+    w = st["world"]
+
+    def _chest_spyglasses(world: dict) -> list[int]:
+        items = world.get("items") or {}
+        return sorted(
+            combat._serial(k) for k, it in combat.pack_items(items, chest)
+            if it.get("graphic") == fs.SPYGLASS_GRAPHIC
+        )
+
+    avail = _chest_spyglasses(w)
+    if len(avail) < need:
+        # Open pouches (0x0E79) directly inside the main chest to reveal stored spyglasses
+        ck = f"0x{chest:08X}"
+        pouches = sorted(
+            combat._serial(k) for k, it in (w.get("items") or {}).items()
+            if it.get("container") == ck and it.get("graphic") == pouch.POUCH_GRAPHIC
+        )
+        for pser in pouches:
+            if len(avail) >= need:
+                break
+            st = _open_container_wait(io, pser, clock=clock, sleep=sleep)
+            w = st["world"]
+            avail = _chest_spyglasses(w)
+
+    taken = 0
+    for sser in avail[:need]:
+        io.send(actions.lift(sser, 1))
+        sleep(0.25)
+        io.send(actions.drop(sser, combat.DROP_AUTO, combat.DROP_AUTO, 0, container_serial=pack))
+        sleep(0.3)
+        taken += 1
+    return {"have": have + taken, "taken": taken, "short": max(0, need - taken)}
