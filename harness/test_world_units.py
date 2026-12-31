@@ -1496,6 +1496,78 @@ def test_pruning():
     eq("the NPC back in view: live again, out of npcs", (N in st.mobiles, set(st.npcs)), (True, set()))
 
 
+def test_boat_move_and_hud_gumps():
+    print("== 0xF6 boat smooth movement, C2S 0x03, HUD gump dedup, spyglass_scan ==")
+    import struct
+    from world.state import GumpState, SPYGLASS_GUMP_ID
+
+    ME, BOAT, CREW, HOLD, LAND_ITEM = 0x00104A60, 0x753A1A16, 0x0085A2ED, 0x753A1A19, 0x40009999
+    now = [10.0]
+    rt = WorldRuntime(clock=lambda: now[0])
+    st = rt.state
+
+    # Login at (4157, 1410, -2), launch ship multi 0x0D at (4156, 1411, -5), crew & hold aboard, land item nearby
+    rt.feed_packet("s2c", bytes.fromhex(
+        f"1b{ME:08x}000000000190{4157:08x}{1410:08x}{(-2) & 0xFFFFFFFF:08x}02" + "00" * 17))
+    now[0] = 10.1
+    rt.feed_packet("s2c", bytes.fromhex(
+        f"f3000102{BOAT:08x}{0x0D:08x}0000010000{4156:08x}{1411:08x}{(-5) & 0xFFFFFFFF:08x}020000000000000064"))
+    rt.feed_packet("s2c", bytes.fromhex(
+        f"f3000100{HOLD:08x}{0x3EB9:08x}0000010000{4160:08x}{1411:08x}{(-5) & 0xFFFFFFFF:08x}000000000000000064"))
+    rt.feed_packet("s2c", bytes.fromhex(
+        f"f3000100{LAND_ITEM:08x}{0x0EED:08x}0000010000{4156:08x}{1411:08x}{0:08x}000000000000000064"))
+    rt.feed_packet("s2c", bytes.fromhex(
+        f"20{CREW:08x}000001910003ee00{4155:08x}{1411:08x}000000{(-2) & 0xFFFFFFFF:08x}"))
+
+    # Sail 100 tiles East via S2C 0xF6 (past view_range of old position!)
+    ents = [
+        (ME, 4257, 1410, -2),
+        (CREW, 4255, 1411, -2),
+        (HOLD, 4260, 1411, -5),
+    ]
+    body = struct.pack(">IBBBIIiH", BOAT, 0x10, 2, 2, 4256, 1411, -5, len(ents))
+    for es, ex, ey, ez in ents:
+        body += struct.pack(">IIIi", es, ex, ey, ez)
+    pkt_f6 = struct.pack(">BH", 0xF6, 3 + len(body)) + body
+    now[0] = 11.0
+    rt.feed_packet("s2c", pkt_f6)
+
+    eq("0xF6 moves self", (st.self.x, st.self.y, st.self.z), (4257, 1410, -2))
+    eq("0xF6 keeps boat multi (not pruned) and preserves graphic",
+       (BOAT in st.items, st.items[BOAT].x, st.items[BOAT].graphic), (True, 4256, 0x0D))
+    eq("0xF6 keeps crew and hold, prunes left-behind land item",
+       (CREW in st.mobiles, st.mobiles[CREW].x, HOLD in st.items, st.items[HOLD].x, LAND_ITEM in st.items),
+       (True, 4255, True, 4260, False))
+    snap = st.snapshot()
+    eq("snapshot.boats tracks boat metadata",
+       (snap["boats"][f"0x{BOAT:08X}"]["facing"], snap["boats"][f"0x{BOAT:08X}"]["speed"],
+        f"0x{ME:08X}" in snap["boats"][f"0x{BOAT:08X}"]["passengers"]),
+       (2, 0x10, True))
+
+    # C2S 0x03 ASCII speech (`[Forward`)
+    text = b"[Forward\x00"
+    rt.drain_events()
+    pkt_03 = struct.pack(">BHBHH", 0x03, 8 + len(text), 0, 0x0034, 3) + text
+    now[0] = 11.1
+    rt.feed_packet("c2s", pkt_03)
+    ev = rt.drain_events()
+    eq("C2S 0x03 emits speech", [(e["ev"], e["text"]) for e in ev], [("speech", "[Forward")])
+
+    # Replace-in-place for ship hotbars & Spyglass + spyglass_scan origin
+    st.open_gump(GumpState(serial=1, gump_id=0xC3F338D5, open=False))  # closed Dockmaster
+    for i in range(10, 45):
+        st.open_gump(GumpState(serial=i, gump_id=0x492824C5, lines=["Prom Night"], open=True))
+    st.open_gump(GumpState(serial=99, gump_id=SPYGLASS_GUMP_ID, lines=["a fishing spot"], open=True))
+    st.open_gump(GumpState(serial=100, gump_id=SPYGLASS_GUMP_ID, lines=["a fishing spot"], open=True))
+    gids = [g.gump_id for g in st.gumps.values()]
+    eq("hotbars & spyglass replaced in place; closed Dockmaster preserved",
+       (gids.count(0x492824C5), gids.count(SPYGLASS_GUMP_ID), 0xC3F338D5 in gids),
+       (1, 1, True))
+    eq("spyglass_scan captures self pos at scan time",
+       (st.spyglass_scan["x"], st.spyglass_scan["y"], st.spyglass_scan["t"]),
+       (4257, 1410, 11.0))
+
+
 TESTS = [test_fixed_s2c, test_fixed_c2s, test_character_status_11,
          test_skills_3a, test_world_item_1a, test_container_content_3c,
          test_corpse_equipment_89, test_healthbar_16_17, test_gumps_b0_dd,
@@ -1503,7 +1575,8 @@ TESTS = [test_fixed_s2c, test_fixed_c2s, test_character_status_11,
          test_vendor_popup_command, test_tracking_packets, test_spin_event,
          test_mobile_routing, test_truncation, test_runtime_edges,
          test_event_semantics, test_status_requested, test_pruning, test_worn_layers,
-         test_corpse_notoriety, test_buff_end, test_effect_c0, test_pouch_pop_near_self, test_effect_windup]
+         test_corpse_notoriety, test_buff_end, test_effect_c0, test_pouch_pop_near_self, test_effect_windup,
+         test_boat_move_and_hud_gumps]
 
 
 def main():

@@ -6,7 +6,21 @@ import { cellOutline, fetchGrove, groveQuery, treeAt, treeText, type GroveRespon
 import { runningLumber } from "../lumberjob.ts";
 import { runningMining } from "../miningjob.ts";
 import { fetchOre, oreText, type BlockState, type OreResponse } from "../ore.ts";
-import { MultiFootprints, houseAt, houseOf, type FootprintTile, type House } from "../multis.ts";
+import { MultiFootprints, houseAt, type FootprintTile, type House } from "../multis.ts";
+import {
+  FISHING_CAST_RANGE,
+  OCEAN_WRAP_JUMP,
+  OCEAN_WRAP_THRESHOLD,
+  SPYGLASS_COLORS,
+  classifyMultis,
+  detectFishingOverlay,
+  oceanDistance,
+  parseShipHud,
+  radarHitMatchesExact,
+  type FishingOverlay,
+  type ShipHud,
+  type ShipMulti,
+} from "../boating.ts";
 import { fieldTimer } from "../fieldtimer.ts";
 import { VERDICT_COLORS, buckCaption, groundsView, type GroundsStatus } from "../grounds.ts";
 import { hex } from "../serial.ts";
@@ -26,10 +40,10 @@ import {
 import { screenDeltaToWorld, toScreen, toWorld, worldBounds, type Projection } from "../projection.ts";
 import { hpColor, hpFraction, intentGoal } from "../intent.ts";
 import { vizStore, type VizSnapshot } from "../store.ts";
-import type { HexSerial, Tile } from "../types.ts";
+import type { HexSerial, Tile, TrackingArrow } from "../types.ts";
 import { DIR_DELTAS, buildWalkLayer, divergence, truePosition, type WalkLayer } from "../walk.ts";
 
-export const MIN_ZOOM = 3;
+export const MIN_ZOOM = 0.5;
 export const MAX_ZOOM = 64;
 export const DEFAULT_ZOOM = 16;
 export const CLICK_SLOP_PX = 4;
@@ -41,6 +55,7 @@ const SPOT_POLL_MS = 15_000;
 const REAPERS_KEY = "viz.mapReapers";
 const REAPER_MODE_KEY = "viz.mapReaperMode";
 const GROUNDS_KEY = "viz.mapGrounds";
+const BOAT_KEY = "viz.mapBoat";
 const NO_LIVE: LiveWalk = { steps: [], blocked: [] };
 
 /** Grove layer tree colours per harvest-memory state (legend: .lg-tree-*). */
@@ -106,6 +121,16 @@ interface Scene {
   items: Dot[];
   /** Player houses (multis), drawn as their footprint instead of an item dot. */
   houses: House[];
+  /** Ships (own ship + NPC/other player ships), drawn with heading & distinct hull styling. */
+  ships: ShipMulti[];
+  /** Active boating HUD & Spyglass continuous-tracking state when onboard a ship, else null. */
+  shipHud: ShipHud | null;
+  /** In-view Fishing Spot clusters and active 3x3 fishing net tiles. */
+  fishing: FishingOverlay;
+  /** Active quest/tracking arrow (Spyglass destination or Tracking skill, 0xFF sub 0x1A). */
+  tracking: TrackingArrow | null;
+  /** Whether the boating/spyglass radar overlay is enabled. */
+  boatOverlay: boolean;
   selected: HexSerial | null;
   /** The agent intent's target tile and phase kind (state-port `intent`). */
   goal: Tile | null;
@@ -129,6 +154,7 @@ function buildScene(
   ore: OreResponse | null,
   reapers: ReaperLayer | null,
   grounds: GroundsStatus | null,
+  boatOn: boolean,
 ): Scene {
   const st = viz.state;
   const world = st?.world;
@@ -167,12 +193,18 @@ function buildScene(
       stale: true,
     });
   }
+  const nowT = st?.viz?.playback?.t ?? (st?.viz?.mode === "live" ? Date.now() / 1000 : null);
+  const { houses, ships, ownShip } = classifyMultis(world, selfSerial, truth, nowT);
+  const shipHud = parseShipHud(world, selfSerial, truth, nowT, ownShip);
+  const boatOverlay = boatOn && (shipHud !== null || ships.length > 0);
+  const fishing = boatOverlay
+    ? detectFishingOverlay(world, ownShip)
+    : { spots: [], netTiles: [], netCenter: null, absorbedSerials: new Set<HexSerial>() };
   const items: Dot[] = [];
-  const houses: House[] = [];
   for (const [serial, it] of Object.entries(world?.items ?? {})) {
-    const house = houseOf(serial, it);
-    if (house) houses.push(house);
-    else if (it.container === undefined && it.x !== undefined && it.y !== undefined) items.push({ serial, x: it.x, y: it.y });
+    if (it.data_type === 2) continue;
+    if (boatOverlay && fishing.absorbedSerials.has(serial)) continue;
+    if (it.container === undefined && it.x !== undefined && it.y !== undefined) items.push({ serial, x: it.x, y: it.y });
   }
   return {
     truth,
@@ -186,6 +218,11 @@ function buildScene(
     mobiles,
     items,
     houses,
+    ships,
+    shipHud,
+    fishing,
+    tracking: world?.tracking?.arrow ?? null,
+    boatOverlay,
     selected: viz.selected,
     goal: intentGoal(st?.intent, world),
     goalKind: st?.intent && intentGoal(st.intent, world) ? (st.intent.kind ?? "target") : null,
@@ -342,11 +379,13 @@ export function MapGrid({ viz, onSwap }: { viz: VizSnapshot; onSwap?: () => void
   // Hunting Grounds advice (§2.22): the proxy state's `grounds` while in a run; the overlay can be switched off.
   const groundsState = viz.state?.grounds ?? null;
   const [groundsOn, setGroundsOn] = useState(localStorage.getItem(GROUNDS_KEY) !== "off");
+  const [boatOn, setBoatOn] = useState(localStorage.getItem(BOAT_KEY) !== "off");
 
   const scene = useMemo(
-    () => buildScene(viz, layers, groveOn ? grove : null, oreOn ? ore : null, reaperLayer, groundsOn ? groundsState : null),
-    [viz, layers, groveOn, grove, oreOn, ore, reaperLayer, groundsOn, groundsState],
+    () => buildScene(viz, layers, groveOn ? grove : null, oreOn ? ore : null, reaperLayer, groundsOn ? groundsState : null, boatOn),
+    [viz, layers, groveOn, grove, oreOn, ore, reaperLayer, groundsOn, groundsState, boatOn],
   );
+  const boatingActive = scene.shipHud !== null || scene.ships.length > 0;
   // Field of Souls: the time left before the ejection (§2.18; the proxy state's `field`, null outside the field).
   const fieldView = fieldTimer(viz.state?.field);
   const groundsBadge = groundsView(groundsState);
@@ -382,7 +421,7 @@ export function MapGrid({ viz, onSwap }: { viz: VizSnapshot; onSwap?: () => void
     // Underlay: the client's own 1 px/tile facet picture (/api/facet), chunk by chunk.
     if (s.mainFacet && terrainOn.current && chunks.current && facet.current.chunk) {
       const c = facet.current.chunk;
-      ctx.imageSmoothingEnabled = false;
+      ctx.imageSmoothingEnabled = z < 1;
       for (const [cx, cy] of chunksInView(facet.current, { x0, x1, y0, y1 })) {
         const img = chunks.current.get(cx, cy);
         if (!img) continue;
@@ -416,43 +455,45 @@ export function MapGrid({ viz, onSwap }: { viz: VizSnapshot; onSwap?: () => void
       ctx.stroke();
     }
 
-    // Underlay: walk memory (tiles shaded, edges faint, blocked red ticks).
-    ctx.fillStyle = "rgba(45, 212, 191, 0.14)";
-    ctx.beginPath();
-    for (const layer of s.layers) {
-      for (const [x, y] of layer.tiles) {
-        if (!visible(x, y)) continue;
-        ctx.moveTo(...P(x, y));
-        ctx.lineTo(...P(x + 1, y));
-        ctx.lineTo(...P(x + 1, y + 1));
-        ctx.lineTo(...P(x, y + 1));
-        ctx.closePath();
+    // Underlay: walk memory (tiles shaded, edges faint, blocked red ticks; skipped at wide ocean zoom).
+    if (z >= 2) {
+      ctx.fillStyle = "rgba(45, 212, 191, 0.14)";
+      ctx.beginPath();
+      for (const layer of s.layers) {
+        for (const [x, y] of layer.tiles) {
+          if (!visible(x, y)) continue;
+          ctx.moveTo(...P(x, y));
+          ctx.lineTo(...P(x + 1, y));
+          ctx.lineTo(...P(x + 1, y + 1));
+          ctx.lineTo(...P(x, y + 1));
+          ctx.closePath();
+        }
       }
-    }
-    ctx.fill();
-    ctx.strokeStyle = "rgba(45, 212, 191, 0.35)";
-    ctx.lineWidth = Math.max(1, z / 16);
-    ctx.beginPath();
-    for (const layer of s.layers) {
-      for (const [ax, ay, bx, by] of layer.edges) {
-        if (!visible(ax, ay) && !visible(bx, by)) continue;
-        ctx.moveTo(...C(ax, ay));
-        ctx.lineTo(...C(bx, by));
+      ctx.fill();
+      ctx.strokeStyle = "rgba(45, 212, 191, 0.35)";
+      ctx.lineWidth = Math.max(1, z / 16);
+      ctx.beginPath();
+      for (const layer of s.layers) {
+        for (const [ax, ay, bx, by] of layer.edges) {
+          if (!visible(ax, ay) && !visible(bx, by)) continue;
+          ctx.moveTo(...C(ax, ay));
+          ctx.lineTo(...C(bx, by));
+        }
       }
-    }
-    ctx.stroke();
-    ctx.strokeStyle = "#ef4444";
-    ctx.lineWidth = Math.max(1.5, z / 8);
-    ctx.beginPath();
-    for (const layer of s.layers) {
-      for (const [x, y, d] of layer.blocked) {
-        if (!visible(x, y)) continue;
-        const [dx, dy] = DIR_DELTAS[d & 7] ?? [0, 0];
-        ctx.moveTo(...C(x + dx * 0.2, y + dy * 0.2));
-        ctx.lineTo(...C(x + dx * 0.5, y + dy * 0.5));
+      ctx.stroke();
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = Math.max(1.5, z / 8);
+      ctx.beginPath();
+      for (const layer of s.layers) {
+        for (const [x, y, d] of layer.blocked) {
+          if (!visible(x, y)) continue;
+          const [dx, dy] = DIR_DELTAS[d & 7] ?? [0, 0];
+          ctx.moveTo(...C(x + dx * 0.2, y + dy * 0.2));
+          ctx.lineTo(...C(x + dx * 0.5, y + dy * 0.5));
+        }
       }
+      ctx.stroke();
     }
-    ctx.stroke();
 
     // Player houses: walls on the ground storey solid, foundation/steps/upper floors faint.
     for (const h of s.houses) {
@@ -472,6 +513,80 @@ export function MapGrid({ viz, onSwap }: { viz: VizSnapshot; onSwap?: () => void
           ctx.closePath();
         }
         ctx.fill();
+      }
+    }
+
+    // Ships: own ship in teal/cyan hull + bow heading; NPC/other ships in coral/slate hull.
+    for (const ship of s.ships) {
+      const tiles = footprint(ship.id);
+      const wallCol = ship.own ? "rgba(56, 189, 248, 0.85)" : "rgba(248, 113, 113, 0.75)";
+      const deckCol = ship.own ? "rgba(14, 165, 233, 0.28)" : "rgba(248, 113, 113, 0.18)";
+      if (tiles && z >= 1) {
+        for (const kind of ["floor", "wall"] as const) {
+          ctx.fillStyle = kind === "wall" ? wallCol : deckCol;
+          ctx.beginPath();
+          for (const [dx, dy, k] of tiles) {
+            const x = ship.x + dx;
+            const y = ship.y + dy;
+            if (k !== kind || !visible(x, y)) continue;
+            ctx.moveTo(...P(x, y));
+            ctx.lineTo(...P(x + 1, y));
+            ctx.lineTo(...P(x + 1, y + 1));
+            ctx.lineTo(...P(x, y + 1));
+            ctx.closePath();
+          }
+          ctx.fill();
+        }
+      } else if (visible(ship.x, ship.y)) {
+        // At wide ocean zoom (or while multi.mul footprint loads), draw a clean ship chevron
+        const [sx, sy] = C(ship.x, ship.y);
+        const r = Math.max(5, z * 3);
+        ctx.fillStyle = wallCol;
+        ctx.beginPath();
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (visible(ship.x, ship.y)) {
+        const [dx, dy] = DIR_DELTAS[ship.facing & 7] ?? [0, -1];
+        const [sx, sy] = C(ship.x, ship.y);
+        const [tx, ty] = C(ship.x + dx * 6, ship.y + dy * 6);
+        const len = Math.hypot(tx - sx, ty - sy);
+        if (len > 0) {
+          const ux = (tx - sx) / len;
+          const uy = (ty - sy) / len;
+          const arrowLen = Math.max(10, Math.min(len, z * 5.5));
+          const ax = sx + ux * arrowLen;
+          const ay = sy + uy * arrowLen;
+          ctx.strokeStyle = ship.own ? "#e0f2fe" : "#fecaca";
+          ctx.lineWidth = Math.max(1.5, Math.min(3, z * 0.18));
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(ax, ay);
+          ctx.stroke();
+          ctx.fillStyle = ship.own ? "#e0f2fe" : "#fecaca";
+          const head = Math.max(4, Math.min(8, z * 0.45));
+          ctx.beginPath();
+          ctx.moveTo(ax + ux * head, ay + uy * head);
+          ctx.lineTo(ax - uy * head * 0.6, ay + ux * head * 0.6);
+          ctx.lineTo(ax + uy * head * 0.6, ay - ux * head * 0.6);
+          ctx.closePath();
+          ctx.fill();
+        }
+        if (ship.own && z >= 6) {
+          if (ship.holdPos) {
+            const [hx, hy] = C(ship.holdPos[0], ship.holdPos[1]);
+            const hr = Math.max(3, z * 0.25);
+            ctx.fillStyle = "#fbbf24";
+            ctx.fillRect(hx - hr, hy - hr, hr * 2, hr * 2);
+          }
+          if (ship.tillermanPos) {
+            const [kx, ky] = C(ship.tillermanPos[0], ship.tillermanPos[1]);
+            ctx.fillStyle = "#38bdf8";
+            ctx.beginPath();
+            ctx.arc(kx, ky, Math.max(2.5, z * 0.22), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
       }
     }
 
@@ -659,12 +774,13 @@ export function MapGrid({ viz, onSwap }: { viz: VizSnapshot; onSwap?: () => void
       }
     }
 
-    // Trail of true positions.
+    // Trail of true positions (break segment on ocean world wrap or recall teleport > OCEAN_WRAP_JUMP tiles).
     if (s.trail.length > 1) {
-      ctx.lineWidth = Math.max(1.5, z / 10);
+      ctx.lineWidth = Math.max(1.5, Math.min(3, z / 10));
       for (let i = 1; i < s.trail.length; i++) {
         const a = s.trail[i - 1]!;
         const b = s.trail[i]!;
+        if (Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) > OCEAN_WRAP_JUMP) continue;
         ctx.strokeStyle = `rgba(251, 191, 36, ${0.15 + (0.75 * i) / s.trail.length})`;
         ctx.beginPath();
         ctx.moveTo(...C(a[0], a[1]));
@@ -673,14 +789,16 @@ export function MapGrid({ viz, onSwap }: { viz: VizSnapshot; onSwap?: () => void
       }
     }
 
-    // Ground items.
-    ctx.fillStyle = "#8b949e";
-    const ir = Math.max(1.5, z * 0.14);
-    for (const it of s.items) {
-      if (!visible(it.x, it.y)) continue;
-      ctx.beginPath();
-      ctx.arc(...C(it.x, it.y), ir, 0, Math.PI * 2);
-      ctx.fill();
+    // Ground items (hidden at wide ocean zoom < 2 px/tile to keep ocean radar clean).
+    if (z >= 2) {
+      ctx.fillStyle = "#8b949e";
+      const ir = Math.max(1.5, z * 0.14);
+      for (const it of s.items) {
+        if (!visible(it.x, it.y)) continue;
+        ctx.beginPath();
+        ctx.arc(...C(it.x, it.y), ir, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     const label = (text: string, x: number, y: number, color = "#e5e7eb") => {
@@ -691,6 +809,253 @@ export function MapGrid({ viz, onSwap }: { viz: VizSnapshot; onSwap?: () => void
       ctx.fillStyle = color;
       ctx.fillText(text, x, y);
     };
+
+    // Draw a world-space circle or arc via screen projection (works identically in topdown and iso).
+    const traceWorldArc = (cx: number, cy: number, radius: number, a0: number, a1: number, segs: number) => {
+      ctx.beginPath();
+      for (let i = 0; i <= segs; i++) {
+        const a = a0 + ((a1 - a0) * i) / segs;
+        const [sx, sy] = C(cx + Math.cos(a) * radius, cy + Math.sin(a) * radius);
+        if (i === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+    };
+
+    // Edge-clamped directional indicator when an important target (tracked spot or player ship) is off-screen.
+    const drawOffscreenChevron = (wx: number, wy: number, text: string, color: string) => {
+      const [sx, sy] = C(wx, wy);
+      const pad = 28;
+      if (sx >= pad && sx <= W - pad && sy >= pad && sy <= H - pad) return;
+      const cx0 = W / 2;
+      const cy0 = H / 2;
+      const dx = sx - cx0;
+      const dy = sy - cy0;
+      const len = Math.hypot(dx, dy);
+      if (len < 1) return;
+      const ux = dx / len;
+      const uy = dy / len;
+      const tx = ux !== 0 ? ((ux > 0 ? W - pad : pad) - cx0) / ux : Infinity;
+      const ty = uy !== 0 ? ((uy > 0 ? H - pad : pad) - cy0) / uy : Infinity;
+      const t = Math.min(Math.abs(tx), Math.abs(ty));
+      const ex = cx0 + ux * t;
+      const ey = cy0 + uy * t;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(ex + ux * 8, ey + uy * 8);
+      ctx.lineTo(ex - ux * 4 - uy * 5, ey - uy * 4 + ux * 5);
+      ctx.lineTo(ex - ux * 4 + uy * 5, ey - uy * 4 - ux * 5);
+      ctx.closePath();
+      ctx.fill();
+      const alignRight = ex > W * 0.65;
+      const tw = ctx.measureText(text).width;
+      label(text, alignRight ? ex - tw - 10 : ex + 10, ey + 4, color);
+    };
+
+    // Boating overlay: in-view Fishing Spots, active 3x3 nets, and Spyglass continuous-tracking radar.
+    if (s.boatOverlay) {
+      // Active 3x3 fishing net in water
+      if (s.fishing.netTiles.length > 0) {
+        ctx.fillStyle = "rgba(34, 211, 238, 0.25)";
+        ctx.strokeStyle = "#22d3ee";
+        ctx.lineWidth = Math.max(1.2, z * 0.1);
+        ctx.beginPath();
+        for (const [nx, ny] of s.fishing.netTiles) {
+          if (!visible(nx, ny)) continue;
+          ctx.moveTo(...P(nx, ny));
+          ctx.lineTo(...P(nx + 1, ny));
+          ctx.lineTo(...P(nx + 1, ny + 1));
+          ctx.lineTo(...P(nx, ny + 1));
+          ctx.closePath();
+        }
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // In-view Fishing Spot clusters + 12-tile cast range ring
+      for (const sp of s.fishing.spots) {
+        if (z >= 1.5) {
+          traceWorldArc(sp.x, sp.y, FISHING_CAST_RANGE, 0, Math.PI * 2, 48);
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.4)";
+          ctx.lineWidth = 1.25;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        if (visible(sp.x, sp.y)) {
+          const [fx, fy] = C(sp.x, sp.y);
+          const fr = Math.max(5.5, Math.min(12, z * 0.55));
+          ctx.beginPath();
+          ctx.moveTo(fx, fy - fr);
+          ctx.lineTo(fx + fr, fy);
+          ctx.lineTo(fx, fy + fr);
+          ctx.lineTo(fx - fr, fy);
+          ctx.closePath();
+          ctx.fillStyle = "rgba(56, 189, 248, 0.85)";
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = "#0a0705";
+          ctx.stroke();
+          const trackedHere = s.tracking && Math.max(Math.abs(s.tracking.x - sp.x), Math.abs(s.tracking.y - sp.y)) <= 5;
+          if (!trackedHere) label("Fishing Spot", fx + fr + 4, fy + 4, "#7dd3fc");
+        }
+      }
+
+      // Spyglass continuous-tracking radar: search-radius rings + 45-degree contact arcs
+      const spy = s.shipHud?.spyglass;
+      const origin = spy?.scanOrigin ?? (s.truth ? { x: s.truth[0], y: s.truth[1], z: -2, t: null } : null);
+      if (spy && origin) {
+        ctx.save();
+        if (spy.stale) ctx.globalAlpha = 0.5;
+        if (spy.otherRadius) {
+          traceWorldArc(origin.x, origin.y, spy.otherRadius, 0, Math.PI * 2, 96);
+          ctx.setLineDash([8, 6]);
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+          ctx.lineWidth = 1.25;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        if (spy.playerRadius) {
+          traceWorldArc(origin.x, origin.y, spy.playerRadius, 0, Math.PI * 2, 72);
+          ctx.setLineDash([6, 4]);
+          ctx.strokeStyle = "rgba(249, 115, 22, 0.5)";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        const halfSector = Math.PI / 8; // 22.5 deg each side of 8-way compass ray (45 deg sector)
+        const priority = (k: string) =>
+          k === "player_infamous" ? 4 : k === "player_unknown" || k === "boss" ? 3 : k === "fishing_spot" || k === "player_friendly" ? 2 : 1;
+        const orderedHits = [...spy.hits].sort((a, b) => priority(a.kind) - priority(b.kind) || b.distance - a.distance);
+        const pendingLabels: Array<{ text: string; x: number; y: number; color: string; prio: number }> = [];
+
+        for (const hit of orderedHits) {
+          if (hit.estX === null || hit.estY === null) continue;
+          if (radarHitMatchesExact(hit, origin, s.tracking, s.ships)) continue;
+          const col = SPYGLASS_COLORS[hit.kind];
+          const isPlayer = hit.kind === "player_unknown" || hit.kind === "player_infamous" || hit.kind === "player_friendly";
+          const isDanger = hit.kind === "player_unknown" || hit.kind === "player_infamous" || hit.kind === "boss";
+
+          // 45-degree uncertainty arc at exact spyglass distance around scan origin
+          traceWorldArc(origin.x, origin.y, hit.distance, hit.angleRad - halfSector, hit.angleRad + halfSector, 20);
+          ctx.strokeStyle = col.stroke;
+          ctx.lineWidth = isDanger ? 2.5 : 1.75;
+          ctx.setLineDash(isDanger ? [] : [5, 3]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          const [mx, my] = C(hit.estX, hit.estY);
+          const onView = mx >= -20 && mx <= W + 20 && my >= -20 && my <= H + 20;
+          if (onView) {
+            const mr = isDanger ? 6.5 : 5;
+            if (hit.kind === "fishing_spot") {
+              ctx.beginPath();
+              ctx.moveTo(mx, my - mr);
+              ctx.lineTo(mx + mr, my);
+              ctx.lineTo(mx, my + mr);
+              ctx.lineTo(mx - mr, my);
+              ctx.closePath();
+              ctx.fillStyle = col.fill;
+              ctx.fill();
+              ctx.strokeStyle = col.stroke;
+              ctx.lineWidth = 1.75;
+              ctx.stroke();
+              pendingLabels.push({ text: `Spot ${hit.distance}t`, x: mx + mr + 4, y: my + 4, color: col.text, prio: priority(hit.kind) });
+            } else if (isPlayer) {
+              ctx.beginPath();
+              ctx.arc(mx, my, mr, 0, Math.PI * 2);
+              ctx.fillStyle = col.fill;
+              ctx.fill();
+              ctx.strokeStyle = col.stroke;
+              ctx.lineWidth = 2;
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.arc(mx, my, mr + 4, 0, Math.PI * 2);
+              ctx.lineWidth = 1.25;
+              ctx.stroke();
+              pendingLabels.push({ text: `${col.tag}: ${hit.shortName} ${hit.distance}t`, x: mx + mr + 7, y: my + 4, color: col.text, prio: priority(hit.kind) });
+            } else if (hit.kind === "boss") {
+              ctx.beginPath();
+              ctx.arc(mx, my, mr, 0, Math.PI * 2);
+              ctx.fillStyle = col.fill;
+              ctx.fill();
+              ctx.strokeStyle = col.stroke;
+              ctx.lineWidth = 2;
+              ctx.stroke();
+              pendingLabels.push({ text: `BOSS: ${hit.shortName} ${hit.distance}t`, x: mx + mr + 5, y: my + 4, color: col.text, prio: priority(hit.kind) });
+            } else {
+              // NPC ship
+              ctx.beginPath();
+              ctx.moveTo(mx, my - mr);
+              ctx.lineTo(mx + mr * 0.9, my + mr * 0.8);
+              ctx.lineTo(mx - mr * 0.9, my + mr * 0.8);
+              ctx.closePath();
+              ctx.fillStyle = col.fill;
+              ctx.fill();
+              ctx.strokeStyle = col.stroke;
+              ctx.lineWidth = 1.5;
+              ctx.stroke();
+              if (z >= 1.2 || hit.distance <= 90) {
+                pendingLabels.push({ text: `${hit.shortName} ${hit.distance}t`, x: mx + mr + 4, y: my + 4, color: col.text, prio: priority(hit.kind) });
+              }
+            }
+          } else if (isDanger) {
+            drawOffscreenChevron(hit.estX, hit.estY, `${col.tag} ${hit.distance}t`, col.stroke);
+          }
+        }
+
+        // Place Spyglass contact labels highest-priority first, stacking vertically to avoid overlap.
+        const radarPlaced: Array<[number, number, number, number]> = [];
+        ctx.font = "11px ui-sans-serif, system-ui, sans-serif";
+        for (const pl of pendingLabels.sort((a, b) => b.prio - a.prio)) {
+          const tw = ctx.measureText(pl.text).width;
+          for (const dy of [0, -14, 14, -28, 28, -42, 42]) {
+            const ly = pl.y + dy;
+            const free = radarPlaced.every(([x, y, pw, ph]) => pl.x + tw < x || pl.x > x + pw || ly < y || ly - 11 > y + ph);
+            if (free || (pl.prio >= 3 && dy === 42)) {
+              radarPlaced.push([pl.x, ly - 11, tw, 13]);
+              label(pl.text, pl.x, ly, pl.color);
+              break;
+            }
+          }
+        }
+        ctx.restore();
+      }
+    }
+
+    // Active quest / Spyglass tracking arrow (0xFF sub 0x1A): exact world destination.
+    if (s.tracking) {
+      const tr = s.tracking;
+      const [tx, ty] = C(tr.x, tr.y);
+      const distInfo = s.truth ? oceanDistance(s.truth, [tr.x, tr.y]) : null;
+      const wrapped = Boolean(s.truth && Math.abs(tr.x - s.truth[0]) > OCEAN_WRAP_THRESHOLD);
+      const caption = `${tr.text.replace(/^\[Spyglass\]\s*/i, "")}${distInfo ? ` ${distInfo.tiles}t` : ""}${wrapped ? " (wrap)" : ""}`;
+      if (s.truth && !wrapped) {
+        ctx.setLineDash([7, 4]);
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+        ctx.lineWidth = 1.75;
+        ctx.beginPath();
+        ctx.moveTo(...C(s.truth[0], s.truth[1]));
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (visible(tr.x, tr.y)) {
+        const pr = Math.max(7, Math.min(14, z * 0.65));
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(tx, ty, pr, 0, Math.PI * 2);
+        ctx.moveTo(tx - pr * 1.4, ty);
+        ctx.lineTo(tx + pr * 1.4, ty);
+        ctx.moveTo(tx, ty - pr * 1.4);
+        ctx.lineTo(tx, ty + pr * 1.4);
+        ctx.stroke();
+        label(caption, tx + pr + 5, ty - pr * 0.6, "#bae6fd");
+      } else {
+        drawOffscreenChevron(tr.x, tr.y, caption, "#38bdf8");
+      }
+    }
 
     // Hunting Grounds (§2.22): the bands' mean points, the recommended zone, the line beyond which the run
     // home no longer fits, the warden, and our shooting distance (inside the range, outside the nervous radius).
@@ -921,7 +1286,7 @@ export function MapGrid({ viz, onSwap }: { viz: VizSnapshot; onSwap?: () => void
     // HUD.
     const hud = [
       s.truth ? `true ${s.truth[0]},${s.truth[1]}${s.facing !== null ? " " + DIR_NAMES[s.facing] : ""}` : "no position",
-      `${z.toFixed(0)} px/tile`,
+      `${z < 2 ? z.toFixed(1) : z.toFixed(0)} px/tile`,
     ];
     if (v.hover) {
       const [hx, hy] = toWorld(v.proj, v, v.hover.mx, v.hover.my);
@@ -938,8 +1303,17 @@ export function MapGrid({ viz, onSwap }: { viz: VizSnapshot; onSwap?: () => void
     }
     if (hovered) {
       const m = s.mobiles.find((mm) => mm.serial === hovered);
+      const sh = s.ships.find((ss) => ss.serial === hovered);
       const h = s.houses.find((hh) => hh.serial === hovered);
-      hud.push(m ? `${m.caption} ${hovered}` : h ? `house (multi ${hex(h.id, 4)}) ${hovered}` : hovered);
+      hud.push(
+        m
+          ? `${m.caption} ${hovered}`
+          : sh
+            ? `${sh.own ? "ship" : "other ship"} ${sh.label} (multi ${hex(sh.id, 4)}) ${hovered}`
+            : h
+              ? `house (multi ${hex(h.id, 4)}) ${hovered}`
+              : hovered,
+      );
     }
     ctx.font = "12px ui-monospace, Consolas, monospace";
     extra.unshift(hud.join("  ·  "));
@@ -1221,6 +1595,19 @@ export function MapGrid({ viz, onSwap }: { viz: VizSnapshot; onSwap?: () => void
             reapers
           </button>
         )}
+        {boatingActive && (
+          <button
+            type="button"
+            className={boatOn ? "active" : ""}
+            title="Boating: ships, Fishing Spots, active 3x3 nets, Spyglass continuous-tracking radar arcs & search radii"
+            onClick={() => {
+              localStorage.setItem(BOAT_KEY, boatOn ? "off" : "on");
+              setBoatOn(!boatOn);
+            }}
+          >
+            boat
+          </button>
+        )}
         {groundsState && (
           <button
             type="button"
@@ -1260,6 +1647,16 @@ export function MapGrid({ viz, onSwap }: { viz: VizSnapshot; onSwap?: () => void
             setReaperMode(m);
           }}
         />
+      )}
+      {boatingActive && boatOn && (
+        <div className="map-legend reaper-legend" title="docs/BOATING.md">
+          <b>boat</b>
+          <span className="lg lg-own-ship" /> own ship
+          <span className="lg lg-npc-ship" /> NPC ship
+          <span className="lg lg-player-ship" /> player ship
+          <span className="lg lg-fish-spot" /> fishing spot
+          <span className="lg lg-fish-net" /> net
+        </div>
       )}
       {groundsState && groundsOn && (
         <div className="map-legend reaper-legend" title="docs/VISUALIZER.md §2.22">
@@ -1393,12 +1790,13 @@ function findDot(s: Scene, serial: HexSerial): Tile | null {
   const m =
     s.mobiles.find((d) => d.serial === serial) ??
     s.items.find((d) => d.serial === serial) ??
+    s.ships.find((d) => d.serial === serial) ??
     s.houses.find((d) => d.serial === serial);
   return m ? [m.x, m.y] : null;
 }
 
 /** Entity under the hover point: self, then mobiles, then ground items (nearest within
- * reach), then the house whose footprint covers the tile. */
+ * reach), then the ship or house whose footprint covers the tile. */
 function hitTest(s: Scene, v: View, footprint: (id: number) => FootprintTile[] | null): HexSerial | null {
   if (!v.hover) return null;
   const [wx, wy] = toWorld(v.proj, v, v.hover.mx, v.hover.my);
@@ -1420,6 +1818,7 @@ function hitTest(s: Scene, v: View, footprint: (id: number) => FootprintTile[] |
     nearest(self) ??
     nearest(s.mobiles) ??
     nearest(s.items) ??
+    houseAt(s.ships, footprint, Math.floor(wx), Math.floor(wy))?.serial ??
     houseAt(s.houses, footprint, Math.floor(wx), Math.floor(wy))?.serial ??
     null
   );

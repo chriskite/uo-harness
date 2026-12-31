@@ -132,6 +132,43 @@ export interface CensusEntry {
 
 export type Buff = { icon_id: number; title?: string; cliloc?: number; description?: string } & Record<string, unknown>;
 
+export interface TrackingArrow {
+  arrow_id: number;
+  serial: HexSerial;
+  x: number;
+  y: number;
+  z: number;
+  text: string;
+  mode?: string | null;
+  seq?: number;
+}
+
+export interface TrackingState {
+  hunting: boolean;
+  mode: string | null;
+  seq: number;
+  arrow: TrackingArrow | null;
+  hits: TrackingArrow[];
+}
+
+export interface BoatState {
+  facing: number;
+  moving: number;
+  speed: number;
+  x: number;
+  y: number;
+  z: number;
+  t: number | null;
+  passengers: HexSerial[];
+}
+
+export interface SpyglassScan {
+  x: number;
+  y: number;
+  z: number;
+  t: number | null;
+}
+
 export interface Snapshot {
   self: SelfState;
   protocol_version?: number | null;
@@ -148,6 +185,7 @@ export interface Snapshot {
   items: Record<HexSerial, Item>;
   gumps: Gump[];
   target: Target;
+  tracking?: TrackingState;
   census: Record<HexSerial, CensusEntry>;
   names: Record<HexSerial, string>;
   /** Latest type-6 click label per serial ("Len the banker"), whole session.
@@ -155,6 +193,10 @@ export interface Snapshot {
   labels?: Record<HexSerial, string>;
   buffs: Record<HexSerial, Record<string, Buff>>;
   containers: HexSerial[];
+  /** Active ships updated via S2C 0xF6 (docs/BOATING.md §2.1). */
+  boats?: Record<HexSerial, BoatState>;
+  /** Player world position when Spyglass gump 0xAC42384C last refreshed. */
+  spyglass_scan?: SpyglassScan | null;
 }
 
 /** A world-model event (runtime.py `_emit`) or a proxy event; fields vary by `ev`. */

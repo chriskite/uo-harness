@@ -796,6 +796,39 @@ def _p_extended(pkt):
     return d
 
 
+def _p_boat_move(pkt):
+    """S2C 0xF6 boat smooth movement (Outlands V10/V12 widened, docs/BOATING.md §2.1):
+    24-byte header (boat serial u32, speed u8 [~10 ms/tile], moving_dir u8, facing_dir u8,
+    x u32, y u32, z i32, count u16) + count x 16-byte entity records (serial, x, y, z)."""
+    r = _Reader(pkt)
+    r.take(3)
+    d = {
+        "boat_serial": r.u32(),
+        "speed": r.u8(),
+        "moving_dir": r.u8(),
+        "facing_dir": r.u8(),
+        "x": r.u32(),
+        "y": r.u32(),
+        "z": r.i32(),
+    }
+    count = r.u16()
+    d["entities"] = [
+        {"serial": r.u32(), "x": r.u32(), "y": r.u32(), "z": r.i32()}
+        for _ in range(count)
+    ]
+    return d
+
+
+def _p_ascii_speech(pkt):
+    """C2S 0x03 ASCII speech (e.g. Razor ship hotkeys `[Forward`, `[Stop`):
+    type u8, hue u16, font u16, NUL-terminated ASCII text."""
+    r = _Reader(pkt)
+    r.take(3)
+    d = {"type": r.u8(), "hue": r.u16(), "font": r.u16(), "lang": ""}
+    d["text"] = r.take(r.remaining()).split(b"\x00", 1)[0].decode("ascii", "replace")
+    return d
+
+
 def _p_login(pkt):
     """0x91 game login: account name asciiz @3 (JWT intentionally not kept)."""
     r = _Reader(pkt)
@@ -824,9 +857,11 @@ _PROC_S2C = {
     0xCC: _p_cliloc,
     0x74: _p_buy_list,
     0xBF: _p_extended,
+    0xF6: _p_boat_move,
 }
 
 _PROC_C2S = {
+    0x03: _p_ascii_speech,
     0xAD: _p_speech,
     0xB1: _p_gump_response,
     0x91: _p_login,

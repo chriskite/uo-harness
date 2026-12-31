@@ -1070,6 +1070,15 @@ class SessionTap:
             ma.on_self_position(_u32(pkt, 13), _u32(pkt, 17), _i32(pkt, 24), pkt[23])
         elif pid == 0x77 and len(pkt) == 18 and _u32(pkt, 1) == ma.self_serial:
             ma.on_self_position(_u32(pkt, 5), _u32(pkt, 9), _i32(pkt, 13), pkt[17])
+        elif pid == 0xF6 and len(pkt) >= 24 and ma.self_serial is not None:
+            # Boat smooth movement: keep MoveAuthority anchored to self's carried tile
+            cnt = int.from_bytes(pkt[22:24], "big")
+            end = min(len(pkt), 24 + cnt * 16)
+            for off in range(24, end - 15, 16):
+                if _u32(pkt, off) == ma.self_serial:
+                    facing = ma.pos[3] if ma.pos is not None else pkt[9]
+                    ma.on_self_position(_u32(pkt, off + 4), _u32(pkt, off + 8), _i32(pkt, off + 12), facing)
+                    break
         elif pid == 0xBF and len(pkt) >= 9:
             sub = int.from_bytes(pkt[3:5], "big")
             if sub == 1:

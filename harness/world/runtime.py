@@ -620,6 +620,42 @@ def _h_death_screen(rt, f):
     0x72 war-mode-off request (docs/WORLDMODEL.md)."""
 
 
+def _h_boat_move(rt, f):
+    """S2C 0xF6: move a boat multi and every mobile/item carried aboard it together.
+    Updates all carried entities BEFORE pruning so neither the ship nor its crew/deck
+    components get falsely dropped when self advances (docs/BOATING.md §2.1)."""
+    bser = f["boat_serial"]
+    rt.state.upsert_item(
+        bser, x=f["x"], y=f["y"], z=f["z"], dir=f["facing_dir"],
+        container=None, data_type=2)
+    entities = f["entities"]
+    rt.state.boats[bser] = {
+        "facing": f["facing_dir"],
+        "moving": f["moving_dir"],
+        "speed": f["speed"],
+        "x": f["x"],
+        "y": f["y"],
+        "z": f["z"],
+        "t": rt.state.now,
+        "passengers": [e["serial"] for e in entities],
+    }
+    s = rt.state.self
+    self_moved = False
+    for e in entities:
+        es, ex, ey, ez = e["serial"], e["x"], e["y"], e["z"]
+        if es == s.serial:
+            s.x, s.y, s.z = ex, ey, ez
+            s.position_absolute = True
+            s.position_changes += 1
+            self_moved = True
+        elif es in rt.state.mobiles:
+            rt.state.update_mobile(es, x=ex, y=ey, z=ez)
+        elif es in rt.state.items:
+            rt.state.upsert_item(es, x=ex, y=ey, z=ez, container=None)
+    if self_moved:
+        rt.prune()
+
+
 def _h_view_range(rt, f):
     """0xC8: the client's view range; World.ProcessDeletes prunes beyond it."""
     rt.state.view_range = f["range"]
@@ -899,10 +935,12 @@ _S2C_HANDLERS = {
     0xAF: _h_display_death,
     0x2C: _h_death_screen,
     0xC8: _h_view_range,
+    0xF6: _h_boat_move,
 }
 
 _C2S_HANDLERS = {
     0x02: _h_walk,
+    0x03: _h_speech,
     0x06: _h_dclick,
     0x09: _query_handler(0x09),
     0x34: _query_handler(0x34),

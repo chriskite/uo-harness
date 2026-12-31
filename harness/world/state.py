@@ -40,6 +40,17 @@ _PLAYER_FLAG = 0x20
 # closed ~900 captcha gumps, 1.7 MB of each state-port response (docs/NOTES.md "Viz lag").
 CLOSED_GUMPS_MAX = 20
 LAYER_MOUNT = 0x19   # equipment layer of the item that stands for the ridden mount
+# High-frequency HUD gumps the server refreshes with a brand new serial each tick:
+# 4 ship hotbars + Spyglass continuous-search gump (docs/BOATING.md §3.2, §3.3).
+# Replacing older entries with the same gump_id keeps the closed-gump ring usable.
+SPYGLASS_GUMP_ID = 0xAC42384C
+REPLACE_IN_PLACE_GUMPS = frozenset({
+    0x492824C5,  # Ship Hotbar: Status (Hull/Sails/Guns)
+    0x69C42589,  # Ship Hotbar: Abilities & Repair
+    0x1B2DDD64,  # Ship Hotbar: Controls / Cannons / Compass
+    0x66B1ACF3,  # Ship Hotbar: Crew
+    SPYGLASS_GUMP_ID,
+})
 
 
 def multi_reach(multi_id: int) -> int:
@@ -327,6 +338,10 @@ class StateStore:
         # leaves the paperdoll (a lift deletes it, 0x25 re-adds it without a layer), the
         # way Razor's dress list remembers it; `ctl act equip` falls back to it
         self.worn_layers: dict[int, int] = {}
+        # active boats tracked from S2C 0xF6: boat_serial -> {facing, moving, speed, x, y, z, t, passengers}
+        self.boats: dict[int, dict] = {}
+        # self's world position when Spyglass gump 0xAC42384C last refreshed (anchors radar contacts)
+        self.spyglass_scan: dict | None = None
 
     # -- lazy name merge (both orders) -------------------------------------
     def apply_names(self, entries):
@@ -394,12 +409,22 @@ class StateStore:
         it = self.items.pop(serial, None)
         if it is not None:
             self.containers.discard(serial)
+            self.boats.pop(serial, None)
             self._drop_items([serial])
         return it
 
     def open_gump(self, g):
         """Store a gump the server opened; a reopened (serial, gump_id) moves to the
-        newest end, so the closed ones forget_closed_gumps drops are the oldest-opened."""
+        newest end, so the closed ones forget_closed_gumps drops are the oldest-opened.
+        High-frequency HUD gumps (ship hotbars, spyglass) replace any earlier entry of
+        the same gump_id in place so their refreshes don't evict real closed gumps."""
+        if g.gump_id in REPLACE_IN_PLACE_GUMPS:
+            for k in [k for k in self.gumps if k[1] == g.gump_id]:
+                del self.gumps[k]
+        if g.gump_id == SPYGLASS_GUMP_ID and self.self.position_absolute:
+            self.spyglass_scan = {
+                "x": self.self.x, "y": self.self.y, "z": self.self.z, "t": self.now,
+            }
         key = (g.serial, g.gump_id)
         self.gumps.pop(key, None)
         self.gumps[key] = g
@@ -476,6 +501,7 @@ class StateStore:
         for s in items:
             del self.items[s]
             self.containers.discard(s)
+            self.boats.pop(s, None)
         if mobiles or items:
             self._drop_items([*mobiles, *items])
 
@@ -576,4 +602,7 @@ class StateStore:
             "containers": [_h(s) for s in sorted(self.containers)],
             "status_requested": [_h(s) for s in sorted(self.status_requested)],
             "worn_layers": {_h(s): layer for s, layer in sorted(self.worn_layers.items())},
+            "boats": {_h(s): {**b, "passengers": [_h(p) for p in b["passengers"]]}
+                      for s, b in sorted(self.boats.items())},
+            "spyglass_scan": self.spyglass_scan,
         }

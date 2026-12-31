@@ -24,9 +24,12 @@ import { OverseerPanel, useOverseer } from "./components/OverseerPanel.tsx";
 import { PaperdollPanel } from "./components/PaperdollPanel.tsx";
 import { RazorPage } from "./components/RazorPage.tsx";
 import { SelfPanel } from "./components/SelfPanel.tsx";
+import { ShipPanel } from "./components/ShipPanel.tsx";
 import { SimPage } from "./components/SimPage.tsx";
 import { TrafficPanel } from "./components/TrafficPanel.tsx";
+import { classifyMultis, parseShipHud } from "./boating.ts";
 import { runnerActive } from "./crawl.ts";
+import { truePosition } from "./walk.ts";
 import { runningHunt } from "./huntjob.ts";
 import { localDay, parseRange, rangeQuery, routeQuery, routeRange, type DateRange } from "./jobs.ts";
 import { runningLumber } from "./lumberjob.ts";
@@ -130,6 +133,10 @@ export function App() {
   // intent, self, live view and the overseer chat are the primary surface.
   const [detailsOpen, setDetailsOpen] = useState(false);
   const world = viz.state?.world ?? null;
+  const truth = truePosition(viz.state?.movement, world?.self);
+  const nowT = viz.state?.viz?.playback?.t ?? (viz.state?.viz?.mode === "live" ? Date.now() / 1000 : null);
+  const { ownShip } = classifyMultis(world ?? undefined, world?.self?.serial ?? null, truth, nowT);
+  const shipHud = parseShipHud(world ?? undefined, world?.self?.serial ?? null, truth, nowT, ownShip);
   const [mainView, setMainView] = useState<MainView>(() => (localStorage.getItem(MAIN_VIEW_KEY) === "live" ? "live" : "map"));
   // The live view exists only in live mode; a replay always centres the map.
   const hasLive = viz.state?.viz?.mode === "live";
@@ -227,6 +234,7 @@ export function App() {
       {!leftHidden && (
         <aside className="left">
           <SelfPanel viz={viz} />
+          {shipHud && <ShipPanel hud={shipHud} truth={truth} />}
           {liveMain ? (
             <Panel title="Map" className="side-map">
               <MapGrid viz={viz} onSwap={swap} />
