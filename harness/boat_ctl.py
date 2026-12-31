@@ -41,6 +41,14 @@ _REL_CMD = {
 }
 
 _MOVE_CMDS = frozenset(_REL_CMD.values())
+_CMD_TO_REL = {v: k for k, v in _REL_CMD.items()}
+_IMPACT_PHRASES = (
+    "you impact",
+    "run aground",
+    "ar, we've stopped",
+    "cannot move",
+    "something is blocking",
+)
 
 
 def relative_command(
@@ -95,6 +103,9 @@ class BoatHelm:
         self.backoff_until: float = 0.0
         self.backoff_cmd: str | None = None
         self.stall_count: int = 0
+        self.last_stall_pos: tuple[int, int] | None = None
+        self.last_stall_t: float = 0.0
+        self._impact_pending: bool = False
         # Temporary blocked obstacles: [(expires_t, Hazard), ...]
         self._blocked: list[tuple[float, Hazard]] = []
 
@@ -104,6 +115,28 @@ class BoatHelm:
         self.turn_from_facing = None
         self.backoff_until = 0.0
         self.backoff_cmd = None
+        self._impact_pending = False
+
+    def observe(self, events: list[dict], pos: tuple[int, int] | None, facing: int, now: float | None = None) -> bool:
+        """Watch server messages for immediate collision / aground feedback ('You impact...',
+        'Ar, we've stopped', etc.) so the helm reacts on the same tick instead of waiting STALL_S."""
+        t = time.monotonic() if now is None else now
+        hit = False
+        for ev in events:
+            if ev.get("ev") != "speech_heard":
+                continue
+            txt = (ev.get("text") or "").lower()
+            if any(p in txt for p in _IMPACT_PHRASES):
+                hit = True
+                break
+        if hit and pos is not None and self.active_cmd in _MOVE_CMDS:
+            rel = _CMD_TO_REL.get(self.active_cmd, 0)
+            move_dir = ((facing & 6) + rel) & 7
+            dx, dy = DIR_DELTAS[move_dir]
+            hx, hy = pos[0] + dx * 5, pos[1] + dy * 5
+            self._blocked.append((t + self.block_ttl_s, Hazard(hx, hy, radius=7.5, weight=150.0, hard=True, kind="blocked")))
+            self._impact_pending = True
+        return hit
 
     def blocked_hazards(self, now: float | None = None) -> list[Hazard]:
         t = time.monotonic() if now is None else now
@@ -125,7 +158,10 @@ class BoatHelm:
             self.last_pos = pos
             self.last_move_t = now
             if self.stall_count > 0 and now >= self.backoff_until:
-                self.stall_count = 0
+                far_enough = self.last_stall_pos is None or ocean_dist(pos, self.last_stall_pos) >= 8.0
+                if far_enough or (now - self.last_stall_t) >= 8.0:
+                    self.stall_count = 0
+                    self.last_stall_pos = None
         if self.turn_sent_t is not None and self.turn_from_facing is not None and facing != self.turn_from_facing:
             # Server confirmed the turn via 0xF3 / 0xF6
             self.turn_sent_t = None
@@ -151,6 +187,8 @@ class BoatHelm:
         arrival_r: float = 4.0,
         speed_tps: float = 0.0,
         shore_clearance_tiles: int = 16,
+        side_clearances: tuple[int, int] | None = None,
+        is_final: bool = True,
         allow_wrap: bool = True,
         now: float | None = None,
     ) -> HelmAction:
@@ -158,7 +196,7 @@ class BoatHelm:
         t = time.monotonic() if now is None else now
         self._note_boat(pos, facing, t)
 
-        # 1. Active backoff recovery after a stall
+        # 1. Active backoff / lateral unstick recovery after a stall or collision
         if t < self.backoff_until and self.backoff_cmd:
             if self.active_cmd != self.backoff_cmd:
                 return HelmAction(command=self._issue(self.backoff_cmd, t))
@@ -167,13 +205,15 @@ class BoatHelm:
             self.backoff_cmd = None
             return HelmAction(command=self._issue("[Stop", t))
 
-        # 2. Arrival check (brake ~2 tiles early at high forward speed)
+        # 2. Arrival check: ONLY brake with [Stop on the final destination (`is_final=True`),
+        #    never stop-start on intermediate route waypoints!
         dist = ocean_dist(pos, waypoint, allow_wrap=allow_wrap)
-        brake_margin = 2.0 if (self.active_cmd == "[Forward" and speed_tps >= 4.5) else 0.0
-        if dist <= arrival_r + brake_margin:
-            if self.active_cmd not in (None, "[Stop"):
-                return HelmAction(command=self._issue("[Stop", t), arrived=False)
-            return HelmAction(arrived=(dist <= arrival_r + 1.0))
+        if is_final:
+            brake_margin = 2.0 if (self.active_cmd == "[Forward" and speed_tps >= 4.5) else 0.0
+            if dist <= arrival_r + brake_margin:
+                if self.active_cmd not in (None, "[Stop"):
+                    return HelmAction(command=self._issue("[Stop", t), arrived=False)
+                return HelmAction(arrived=(dist <= arrival_r + 1.0))
 
         # 3. Wait briefly for an in-flight turn to confirm
         if self.turn_sent_t is not None:
@@ -183,17 +223,35 @@ class BoatHelm:
             self.turn_sent_t = None
             self.active_cmd = None
 
-        # 4. Detect stall while commanded to move
-        if self.active_cmd in _MOVE_CMDS and (t - self.cmd_t) >= self.stall_s and (t - self.last_move_t) >= self.stall_s:
+        # 4. Detect immediate impact or stall while commanded to move
+        timed_stall = (
+            self.active_cmd in _MOVE_CMDS
+            and (t - self.cmd_t) >= self.stall_s
+            and (t - self.last_move_t) >= self.stall_s
+        )
+        if self._impact_pending or timed_stall:
+            was_impact = self._impact_pending
+            self._impact_pending = False
             self.stall_count += 1
-            desired = ocean_dir(pos, waypoint, allow_wrap=allow_wrap)
-            dx, dy = DIR_DELTAS[desired]
-            # Place a temporary hard obstacle 6 tiles ahead along the blocked direction
-            hx, hy = pos[0] + dx * 6, pos[1] + dy * 6
-            self._blocked.append((t + self.block_ttl_s, Hazard(hx, hy, radius=8.0, weight=100.0, hard=True, kind="blocked")))
-            # Back off opposite to the stalled command for 1.2 s
-            self.backoff_cmd = "[Backward" if self.active_cmd in ("[Forward", "[ForwardLeft", "[ForwardRight") else "[Forward"
-            self.backoff_until = t + 1.2
+            self.last_stall_pos = pos
+            self.last_stall_t = t
+            if not was_impact:
+                rel = _CMD_TO_REL.get(self.active_cmd or "[Forward", 0)
+                move_dir = ((facing & 6) + rel) & 7
+                dx, dy = DIR_DELTAS[move_dir]
+                hx, hy = pos[0] + dx * 5, pos[1] + dy * 5
+                self._blocked.append((t + self.block_ttl_s, Hazard(hx, hy, radius=7.5, weight=150.0, hard=True, kind="blocked")))
+            # First bump: pull clear opposite to the blocked move; repeated bumps: strafe laterally
+            # toward whichever perpendicular side has more open water so we slide around Fishing Spots/boats!
+            if self.stall_count >= 2:
+                if side_clearances is not None and side_clearances[0] != side_clearances[1]:
+                    self.backoff_cmd = "[Left" if side_clearances[0] > side_clearances[1] else "[Right"
+                else:
+                    self.backoff_cmd = "[Left" if (self.stall_count % 2 == 0) else "[Right"
+                self.backoff_until = t + 1.4
+            else:
+                self.backoff_cmd = "[Backward" if self.active_cmd in ("[Forward", "[ForwardLeft", "[ForwardRight") else "[Forward"
+                self.backoff_until = t + 1.1
             self.last_move_t = t
             return HelmAction(command=self._issue("[Stop", t), stalled=True)
 

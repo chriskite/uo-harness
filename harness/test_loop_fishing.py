@@ -277,6 +277,45 @@ class TestLoopFishing(unittest.TestCase):
         self.assertEqual(len(replies), 1)
         self.assertEqual(int.from_bytes(replies[0][11:15], "big"), 100)
 
+    def test_fishing_spot_lock_routes_to_standoff_and_avoids_spot_for_corpse(self):
+        om = _synthetic_ocean()
+        st = _ship_state(240, 240, facing=2)
+        io = ScriptedIO(st)
+        now = [100.0]
+        runner = lf.FishingLoop(
+            io, om, lf.FishingConfig(dry_run=True),
+            clock=lambda: now[0], wall=lambda: now[0], sleep=lambda dt: now.__setitem__(0, now[0] + dt),
+        )
+        # 1. Deck bounds rotate cleanly with ship facing (N/S: +/-1 x +/-4; E/W: +/-4 x +/-1)
+        self.assertEqual(runner._deck_bounds({"x": 100, "y": 200, "facing": 0}), (99, 101, 196, 204))
+        self.assertEqual(runner._deck_bounds({"x": 100, "y": 200, "facing": 2}), (96, 104, 199, 201))
+
+        # 2. Locking Fishing Spot at (300, 240) picks a standoff route_goal 6.5-10.5t clear of spot center!
+        st["world"]["tracking"]["arrow"] = {"x": 300, "y": 240, "z": -5, "text": "[Spyglass] A Fishing Spot"}
+        self.assertEqual(runner.step_once(st, [], now[0]), "to_spot")
+        self.assertIsNotNone(runner.route_goal)
+        d_goal = ocean_nav.ocean_dist(runner.route_goal, (300, 240))
+        self.assertGreaterEqual(d_goal, 6.5)
+        self.assertLessEqual(d_goal, 10.5)
+
+        # 3. In-view Fishing Spot props become hard hazards, and corpse behind spot routes around instead of nudging into it!
+        st["world"]["boats"][f"0x{SHIP:08X}"]["x"] = 294
+        st["world"]["self"]["x"] = 294
+        st["movement"]["pos"][0] = 294
+        st["world"]["items"]["0x74D5E7E6"] = {"graphic": 0x683E, "x": 298, "y": 240, "z": -5}
+        st["world"]["items"]["0x74D5E7E7"] = {"graphic": 0x2006, "x": 301, "y": 240, "z": -5}
+        _, hazards, _ = runner._collect_hazards_and_threats(st["world"], (294, 240), SHIP, now[0])
+        self.assertTrue(any(h.kind == "fishing_spot" and h.hard for h in hazards))
+
+        runner.phase = "loot_corpse"
+        runner.target_corpse = (0x74D5E7E7, (301, 240))
+        runner.route = []
+        now[0] += 1.0
+        runner.step_once(st, [], now[0])
+        # Direct line crosses the Fishing Spot at (298, 240) -> marks corpse_nudge_blocked and plans detour route!
+        self.assertIn(0x74D5E7E7, runner.corpse_nudge_blocked)
+        self.assertTrue(len(runner.route) >= 1)
+
     def test_ossuarian_sightless_seer_monster_does_not_trigger_staff_alarm(self):
         st = _ship_state(x=4260, y=1334)
         st["world"]["mobiles"]["0x008B6156"] = {

@@ -164,5 +164,53 @@ class TestOceanNavRealMap(unittest.TestCase):
         self.assertGreater(ocean_nav.ocean_dist(p1, p2), 100)
 
 
+class TestStandoffAndImpactHelm(unittest.TestCase):
+    def test_spot_standoff_point_stays_on_clear_ring_on_approach_side(self):
+        grid = np.ones((40, 40), dtype=np.bool_)
+        om = ocean_nav.OceanMap.from_sailable(grid, cell=4)
+        # Approaching Fishing Spot at (80, 80) from west (40, 80) -> standoff tile ~7.5t west of (80, 80)
+        hz = [ocean_nav.Hazard(80, 80, radius=5.0, weight=200.0, hard=True, kind="fishing_spot")]
+        pt = om.spot_standoff_point((80, 80), min_dist=6.5, max_dist=10.5, ideal_dist=7.5, prefer_from=(40, 80), hazards=hz)
+        self.assertIsNotNone(pt)
+        d = ocean_nav.ocean_dist(pt, (80, 80))
+        self.assertGreaterEqual(d, 6.5)
+        self.assertLessEqual(d, 10.5)
+        self.assertLess(pt[0], 80, f"expected standoff on approach (west) side, got {pt}")
+
+    def test_intermediate_waypoint_never_brakes_with_stop(self):
+        helm = boat_ctl.BoatHelm()
+        # Sailing east at 6 tps, 9 tiles from an intermediate waypoint (arrival_r=8, brake_margin=2 -> would stop if is_final=True)
+        a1 = helm.step((100, 100), 2, (109, 100), arrival_r=8.0, speed_tps=6.0, is_final=False, now=10.0)
+        self.assertEqual(a1.command, "[Forward")
+        a2 = helm.step((101, 100), 2, (109, 100), arrival_r=8.0, speed_tps=6.0, is_final=False, now=10.2)
+        self.assertNotEqual(a2.command, "[Stop")
+        # Final destination DOES brake cleanly at dist <= arrival_r + brake_margin
+        a3 = helm.step((101, 100), 2, (109, 100), arrival_r=8.0, speed_tps=6.0, is_final=True, now=10.4)
+        self.assertEqual(a3.command, "[Stop")
+
+    def test_observe_impact_reacts_immediately_and_strafes_laterally_on_second_bump(self):
+        helm = boat_ctl.BoatHelm(stall_s=5.0)
+        # Moving north
+        a0 = helm.step((100, 100), 0, (100, 60), is_final=True, now=10.0)
+        self.assertEqual(a0.command, "[Forward")
+        # Immediate impact message 0.3s later (well before stall_s=5.0) -> stops & schedules [Backward + hard hazard north
+        hit = helm.observe([{"ev": "speech_heard", "text": "You impact a nearby fishing spot!"}], (100, 98), 0, now=10.3)
+        self.assertTrue(hit)
+        self.assertEqual(len(helm.blocked_hazards(10.3)), 1)
+        a1 = helm.step((100, 98), 0, (100, 60), side_clearances=(4, 24), now=10.3)
+        self.assertTrue(a1.stalled)
+        self.assertEqual(a1.command, "[Stop")
+        a2 = helm.step((100, 98), 0, (100, 60), side_clearances=(4, 24), now=10.5)
+        self.assertEqual(a2.command, "[Backward")
+        # After backoff ends (11.5s), resume and bump a 2nd time -> strafes [Right (starboard clearance 24 > port 4)!
+        helm.step((100, 101), 0, (100, 60), side_clearances=(4, 24), now=11.5)
+        helm.step((100, 101), 0, (100, 60), side_clearances=(4, 24), now=11.6)
+        helm.observe([{"ev": "speech_heard", "text": "Ar, we've stopped"}], (100, 100), 0, now=11.8)
+        a3 = helm.step((100, 100), 0, (100, 60), side_clearances=(4, 24), now=11.8)
+        self.assertTrue(a3.stalled)
+        a4 = helm.step((100, 100), 0, (100, 60), side_clearances=(4, 24), now=12.0)
+        self.assertEqual(a4.command, "[Right")
+
+
 if __name__ == "__main__":
     unittest.main()

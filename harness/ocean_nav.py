@@ -273,6 +273,58 @@ class OceanMap:
                 return best
         return None
 
+    def spot_standoff_point(
+        self,
+        target: tuple[float, float],
+        *,
+        min_dist: float = 6.5,
+        max_dist: float = 10.5,
+        ideal_dist: float = 7.5,
+        min_clearance: int = 2,
+        prefer_from: tuple[float, float] | None = None,
+        hazards: tuple[Hazard, ...] | list[Hazard] = (),
+    ) -> tuple[int, int] | None:
+        """Pick the best sailable standoff tile on a ring `[min_dist, max_dist]` around `target`
+        (e.g. a solid 3x3 Fishing Spot or a water corpse) so a 5x13 ship stops cleanly beside it
+        without ramming its props, steering clear of shorelines and hazards."""
+        tcx, tcy = self.to_cell(target[0], target[1])
+        r_cells = max(2, (int(math.ceil(max_dist)) + self.cell - 1) // self.cell + 1)
+        for req in (min_clearance, 1) if min_clearance > 1 else (1,):
+            best = None
+            best_score = None
+            y0, y1 = max(0, tcy - r_cells), min(self.h - 1, tcy + r_cells)
+            x0, x1 = max(0, tcx - r_cells), min(self.w - 1, tcx + r_cells)
+            for cy in range(y0, y1 + 1):
+                row = self.clearance[cy]
+                for cx in range(x0, x1 + 1):
+                    cl = int(row[cx])
+                    if cl < req:
+                        continue
+                    wx, wy = self.to_world(cx, cy)
+                    d = ocean_dist(target, (wx, wy))
+                    if d < min_dist or d > max_dist:
+                        continue
+                    blocked = False
+                    haz_pen = 0.0
+                    for hz in hazards:
+                        hd = ocean_dist((wx, wy), (hz.x, hz.y))
+                        if hd <= hz.radius:
+                            if hz.hard:
+                                blocked = True
+                                break
+                            haz_pen += hz.weight * (1.0 - hd / max(hz.radius, 1.0))
+                    if blocked:
+                        continue
+                    score = abs(d - ideal_dist) * 1.5 - min(cl, 4) * 0.6 + haz_pen
+                    if prefer_from is not None:
+                        score += 0.12 * ocean_dist(prefer_from, (wx, wy))
+                    if best_score is None or score < best_score:
+                        best_score = score
+                        best = (wx, wy)
+            if best is not None:
+                return best
+        return None
+
     def _cell_dx(self, ax: int, bx: int, allow_wrap: bool) -> int:
         dx = bx - ax
         if allow_wrap:

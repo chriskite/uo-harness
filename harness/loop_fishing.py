@@ -164,8 +164,10 @@ class FishingLoop:
         self.looted_corpses: set[int] = set()
         self.looted_items: set[int] = set()
         self.corpse_attempts: dict[int, int] = {}
+        self.corpse_nudge_blocked: set[int] = set()
         self.target_corpse: tuple[int, tuple[int, int]] | None = None
         self.fish_entered_t: float = 0.0
+        self._fish_deck_positioned: bool = False
         self.evade_clear_since: float | None = None
         self.evade_target: tuple[int, int] | None = None
         self.npc_evade_until: float = 0.0
@@ -323,11 +325,46 @@ class FishingLoop:
             if g < 0x60 or k in boats:
                 x, y = it.get("x"), it.get("y")
                 if x is not None and y is not None:
+                    # Inner hard hull bubble prevents physical ship collisions; outer soft zone curves smoothly clear
+                    hazards.append(ocean_nav.Hazard(x, y, radius=7.5, weight=200.0, hard=True, kind="ship_hull"))
                     hazards.append(ocean_nav.Hazard(x, y, radius=IN_VIEW_NPC_RADIUS, weight=50.0, hard=False, kind="npc_ship"))
         return hazards
 
+    def _in_view_spot_hazards(self, world: dict) -> list[ocean_nav.Hazard]:
+        """Cluster in-view Fishing Spot water props (`FISHING_SPOT_GRAPHICS`, z <= 3) into hard
+        navigation obstacles so the ship routes AROUND Fishing Spots instead of running aground on them."""
+        pts: list[tuple[int, int]] = []
+        for it in (world.get("items") or {}).values():
+            if it.get("container") is not None or it.get("data_type") == 2:
+                continue
+            if it.get("graphic") not in fs.FISHING_SPOT_GRAPHICS:
+                continue
+            x, y, z = it.get("x"), it.get("y"), it.get("z")
+            if x is not None and y is not None and (z is None or z <= 3):
+                pts.append((int(x), int(y)))
+        clusters: list[list[tuple[int, int]]] = []
+        for p in pts:
+            placed = False
+            for cl in clusters:
+                if max(abs(p[0] - cl[0][0]), abs(p[1] - cl[0][1])) <= 4:
+                    cl.append(p)
+                    placed = True
+                    break
+            if not placed:
+                clusters.append([p])
+        out: list[ocean_nav.Hazard] = []
+        for cl in clusters:
+            cx = sum(p[0] for p in cl) / len(cl)
+            cy = sum(p[1] for p in cl) / len(cl)
+            out.append(ocean_nav.Hazard(cx, cy, radius=5.0, weight=200.0, hard=True, kind="fishing_spot"))
+        return out
+
     def _collect_hazards_and_threats(self, world: dict, pos: tuple[int, int], own_ser: int | None, now: float):
-        hazards = self._in_view_ship_hazards(world, own_ser) + self.helm.blocked_hazards(now)
+        hazards = (
+            self._in_view_ship_hazards(world, own_ser)
+            + self._in_view_spot_hazards(world)
+            + self.helm.blocked_hazards(now)
+        )
         threats: list[tuple[float, float]] = []
         spy_g = fs.find_spyglass_gump(world)
         spy = fs.parse_spyglass_gump(spy_g) if spy_g is not None else None
@@ -384,6 +421,33 @@ class FishingLoop:
         self.route_goal = goal
         return True
 
+    def _spot_standoff_goal(
+        self,
+        pos: tuple[int, int],
+        spot_xy: tuple[int, int],
+        hazards: list[ocean_nav.Hazard],
+        *,
+        min_dist: float = 6.5,
+        max_dist: float = 10.5,
+        ideal_dist: float = 7.5,
+    ) -> tuple[int, int]:
+        """Pick an open-water standoff tile beside a Fishing Spot so the 5x13 ship stops cleanly
+        clear of the solid 3x3 spot props rather than ramming its center."""
+        # Include the target spot itself as a hard obstacle so standoff never picks its center
+        spot_hz = [ocean_nav.Hazard(spot_xy[0], spot_xy[1], radius=5.0, weight=200.0, hard=True, kind="fishing_spot")]
+        st_pt = self.om.spot_standoff_point(
+            spot_xy,
+            min_dist=min_dist,
+            max_dist=max_dist,
+            ideal_dist=ideal_dist,
+            min_clearance=2,
+            prefer_from=pos,
+            hazards=list(hazards) + spot_hz,
+        )
+        if st_pt is not None:
+            return st_pt
+        return self.om.approach_point(spot_xy, min_clearance=2, max_radius=12, prefer_from=pos) or spot_xy
+
     def _sail_along_route(
         self,
         pos: tuple[int, int],
@@ -403,8 +467,28 @@ class FishingLoop:
         wp = self.route[self.route_idx]
         is_last = self.route_idx == len(self.route) - 1
         arr_r = final_arrival_r if is_last else WAYPOINT_ARRIVAL_R
+        # Obstacle-aware clearance: include nearby hard hazards (Fishing Spots, other ship hulls, blocked)
+        # so we strafe cleanly instead of swinging a 13-tile hull into an obstacle!
         cl_tiles = self.om.clearance_tiles(pos[0], pos[1])
-        act = self.helm.step(pos, facing, wp, arrival_r=arr_r, speed_tps=speed, shore_clearance_tiles=cl_tiles, now=now)
+        for hz in hazards:
+            if hz.hard:
+                hd = int(max(0.0, ocean_nav.ocean_dist(pos, (hz.x, hz.y)) - hz.radius))
+                if hd < cl_tiles:
+                    cl_tiles = hd
+        # Port/starboard open-water clearance 8 tiles out (guides lateral unstick if repeatedly bumped)
+        ldx, ldy = ocean_nav.DIR_DELTAS[((facing & 6) - 2) & 7]
+        rdx, rdy = ocean_nav.DIR_DELTAS[((facing & 6) + 2) & 7]
+        left_cl = self.om.clearance_tiles(pos[0] + ldx * 8, pos[1] + ldy * 8)
+        right_cl = self.om.clearance_tiles(pos[0] + rdx * 8, pos[1] + rdy * 8)
+        act = self.helm.step(
+            pos, facing, wp,
+            arrival_r=arr_r,
+            speed_tps=speed,
+            shore_clearance_tiles=cl_tiles,
+            side_clearances=(left_cl, right_cl),
+            is_final=is_last,
+            now=now,
+        )
         if act.command and not self.cfg.dry_run:
             boat_ctl.send_cmd(self.io, act.command)
         if act.stalled:
@@ -496,21 +580,45 @@ class FishingLoop:
                 return cser, (int(it["x"]), int(it["y"]))
         return None
 
+    @staticmethod
+    def _deck_bounds(own_boat: dict | None) -> tuple[int, int, int, int] | None:
+        """Walkable deck rectangle `(x_min, x_max, y_min, y_max)` for Prom Night (Medium Dragonship):
+        ±1 beam × ±4 fore/aft relative to boat center (verified live 2026-12-31)."""
+        if not own_boat or own_boat.get("x") is None or own_boat.get("y") is None:
+            return None
+        bx, by = int(own_boat["x"]), int(own_boat["y"])
+        f = int(own_boat.get("facing") or 0) & 6
+        if f in (0, 4):  # N / S
+            return (bx - 1, bx + 1, by - 4, by + 4)
+        return (bx - 4, bx + 4, by - 1, by + 1)  # E / W
+
     def _step_on_deck_toward(
         self,
         target_xy: tuple[int, int],
         *,
+        own_boat: dict | None = None,
         max_steps: int = 10,
         allow_sidestep: bool = True,
+        stop_dist: int = 2,
     ) -> tuple[int, int] | None:
-        """Walk across our own ship's deck toward `target_xy` via `Mover.step` until within 2 tiles
-        (UO corpse reach). Only sidesteps around masts when `allow_sidestep=True` (deck targets)."""
+        """Walk across our own ship's deck toward `target_xy` via `Mover.step`, clamped to
+        `_deck_bounds(own_boat)` so Logan walks straight to the closest rail/bow tile instead of
+        banging against gunwales outside the hull."""
         link = getattr(self.io, "link", None)
         if link is None or self.cfg.dry_run:
             return None
         mover = Mover(link, self.mem, Human(), max_blocked=8, doors=False)
         tx, ty = target_xy
-        # Direction index -> (dx, dy): 0=N, 1=NE, 2=E, 3=SE, 4=S, 5=SW, 6=W, 7=NW
+        if own_boat is None and self.own_ship_serial is not None:
+            own_boat = ((link.state().get("world") or {}).get("boats") or {}).get(f"0x{self.own_ship_serial:08X}")
+        bounds = self._deck_bounds(own_boat)
+        if bounds is not None:
+            gx = max(bounds[0], min(bounds[1], tx))
+            gy = max(bounds[2], min(bounds[3], ty))
+            goal_stop = 0 if (gx, gy) != (tx, ty) else stop_dist
+        else:
+            gx, gy = tx, ty
+            goal_stop = stop_dist
         dirs = ((0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1))
         visited: set[tuple[int, int]] = set()
         for _ in range(max_steps):
@@ -520,17 +628,21 @@ class FishingLoop:
                 return None
             px, py = int(mpos[0]), int(mpos[1])
             visited.add((px, py))
-            cur_d = max(abs(tx - px), abs(ty - py))
-            if cur_d <= 2:
+            if max(abs(tx - px), abs(ty - py)) <= stop_dist:
                 return (px, py)
-            cman = abs(tx - px) + abs(ty - py)
+            cur_d = max(abs(gx - px), abs(gy - py))
+            if cur_d <= goal_stop:
+                return (px, py)
+            cman = abs(gx - px) + abs(gy - py)
             scored = []
             for d_idx, (dx, dy) in enumerate(dirs):
                 nx, ny = px + dx, py + dy
                 if (nx, ny) in visited:
                     continue
-                nd = max(abs(tx - nx), abs(ty - ny))
-                nman = abs(tx - nx) + abs(ty - ny)
+                if bounds is not None and not (bounds[0] <= nx <= bounds[1] and bounds[2] <= ny <= bounds[3]):
+                    continue
+                nd = max(abs(gx - nx), abs(gy - ny))
+                nman = abs(gx - nx) + abs(gy - ny)
                 if allow_sidestep:
                     if nd <= cur_d and nman <= cman + 1:
                         scored.append((nd, nman, d_idx))
@@ -868,6 +980,7 @@ class FishingLoop:
 
         self._note_deaths(evs)
         self._track_special_nets_delta(w, me)
+        self.helm.observe(evs, pos, int((own_boat or {}).get("facing") or 0), now)
 
         # Staff on sight/speech safety rail (speech_guard.sighting + speaker/staff_check_speech)
         staff_reason = self._check_staff(w, me, evs, now)
@@ -1056,9 +1169,31 @@ class FishingLoop:
                             self.looted_corpses.add(cser)
                             self.target_corpse = None
                             self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
-                    elif d_self <= 7:
-                        # Water corpse right off the hull: if > 2t, nudge hull straight toward it FIRST (0.55s)
-                        # instead of pacing back and forth on the deck!
+                    elif d_self <= 7 and cser not in self.corpse_nudge_blocked:
+                        # 1. First walk Logan to the closest rail tile on our own deck (zero boat motion!)
+                        if d_self > 2:
+                            p_deck = self._step_on_deck_toward(cpos, own_boat=own_boat, max_steps=6, allow_sidestep=True)
+                            if p_deck is not None:
+                                s_xy = p_deck
+                                d_self = max(abs(cpos[0] - s_xy[0]), abs(cpos[1] - s_xy[1]))
+                        # 2. Check if a Fishing Spot or hard obstacle blocks the direct line to the water corpse
+                        mid_x, mid_y = (pos[0] + cpos[0]) / 2.0, (pos[1] + cpos[1]) / 2.0
+                        line_blocked = any(
+                            hz.hard and ocean_nav.ocean_dist((mid_x, mid_y), (hz.x, hz.y)) <= hz.radius + 1.5
+                            for hz in hazards
+                        )
+                        if d_self > 2 and line_blocked:
+                            # Don't ram the Fishing Spot! Route around it to an open-water tile beside the corpse
+                            self.corpse_nudge_blocked.add(cser)
+                            ap_c = self.om.spot_standoff_point(
+                                cpos, min_dist=2.5, max_dist=5.5, ideal_dist=3.5,
+                                min_clearance=1, prefer_from=pos, hazards=hazards,
+                            ) or cpos
+                            if not self._plan_route(pos, ap_c, hazards):
+                                self.looted_corpses.add(cser)
+                                self.target_corpse = None
+                                self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
+                            return self.phase
                         if d_self > 2:
                             facing = int((own_boat or {}).get("facing") or 0)
                             des_dir = ocean_nav.ocean_dir(s_xy, cpos)
@@ -1070,25 +1205,48 @@ class FishingLoop:
                                 self.sleep(0.25)
                         else:
                             self._stop_ship(now)
-                        st_l, _ = self.io.poll()
-                        _, pos_l, _, _ = self._me_and_boat(st_l)
+                        st_l, evs_l = self.io.poll()
+                        _, pos_l, _, own_boat_l = self._me_and_boat(st_l)
+                        impacted = self.helm.observe(evs_l, pos_l, int((own_boat_l or {}).get("facing") or 0), now)
+                        if d_self > 2 and not self.cfg.dry_run and (impacted or pos_l == pos):
+                            # Direct nudge was blocked -> route around obstacle instead of repeating!
+                            self.corpse_nudge_blocked.add(cser)
+                            ap_c = self.om.spot_standoff_point(
+                                cpos, min_dist=2.5, max_dist=5.5, ideal_dist=3.5,
+                                min_clearance=1, prefer_from=pos_l or pos, hazards=hazards + self.helm.blocked_hazards(now),
+                            ) or cpos
+                            self._plan_route(pos_l or pos, ap_c, hazards + self.helm.blocked_hazards(now))
+                            return self.phase
                         if pos_l is not None:
                             self._loot_nearby_corpses(st_l["world"], me, pos_l)
                         st_l, _ = self.io.poll()
                         self._organize_loot(st_l["world"], me)
                         tries = self.corpse_attempts.get(cser, 0) + (0 if cser in self.looted_corpses else 1)
                         self.corpse_attempts[cser] = tries
-                        if cser in self.looted_corpses or tries >= 6:
+                        if cser in self.looted_corpses or tries >= 5:
                             self.looted_corpses.add(cser)
                             self.target_corpse = None
                             self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
                     else:
                         if not self.route:
-                            self.route, self.route_idx, self.route_goal = [cpos], 0, cpos
+                            ap_c = self.om.spot_standoff_point(
+                                cpos, min_dist=2.5, max_dist=5.5, ideal_dist=3.5,
+                                min_clearance=1, prefer_from=pos, hazards=hazards,
+                            ) or cpos
+                            if not self._plan_route(pos, ap_c, hazards):
+                                self.route, self.route_idx, self.route_goal = [ap_c], 0, ap_c
                         arrived, stall_abort = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=CORPSE_LOOT_REACH)
                         if arrived or stall_abort:
                             self._stop_ship(now)
-                            if stall_abort:
+                            if arrived:
+                                self._step_on_deck_toward(cpos, own_boat=own_boat, max_steps=8, allow_sidestep=True)
+                                st_l, _ = self.io.poll()
+                                _, pos_l, _, _ = self._me_and_boat(st_l)
+                                if pos_l is not None:
+                                    self._loot_nearby_corpses(st_l["world"], me, pos_l)
+                                st_l, _ = self.io.poll()
+                                self._organize_loot(st_l["world"], me)
+                            if stall_abort or cser in self.looted_corpses or self.corpse_attempts.get(cser, 0) >= 4:
                                 self.looted_corpses.add(cser)
                                 self.target_corpse = None
                                 self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
@@ -1229,8 +1387,21 @@ class FishingLoop:
                 self.phase = "sail"
                 return self.phase
 
+            # Walk Logan to the closest deck edge facing the Fishing Spot once on arrival (free +4-6t reach!)
+            if not self._fish_deck_positioned and self.target_spot is not None:
+                self._fish_deck_positioned = True
+                self._step_on_deck_toward(self.target_spot, own_boat=own_boat, max_steps=6, allow_sidestep=True, stop_dist=6)
+
             if step.need_closer and self.target_spot is not None:
-                self._plan_route(pos, self.target_spot, hazards)
+                # First try walking Logan closer on deck; only move the boat to a tighter standoff (never spot center!)
+                mpos_f = (st.get("movement") or {}).get("pos")
+                s_before = (int(mpos_f[0]), int(mpos_f[1])) if (mpos_f and len(mpos_f) >= 2) else pos
+                p_after = self._step_on_deck_toward(self.target_spot, own_boat=own_boat, max_steps=6, allow_sidestep=True, stop_dist=4)
+                if p_after is not None and p_after != s_before:
+                    self.fisher.need_closer = False
+                    return self.phase
+                ap_close = self._spot_standoff_goal(pos, self.target_spot, hazards, min_dist=5.0, max_dist=7.5, ideal_dist=6.0)
+                self._plan_route(pos, ap_close, hazards)
                 self.phase = "to_spot"
                 return self.phase
 
@@ -1275,13 +1446,13 @@ class FishingLoop:
                     and ocean_nav.ocean_dist(pos, (ax, ay)) + 25.0 < ocean_nav.ocean_dist(pos, self.target_spot)
                     and not any(ocean_nav.ocean_dist((ax, ay), prev) <= 24.0 for prev in self.recent_spots)
                 ):
-                    ap = self.om.approach_point((ax, ay), min_clearance=2, max_radius=12, prefer_from=pos) or (ax, ay)
+                    ap = self._spot_standoff_goal(pos, (ax, ay), hazards)
                     if self._plan_route(pos, ap, hazards):
                         self.target_spot = (ax, ay)
                         self.last_replan_t = now
             self._set_intent(f"Sailing to Fishing Spot {self.target_spot[0]},{self.target_spot[1]}",
                              "to_spot", target=self.target_spot)
-            arrived, stall_abort = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=SPOT_ARRIVAL_R)
+            arrived, stall_abort = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=4.0)
             if stall_abort:
                 self.recent_spots = (self.recent_spots + [self.target_spot])[-RECENT_SPOTS_MAX:]
                 self.target_spot = None
@@ -1289,15 +1460,16 @@ class FishingLoop:
                 self.helm.reset()
                 self.phase = "sail"
                 return self.phase
-            # Stop and fish as soon as we're within 8.5t with a clickable prop OR bumped into the spot reef!
+            # Stop and fish as soon as we're at the standoff tile OR comfortably within 9.5t with a clickable prop
             if arrived or (
                 fs.find_spot_target(w, pos) is not None
-                and (ocean_nav.ocean_dist(pos, self.target_spot) <= 8.5 or self.helm.stall_count >= 1)
+                and (ocean_nav.ocean_dist(pos, self.target_spot) <= 9.5 or self.helm.stall_count >= 1)
             ):
                 self._stop_ship(now)
                 self.helm.stall_count = 0
                 self.fisher.reset()
                 self.fish_entered_t = now
+                self._fish_deck_positioned = False
                 self.phase = "fish"
             return self.phase
 
@@ -1308,7 +1480,7 @@ class FishingLoop:
         if arrow and "fishing spot" in (arrow.get("text") or "").lower():
             ax, ay = int(arrow["x"]), int(arrow["y"])
             if not any(ocean_nav.ocean_dist((ax, ay), prev) <= 24.0 for prev in self.recent_spots):
-                ap = self.om.approach_point((ax, ay), min_clearance=2, max_radius=12, prefer_from=pos) or (ax, ay)
+                ap = self._spot_standoff_goal(pos, (ax, ay), hazards)
                 if self._plan_route(pos, ap, hazards):
                     self.target_spot = (ax, ay)
                     self.phase = "to_spot"
