@@ -25,6 +25,7 @@ SPYGLASS_NPC_HUE = boat_alarm.SPYGLASS_NPC_HUE      # 2102
 SPYGLASS_GRAPHIC = 0x14F5            # 5365
 NET_GRAPHIC = 0x0DCA                 # 3530 (both crafted leather nets & special fishing nets; name/hue differs)
 HOLD_HATCH_GRAPHIC = 0x3EB9
+HOLD_HATCH_GRAPHICS = frozenset({0x3E65, 0x3E93, 0x3EAE, 0x3EB9})  # E / W / N / S ship hold hatches
 SCISSORS_GRAPHIC = 0x0F9F            # 3999 (Cut Exotic Fish.razor)
 GOLD_GRAPHIC = combat.GOLD_GRAPHIC   # 0x0EED
 DOUBLOON_GRAPHIC = 0x0F33
@@ -323,7 +324,8 @@ def find_spot_target(
     *,
     max_range: int = FISHING_RANGE,
 ) -> tuple[int, dict] | None:
-    """Find the closest clickable Fishing Spot ground item (z <= -2) within `max_range` tiles."""
+    """Find the closest clickable Fishing Spot ground item (z <= 3; floating baskets sit at z=-1)
+    within `max_range` tiles."""
     best = None
     best_d = max_range + 1
     for k, it in (world.get("items") or {}).items():
@@ -332,7 +334,7 @@ def find_spot_target(
         if it.get("graphic") not in FISHING_SPOT_GRAPHICS:
             continue
         x, y, z = it.get("x"), it.get("y"), it.get("z")
-        if x is None or y is None or (z is not None and z > -2):
+        if x is None or y is None or (z is not None and z > 3):
             continue
         d = max(abs(x - ref_pos[0]), abs(y - ref_pos[1]))
         if d <= max_range and d < best_d:
@@ -455,24 +457,37 @@ def count_leather_nets(world: dict, me: int) -> int:
     return sum(1 for k, it in combat.pack_items(items, pack) if is_crafted_leather_net(world, k, it))
 
 
+def _is_hold_item(world: dict, serial_key: str, item: dict) -> bool:
+    if item.get("graphic") in HOLD_HATCH_GRAPHICS:
+        return True
+    lbl = (item.get("name") or (world.get("labels") or {}).get(serial_key) or "").lower()
+    return "ship's hold" in lbl
+
+
 def find_hold(world: dict, own_ship_serial: int | None, ref_pos: tuple[float, float] | None) -> int | None:
-    """Locate our ship's Hold hatch (`0x3EB9`) from `world['boats']` passengers or near `ref_pos`."""
+    """Locate our ship's Hold hatch (N/E/S/W graphics or label \"ship's hold\") from `world['boats']`
+    passengers or within 10 tiles of `ref_pos`."""
     items = world.get("items") or {}
     if own_ship_serial is not None:
         b = (world.get("boats") or {}).get(f"0x{own_ship_serial:08X}")
         for ps in (b or {}).get("passengers") or ():
             it = items.get(ps)
-            if it and it.get("graphic") == HOLD_HATCH_GRAPHIC:
+            if it and _is_hold_item(world, ps, it):
                 return combat._serial(ps)
     if ref_pos is None:
         return None
+    best = None
+    best_d = 11
     for k, it in items.items():
-        if it.get("container") is not None or it.get("graphic") != HOLD_HATCH_GRAPHIC:
+        if it.get("container") is not None or not _is_hold_item(world, k, it):
             continue
         x, y = it.get("x"), it.get("y")
-        if x is not None and y is not None and max(abs(x - ref_pos[0]), abs(y - ref_pos[1])) <= 10:
-            return combat._serial(k)
-    return None
+        if x is not None and y is not None:
+            d = max(abs(x - ref_pos[0]), abs(y - ref_pos[1]))
+            if d < best_d:
+                best_d = d
+                best = combat._serial(k)
+    return best
 
 
 def hold_item_count(world: dict, hold_serial: int) -> tuple[int, int]:

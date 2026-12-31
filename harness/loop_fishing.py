@@ -52,7 +52,8 @@ import task_wrap as tw  # noqa: E402
 
 TICK_S = 0.25
 EVADE_CLEAR_S = 30.0
-SPOT_ARRIVAL_R = 10.0
+SPOT_ARRIVAL_R = 5.5
+CORPSE_LOOT_REACH = 2.5
 DOCK_ARRIVAL_R = 12.0
 WAYPOINT_ARRIVAL_R = 8.0
 RECENT_SPOTS_MAX = 18
@@ -159,6 +160,9 @@ class FishingLoop:
         self.recent_spots: list[tuple[float, float]] = []
         self.visited_patrol: list[tuple[float, float]] = []
         self.looted_corpses: set[int] = set()
+        self.corpse_attempts: dict[int, int] = {}
+        self.target_corpse: tuple[int, tuple[int, int]] | None = None
+        self.fish_entered_t: float = 0.0
         self.evade_clear_since: float | None = None
         self.evade_target: tuple[int, int] | None = None
         self.castaway_escort_town: str | None = None
@@ -450,21 +454,53 @@ class FishingLoop:
                 return True
         return False
 
+    def _find_distant_corpse(self, world: dict, pos: tuple[int, int]) -> tuple[int, tuple[int, int]] | None:
+        """Return `(corpse_serial, (x, y))` for the closest unlooted sea-monster corpse within 20 tiles."""
+        items = world.get("items") or {}
+        for cser in fs.find_sea_corpses(world, pos, max_range=20):
+            if cser in self.looted_corpses:
+                continue
+            it = items.get(f"0x{cser:08X}")
+            if it and it.get("x") is not None and it.get("y") is not None:
+                return cser, (int(it["x"]), int(it["y"]))
+        return None
+
     def _loot_nearby_corpses(self, world: dict, me: int, pos: tuple[int, int]) -> int:
-        """Open & loot nearby sea-monster corpses into backpack. Returns items moved."""
+        """Open & loot sea-monster corpses within reach into backpack. Only marks a corpse looted
+        once the server actually opens it (0x24) or after 3 failed attempts, so out-of-reach corpses
+        trigger sail-to-corpse looting instead of being abandoned."""
         pack = combat.backpack(world.get("items") or {}, me)
         if pack is None:
             return 0
+        s = world.get("self") or {}
+        ref_x = s.get("x") if s.get("x") is not None else pos[0]
+        ref_y = s.get("y") if s.get("y") is not None else pos[1]
+        items = world.get("items") or {}
         moved = 0
-        for cser in fs.find_sea_corpses(world, pos):
+        for cser in fs.find_sea_corpses(world, pos, max_range=12):
             if cser in self.looted_corpses:
                 continue
-            self.looted_corpses.add(cser)
-            if self.cfg.dry_run:
+            cit = items.get(f"0x{cser:08X}") or {}
+            cx, cy = cit.get("x"), cit.get("y")
+            if cx is None or cy is None:
                 continue
-            self.io.send(actions.dclick(cser))
-            self.sleep(0.4)
-            st, _ = self.io.poll()
+            # Check distance from BOTH player deck tile and boat origin (corpses open within ~4-5 tiles)
+            d_self = max(abs(cx - ref_x), abs(cy - ref_y))
+            d_boat = max(abs(cx - pos[0]), abs(cy - pos[1]))
+            if min(d_self, d_boat) > 4.0:
+                continue
+            if self.cfg.dry_run:
+                self.looted_corpses.add(cser)
+                continue
+            st = boat_dock._open_container_wait(self.io, cser, timeout_s=2.0, clock=self.clock, sleep=self.sleep)
+            ck = f"0x{cser:08X}"
+            if ck not in (st["world"].get("containers") or ()):
+                tries = self.corpse_attempts.get(cser, 0) + 1
+                self.corpse_attempts[cser] = tries
+                if tries >= 3:
+                    self.looted_corpses.add(cser)
+                continue
+            self.looted_corpses.add(cser)
             loot = fs.plan_corpse_loot(st["world"], cser)
             for iser, amt in loot:
                 self.io.send(actions.lift(iser, amt))
@@ -474,6 +510,7 @@ class FishingLoop:
                 moved += 1
             if loot:
                 self.stats.corpses_looted += 1
+                log(f"looted {len(loot)} item(s) from sea corpse 0x{cser:08X}")
         return moved
 
     def _organize_loot(self, world: dict, me: int):
@@ -768,7 +805,40 @@ class FishingLoop:
         if self.phase == "fight" and target_mob is None:
             self.last_attack_serial = None
             self._loot_nearby_corpses(w, me, pos)
+            self._organize_loot(w, me)
+            far_c = self._find_distant_corpse(w, pos)
+            if far_c is not None:
+                cser, cpos = far_c
+                self.target_corpse = (cser, cpos)
+                if not self._plan_route(pos, cpos, hazards):
+                    self.route, self.route_idx, self.route_goal = [cpos], 0, cpos
+                self.phase = "loot_corpse"
+                return self.phase
             self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
+
+        # 2b. Sail right beside a distant sea-monster corpse to loot its Special Fishing Net!
+        if self.phase == "loot_corpse":
+            if self.target_corpse is None or self.target_corpse[0] in self.looted_corpses:
+                self.target_corpse = None
+                self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
+            else:
+                cser, cpos = self.target_corpse
+                if f"0x{cser:08X}" not in (w.get("items") or {}):
+                    self.looted_corpses.add(cser)
+                    self.target_corpse = None
+                    self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
+                else:
+                    self._set_intent(f"Sailing to loot sea corpse 0x{cser:08X}", "loot_corpse", target=cpos)
+                    arrived, stall_abort = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=CORPSE_LOOT_REACH)
+                    if arrived or ocean_nav.ocean_dist(pos, cpos) <= CORPSE_LOOT_REACH or stall_abort:
+                        self._stop_ship(now)
+                        self._loot_nearby_corpses(w, me, pos)
+                        st_l, _ = self.io.poll()
+                        self._organize_loot(st_l["world"], me)
+                        if stall_abort or cser in self.looted_corpses:
+                            self.target_corpse = None
+                            self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
+                    return self.phase
 
         # 3. Check bank / dock / restock triggers whenever not mid-docking
         if self.phase not in ("to_dock", "dock"):
@@ -870,6 +940,15 @@ class FishingLoop:
                     self.recent_spots = (self.recent_spots + [self.target_spot])[-RECENT_SPOTS_MAX:]
                 self._loot_nearby_corpses(w, me, pos)
                 self._organize_loot(w, me)
+                # Before leaving a fished-out spot, sail to any remaining out-of-reach sea-monster corpse!
+                far_c = self._find_distant_corpse(w, pos)
+                if far_c is not None:
+                    cser, cpos = far_c
+                    self.target_corpse = (cser, cpos)
+                    if not self._plan_route(pos, cpos, hazards):
+                        self.route, self.route_idx, self.route_goal = [cpos], 0, cpos
+                    self.phase = "loot_corpse"
+                    return self.phase
                 # Check if a Castaway is waiting at the spot (now that spawn is cleared)
                 if self.cfg.rescue_castaways:
                     ca = fs.find_castaway(w, pos, own_ship_serial=own_ser)
@@ -916,9 +995,17 @@ class FishingLoop:
                              "fish", target=self.target_spot)
             if dser is not None and not self.cfg.dry_run:
                 self.io.send(actions.dclick(dser))
-            elif dser is None and fs.find_spot_target(w, pos) is None and self.fisher.throws > 0:
-                # Spot items vanished -> treated as fished out
-                self.fisher.fished_out = True
+            elif dser is None and fs.find_spot_target(w, pos) is None:
+                if self.fisher.throws > 0:
+                    # Spot items vanished -> treated as fished out
+                    self.fisher.fished_out = True
+                elif (now - self.fish_entered_t) >= 6.0:
+                    # Arrived at a spot with no clickable water prop (already fished out or out of range)
+                    if self.target_spot is not None:
+                        self.recent_spots = (self.recent_spots + [self.target_spot])[-RECENT_SPOTS_MAX:]
+                    self.target_spot = None
+                    self.fisher.reset()
+                    self.phase = "sail"
             return self.phase
 
         # 7. Sailing to locked Fishing Spot
@@ -933,9 +1020,11 @@ class FishingLoop:
                 self.helm.reset()
                 self.phase = "sail"
                 return self.phase
-            if arrived or fs.find_spot_target(w, pos) is not None:
+            # Wait until close enough (SPOT_ARRIVAL_R) so spawned sea serpents die within loot range
+            if arrived or (fs.find_spot_target(w, pos) is not None and ocean_nav.ocean_dist(pos, self.target_spot) <= SPOT_ARRIVAL_R + 1.5):
                 self._stop_ship(now)
                 self.fisher.reset()
+                self.fish_entered_t = now
                 self.phase = "fish"
             return self.phase
 
