@@ -1,6 +1,6 @@
 # FISHING_LOOP.md — Automated ocean ship fishing runner (plan & specification)
 
-Status (2026-12-30): **Design locked — ready for phased implementation.** Builds on the boating wire protocol & viz work in `docs/BOATING.md`, `harness/dockmasters.py`, `harness/boat_alarm.py`, and the user's `Minimum Viable Pooner` Razor scripts (`ClassicUO/Data/Plugins/Assistant/Scripts/Minimum Viable Pooner - *.razor`).
+Status (2026-12-30): **Phase F1 implemented & verified offline** (`harness/ocean_nav.py`, `harness/boat_ctl.py`, `harness/test_ocean_nav.py`); Phases F2–F4 planned below. Builds on `docs/BOATING.md`, `harness/dockmasters.py`, `harness/boat_alarm.py`, and the user's `Minimum Viable Pooner` Razor scripts.
 
 ---
 
@@ -206,5 +206,5 @@ Ports `Minimum Viable Pooner - Spyglass and Fish.razor` + adds ship/crew surviva
 
 1. **House supply containers for restock:** Which container(s) at Logan's House (`3575, 3251, 6`) hold spare **spyglasses** (`0x14F5`), **crafted leather fishing nets** (`0x0DCA`), and **ship repair kits** (`0x649E`) — and does the Storage Shelf (`0x6CEB65CD`) loadout already cover potions/bandages/fish feast for Logan's fishing kit?
 2. **Unpacking Shipping Crates at home:** In `20261230_205751` we saw `"Shipping Crate tile for house located at (3573, 3249, 6)"` — capture one manual unpack of a Shipping Crate at `(3573, 3249, 6)` so we confirm its exact container graphic/serial behavior (does each `250 gp` click create a new wooden crate item on `(3573, 3249, 6)` that vanishes when emptied?).
-3. **Fishing Codex active abilities:** Confirm the exact bracket commands (`[Rouse`, `[Scourge`, `[Buoy`) or hotbar `0xEBAF1CCE` button IDs if we want the runner to fire them during sea-monster fights.
-4. **Harpoon vs. Trident:** Logan carried `harvest aspect trident` (`0x79C4`, `31172`) in `181501` and got `"No resupply: Harpoon"` in `205751` — confirm whether the runner should accept whichever is in hand/pack (trident or harpoon) and never abort if only one is present.
+3. **Fishing Codex active abilities (confirmed 2026-12-30):** Keep combat simple first (weapon + crew + MVP Pooner sustain; defer `[Rouse`/`[Scourge`/`[Buoy`).
+4. **Harpoon vs. Trident (confirmed 2026-12-30):** Accept whichever of **trident (`0x79C4`)** or **harpoon (`0x79C1`)** is equipped or in backpack (never abort if only one is present).
