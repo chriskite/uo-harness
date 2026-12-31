@@ -241,6 +241,18 @@ class TestLoopFishing(unittest.TestCase):
             finally:
                 mem.close()
 
+    def test_ossuarian_sightless_seer_monster_does_not_trigger_staff_alarm(self):
+        st = _ship_state(x=4260, y=1334)
+        st["world"]["mobiles"]["0x008B6156"] = {
+            "x": 4268, "y": 1326, "z": 0, "graphic": 0x0190,
+            "notoriety": 4, "flags": 0x00, "name": "an ossuarian sightless seer",
+        }
+        runner = lf.FishingLoop(
+            ScriptedIO(st), _synthetic_ocean(), lf.FishingConfig(dry_run=True),
+            clock=lambda: 100.0, sleep=lambda dt: None,
+        )
+        self.assertIsNone(runner._check_staff(st["world"], ME, [], 100.0))
+
     def test_stationary_turn_0x1d_0xf3_preserves_own_ship_and_facing(self):
         om = _synthetic_ocean()
         st = _ship_state(240, 240, facing=0)

@@ -47,7 +47,8 @@ import home as home_mod  # noqa: E402
 from memory import DEFAULT_DB, Memory  # noqa: E402
 import ocean_nav  # noqa: E402
 import places  # noqa: E402
-import speech_guard  # noqa: E402
+import speech_guard
+import threats  # noqa: E402
 import task_wrap as tw  # noqa: E402
 
 TICK_S = 0.25
@@ -643,12 +644,19 @@ class FishingLoop:
 
     def _check_staff(self, world: dict, me: int, evs: list[dict], now: float) -> str | None:
         me_key = f"0x{me:08X}" if me else None
-        for k in (world.get("mobiles") or ()):
+        robes = threats.robed(world)
+        labels = world.get("labels") or {}
+        names = world.get("names") or {}
+        for k, m in (world.get("mobiles") or {}).items():
             if k == me_key:
                 continue
-            si = speech_guard.sighting(world, k)
-            if speech_guard.staff_hints(si):
-                return f"sighting {speech_guard.what(si)}"
+            # Match SpeechGuard.sightings(): require an actual staff mark (GM body, 0x10 flag,
+            # hue 0x0B, GM robe, noto=7+0x20, or known Outlands staff name) — never trigger on
+            # plain monsters whose name happens to contain "seer" (e.g. "an ossuarian sightless seer").
+            if speech_guard.staff_marks(m, k in robes, labels.get(k), m.get("name") or names.get(k)):
+                si = speech_guard.sighting(world, k)
+                who_lbl = si.get("name") or si.get("label") or k
+                return f"sighting {who_lbl} {speech_guard.what(si)}"
         for ev in evs:
             who = speech_guard.speaker(world, ev, now)
             if who is not None and speech_guard.staff_check_speech(who):
@@ -769,6 +777,11 @@ class FishingLoop:
                     self._walk_land((target.dock["x"], target.dock["y"]), 6, f"to {target.dock['name']}")
                     st, _ = self.io.poll()
             elif target.method == "dtf_walk" and target.landing is not None:
+                self._set_intent("Ejecting from DTF Guild House", "travel", target=target.landing)
+                ej = boat_dock.eject_from_house(self.io, clock=self.clock, sleep=self.sleep)
+                if ej.get("ejected"):
+                    log(f"ejected from DTF Guild House: {ej.get('from')} -> {ej.get('to')}")
+                st = ej["state"]
                 self._set_intent(f"Walking to DTF NE shore ({target.landing[0]},{target.landing[1]})", "travel", target=target.landing)
                 self._walk_land(target.landing, 1, f"to {target.dock['name']} NE shore")
                 st, _ = self.io.poll()

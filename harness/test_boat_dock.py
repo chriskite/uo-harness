@@ -487,5 +487,59 @@ class TestBoatDock(unittest.TestCase):
         self.assertEqual(res["batches"], 2)
         self.assertEqual(batches, [1, 1])
 
+    def test_eject_from_house_matches_cliloc_and_skips_when_outside(self):
+        now = [700.0]
+        def clock(): return now[0]
+        def sleep(dt): now[0] += dt
+
+        # Inside DTF Guild House: popup offers cliloc 1060673 ("Eject") at index 2 -> sends 0xBF 0x15 idx=2 and teleports to (4140, 1453)
+        st_in = _land_state()
+        st_in["world"]["self"].update(x=4134, y=1429)
+        st_out = _land_state()
+        st_out["world"]["self"].update(x=4140, y=1453)
+        popup_in = {
+            "ev": "popup",
+            "serial": f"0x{ME:08X}",
+            "entries": [
+                {"index": 0, "cliloc": 3006123, "flags": 0},
+                {"index": 1, "cliloc": 3006145, "flags": 0},
+                {"index": 2, "cliloc": bd.CLILOC_EJECT, "flags": 0},
+                {"index": 3, "cliloc": 1095564, "flags": 0},
+            ],
+        }
+        io_in = FakeIO([
+            (st_in, []),
+            (st_in, [popup_in]),
+            (st_out, []),
+        ])
+        res_in = bd.eject_from_house(io_in, clock=clock, sleep=sleep)
+        self.assertTrue(res_in["ejected"])
+        self.assertEqual(res_in["from"], (4134, 1429))
+        self.assertEqual(res_in["to"], (4140, 1453))
+        # Sent 0xBF sub 0x13 (request popup) then 0xBF sub 0x15 with index 2
+        self.assertEqual(len(io_in.sent), 2)
+        self.assertEqual(int.from_bytes(io_in.sent[0][3:5], "big"), 0x13)
+        self.assertEqual(int.from_bytes(io_in.sent[1][3:5], "big"), 0x15)
+        self.assertEqual(int.from_bytes(io_in.sent[1][9:11], "big"), 2)
+
+        # Outside a house: cliloc 1060673 absent (index 2 is Mastery Chain) -> MUST NOT send 0xBF 0x15!
+        popup_out = {
+            "ev": "popup",
+            "serial": f"0x{ME:08X}",
+            "entries": [
+                {"index": 0, "cliloc": 3006123, "flags": 0},
+                {"index": 1, "cliloc": 3006145, "flags": 0},
+                {"index": 2, "cliloc": 1095564, "flags": 0},
+            ],
+        }
+        io_out = FakeIO([
+            (st_out, []),
+            (st_out, [popup_out]),
+        ])
+        res_out = bd.eject_from_house(io_out, clock=clock, sleep=sleep)
+        self.assertFalse(res_out["ejected"])
+        self.assertEqual(res_out["reason"], "not_in_house")
+        self.assertEqual(len(io_out.sent), 1)
+
 if __name__ == "__main__":
     unittest.main()

@@ -112,7 +112,7 @@ Uses `harness/dockmasters.py` + `harness/places.py` (`rune_libraries.json`) + `h
 
 - **Launching from any friendly Dockmaster (`--dock <name|id|dtf|auto>`):**
   - If at Logan's House (or elsewhere on land): recall to DTF Guild House (`DTF Loot Chest` / `DTF Inside` in Logan's Rune Tome `0x444AB1F3`).
-  - If launching from `dtf` (`BigDockEnergy` at `4156, 1425`): walk to `(4154, 1425)` directly.
+  - If launching from `dtf` (`BigDockEnergy` at `4156, 1425`): exit the guild house via self context menu → **Eject** (`0xBF` sub `0x13`/`0x15`, cliloc `1060673`, teleports from `(4134, 1429)` to `(4140, 1453)` outside the front steps), then walk around to NE shore `DTF_LAUNCH_STAND` (`4156, 1419`).
   - If launching from any other dockmaster in DTF's `'Public Dockmasters'` or `'Alliance Dockmasters 2'` tomes: use `escape.recall` from the DTF library tome to land right beside that Dockmaster!
   - Double-click the Dockmaster mobile (within 18 tiles) → open gump **`0xC3F338D5`** → locate `Prom Night` row → click **`Launch` (`button 10 + i`)**.
   - **3-minute post-travel launch cooldown (`#4868`):** if server responds `"You have traveled too recently and must wait another …"`, parse the remaining seconds, wait cleanly (still watching `speech_guard` / PKs), and retry `Launch`.

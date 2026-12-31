@@ -30,6 +30,7 @@ BTN_ADD_DEED = 6
 BTN_DOCK_SHIP = 7
 BTN_SHIPPING_CRATE = 8
 DOCKMASTER_RANGE = 18
+CLILOC_EJECT = 1060673               # self context menu "Eject" (inside a house; observed 20261230_181501/205751)
 
 HOME_SHIPPING_CRATE_TILE = (3573, 3249)   # observed live 20261230_181501 & 205751 at Logan's House
 CRATE_GRAPHICS = frozenset({0x0E3C, 0x0E3D, 0x0E3E, 0x0E3F, 0x0E7E, 0x09A9})
@@ -334,6 +335,62 @@ def resolve_launch_dock(query: str | None = None, *, mem_con=None) -> LaunchTarg
 
 
 # ---------------------------------------------------------------- IO-agnostic Dockmaster flows
+def eject_from_house(
+    io,
+    *,
+    timeout_s: float = 2.0,
+    clock=time.monotonic,
+    sleep=time.sleep,
+) -> dict:
+    """Exit the current house via self context menu -> Eject (cliloc 1060673, same as Eject.razor
+    but matched by cliloc so it never clicks Leave Party / Mastery Chain when already outside).
+    At DTF Guild House, ejects straight from inside (4134, 1429) to outside the front steps (4140, 1453)."""
+    st, _ = io.poll()
+    w = st["world"]
+    s = w.get("self") or {}
+    me_ser = s.get("serial")
+    if not me_ser:
+        return {"ejected": False, "reason": "no_self", "state": st}
+    me = combat._serial(me_ser)
+    pos0 = (s.get("x"), s.get("y"))
+
+    io.send(actions.request_popup(me))
+    deadline = clock() + timeout_s
+    menu = None
+    while clock() < deadline:
+        sleep(0.1)
+        st, evs = io.poll()
+        for ev in reversed(evs):
+            if ev.get("ev") == "popup" and ev.get("serial") is not None and combat._serial(ev["serial"]) == me:
+                menu = ev
+                break
+        if menu is not None:
+            break
+    if menu is None:
+        return {"ejected": False, "reason": "no_popup", "state": st}
+
+    entry = next(
+        (
+            e for e in (menu.get("entries") or ())
+            if e.get("cliloc") == CLILOC_EJECT and not ((e.get("flags") or 0) & 0x01)
+        ),
+        None,
+    )
+    if entry is None:
+        return {"ejected": False, "reason": "not_in_house", "state": st}
+
+    io.send(actions.popup_selection(me, int(entry["index"])))
+    move_deadline = clock() + timeout_s
+    while clock() < move_deadline:
+        sleep(0.1)
+        st, _ = io.poll()
+        s2 = (st.get("world") or {}).get("self") or {}
+        pos1 = (s2.get("x"), s2.get("y"))
+        if pos1 != pos0 and pos1[0] is not None:
+            return {"ejected": True, "from": pos0, "to": pos1, "state": st}
+    return {"ejected": False, "reason": "no_teleport", "state": st}
+
+
 def open_dockmaster(
     io,
     *,
