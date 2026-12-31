@@ -167,6 +167,8 @@ class FishingLoop:
         self.evade_clear_since: float | None = None
         self.evade_target: tuple[int, int] | None = None
         self.npc_evade_until: float = 0.0
+        self.last_spy_scan_t: float | None = None
+        self.last_replan_t: float = 0.0
         self.castaway_escort_town: str | None = None
         self.castaway_dest: tuple[int, int] | None = None
         self.last_attack_serial: int | None = None
@@ -826,28 +828,62 @@ class FishingLoop:
             self.route = []
             self.phase = "sail"
 
-        # 1b. Steer away from any hostile NPC ship that closes within 34 tiles (with 10s hysteresis)
+        # 1b. Dynamic route replanning whenever a fresh Spyglass scan arrives (moving NPC ships / clearer path)
+        sc_now = w.get("spyglass_scan")
+        scan_t = sc_now.get("t") if isinstance(sc_now, dict) else None
+        spy_refreshed = scan_t is not None and scan_t != self.last_spy_scan_t
+        if spy_refreshed:
+            self.last_spy_scan_t = scan_t
+            if (
+                self.phase in ("to_spot", "to_dock", "castaway")
+                and self.route_goal is not None
+                and ocean_nav.ocean_dist(pos, self.route_goal) > 16.0
+                and (now - self.last_replan_t) >= 5.0
+            ):
+                self._plan_route(pos, self.route_goal, hazards)
+                self.last_replan_t = now
+            # If sailing far to a spot and a much closer safe Fishing Spot pops up on Spyglass, switch to it!
+            if (
+                self.phase == "to_spot"
+                and self.target_spot is not None
+                and spy is not None
+                and (now - self.last_track_click_t) >= 5.0
+            ):
+                cur_d = ocean_nav.ocean_dist(pos, self.target_spot)
+                origin = (sc_now["x"], sc_now["y"]) if (sc_now.get("x") is not None and sc_now.get("y") is not None) else pos
+                better = fs.pick_fishing_spot(spy, origin, recent_spots=self.recent_spots, ship_hazards=hazards)
+                if better is not None and better.distance + 40 < cur_d:
+                    spy_g = fs.find_spyglass_gump(w)
+                    if spy_g and not self.cfg.dry_run:
+                        self.io.send(actions.gump_reply(
+                            spy.serial, fs.GUMP_SPYGLASS, better.track_button,
+                            spy_g.get("layout") or "", spy_g.get("lines") or (),
+                        ))
+                        self.last_track_click_t = now
+
+        # 1c. Only break off & steer clear if a hostile NPC ship is within actual aggro/cannon danger (<= 18t);
+        #     beyond 18t, A* hazard avoidance curves smoothly around them without fleeing backward.
         close_npcs: list[tuple[float, float]] = []
         for hz in hazards:
-            if hz.kind == "npc_ship" and ocean_nav.ocean_dist(pos, (hz.x, hz.y)) <= 34.0:
+            if hz.kind == "npc_ship" and ocean_nav.ocean_dist(pos, (hz.x, hz.y)) <= 18.0:
                 close_npcs.append((hz.x, hz.y))
         if close_npcs and self.phase not in ("to_dock", "dock"):
-            self.npc_evade_until = now + 10.0
-            if self.target_spot is not None and any(ocean_nav.ocean_dist(self.target_spot, np) <= 44.0 for np in close_npcs):
+            self.npc_evade_until = now + 3.5
+            if self.target_spot is not None and any(ocean_nav.ocean_dist(self.target_spot, np) <= 22.0 for np in close_npcs):
                 self.recent_spots = (self.recent_spots + [self.target_spot])[-RECENT_SPOTS_MAX:]
                 self.target_spot = None
                 self.fisher.reset()
-            if self.phase in ("fish", "to_spot") or not self.route or ocean_nav.ocean_dist(pos, self.route[-1]) <= 18.0:
-                away = self.om.evasion_waypoint(pos, close_npcs, hazards=hazards, dist=75)
+            if self.phase == "fish" or not self.route or ocean_nav.ocean_dist(pos, self.route[-1]) <= 14.0:
+                away = self.om.evasion_waypoint(pos, close_npcs, hazards=hazards, dist=38)
                 if away is not None:
                     self._plan_route(pos, away, hazards)
                     self.phase = "sail"
             self._set_intent(f"Steering clear of NPC ship ({len(close_npcs)})", "sail", target=self.route_goal)
-            self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=14.0)
+            self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=10.0)
             return self.phase
         if now < self.npc_evade_until and self.route and self.phase == "sail":
             self._set_intent("Clearing NPC ship", "sail", target=self.route_goal)
-            arrived, stall_abort = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=14.0)
+            arrived, stall_abort = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=10.0)
             if arrived or stall_abort:
                 self.npc_evade_until = 0.0
                 self.route = []
@@ -1094,8 +1130,20 @@ class FishingLoop:
                     self.phase = "sail"
             return self.phase
 
-        # 7. Sailing to locked Fishing Spot
+        # 7. Sailing to locked Fishing Spot (also adopt a newly locked closer Fishing Spot arrow if we switched)
         if self.phase == "to_spot" and self.target_spot is not None:
+            arrow = (w.get("tracking") or {}).get("arrow")
+            if arrow and "fishing spot" in (arrow.get("text") or "").lower():
+                ax, ay = int(arrow["x"]), int(arrow["y"])
+                if (
+                    ocean_nav.ocean_dist((ax, ay), self.target_spot) > 16.0
+                    and ocean_nav.ocean_dist(pos, (ax, ay)) + 25.0 < ocean_nav.ocean_dist(pos, self.target_spot)
+                    and not any(ocean_nav.ocean_dist((ax, ay), prev) <= 24.0 for prev in self.recent_spots)
+                ):
+                    ap = self.om.approach_point((ax, ay), min_clearance=2, max_radius=12, prefer_from=pos) or (ax, ay)
+                    if self._plan_route(pos, ap, hazards):
+                        self.target_spot = (ax, ay)
+                        self.last_replan_t = now
             self._set_intent(f"Sailing to Fishing Spot {self.target_spot[0]},{self.target_spot[1]}",
                              "to_spot", target=self.target_spot)
             arrived, stall_abort = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=SPOT_ARRIVAL_R)
