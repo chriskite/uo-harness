@@ -48,6 +48,7 @@ import home as home_mod  # noqa: E402
 from memory import DEFAULT_DB, Memory  # noqa: E402
 import ocean_nav  # noqa: E402
 import places  # noqa: E402
+import shelf as shelf_mod  # noqa: E402
 import speech_guard
 import threats  # noqa: E402
 import task_wrap as tw  # noqa: E402
@@ -1396,6 +1397,22 @@ class FishingLoop:
             )
         except Exception as e:
             log(f"home unpack skipped: {e}")
+
+        # Final Storage Shelf Restock (backpack -> shelf) + Resupply so sea-looted reagents/scrolls/
+        # spare supplies go into the shelf and Logan walks away with his exact loadout.
+        shelf_ser = None
+        for step in ((h.get("dropoff") or {}).get("steps") or ()):
+            if "storage shelf" in (step.get("name") or "").lower() and step.get("serial"):
+                shelf_ser = combat._serial(step["serial"])
+                break
+        try:
+            sres = shelf_mod.resupply(self.io, Human(), shelf_ser, restock=True)
+            log(
+                f"home shelf restock+resupply: ok={sres.get('ok')} "
+                f"restocked={sres.get('restocked') or []} added={shelf_mod.summary(sres.get('added') or [])}"
+            )
+        except Exception as e:
+            log(f"home shelf restock+resupply skipped: {e}")
 
     def _recall_own_rune(self, st: dict, rune_name: str | None) -> dict:
         """Recall using one of our backpack runebooks/runetomes (preferring the remembered book holding `rune_name`)."""

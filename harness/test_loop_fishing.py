@@ -880,6 +880,34 @@ class TestLoopFishing(unittest.TestCase):
         self.assertEqual(calls[0], 2)
         self.assertTrue(any(b"[Right" in p for p in io.sent), f"expected [Right nudge South, got {io.sent}")
 
+    def test_home_unpack_runs_final_shelf_restock_and_resupply(self):
+        st = _ship_state(240, 240, facing=0)
+        io = ScriptedIO(st)
+        runner = lf.FishingLoop(
+            io, _synthetic_ocean(), lf.FishingConfig(),
+            clock=lambda: 100.0, wall=lambda: 100.0, sleep=lambda dt: None,
+        )
+        calls = []
+        orig_unpack = lf.boat_dock.unpack_home_shipping_crates
+        orig_resupply = lf.shelf_mod.resupply
+        try:
+            lf.boat_dock.unpack_home_shipping_crates = lambda *a, **kw: {
+                "nets": 2, "currency_stacks": 1, "crate_items_moved": 5, "carved": 1, "exotic_cut": 0, "batches": 1,
+            }
+            def fake_resupply(io_arg, human_arg, shelf_arg=None, **kw):
+                calls.append((shelf_arg, kw.get("restock")))
+                return {"ok": True, "restocked": ["4 items were added."], "added": []}
+            lf.shelf_mod.resupply = fake_resupply
+            runner._home_unpack_and_dropoff({
+                "dropoff": {
+                    "steps": [{"serial": "0x6CEB65CD", "name": "a storage shelf", "entry": 3006348}],
+                },
+            })
+            self.assertEqual(calls, [(0x6CEB65CD, True)])
+        finally:
+            lf.boat_dock.unpack_home_shipping_crates = orig_unpack
+            lf.shelf_mod.resupply = orig_resupply
+
 
 if __name__ == "__main__":
     unittest.main()
