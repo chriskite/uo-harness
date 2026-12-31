@@ -2025,7 +2025,7 @@ class FishingLoop:
             step = self.fisher.observe(evs, now)
             if step.net_broke:
                 self.stats.net_breaks += 1
-            if step.fished_out:
+            if step.fished_out or self.fisher.fished_out:
                 self.stats.spots_fished += 1
                 if self.target_spot is not None:
                     self.recent_spots = (self.recent_spots + [self.target_spot])[-RECENT_SPOTS_MAX:]
@@ -2060,7 +2060,7 @@ class FishingLoop:
                 self._fish_deck_positioned = True
                 self._step_on_deck_toward(self.target_spot, own_boat=own_boat, max_steps=6, allow_sidestep=True, stop_dist=6)
 
-            if step.need_closer and self.target_spot is not None:
+            if (step.need_closer or self.fisher.need_closer) and self.target_spot is not None:
                 # First try walking Logan closer on deck; only move the boat to a tighter standoff (never spot center!)
                 mpos_f = (st.get("movement") or {}).get("pos")
                 s_before = (int(mpos_f[0]), int(mpos_f[1])) if (mpos_f and len(mpos_f) >= 2) else pos
@@ -2092,8 +2092,14 @@ class FishingLoop:
             if dser is not None and not self.cfg.dry_run:
                 self.io.send(actions.dclick(dser))
             elif dser is None and fs.find_spot_target(w, pos, spot_pos=self.target_spot) is None:
+                if self.target_spot is not None and ocean_nav.ocean_dist(pos, self.target_spot) > 12.5:
+                    # Drifted/slid out of spot-item sight range (e.g. looting a corpse) -> sail back first
+                    ap_back = self._spot_standoff_goal(pos, self.target_spot, hazards)
+                    if self._plan_route(pos, ap_back, hazards):
+                        self.phase = "to_spot"
+                        return self.phase
                 if self.fisher.throws > 0:
-                    # Spot items vanished -> treated as fished out
+                    # Spot items vanished -> treated as fished out (handled on very next tick via self.fisher.fished_out)
                     self.fisher.fished_out = True
                 elif (now - self.fish_entered_t) >= 6.0:
                     # Arrived at a spot with no clickable water prop (already fished out or out of range)

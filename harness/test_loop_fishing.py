@@ -742,6 +742,35 @@ class TestLoopFishing(unittest.TestCase):
         min_d = min(lf.ocean_nav.ocean_dist(wp, (255, 240)) for wp in runner.route)
         self.assertGreater(min_d, 14.0, f"expected replanned route to clear NPC ship, got {runner.route}")
 
+    def test_vanished_spot_after_throws_exits_fish_phase_without_deadlock(self):
+        """Reproduces live 14:28:54 deadlock: after throwing nets and looting corpses, when all
+        Fishing Spot props vanish, setting `self.fisher.fished_out = True` MUST exit `fish`
+        phase into `sail` on the next tick instead of deadlocking forever."""
+        om = _synthetic_ocean()
+        st = _ship_state(240, 240, facing=0)
+        io = ScriptedIO(st)
+        now = [1000.0]
+        runner = lf.FishingLoop(
+            io, om, lf.FishingConfig(),
+            clock=lambda: now[0], wall=lambda: now[0], sleep=lambda dt: now.__setitem__(0, now[0] + dt),
+        )
+        runner.own_ship_serial = SHIP
+        runner.hold_serial = HOLD
+        runner.phase = "fish"
+        runner.target_spot = (232, 240)
+        runner.fisher.throws = 3
+        runner.fisher.next_throw_t = 0.0
+
+        # Tick 1: spot items are gone -> sets fisher.fished_out = True
+        runner.step_once(st, [], now[0])
+        self.assertTrue(runner.fisher.fished_out)
+        # Tick 2: MUST transition cleanly out of `fish` to `sail` and increment spots_fished!
+        now[0] += 0.25
+        phase = runner.step_once(st, [], now[0])
+        self.assertEqual(phase, "sail")
+        self.assertEqual(runner.stats.spots_fished, 1)
+        self.assertIsNone(runner.target_spot)
+
 
 if __name__ == "__main__":
     unittest.main()
