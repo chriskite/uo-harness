@@ -1418,12 +1418,12 @@ class FishingLoop:
                     log(f"activated Mariner's Fortune (button {mf_btn})")
                     return self.phase
 
-            dser = self.fisher.next_throw(w, pos, now)
+            dser = self.fisher.next_throw(w, pos, now, spot_pos=self.target_spot)
             self._set_intent(f"Fishing spot ({self.fisher.throws} throws, {self.stats.special_nets_looted} nets)",
                              "fish", target=self.target_spot)
             if dser is not None and not self.cfg.dry_run:
                 self.io.send(actions.dclick(dser))
-            elif dser is None and fs.find_spot_target(w, pos) is None:
+            elif dser is None and fs.find_spot_target(w, pos, spot_pos=self.target_spot) is None:
                 if self.fisher.throws > 0:
                     # Spot items vanished -> treated as fished out
                     self.fisher.fished_out = True
@@ -1462,7 +1462,7 @@ class FishingLoop:
                 return self.phase
             # Stop and fish as soon as we're at the standoff tile OR comfortably within 9.5t with a clickable prop
             if arrived or (
-                fs.find_spot_target(w, pos) is not None
+                fs.find_spot_target(w, pos, spot_pos=self.target_spot) is not None
                 and (ocean_nav.ocean_dist(pos, self.target_spot) <= 9.5 or self.helm.stall_count >= 1)
             ):
                 self._stop_ship(now)

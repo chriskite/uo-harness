@@ -95,6 +95,30 @@ class TestFishingSpot(unittest.TestCase):
         self.assertIsNotNone(picked)
         self.assertEqual(picked.track_button, 103)
 
+    def test_find_spot_target_handles_rowboat_0x6bf5_and_unseen_spot_pos_fallback(self):
+        # 1. Verified 0x6BF5 rowboat variant (124 clicks in live captures, skipped before fix)
+        w1 = {
+            "items": {"0x77CA5925": {"graphic": 0x6BF5, "x": 4678, "y": 772, "z": -5}},
+            "boats": {},
+        }
+        hit1 = fs.find_spot_target(w1, (4670, 770))
+        self.assertIsNotNone(hit1)
+        self.assertEqual(hit1[0], 0x77CA5925)
+
+        # 2. Unseen prop graphic right on tracked spot_pos -> found via fallback, skipping ship parts & corpses!
+        w2 = {
+            "items": {
+                "0x78000001": {"graphic": 0x3EAE, "x": 4677, "y": 773, "z": -5},   # ship passenger -> skip
+                "0x78000002": {"graphic": 0x2006, "x": 4677, "y": 773, "z": -5},   # corpse -> skip
+                "0x78000003": {"graphic": 0xABCD, "x": 4677, "y": 773, "z": -5},   # unseen spot prop!
+            },
+            "boats": {"0x7893C772": {"passengers": ["0x78000001"]}},
+        }
+        self.assertIsNone(fs.find_spot_target(w2, (4670, 770)))
+        hit2 = fs.find_spot_target(w2, (4670, 770), spot_pos=(4677, 773))
+        self.assertIsNotNone(hit2)
+        self.assertEqual(hit2[0], 0x78000003)
+
     def test_spot_fisher_cadence_backoff_and_exhaustion(self):
         w = _base_world()
         w["items"]["0x74D5E7E6"] = {"graphic": 0x683E, "x": 4172, "y": 1271, "z": -5}

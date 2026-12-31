@@ -63,16 +63,17 @@ HOLD_LOOT_GRAPHICS = (
     | frozenset(range(0x1F2D, 0x1F6D))        # spell scrolls (7981..8044)
 )
 
-# Clickable Fishing Spot water item graphics (20261230_181501 + Minimum Viable Pooner - Spyglass and Fish.razor)
+# Clickable Fishing Spot water item graphics (verified across 20261230_181501, 205751, 233551 & MVP Pooner)
 FISHING_SPOT_GRAPHICS = frozenset({
     0x70B9, 0x70C1,                       # floating baskets
     0x7094,                               # swordfish / school
-    0x3421, 0x3486, 0x348E, 0x34AC, 0x34B0,  # water ripples / rocks
+    0x3421, 0x3426, 0x3486, 0x348E, 0x34AC, 0x34B0,  # water ripples / rocks
     0x683B, 0x683E, 0x683F,               # marsh foliage / seaweed
-    0x6BF9,                               # submerged rowboat
-    0x99B1,                               # mushroom formation / coral
-    0x1444,                               # floating barrel wreck
-    0x64A9, 0x4988, 0x7105,               # 25769, 18824, 28933 from MVP Spyglass and Fish.razor
+    0x6BF5, 0x6BF9,                       # submerged rowboats (both orientations!)
+    0x99AF, 0x99B1, 0x9A0A,               # mushroom / coral / reef formations
+    0x0E77, 0x1444,                       # floating barrels / wrecks
+    0x64A2, 0x64A9, 0x4988, 0x7105,       # fishing spot props from captures & MVP Pooner
+    0x0A56, 0x10B5, 0x4FCF, 0x72E2,       # bedroll / horn / wreck props seen clicked in 181501/205751
 })
 
 # Exact exotic/aquarium fish graphics from `Minimum Viable Pooner - Cut Exotic Fish.razor`
@@ -346,15 +347,23 @@ def find_spot_target(
     ref_pos: tuple[float, float],
     *,
     max_range: int = FISHING_RANGE,
+    spot_pos: tuple[float, float] | None = None,
 ) -> tuple[int, dict] | None:
-    """Find the closest clickable Fishing Spot ground item (z <= 3; floating baskets sit at z=-1)
-    within `max_range` tiles."""
+    """Find the closest clickable Fishing Spot ground item within `max_range` tiles.
+
+    Prefers known `FISHING_SPOT_GRAPHICS` (or items labeled 'fishing spot'), and when `spot_pos`
+    from the Spyglass tracking arrow is known, falls back to any non-ship-passenger, non-corpse
+    ground item within 2 tiles of `spot_pos` so unseen prop variants are never skipped."""
+    items = world.get("items") or {}
+    labels = world.get("labels") or {}
     best = None
     best_d = max_range + 1
-    for k, it in (world.get("items") or {}).items():
+    for k, it in items.items():
         if it.get("container") is not None or it.get("data_type") == 2:
             continue
-        if it.get("graphic") not in FISHING_SPOT_GRAPHICS:
+        gr = it.get("graphic")
+        lbl = (it.get("name") or labels.get(k) or "").lower()
+        if gr not in FISHING_SPOT_GRAPHICS and "fishing spot" not in lbl:
             continue
         x, y, z = it.get("x"), it.get("y"), it.get("z")
         if x is None or y is None or (z is not None and z > 3):
@@ -363,7 +372,35 @@ def find_spot_target(
         if d <= max_range and d < best_d:
             best_d = d
             best = (combat._serial(k), it)
-    return best
+    if best is not None or spot_pos is None:
+        return best
+
+    # Fallback: pick any non-passenger, non-corpse ground item sitting right on the tracked spot tile
+    ship_parts: set[str] = set()
+    for b in (world.get("boats") or {}).values():
+        ship_parts.update(b.get("passengers") or ())
+    sx, sy = spot_pos
+    fb_best = None
+    fb_key = None
+    for k, it in items.items():
+        if k in ship_parts or it.get("container") is not None or it.get("data_type") == 2:
+            continue
+        if it.get("graphic") == combat.CORPSE_GRAPHIC:
+            continue
+        x, y, z = it.get("x"), it.get("y"), it.get("z")
+        if x is None or y is None or (z is not None and z > 20):
+            continue
+        if max(abs(x - sx), abs(y - sy)) > 2:
+            continue
+        d = max(abs(x - ref_pos[0]), abs(y - ref_pos[1]))
+        if d > max_range:
+            continue
+        # Prefer water-level props (z <= 3) closest to exact spot_pos
+        rank = (0 if (z is None or z <= 3) else 1, max(abs(x - sx), abs(y - sy)), d)
+        if fb_key is None or rank < fb_key:
+            fb_key = rank
+            fb_best = (combat._serial(k), it)
+    return fb_best
 
 
 @dataclass
@@ -416,11 +453,18 @@ class SpotFisher:
                 step.monster_emerged = True
         return step
 
-    def next_throw(self, world: dict, ref_pos: tuple[float, float], now: float) -> int | None:
+    def next_throw(
+        self,
+        world: dict,
+        ref_pos: tuple[float, float],
+        now: float,
+        *,
+        spot_pos: tuple[float, float] | None = None,
+    ) -> int | None:
         """Return Fishing Spot item serial to double-click now, or None while waiting."""
         if self.fished_out or now < self.next_throw_t:
             return None
-        hit = find_spot_target(world, ref_pos)
+        hit = find_spot_target(world, ref_pos, spot_pos=spot_pos)
         if hit is None:
             return None
         self.next_throw_t = now + self.cadence_s
