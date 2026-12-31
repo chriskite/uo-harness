@@ -223,32 +223,76 @@ class FishingLoop:
     def _me_and_boat(self, st: dict) -> tuple[int, tuple[int, int] | None, int | None, dict | None]:
         w = st["world"]
         s = w.get("self") or {}
+        items = w.get("items") or {}
         me = combat._serial(s["serial"]) if s.get("serial") else 0
         me_key = f"0x{me:08X}" if me else None
+        mpos = (st.get("movement") or {}).get("pos")
+        self_pos = (
+            (int(mpos[0]), int(mpos[1])) if (mpos and len(mpos) >= 2)
+            else ((int(s["x"]), int(s["y"])) if (s.get("x") is not None and s.get("y") is not None) else None)
+        )
+
         own_ser = None
         own_boat = None
         for bk, b in (w.get("boats") or {}).items():
             if me_key and me_key in (b.get("passengers") or ()):
                 own_ser = combat._serial(bk)
-                own_boat = b
+                own_boat = dict(b)
                 break
         if own_ser is None and self.own_ship_serial is not None:
             bk = f"0x{self.own_ship_serial:08X}"
             if bk in (w.get("boats") or {}):
                 own_ser = self.own_ship_serial
-                own_boat = w["boats"][bk]
+                own_boat = dict(w["boats"][bk])
+            elif bk in items and items[bk].get("data_type") == 2:
+                # Stationary turns send 0x1D + 0xF3: boat leaves world['boats'] until next 0xF6,
+                # while world['items'][bk] holds the updated multi graphic (low 2 bits = N/E/S/W).
+                it = items[bk]
+                own_ser = self.own_ship_serial
+                own_boat = {
+                    "facing": (int(it.get("graphic") or 0) & 3) * 2,
+                    "moving": 0,
+                    "speed": 0,
+                    "x": it.get("x"),
+                    "y": it.get("y"),
+                    "z": it.get("z"),
+                    "passengers": [me_key] if me_key else [],
+                }
+        if own_ser is None and self_pos is not None:
+            # First tick after starting already onboard a stopped ship: find our ship multi underneath us
+            best_d = 9
+            for k, it in items.items():
+                if it.get("container") is not None or it.get("data_type") != 2 or it.get("z") != -5:
+                    continue
+                x, y = it.get("x"), it.get("y")
+                if x is None or y is None:
+                    continue
+                d = max(abs(x - self_pos[0]), abs(y - self_pos[1]))
+                if d < best_d:
+                    best_d = d
+                    own_ser = combat._serial(k)
+                    own_boat = {
+                        "facing": (int(it.get("graphic") or 0) & 3) * 2,
+                        "moving": 0,
+                        "speed": 0,
+                        "x": x,
+                        "y": y,
+                        "z": -5,
+                        "passengers": [me_key] if me_key else [],
+                    }
         if own_ser is not None:
             self.own_ship_serial = own_ser
+            it = items.get(f"0x{own_ser:08X}")
+            if own_boat is not None and it and it.get("data_type") == 2 and it.get("graphic") is not None:
+                # 0xF3 graphic updates immediately on stationary turns even if world['boats'] lags
+                own_boat["facing"] = (int(it["graphic"]) & 3) * 2
+
         # Position: prefer boat origin when onboard, else movement truth / self
         pos = None
         if own_boat and own_boat.get("x") is not None and own_boat.get("y") is not None:
             pos = (int(own_boat["x"]), int(own_boat["y"]))
         else:
-            mpos = (st.get("movement") or {}).get("pos")
-            if mpos and len(mpos) >= 2:
-                pos = (int(mpos[0]), int(mpos[1]))
-            elif s.get("x") is not None and s.get("y") is not None:
-                pos = (int(s["x"]), int(s["y"]))
+            pos = self_pos
         if self.hold_serial is None and pos is not None:
             self.hold_serial = fs.find_hold(w, own_ser, pos)
         return me, pos, own_ser, own_boat

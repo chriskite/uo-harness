@@ -236,6 +236,35 @@ class TestLoopFishing(unittest.TestCase):
             finally:
                 mem.close()
 
+    def test_stationary_turn_0x1d_0xf3_preserves_own_ship_and_facing(self):
+        om = _synthetic_ocean()
+        st = _ship_state(240, 240, facing=0)
+        # Simulate 0x1D delete + 0xF3 recreate on [TurnLeft: world['boats'] cleared,
+        # while world['items'][SHIP] has the rotated West multi graphic 0x000F ((0xF & 3)*2 == 6)!
+        st["world"]["boats"] = {}
+        st["world"]["items"][f"0x{SHIP:08X}"] = {
+            "graphic": 0x000F, "x": 240, "y": 240, "z": -5, "data_type": 2, "container": None,
+        }
+        io = ScriptedIO(st)
+        now = [700.0]
+        runner = lf.FishingLoop(
+            io, om, lf.FishingConfig(),
+            clock=lambda: now[0], wall=lambda: now[0], sleep=lambda dt: now.__setitem__(0, now[0] + dt),
+        )
+        me, pos, own_ser, own_boat = runner._me_and_boat(st)
+        self.assertEqual(own_ser, SHIP)
+        self.assertIsNotNone(own_boat)
+        self.assertEqual(own_boat["facing"], 6)
+        # Own ship must NEVER be mistaken for an in-view NPC ship hazard!
+        self.assertEqual(runner._in_view_ship_hazards(st["world"], own_ser), [])
+        # Heading West toward (180, 240) with facing=6 must send [Forward, NOT [TurnLeft!
+        runner.route = [(180, 240)]
+        runner.route_idx = 0
+        runner.route_goal = (180, 240)
+        runner._sail_along_route(pos, own_boat, [], now[0])
+        self.assertTrue(any(b"[Forward" in p for p in io.sent), f"expected [Forward, got {io.sent}")
+        self.assertFalse(any(b"[Turn" in p for p in io.sent), f"unexpected turn: {io.sent}")
+
 
 if __name__ == "__main__":
     unittest.main()

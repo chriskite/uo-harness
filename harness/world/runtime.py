@@ -407,6 +407,21 @@ def _h_update_item_sa(rt, f):
         x=f["x"], y=f["y"], z=f["z"], dir=f["dir"], hue=f["hue"],
         flags=f["flags"], container=None, data_type=f["data_type"],
         v11=f["v11"])
+    # Stationary boat turns send 0x1D delete + 0xF3 recreate with rotated multi graphic (low 2 bits = N/E/S/W)
+    if f["data_type"] == 2 and f["z"] == -5:
+        bser = f["serial"]
+        prev = rt.state.boats.get(bser) or rt.state._boat_turn_cache.pop(bser, None)
+        if prev is not None and (rt.state.now - prev.get("deleted_t", rt.state.now)) <= 2.0:
+            rt.state.boats[bser] = {
+                "facing": (f["graphic"] & 3) * 2,
+                "moving": 0,
+                "speed": 0,
+                "x": f["x"],
+                "y": f["y"],
+                "z": f["z"],
+                "t": rt.state.now,
+                "passengers": list(prev.get("passengers") or ()),
+            }
     rt._emit("item_seen", serial=it.serial, graphic=it.graphic,
              container=None)
 
