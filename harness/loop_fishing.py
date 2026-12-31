@@ -473,32 +473,36 @@ class FishingLoop:
                 return cser, (int(it["x"]), int(it["y"]))
         return None
 
-    def _step_on_deck_toward(self, target_xy: tuple[int, int], *, max_steps: int = 8) -> tuple[int, int] | None:
+    def _step_on_deck_toward(self, target_xy: tuple[int, int], *, max_steps: int = 12) -> tuple[int, int] | None:
         """Walk across our own ship's deck toward `target_xy` via `Mover.step` until within 2 tiles
-        (UO corpse reach) or blocked by the ship's rail. Returns updated player `(x, y)`."""
+        (UO corpse reach), sidestepping around centerline masts/hatches/crew. Returns updated `(x, y)`."""
         link = getattr(self.io, "link", None)
         if link is None or self.cfg.dry_run:
             return None
-        mover = Mover(link, self.mem, Human(), max_blocked=8, doors=False)
+        mover = Mover(link, self.mem, Human(), max_blocked=10, doors=False)
         tx, ty = target_xy
         # Direction index -> (dx, dy): 0=N, 1=NE, 2=E, 3=SE, 4=S, 5=SW, 6=W, 7=NW
         dirs = ((0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1))
+        visited: set[tuple[int, int]] = set()
         for _ in range(max_steps):
             st = link.state()
             mpos = (st.get("movement") or {}).get("pos")
             if not mpos or len(mpos) < 2:
                 return None
             px, py = int(mpos[0]), int(mpos[1])
+            visited.add((px, py))
             cur_d = max(abs(tx - px), abs(ty - py))
             if cur_d <= 2:
                 return (px, py)
+            # Order all 8 directions by resulting distance (allowing lateral sidesteps around a mast!)
             scored = []
             for d_idx, (dx, dy) in enumerate(dirs):
                 nx, ny = px + dx, py + dy
+                if (nx, ny) in visited:
+                    continue
                 nd = max(abs(tx - nx), abs(ty - ny))
                 nman = abs(tx - nx) + abs(ty - ny)
-                cman = abs(tx - px) + abs(ty - py)
-                if nd < cur_d or (nd == cur_d and nman < cman):
+                if nd <= cur_d + 1:
                     scored.append((nd, nman, d_idx))
             scored.sort()
             moved = False
@@ -930,27 +934,36 @@ class FishingLoop:
                     self.phase = "loot_corpse"
                     return self.phase
 
-        # 2c. Sail / hull-nudge right beside a sea-monster corpse to loot its Special Fishing Net!
+        # 2c. Sail / deck-walk / hull-nudge right beside a sea-monster corpse to loot its Special Fishing Net!
         if self.phase == "loot_corpse":
             if self.target_corpse is None or self.target_corpse[0] in self.looted_corpses:
                 self.target_corpse = None
                 self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
             else:
                 cser, cpos = self.target_corpse
-                if f"0x{cser:08X}" not in (w.get("items") or {}):
+                ck = f"0x{cser:08X}"
+                cit = (w.get("items") or {}).get(ck)
+                if cit is None or cit.get("x") is None or cit.get("y") is None:
                     self.looted_corpses.add(cser)
                     self.target_corpse = None
                     self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
                 else:
+                    # Refresh live corpse coordinates (corpses on our deck ride along with the boat!)
+                    cpos = (int(cit["x"]), int(cit["y"]))
+                    self.target_corpse = (cser, cpos)
+                    on_our_deck = (
+                        (cit.get("z") is not None and int(cit["z"]) >= -3)
+                        or ck in ((own_boat or {}).get("passengers") or ())
+                    )
                     self._set_intent(f"Reaching sea corpse 0x{cser:08X}", "loot_corpse", target=cpos)
                     mpos_c = (st.get("movement") or {}).get("pos")
                     s_xy = (int(mpos_c[0]), int(mpos_c[1])) if (mpos_c and len(mpos_c) >= 2) else pos
                     d_self = max(abs(cpos[0] - s_xy[0]), abs(cpos[1] - s_xy[1]))
-                    if d_self <= 6:
-                        # Within 6 tiles: deck-step first, then nudge hull sideways/forward without turning!
+                    if on_our_deck or d_self <= 6:
+                        # Deck corpses (like sea hags) ride with the ship -> ONLY walk on deck, NEVER hull-nudge!
                         self._stop_ship(now)
                         self._loot_nearby_corpses(w, me, pos)
-                        if cser not in self.looted_corpses:
+                        if cser not in self.looted_corpses and not on_our_deck:
                             facing = int((own_boat or {}).get("facing") or 0)
                             des_dir = ocean_nav.ocean_dir(s_xy, cpos)
                             nudge = boat_ctl.relative_command(facing, des_dir, leg_tiles=0.0, can_turn=False)
