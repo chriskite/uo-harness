@@ -22,11 +22,17 @@ export function ShipPanel({
   truth,
   trackedDock,
   onClearDock,
+  alarmOn = true,
+  onToggleAlarm,
+  onTestAlarm,
 }: {
   hud: ShipHud;
   truth: Tile | null;
   trackedDock?: Dockmaster | null;
   onClearDock?: () => void;
+  alarmOn?: boolean;
+  onToggleAlarm?: () => void;
+  onTestAlarm?: () => void;
 }) {
   const facing = hud.facing !== null ? DIR_NAMES[hud.facing] : null;
   const speedText =
@@ -52,6 +58,30 @@ export function ShipPanel({
         <span className="ship-head-badges">
           <Badge kind={hud.speedTps && hud.speedTps > 0.1 ? "ok" : "dim"}>{speedText}</Badge>
           {playerHits.length > 0 && <Badge kind="warn">{playerHits.length} player</Badge>}
+          {onToggleAlarm && (
+            <button
+              type="button"
+              className={`ship-alarm-btn${alarmOn ? " on" : ""}`}
+              title={
+                alarmOn
+                  ? "Nautical player-ship alarm ON (browser audio; click to mute)"
+                  : "Nautical player-ship alarm muted in browser (click to enable)"
+              }
+              onClick={onToggleAlarm}
+            >
+              {alarmOn ? "horn on" : "horn off"}
+            </button>
+          )}
+          {onTestAlarm && (
+            <button
+              type="button"
+              className="ship-alarm-btn"
+              title="Test the nautical ship's bell + foghorn alarm"
+              onClick={onTestAlarm}
+            >
+              test
+            </button>
+          )}
         </span>
       }
       className="ship-panel"

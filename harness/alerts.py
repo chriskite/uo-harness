@@ -17,6 +17,10 @@
   Souls (user request 2026-10-17; the proxy, soul_jar.SpiritWatch).
 - toll(): two deep bell tolls (a struck-bell spectrum with a low hum). 90 seconds
   left in the Field of Souls (user request 2026-10-17; the proxy, fos_field.FieldLog).
+- foghorn(): brass ship's bell double-strike followed by a deep dual-tone marine
+  diaphone foghorn blast. A non-friendly player ship was spotted on Spyglass or in
+  view while boating (user request 2026-12-30; the proxy, boat_alarm.PlayerShipWatch,
+  and GET /api/sound/foghorn.wav in viz_server.py).
   The synthesized sounds return at once: they play on their own thread, so the
   proxy's relay never waits for them, one at a time.
 """
@@ -57,6 +61,20 @@ TOLL_PARTIALS = ((0.5, 0.5, 1.6), (1.0, 1.0, 1.0), (1.19, 0.45, 0.7), (1.5, 0.3,
                  (2.74, 0.25, 0.3))
 TOLL_LEN_S = 2.8
 TOLL_LEVEL = 0.8                  # the partials rarely line up: peaks ~0.65 of full scale
+# foghorn(): brass ship's bell double-strike (F5 bronze partials) + deep dual-tone marine diaphone foghorn
+# (Bb2 + Db3 minor-third brass chord with sub-octave warmth and authentic air-release pitch drop at tail)
+SHIP_BELL_STRIKES = (0.0, 0.25)
+SHIP_BELL_HZ = 698.46
+SHIP_BELL_PARTIALS = (
+    (0.50, 0.35, 0.65), (1.00, 1.00, 0.45), (1.19, 0.50, 0.34),
+    (1.50, 0.32, 0.28), (2.00, 0.42, 0.22), (2.76, 0.28, 0.14), (3.48, 0.16, 0.08),
+)
+FOGHORN_START_S = 0.52
+FOGHORN_END_S = 2.25
+FOGHORN_VOICES = ((58.27, 0.32), (116.54, 1.00), (138.59, 0.82))   # Bb1 sub + Bb2 + Db3 (minor-third diaphone)
+FOGHORN_HARMONICS = ((1, 1.00), (2, 0.65), (3, 0.38), (4, 0.20), (5, 0.10), (6, 0.05))
+FOGHORN_LEN_S = 2.40
+FOGHORN_LEVEL = 0.78
 
 _wavs: dict[str, bytes] = {}
 _sound_lock = threading.Lock()   # one synthesized sound at a time: a second waits for the first to finish
@@ -139,11 +157,50 @@ def _toll_samples():
         yield TOLL_LEVEL * fade * v / total
 
 
-_BUILDERS = {"eerie": _eerie_samples, "spirit": _spirit_samples, "toll": _toll_samples}
+def _foghorn_samples():
+    bell_total = sum(a for _, a, _ in SHIP_BELL_PARTIALS)
+    horn_total = sum(w for _, w in FOGHORN_VOICES) * sum(a for _, a in FOGHORN_HARMONICS)
+    phases = [0.0] * len(FOGHORN_VOICES)
+    n = int(FOGHORN_LEN_S * RATE)
+    for i in range(n):
+        t = i / RATE
+        # 1. Brass ship's bell double-strike
+        bell = 0.0
+        for start in SHIP_BELL_STRIKES:
+            if t >= start:
+                u = t - start
+                atk = min(1.0, u / 0.004)
+                bell += atk * sum(
+                    a * math.exp(-u / d) * math.sin(2 * math.pi * SHIP_BELL_HZ * r * u)
+                    for r, a, d in SHIP_BELL_PARTIALS
+                )
+        bell = 0.65 * bell / bell_total
+
+        # 2. Deep dual-tone marine diaphone foghorn with air-release tail pitch drop
+        horn = 0.0
+        if FOGHORN_START_S <= t <= FOGHORN_END_S:
+            u = t - FOGHORN_START_S
+            dur = FOGHORN_END_S - FOGHORN_START_S
+            atk = min(1.0, u / 0.09)
+            rel = min(1.0, (dur - u) / 0.28)
+            tail = max(0.0, (u - (dur - 0.30)) / 0.30)
+            pitch_mul = (1.0 - 0.065 * (tail * tail)) * (1.0 + 0.0025 * math.sin(2 * math.pi * 2.2 * u))
+            v = 0.0
+            for idx, (hz, weight) in enumerate(FOGHORN_VOICES):
+                phases[idx] += 2 * math.pi * (hz * pitch_mul) / RATE
+                p = phases[idx]
+                v += weight * sum(a * math.sin(k * p) for k, a in FOGHORN_HARMONICS)
+            horn = 1.15 * atk * rel * v / horn_total
+
+        fade = min(1.0, (FOGHORN_LEN_S - t) / 0.08)
+        yield FOGHORN_LEVEL * fade * math.tanh(bell + horn)
+
+
+_BUILDERS = {"eerie": _eerie_samples, "spirit": _spirit_samples, "toll": _toll_samples, "foghorn": _foghorn_samples}
 
 
 def sound_wav(name: str) -> bytes:
-    """The synthesized sound `name` ("eerie", "spirit", "toll") as WAV bytes, built on first use."""
+    """The synthesized sound `name` ("eerie", "spirit", "toll", "foghorn") as WAV bytes, built on first use."""
     if name not in _wavs:
         _wavs[name] = _wav(_BUILDERS[name]())
     return _wavs[name]
@@ -179,6 +236,11 @@ def spirit(sound: bool = True) -> threading.Thread | None:
 def toll(sound: bool = True) -> threading.Thread | None:
     """The Field of Souls 90-second warning, on its own daemon thread (returned; None when quiet)."""
     return _start("toll", sound)
+
+
+def foghorn(sound: bool = True) -> threading.Thread | None:
+    """Nautical brass ship's bell + foghorn alarm (player ship spotted), on its own daemon thread."""
+    return _start("foghorn", sound)
 
 
 def open_gm(mem) -> list[int]:

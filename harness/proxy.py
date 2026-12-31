@@ -82,6 +82,7 @@ from uo.s2c import PRELUDE_LEN, S2CStream, encode_packet, prelude_keys
 from agent_gate import AgentGate
 import actions
 import alerts
+import boat_alarm
 import charsel
 import cuo_profile
 from memory import MemoryWriter
@@ -639,7 +640,8 @@ class SessionTap:
         self.spirit = None               # live sessions: this character's soul_jar.SpiritWatch (spirit alarm)
         self.field = None                # this character's fos_field.FieldLog (field map record and clock)
         self.grounds = None              # this character's hunting_grounds.GroundsLog (run clock and advice)
-        self.alarms = False              # live sessions: play the sounds (fos_warning's toll); never in replays
+        self.boat_alarm = None           # live sessions: boat_alarm.PlayerShipWatch (nautical foghorn alarm)
+        self.alarms = False              # live sessions: play the sounds (fos_warning's toll, foghorn); never in replays
 
     def _log(self, **kw):
         kw["t"] = round(self.wall(), 3)
@@ -775,6 +777,18 @@ class SessionTap:
                     self.grounds.feed(new, t)
                 except Exception as e:  # noqa: BLE001 - nor an advice bug
                     self._log(ev="grounds_error", note=f"{type(e).__name__}: {e}")
+            if self.boat_alarm is not None:
+                try:
+                    hit = self.boat_alarm.feed(new, t, self.world.state)
+                    if hit is not None:
+                        self._proxy_event("player_ship_spotted", **hit)
+                        who = self.world.state.self.name or f"session {self.tag}"
+                        where = f" {hit['distance']}t {hit['direction'] or ''}".rstrip() if hit.get("distance") is not None else ""
+                        print(f"[proxy] {who}: PLAYER SHIP spotted ({hit['source']}): {hit['name']}{where}", flush=True)
+                        if self.alarms:
+                            alerts.foghorn()
+                except Exception as e:  # noqa: BLE001 - nor an alarm bug
+                    self._log(ev="alarm_error", note=f"{type(e).__name__}: {e}")
 
     def _field_of_souls(self, new, t):
         """Field of Souls: an eerie corpse first seen (soul_jar.EerieSeen): proxy event `eerie_corpse` and the
@@ -1274,6 +1288,7 @@ async def handle_client(client_reader, client_writer, args):
     tap.spirit = soul_jar.SpiritWatch()
     tap.field = fos_field.FieldLog()
     tap.grounds = hunting_grounds.GroundsLog()
+    tap.boat_alarm = boat_alarm.PlayerShipWatch()
     tap.alarms = True
     print(f"[proxy] {peer} connected -> {upstream_host}:{args.upstream_port} (log session_{tag}.jsonl)")
 

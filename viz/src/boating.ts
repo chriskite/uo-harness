@@ -751,3 +751,121 @@ export function isBoatLandNpc(notoriety: number | undefined, caption: string, on
   if (notoriety !== 7 || onBoat) return false;
   return !/\bcastaway\b/i.test(caption);
 }
+
+export interface PlayerShipAlarmState {
+  active: boolean;
+  count: number;
+  closest: number | null;
+  lastSeenT: number | null;
+}
+
+export const PLAYER_SHIP_CLOSE_TILES = 60;
+export const PLAYER_SHIP_CLEAR_S = 15;
+
+/** Anti-spam state machine for player-ship sightings (mirrors harness/boat_alarm.py):
+ *  triggers on 0 -> >=1 new contact, count increase, or crossing inside 60 tiles; re-arms after 15 s clear. */
+export function stepPlayerShipAlarm(
+  prev: PlayerShipAlarmState,
+  hits: SpyglassHit[],
+  nowS: number,
+): { fire: boolean; next: PlayerShipAlarmState } {
+  const threats = hits.filter((h) => h.kind === "player_unknown" || h.kind === "player_infamous");
+  if (threats.length === 0) {
+    if (prev.lastSeenT !== null && nowS - prev.lastSeenT >= PLAYER_SHIP_CLEAR_S) {
+      return { fire: false, next: { active: false, count: 0, closest: null, lastSeenT: prev.lastSeenT } };
+    }
+    return {
+      fire: false,
+      next: prev.active ? prev : { active: false, count: 0, closest: null, lastSeenT: prev.lastSeenT },
+    };
+  }
+  const closest = Math.min(...threats.map((h) => h.distance));
+  const staleClear = prev.lastSeenT !== null && nowS - prev.lastSeenT >= PLAYER_SHIP_CLEAR_S;
+  const fire =
+    !prev.active ||
+    staleClear ||
+    threats.length > prev.count ||
+    (closest <= PLAYER_SHIP_CLOSE_TILES && (prev.closest === null || prev.closest > PLAYER_SHIP_CLOSE_TILES));
+  return {
+    fire,
+    next: { active: true, count: threats.length, closest, lastSeenT: nowS },
+  };
+}
+
+let cachedFoghornAudio: HTMLAudioElement | null = null;
+
+/** Synthesize brass ship's bell + dual-tone marine foghorn via Web Audio API (fallback if /api/sound/foghorn.wav is unavailable). */
+function playWebAudioFoghorn(): void {
+  const AC = window.AudioContext;
+  if (!AC) return;
+  const ctx = new AC();
+  const t0 = ctx.currentTime + 0.02;
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(0.45, t0);
+  master.connect(ctx.destination);
+
+  // Brass ship's bell double-strike (F5 = 698.46 Hz + bronze partials)
+  const bellPartials: Array<[number, number, number]> = [
+    [1.0, 0.35, 0.5],
+    [1.19, 0.18, 0.38],
+    [2.0, 0.16, 0.25],
+    [2.76, 0.11, 0.16],
+  ];
+  for (const strike of [0, 0.25]) {
+    for (const [ratio, amp, decay] of bellPartials) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(698.46 * ratio, t0 + strike);
+      g.gain.setValueAtTime(0.0001, t0 + strike);
+      g.gain.linearRampToValueAtTime(amp, t0 + strike + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + strike + decay * 2.2);
+      osc.connect(g).connect(master);
+      osc.start(t0 + strike);
+      osc.stop(t0 + strike + decay * 2.3);
+    }
+  }
+
+  // Deep dual-tone marine diaphone foghorn (Bb2 + Db3 minor-third brass chord, filtered sawtooth)
+  const hStart = t0 + 0.52;
+  const hEnd = t0 + 2.25;
+  const filter = ctx.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.setValueAtTime(520, hStart);
+  filter.connect(master);
+
+  for (const [hz, amp] of [[58.27, 0.22], [116.54, 0.42], [138.59, 0.34]] as const) {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(hz, hStart);
+    osc.frequency.setValueAtTime(hz, hEnd - 0.3);
+    osc.frequency.exponentialRampToValueAtTime(hz * 0.935, hEnd);
+    g.gain.setValueAtTime(0.0001, hStart);
+    g.gain.linearRampToValueAtTime(amp, hStart + 0.09);
+    g.gain.setValueAtTime(amp, hEnd - 0.28);
+    g.gain.exponentialRampToValueAtTime(0.0001, hEnd);
+    osc.connect(g).connect(filter);
+    osc.start(hStart);
+    osc.stop(hEnd + 0.05);
+  }
+  window.setTimeout(() => void ctx.close(), 2600);
+}
+
+/** Play the nautical player-ship alarm (server-synthesized WAV, falling back to Web Audio API). */
+export function playFoghorn(): void {
+  try {
+    if (!cachedFoghornAudio) {
+      cachedFoghornAudio = new Audio("/api/sound/foghorn.wav");
+    }
+    cachedFoghornAudio.currentTime = 0;
+    const p = cachedFoghornAudio.play();
+    if (p) {
+      p.catch(() => {
+        playWebAudioFoghorn();
+      });
+    }
+  } catch {
+    playWebAudioFoghorn();
+  }
+}

@@ -305,3 +305,13 @@ Prerequisite so both live sessions and `20261230_181501` replays retain accurate
   - **Land-NPC hiding in boat mode:** suppresses `world.npcs` plus live/stale `notoriety === 7` mobiles that are neither carried aboard a ship nor a Castaway (`isBoatLandNpc`). Players, own crew, Castaways, sea monsters, and enemy ship crew remain visible.
   - **Friendly dockmaster markers:** rendered across all zoom levels (`0.5–64 px/tile`) as anchor-glyph markers color-coded by kind (`owned` gold `#facc15`, `allied` green `#4ade80`, `public` teal `#2dd4bf`), with label de-collision and hover HUD details.
   - **Click-to-track:** clicking any friendly dockmaster toggles a dashed tracking line + target crosshair (or off-screen edge chevron) with ocean-wrap distance and bearing, mirrored in `ShipPanel` with a one-click `× clear` button (and persisted in `localStorage` across map/live swaps).
+
+### Phase 5 — Nautical Player-Ship Alarm (Implemented)
+
+- **Synthesized nautical sound (`harness/alerts.py:foghorn`, `sound_wav("foghorn")`):** 2.4 s 16-bit mono WAV (`22050 Hz`): two bright bronze ship's bell strikes (`F5` = `698.46 Hz` with marine bell partials at `0.00 s` & `0.25 s`) followed by a resonant dual-tone marine diaphone foghorn blast (`Bb1` sub + `Bb2`/`Db3` minor-third brass chord, `0.52–2.25 s`, with authentic air-release pitch drop at the tail).
+- **Proxy live watcher (`harness/boat_alarm.py:PlayerShipWatch`, hooked into `harness/proxy.py:SessionTap`):**
+  - Watches both **Spyglass gumps (`0xAC42384C`)** for non-friendly player ships (ship icon `5363` with hue != NPC `2102` and != friendly green — e.g. orange `1256` Unknown or red Infamous) and **direct in-view visual sightings** (non-friendly player mobiles `flags & 0x20` on water / aboard another ship while onboard).
+  - Anti-spam hysteresis: fires on first contact (`0 → ≥1`), on count increase, or when closing inside `60` tiles; re-arms after `15 s` clear. Emits `player_ship_spotted` and plays `alerts.foghorn()` on PC speakers in live sessions (`tap.alarms = True`, never in replays).
+- **Viz audio & controls (`harness/viz_server.py`, `viz/src/boating.ts`, `viz/src/components/ShipPanel.tsx`, `viz/src/App.tsx`):**
+  - `GET /api/sound/<name>.wav` serves synthesized WAVs (`foghorn`, `eerie`, `spirit`, `toll`) with a matching Web Audio API fallback in `playFoghorn()`.
+  - `ShipPanel` header provides **`horn on/off`** (browser alarm mute toggle, persisted in `localStorage`) and **`test`** (audition the ship's bell + foghorn immediately). On `localhost`, skips browser playback when `proxy.py` has already emitted `player_ship_spotted` within 5 s so the two never double-play.

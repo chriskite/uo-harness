@@ -15,6 +15,8 @@ import {
   parseShipHud,
   parseSpyglassGump,
   radarHitMatchesExact,
+  stepPlayerShipAlarm,
+  type SpyglassHit,
 } from "./boating.ts";
 import type { Gump, Snapshot } from "./types.ts";
 
@@ -286,5 +288,57 @@ describe("boating helpers", () => {
     expect(compassBearing([1000, 1000], [1100, 1100])).toBe("SE");
     expect(compassBearing([4680, 500], [20, 500])).toBe("E");
     expect(compassBearing([20, 500], [4680, 500])).toBe("W");
+  });
+
+  it("triggers player-ship alarm on new contact, count rise, close-in <=60t, and re-arms after 15s clear", () => {
+    const mkHit = (kind: SpyglassHit["kind"], distance: number, name = "a galleon"): SpyglassHit => ({
+      name,
+      shortName: name,
+      kind,
+      distance,
+      direction: "Southwest",
+      dirShort: "SW",
+      angleRad: 0,
+      icon: 5363,
+      hue: kind === "player_unknown" ? 1256 : 2102,
+      estX: 100,
+      estY: 100,
+    });
+    let st = { active: false, count: 0, closest: null as number | null, lastSeenT: null as number | null };
+
+    // NPC and friendly player ships do not fire the alarm
+    let r = stepPlayerShipAlarm(st, [mkHit("npc_ship", 40), mkHit("player_friendly", 50)], 100);
+    expect(r.fire).toBe(false);
+    st = r.next;
+
+    // First unknown player ship fires immediately
+    r = stepPlayerShipAlarm(st, [mkHit("player_unknown", 152)], 106);
+    expect(r.fire).toBe(true);
+    st = r.next;
+
+    // Next 6s scan still seeing the same ship >60t does NOT spam
+    r = stepPlayerShipAlarm(st, [mkHit("player_unknown", 119)], 112);
+    expect(r.fire).toBe(false);
+    st = r.next;
+
+    // Crossing inside 60 tiles triggers urgent re-alert
+    r = stepPlayerShipAlarm(st, [mkHit("player_unknown", 55)], 118);
+    expect(r.fire).toBe(true);
+    st = r.next;
+
+    // Second player ship appearing triggers again
+    r = stepPlayerShipAlarm(st, [mkHit("player_unknown", 55), mkHit("player_infamous", 90, "a carrack")], 124);
+    expect(r.fire).toBe(true);
+    st = r.next;
+
+    // Brief 6s gap keeps active, then >=15s clear re-arms
+    r = stepPlayerShipAlarm(st, [], 130);
+    expect(r.fire).toBe(false);
+    st = r.next;
+    r = stepPlayerShipAlarm(st, [], 140);
+    expect(r.fire).toBe(false);
+    st = r.next;
+    r = stepPlayerShipAlarm(st, [mkHit("player_unknown", 140)], 146);
+    expect(r.fire).toBe(true);
   });
 });

@@ -170,6 +170,7 @@ import charsel  # noqa: E402
 import facet as facet_mod  # noqa: E402
 import jobs as jobs_mod  # noqa: E402
 import memory as memory_mod  # noqa: E402
+import alerts as alerts_mod  # noqa: E402
 import dockmasters as dockmasters_mod  # noqa: E402
 import nystul as nystul_mod  # noqa: E402
 import nystul_memory  # noqa: E402
@@ -905,6 +906,12 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, self.server.overseer.fos_reapers())
         elif url.path == "/api/dockmasters":
             self._json(200, self.server.overseer.dockmasters())
+        elif url.path.startswith("/api/sound/") and url.path.endswith(".wav"):
+            name = url.path[len("/api/sound/"):-len(".wav")]
+            if name not in alerts_mod._BUILDERS:
+                self._json(404, {"error": f"unknown sound {name!r}"})
+            else:
+                self._send(200, alerts_mod.sound_wav(name), "audio/wav")
         elif url.path == "/api/winterlands":
             self._send(200, self.server.winterlands.get())
         elif url.path == "/api/overseer":

@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Panel } from "./components/common.tsx";
 import { CensusPanel } from "./components/CensusPanel.tsx";
 import { ContainerTree } from "./components/ContainerTree.tsx";
@@ -27,7 +27,15 @@ import { SelfPanel } from "./components/SelfPanel.tsx";
 import { ShipPanel } from "./components/ShipPanel.tsx";
 import { SimPage } from "./components/SimPage.tsx";
 import { TrafficPanel } from "./components/TrafficPanel.tsx";
-import { classifyMultis, fetchDockmasters, parseShipHud, type Dockmaster } from "./boating.ts";
+import {
+  classifyMultis,
+  fetchDockmasters,
+  parseShipHud,
+  playFoghorn,
+  stepPlayerShipAlarm,
+  type Dockmaster,
+  type PlayerShipAlarmState,
+} from "./boating.ts";
 import { runnerActive } from "./crawl.ts";
 import { truePosition } from "./walk.ts";
 import { runningHunt } from "./huntjob.ts";
@@ -44,6 +52,7 @@ type MainView = "map" | "live";
 const MAIN_VIEW_KEY = "uo-viz-main";
 const NYSTUL_OPEN_KEY = "uo-viz-nystul-open";
 const TRACKED_DOCK_KEY = "uo-viz-tracked-dock";
+const BOAT_ALARM_KEY = "uo-viz-boat-alarm";
 const LEFT_HIDDEN_KEY = "uo-viz-left-hidden";
 const RIGHT_HIDDEN_KEY = "uo-viz-right-hidden";
 const JOB_KEY = "uo-viz-job";
@@ -131,6 +140,14 @@ export function App() {
     if (next) localStorage.setItem(TRACKED_DOCK_KEY, next);
     else localStorage.removeItem(TRACKED_DOCK_KEY);
   };
+  const [boatAlarmOn, setBoatAlarmOn] = useState(() => localStorage.getItem(BOAT_ALARM_KEY) !== "0");
+  const toggleBoatAlarm = () => {
+    const next = !boatAlarmOn;
+    setBoatAlarmOn(next);
+    localStorage.setItem(BOAT_ALARM_KEY, next ? "1" : "0");
+  };
+  const alarmRef = useRef<PlayerShipAlarmState>({ active: false, count: 0, closest: null, lastSeenT: null });
+  const lastProxyAlarmRef = useRef<{ seq: number; wallMs: number }>({ seq: 0, wallMs: 0 });
   const [rightHidden, setRightHidden] = useState(() => localStorage.getItem(RIGHT_HIDDEN_KEY) === "1");
   const tabbed = useSyncExternalStore(subscribeShort, () => shortScreen.matches);
   const [rightTab, setRightTab] = useState<RightTab>(() => RIGHT_TABS.find((t) => t === localStorage.getItem(RIGHT_TAB_KEY)) ?? "Avatar");
@@ -156,6 +173,35 @@ export function App() {
   const nowT = viz.state?.viz?.playback?.t ?? (viz.state?.viz?.mode === "live" ? Date.now() / 1000 : null);
   const { ownShip } = classifyMultis(world ?? undefined, world?.self?.serial ?? null, truth, nowT);
   const shipHud = parseShipHud(world ?? undefined, world?.self?.serial ?? null, truth, nowT, ownShip);
+
+  // Browser nautical alarm for live player-ship sightings (skips duplicate on localhost when proxy already alarmed).
+  const spyHits = shipHud?.spyglass?.hits ?? null;
+  const spyScanT = shipHud?.spyglass?.scanOrigin?.t ?? null;
+  useEffect(() => {
+    if (viz.state?.viz?.mode !== "live" || !shipHud) return;
+    const wallNow = Date.now();
+    let proxyAlarmed = false;
+    for (let i = viz.events.length - 1; i >= 0 && i >= viz.events.length - 30; i--) {
+      const ev = viz.events[i];
+      if (!ev || ev.seq <= lastProxyAlarmRef.current.seq) break;
+      if (ev.data?.ev === "player_ship_spotted") {
+        lastProxyAlarmRef.current = { seq: ev.seq, wallMs: wallNow };
+        proxyAlarmed = true;
+      }
+    }
+    let spyFire = false;
+    if (spyHits) {
+      const nowS = spyScanT ?? wallNow / 1000;
+      const { fire, next } = stepPlayerShipAlarm(alarmRef.current, spyHits, nowS);
+      alarmRef.current = next;
+      spyFire = fire;
+    }
+    const isLocalHost = location.hostname === "127.0.0.1" || location.hostname === "localhost";
+    const proxyHandledLocally = isLocalHost && wallNow - lastProxyAlarmRef.current.wallMs < 5000;
+    if (boatAlarmOn && (spyFire || proxyAlarmed) && !proxyHandledLocally) {
+      playFoghorn();
+    }
+  }, [viz.state?.viz?.mode, viz.events, shipHud, spyHits, spyScanT, boatAlarmOn]);
   const [mainView, setMainView] = useState<MainView>(() => (localStorage.getItem(MAIN_VIEW_KEY) === "live" ? "live" : "map"));
   // The live view exists only in live mode; a replay always centres the map.
   const hasLive = viz.state?.viz?.mode === "live";
@@ -259,6 +305,9 @@ export function App() {
               truth={truth}
               trackedDock={trackedDock}
               onClearDock={() => handleTrackDock(null)}
+              alarmOn={boatAlarmOn}
+              onToggleAlarm={toggleBoatAlarm}
+              onTestAlarm={playFoghorn}
             />
           )}
           {liveMain ? (
