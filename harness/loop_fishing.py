@@ -53,7 +53,7 @@ import task_wrap as tw  # noqa: E402
 TICK_S = 0.25
 EVADE_CLEAR_S = 30.0
 SPOT_ARRIVAL_R = 5.5
-CORPSE_LOOT_REACH = 2.5
+CORPSE_LOOT_REACH = 3.5
 DOCK_ARRIVAL_R = 12.0
 WAYPOINT_ARRIVAL_R = 8.0
 RECENT_SPOTS_MAX = 18
@@ -465,32 +465,70 @@ class FishingLoop:
                 return cser, (int(it["x"]), int(it["y"]))
         return None
 
+    def _step_on_deck_toward(self, target_xy: tuple[int, int], *, max_steps: int = 8) -> tuple[int, int] | None:
+        """Walk across our own ship's deck toward `target_xy` via `Mover.step` until within 2 tiles
+        (UO corpse reach) or blocked by the ship's rail. Returns updated player `(x, y)`."""
+        link = getattr(self.io, "link", None)
+        if link is None or self.cfg.dry_run:
+            return None
+        mover = Mover(link, self.mem, Human(), max_blocked=8, doors=False)
+        tx, ty = target_xy
+        # Direction index -> (dx, dy): 0=N, 1=NE, 2=E, 3=SE, 4=S, 5=SW, 6=W, 7=NW
+        dirs = ((0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1))
+        for _ in range(max_steps):
+            st = link.state()
+            mpos = (st.get("movement") or {}).get("pos")
+            if not mpos or len(mpos) < 2:
+                return None
+            px, py = int(mpos[0]), int(mpos[1])
+            cur_d = max(abs(tx - px), abs(ty - py))
+            if cur_d <= 2:
+                return (px, py)
+            scored = []
+            for d_idx, (dx, dy) in enumerate(dirs):
+                nx, ny = px + dx, py + dy
+                nd = max(abs(tx - nx), abs(ty - ny))
+                nman = abs(tx - nx) + abs(ty - ny)
+                cman = abs(tx - px) + abs(ty - py)
+                if nd < cur_d or (nd == cur_d and nman < cman):
+                    scored.append((nd, nman, d_idx))
+            scored.sort()
+            moved = False
+            for _, _, d_idx in scored:
+                res = mover.step(d_idx, run=False, st=st)
+                if res == "turned":
+                    res = mover.step(d_idx, run=False)
+                if res == "moved":
+                    moved = True
+                    break
+            if not moved:
+                return (px, py)
+        st = link.state()
+        mpos = (st.get("movement") or {}).get("pos")
+        return (int(mpos[0]), int(mpos[1])) if (mpos and len(mpos) >= 2) else None
+
     def _loot_nearby_corpses(self, world: dict, me: int, pos: tuple[int, int]) -> int:
-        """Open & loot sea-monster corpses within reach into backpack. Only marks a corpse looted
-        once the server actually opens it (0x24) or after 3 failed attempts, so out-of-reach corpses
-        trigger sail-to-corpse looting instead of being abandoned."""
+        """Walk along our ship's deck to within 2 tiles of nearby sea-monster corpses, open them
+        (confirming 0x24 container_open), and loot Special Fishing Nets + doubloons + gold into pack."""
         pack = combat.backpack(world.get("items") or {}, me)
         if pack is None:
             return 0
-        s = world.get("self") or {}
-        ref_x = s.get("x") if s.get("x") is not None else pos[0]
-        ref_y = s.get("y") if s.get("y") is not None else pos[1]
         items = world.get("items") or {}
         moved = 0
-        for cser in fs.find_sea_corpses(world, pos, max_range=12):
+        for cser in fs.find_sea_corpses(world, pos, max_range=10):
             if cser in self.looted_corpses:
                 continue
             cit = items.get(f"0x{cser:08X}") or {}
             cx, cy = cit.get("x"), cit.get("y")
             if cx is None or cy is None:
                 continue
-            # Check distance from BOTH player deck tile and boat origin (corpses open within ~4-5 tiles)
-            d_self = max(abs(cx - ref_x), abs(cy - ref_y))
-            d_boat = max(abs(cx - pos[0]), abs(cy - pos[1]))
-            if min(d_self, d_boat) > 4.0:
-                continue
             if self.cfg.dry_run:
                 self.looted_corpses.add(cser)
+                continue
+            # Deck-step toward the rail beside the corpse so Logan is within UO's 2-tile corpse reach
+            p_now = self._step_on_deck_toward((int(cx), int(cy)), max_steps=8)
+            if p_now is not None and max(abs(int(cx) - p_now[0]), abs(int(cy) - p_now[1])) > 2:
+                # Still too far even from the ship rail -> let loot_corpse sail Prom Night closer!
                 continue
             st = boat_dock._open_container_wait(self.io, cser, timeout_s=2.0, clock=self.clock, sleep=self.sleep)
             ck = f"0x{cser:08X}"
@@ -816,7 +854,20 @@ class FishingLoop:
                 return self.phase
             self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
 
-        # 2b. Sail right beside a distant sea-monster corpse to loot its Special Fishing Net!
+        # 2b. Always check for any unlooted sea-monster corpse in view before leaving or patrolling
+        if self.phase in ("sail", "fish") and self.target_corpse is None:
+            far_c = self._find_distant_corpse(w, pos)
+            if far_c is not None:
+                cser, cpos = far_c
+                self._loot_nearby_corpses(w, me, pos)
+                if cser not in self.looted_corpses:
+                    self.target_corpse = (cser, cpos)
+                    if not self._plan_route(pos, cpos, hazards):
+                        self.route, self.route_idx, self.route_goal = [cpos], 0, cpos
+                    self.phase = "loot_corpse"
+                    return self.phase
+
+        # 2c. Sail right beside a distant sea-monster corpse to loot its Special Fishing Net!
         if self.phase == "loot_corpse":
             if self.target_corpse is None or self.target_corpse[0] in self.looted_corpses:
                 self.target_corpse = None
@@ -829,13 +880,21 @@ class FishingLoop:
                     self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
                 else:
                     self._set_intent(f"Sailing to loot sea corpse 0x{cser:08X}", "loot_corpse", target=cpos)
-                    arrived, stall_abort = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=CORPSE_LOOT_REACH)
-                    if arrived or ocean_nav.ocean_dist(pos, cpos) <= CORPSE_LOOT_REACH or stall_abort:
+                    if ocean_nav.ocean_dist(pos, cpos) <= CORPSE_LOOT_REACH + 1.0:
+                        arrived, stall_abort = True, False
+                    else:
+                        if not self.route:
+                            self.route, self.route_idx, self.route_goal = [cpos], 0, cpos
+                        arrived, stall_abort = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=CORPSE_LOOT_REACH)
+                    if arrived or stall_abort:
                         self._stop_ship(now)
                         self._loot_nearby_corpses(w, me, pos)
                         st_l, _ = self.io.poll()
                         self._organize_loot(st_l["world"], me)
-                        if stall_abort or cser in self.looted_corpses:
+                        tries = self.corpse_attempts.get(cser, 0) + (0 if cser in self.looted_corpses else 1)
+                        self.corpse_attempts[cser] = tries
+                        if stall_abort or cser in self.looted_corpses or tries >= 3:
+                            self.looted_corpses.add(cser)
                             self.target_corpse = None
                             self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
                     return self.phase

@@ -298,6 +298,14 @@ class TestFishingCombat(unittest.TestCase):
         hazards, _ = fs.spyglass_hazards(spy, (3278, 2614))
         self.assertIsNone(fs.pick_fishing_spot(spy, (3278, 2614), ship_hazards=hazards))
 
+        # Floating basket (0x70C1) at z=-1 is clickable, and West-facing Ship's Hold (0x3E93) is found!
+        w["items"]["0x72B1D9F1"] = {"graphic": 0x70C1, "x": 2973, "y": 2502, "z": -1, "container": None}
+        w["items"]["0x763212E7"] = {"graphic": 0x3E93, "x": 2975, "y": 2500, "z": -5, "container": None, "name": "ship's hold"}
+        hit_spot = fs.find_spot_target(w, (2981, 2500))
+        self.assertIsNotNone(hit_spot)
+        self.assertEqual(hit_spot[0], 0x72B1D9F1)
+        self.assertEqual(fs.find_hold(w, None, (2981, 2500)), 0x763212E7)
+
 
 if __name__ == "__main__":
     unittest.main()
