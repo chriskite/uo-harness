@@ -685,7 +685,7 @@ class FishingLoop:
         if link is None or self.mem is None:
             return
         mover = Mover(link, self.mem, Human(), max_blocked=20, doors=True)
-        mover.walk_to(lambda: goal, radius, label, max_moves=160)
+        mover.walk_to(lambda: goal, radius, label, max_moves=220)
 
     def _ensure_launched(self, st: dict) -> dict:
         """If starting on land, launch `cfg.ship_name` from `cfg.launch_dock` (DTF or any DTF-tome dock)
@@ -718,16 +718,24 @@ class FishingLoop:
             except Exception as e:
                 log(f"home spyglass restock skipped: {e}")
 
-        # If not within 18 tiles of the target dockmaster yet, recall via home/DTF library to the launch dock
+        # If not positioned at the target dock's launch spot yet, travel via home/DTF library and walk out
         _, pos, _, _ = self._me_and_boat(st)
-        at_target_dock = (
-            pos is not None
-            and max(abs(pos[0] - target.dock["x"]), abs(pos[1] - target.dock["y"])) <= boat_dock.DOCKMASTER_RANGE
-            and boat_dock.find_dockmaster_mobile(st["world"]) is not None
-        )
+        if target.method == "dtf_walk" and target.landing is not None:
+            # At DTF Guild House, BigDockEnergy is inside the house; Logan must stand outside at the NE corner.
+            at_target_dock = (
+                pos is not None
+                and max(abs(pos[0] - target.landing[0]), abs(pos[1] - target.landing[1])) <= 3
+                and boat_dock.find_dockmaster_mobile(st["world"]) is not None
+            )
+        else:
+            at_target_dock = (
+                pos is not None
+                and max(abs(pos[0] - target.dock["x"]), abs(pos[1] - target.dock["y"])) <= boat_dock.DOCKMASTER_RANGE
+                and boat_dock.find_dockmaster_mobile(st["world"]) is not None
+            )
         if not at_target_dock:
             lib_rune = home_mod.library_rune(h)
-            if lib_rune and (pos is None or max(abs(pos[0] - lib_rune["landing"][0]), abs(pos[1] - lib_rune["landing"][1])) > 25):
+            if lib_rune and (pos is None or max(abs(pos[0] - lib_rune["landing"][0]), abs(pos[1] - lib_rune["landing"][1])) > 30):
                 self._set_intent(f"Recalling to {lib_rune['name']}", "travel", target=tuple(lib_rune["landing"][:2]))
                 st = self._recall_own_rune(st, lib_rune["name"])
             if target.method == "dtf_tome_recall" and target.tome_serial and target.rune_name:
@@ -744,8 +752,8 @@ class FishingLoop:
                     self._walk_land((target.dock["x"], target.dock["y"]), 6, f"to {target.dock['name']}")
                     st, _ = self.io.poll()
             elif target.method == "dtf_walk" and target.landing is not None:
-                self._set_intent(f"Walking to {target.dock['name']}", "travel", target=target.landing)
-                self._walk_land(target.landing, 6, f"to {target.dock['name']}")
+                self._set_intent(f"Walking to DTF NE shore ({target.landing[0]},{target.landing[1]})", "travel", target=target.landing)
+                self._walk_land(target.landing, 2, f"to {target.dock['name']} NE shore")
                 st, _ = self.io.poll()
 
         def _on_launch_wait(rem: float, st_w: dict, evs_w: list[dict]):

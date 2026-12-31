@@ -326,6 +326,17 @@ class TestBoatDock(unittest.TestCase):
         self.assertNotEqual(dm["id"], "pub_corpse_creek")
         self.assertTrue(om.is_sailable(ap[0], ap[1], 1))
 
+    def test_dtf_launch_stand_and_dm_range_water_candidates(self):
+        t = bd.resolve_launch_dock("dtf")
+        self.assertEqual(t.method, "dtf_walk")
+        self.assertEqual(t.landing, bd.DTF_LAUNCH_STAND)
+        om = ocean_nav.OceanMap.load()
+        cands = bd.launch_water_candidates(bd.DTF_LAUNCH_STAND, om, dm_pos=(4156, 1425))
+        self.assertGreater(len(cands), 0)
+        # Top candidates must stay within Dockmaster's 13-tile placement radius!
+        top_x, top_y = cands[0]
+        self.assertLessEqual(max(abs(top_x - 4156), abs(top_y - 1425)), 13)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -47,6 +47,7 @@ STARTUP_COMMANDS = (
 
 LAWLESS_DOCK_IDS = frozenset({"pub_corpse_creek"})
 DTF_DOCK_TOME_TITLES = ("Public Dockmasters", "Alliance Dockmasters 2")
+DTF_LAUNCH_STAND = (4157, 1421)           # outside NE corner of DTF island (4t from BigDockEnergy; verified 181501 & 205751)
 
 _TOKEN_RE = re.compile(r"\{\s*([^}]+?)\s*\}")
 _WAIT_MIN_SEC_RE = re.compile(r"(?:(\d+)\s*minutes?(?:\s+and\s+)?)?(?:(\d+)\s*seconds?)?", re.I)
@@ -290,7 +291,7 @@ def resolve_launch_dock(query: str | None = None, *, mem_con=None) -> LaunchTarg
         dtf_dm = next((d for d in dms if d["id"] == "allied_dtf_gh"), None)
         if dtf_dm is None:
             raise DockError("DTF Guild House dockmaster (allied_dtf_gh) not found in dockmasters list")
-        return LaunchTarget(dock=dtf_dm, method="dtf_walk", landing=(4154, 1425))
+        return LaunchTarget(dock=dtf_dm, method="dtf_walk", landing=DTF_LAUNCH_STAND)
 
     # Match dockmaster by exact id, exact name, or all query words
     hit = [d for d in dms if d["id"].lower() == q or d["name"].lower() == q]
@@ -304,7 +305,7 @@ def resolve_launch_dock(query: str | None = None, *, mem_con=None) -> LaunchTarg
         hit.sort(key=lambda d: len(d["name"]))
     dm = hit[0]
     if dm["id"] == "allied_dtf_gh":
-        return LaunchTarget(dock=dm, method="dtf_walk", landing=(4154, 1425))
+        return LaunchTarget(dock=dm, method="dtf_walk", landing=DTF_LAUNCH_STAND)
 
     # Match closest rune in DTF's Public Dockmasters / Alliance Dockmasters 2 tomes
     dtf_rows = [r for r in places.runes("dtf") if r.get("tome_title") in DTF_DOCK_TOME_TITLES and r.get("x") is not None]
@@ -440,13 +441,16 @@ def launch_water_candidates(
     pos: tuple[float, float],
     ocean_map: OceanMap | None,
     *,
+    dm_pos: tuple[float, float] | None = None,
     min_dist: int = 6,
     max_dist: int = 12,
-    limit: int = 18,
+    max_dm_dist: int = 14,
+    limit: int = 24,
 ) -> list[tuple[int, int]]:
-    """Well-spaced LOS-clear sailable water tiles within Outlands' ~12-tile ship-placement range of `pos`.
-    Live Saltshore Docks verified d>=14 returns 'That location is too far away.' while clr>=2
-    (>=8 tiles water clearance) fits a 5x15 Medium Dragonship."""
+    """Well-spaced LOS-clear sailable water tiles within Outlands' ship-placement range.
+    Live Saltshore & DTF captures verified d>=14 from player or d>=15 from Dockmaster returns
+    'That location is too far away.' (e.g. DTF (4155,1412) d_stand=8, d_dm=13 launched while
+    (4154,1409) d_dm=16 failed)."""
     px, py = int(round(pos[0])), int(round(pos[1]))
     if ocean_map is None:
         return [(px + dx, py + dy) for dx, dy in (
@@ -459,7 +463,9 @@ def launch_water_candidates(
         td = uomap.tiledata()
     except Exception:
         umap = None
-    scored: list[tuple[int, int, float, int, int, int]] = []
+    dmx = int(round(dm_pos[0])) if dm_pos is not None else None
+    dmy = int(round(dm_pos[1])) if dm_pos is not None else None
+    scored: list[tuple[int, int, int, float, int, int, int]] = []
     for dy in range(-max_dist, max_dist + 1):
         for dx in range(-max_dist, max_dist + 1):
             d = max(abs(dx), abs(dy))
@@ -468,13 +474,20 @@ def launch_water_candidates(
             x, y = px + dx, py + dy
             if not ocean_map.is_sailable(x, y, 1):
                 continue
+            dm_tier = 0
+            if dmx is not None and dmy is not None:
+                d_dm = max(abs(x - dmx), abs(y - dmy))
+                if d_dm > max_dm_dist:
+                    dm_tier = 2
+                elif d_dm > 13:
+                    dm_tier = 1
             clr = 3 if ocean_map.is_sailable(x, y, 3) else (2 if ocean_map.is_sailable(x, y, 2) else 1)
             los_ok = 0 if (umap is None or _open_sky_los(umap, td, px, py, x, y)) else 1
-            # Prefer LOS-clear, then clr>=2 (fits Medium Dragonship) at d~10-12 tiles, then wider clearance
-            scored.append((los_ok, 0 if clr >= 2 else 1, abs(d - 10.5), -clr, x, y))
+            # Prefer within Dockmaster placement range (<=13t), LOS-clear, wider clearance, ~8-10t from player
+            scored.append((dm_tier, los_ok, 0 if clr >= 2 else 1, abs(d - 8.5), -clr, x, y))
     scored.sort()
     chosen: list[tuple[int, int]] = []
-    for _, _, _, _, x, y in scored:
+    for _, _, _, _, _, x, y in scored:
         if all(max(abs(x - cx), abs(y - cy)) >= 3 for cx, cy in chosen):
             chosen.append((x, y))
             if len(chosen) >= limit:
@@ -546,7 +559,9 @@ def launch_ship(
                     s_pos = st["world"].get("self") or {}
                     m_pos = (st.get("movement") or {}).get("pos")
                     ref = (m_pos[0], m_pos[1]) if (m_pos and len(m_pos) >= 2) else (s_pos.get("x") or 0, s_pos.get("y") or 0)
-                    candidates = launch_water_candidates(ref, ocean_map)
+                    dm_now = find_dockmaster_mobile(st["world"], ref)
+                    dm_xy = (dm_now[1]["x"], dm_now[1]["y"]) if dm_now is not None else None
+                    candidates = launch_water_candidates(ref, ocean_map, dm_pos=dm_xy)
                 if cand_idx >= len(candidates):
                     raise DockError(f"all {len(candidates)} water placement tiles rejected for {ship.name!r}")
                 wx, wy = candidates[cand_idx]
