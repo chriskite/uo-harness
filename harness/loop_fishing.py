@@ -473,13 +473,19 @@ class FishingLoop:
                 return cser, (int(it["x"]), int(it["y"]))
         return None
 
-    def _step_on_deck_toward(self, target_xy: tuple[int, int], *, max_steps: int = 12) -> tuple[int, int] | None:
+    def _step_on_deck_toward(
+        self,
+        target_xy: tuple[int, int],
+        *,
+        max_steps: int = 10,
+        allow_sidestep: bool = True,
+    ) -> tuple[int, int] | None:
         """Walk across our own ship's deck toward `target_xy` via `Mover.step` until within 2 tiles
-        (UO corpse reach), sidestepping around centerline masts/hatches/crew. Returns updated `(x, y)`."""
+        (UO corpse reach). Only sidesteps around masts when `allow_sidestep=True` (deck targets)."""
         link = getattr(self.io, "link", None)
         if link is None or self.cfg.dry_run:
             return None
-        mover = Mover(link, self.mem, Human(), max_blocked=10, doors=False)
+        mover = Mover(link, self.mem, Human(), max_blocked=8, doors=False)
         tx, ty = target_xy
         # Direction index -> (dx, dy): 0=N, 1=NE, 2=E, 3=SE, 4=S, 5=SW, 6=W, 7=NW
         dirs = ((0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1))
@@ -494,7 +500,7 @@ class FishingLoop:
             cur_d = max(abs(tx - px), abs(ty - py))
             if cur_d <= 2:
                 return (px, py)
-            # Order all 8 directions by resulting distance (allowing lateral sidesteps around a mast!)
+            cman = abs(tx - px) + abs(ty - py)
             scored = []
             for d_idx, (dx, dy) in enumerate(dirs):
                 nx, ny = px + dx, py + dy
@@ -502,8 +508,12 @@ class FishingLoop:
                     continue
                 nd = max(abs(tx - nx), abs(ty - ny))
                 nman = abs(tx - nx) + abs(ty - ny)
-                if nd <= cur_d + 1:
-                    scored.append((nd, nman, d_idx))
+                if allow_sidestep:
+                    if nd <= cur_d and nman <= cman + 1:
+                        scored.append((nd, nman, d_idx))
+                else:
+                    if nd < cur_d or (nd == cur_d and nman < cman):
+                        scored.append((nd, nman, d_idx))
             scored.sort()
             moved = False
             for _, _, d_idx in scored:
@@ -537,10 +547,15 @@ class FishingLoop:
             if self.cfg.dry_run:
                 self.looted_corpses.add(cser)
                 continue
-            # Deck-step toward the rail beside the corpse so Logan is within UO's 2-tile corpse reach
-            p_now = self._step_on_deck_toward((int(cx), int(cy)), max_steps=8)
+            # Deck corpses (z >= -3): walk around masts on deck; water corpses (z <= -4): take at most
+            # 3 direct steps (no meandering!) and let loot_corpse nudge the hull directly if still > 2t.
+            is_deck = cit.get("z") is not None and int(cit["z"]) >= -3
+            p_now = self._step_on_deck_toward(
+                (int(cx), int(cy)),
+                max_steps=10 if is_deck else 3,
+                allow_sidestep=is_deck,
+            )
             if p_now is not None and max(abs(int(cx) - p_now[0]), abs(int(cy) - p_now[1])) > 2:
-                # Still too far even from the ship rail -> let loot_corpse sail Prom Night closer!
                 continue
             st = boat_dock._open_container_wait(self.io, cser, timeout_s=2.0, clock=self.clock, sleep=self.sleep)
             ck = f"0x{cser:08X}"
@@ -959,11 +974,22 @@ class FishingLoop:
                     mpos_c = (st.get("movement") or {}).get("pos")
                     s_xy = (int(mpos_c[0]), int(mpos_c[1])) if (mpos_c and len(mpos_c) >= 2) else pos
                     d_self = max(abs(cpos[0] - s_xy[0]), abs(cpos[1] - s_xy[1]))
-                    if on_our_deck or d_self <= 6:
-                        # Deck corpses (like sea hags) ride with the ship -> ONLY walk on deck, NEVER hull-nudge!
+                    if on_our_deck:
+                        # Deck corpses (like sea hags / termites) ride with the ship -> ONLY walk on deck!
                         self._stop_ship(now)
                         self._loot_nearby_corpses(w, me, pos)
-                        if cser not in self.looted_corpses and not on_our_deck:
+                        st_l, _ = self.io.poll()
+                        self._organize_loot(st_l["world"], me)
+                        tries = self.corpse_attempts.get(cser, 0) + (0 if cser in self.looted_corpses else 1)
+                        self.corpse_attempts[cser] = tries
+                        if cser in self.looted_corpses or tries >= 6:
+                            self.looted_corpses.add(cser)
+                            self.target_corpse = None
+                            self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
+                    elif d_self <= 7:
+                        # Water corpse right off the hull: if > 2t, nudge hull straight toward it FIRST (0.55s)
+                        # instead of pacing back and forth on the deck!
+                        if d_self > 2:
                             facing = int((own_boat or {}).get("facing") or 0)
                             des_dir = ocean_nav.ocean_dir(s_xy, cpos)
                             nudge = boat_ctl.relative_command(facing, des_dir, leg_tiles=0.0, can_turn=False)
@@ -972,10 +998,12 @@ class FishingLoop:
                                 self.sleep(0.55)
                                 boat_ctl.send_cmd(self.io, "[Stop")
                                 self.sleep(0.25)
-                            st_l, _ = self.io.poll()
-                            _, pos_l, _, _ = self._me_and_boat(st_l)
-                            if pos_l is not None:
-                                self._loot_nearby_corpses(st_l["world"], me, pos_l)
+                        else:
+                            self._stop_ship(now)
+                        st_l, _ = self.io.poll()
+                        _, pos_l, _, _ = self._me_and_boat(st_l)
+                        if pos_l is not None:
+                            self._loot_nearby_corpses(st_l["world"], me, pos_l)
                         st_l, _ = self.io.poll()
                         self._organize_loot(st_l["world"], me)
                         tries = self.corpse_attempts.get(cser, 0) + (0 if cser in self.looted_corpses else 1)
