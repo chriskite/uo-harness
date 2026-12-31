@@ -333,8 +333,9 @@ class TestBoatDock(unittest.TestCase):
         om = ocean_nav.OceanMap.load()
         cands = bd.launch_water_candidates(bd.DTF_LAUNCH_STAND, om, dm_pos=(4156, 1425))
         self.assertGreater(len(cands), 0)
-        # Top candidates must stay within Dockmaster's 13-tile placement radius!
+        # Top candidates must stay within Outlands' ~8.5-tile player placement range AND Dockmaster's 13-tile radius!
         top_x, top_y = cands[0]
+        self.assertLessEqual(max(abs(top_x - bd.DTF_LAUNCH_STAND[0]), abs(top_y - bd.DTF_LAUNCH_STAND[1])), 8)
         self.assertLessEqual(max(abs(top_x - 4156), abs(top_y - 1425)), 13)
 
 

@@ -47,7 +47,7 @@ STARTUP_COMMANDS = (
 
 LAWLESS_DOCK_IDS = frozenset({"pub_corpse_creek"})
 DTF_DOCK_TOME_TITLES = ("Public Dockmasters", "Alliance Dockmasters 2")
-DTF_LAUNCH_STAND = (4157, 1421)           # outside NE corner of DTF island (4t from BigDockEnergy; verified 181501 & 205751)
+DTF_LAUNCH_STAND = (4156, 1420)           # outside NE shoreline of DTF island (5t from BigDockEnergy; 35 LOS-clear water tiles within 8.6t)
 
 _TOKEN_RE = re.compile(r"\{\s*([^}]+?)\s*\}")
 _WAIT_MIN_SEC_RE = re.compile(r"(?:(\d+)\s*minutes?(?:\s+and\s+)?)?(?:(\d+)\s*seconds?)?", re.I)
@@ -363,8 +363,35 @@ def open_dockmaster(
     raise DockError(f"dockmaster {dm[2]!r} did not open gump 0x{GUMP_DOCKMASTER:08X} within {timeout_s:.1f}s")
 
 
-def _open_sky_los(umap: uomap.UoMap, td, x0: int, y0: int, x1: int, y1: int) -> bool:
-    """True when no wall, roof, or non-surface LOS blocker (z >= 3) obstructs `(x0,y0) -> (x1,y1)`."""
+def _build_ground_los_index(world: dict | None, umap: uomap.UoMap) -> dict[tuple[int, int], list[tuple[int, int]]]:
+    """Expand dynamic ground items and player house multis (`data_type == 2`) into tile `(graphic, z)`
+    lists so `_open_sky_los` sees guild-house walls/roofs just like map statics."""
+    if not world:
+        return {}
+    g_idx: dict[tuple[int, int], list[tuple[int, int]]] = {}
+    for x, y, g, z, is_m in pathfind.ground_items((world.get("items") or {}).values()):
+        if x is None or g is None:
+            continue
+        z = z or 0
+        if is_m:
+            for dx, dy, dz, pg in uomap.multi_components(g, umap.root):
+                g_idx.setdefault((x + dx, y + dy), []).append((pg, z + dz))
+        else:
+            g_idx.setdefault((x, y), []).append((g, z))
+    return g_idx
+
+
+def _open_sky_los(
+    umap: uomap.UoMap,
+    td,
+    x0: int,
+    y0: int,
+    x1: int,
+    y1: int,
+    ground_idx: dict[tuple[int, int], list[tuple[int, int]]] | None = None,
+) -> bool:
+    """True when no wall, roof, or non-surface LOS blocker (z >= 3) in map statics OR live
+    house multis/ground items obstructs `(x0,y0) -> (x1,y1)`."""
     steps = max(abs(x1 - x0), abs(y1 - y0), 1)
     for i in range(0, steps):
         x = int(round(x0 + (x1 - x0) * i / steps))
@@ -375,6 +402,16 @@ def _open_sky_los(umap: uomap.UoMap, td, x0: int, y0: int, x1: int, y1: int) -> 
                 return False
             if (fl & uomap.NOSHOOT) and not (fl & uomap.SURFACE) and s.z >= 3:
                 return False
+        if ground_idx:
+            for g, z in ground_idx.get((x, y), ()):
+                it = td.item(g)
+                if it is None:
+                    continue
+                fl = it.flags
+                if (fl & (uomap.WALL | uomap.ROOF)) and z >= 3:
+                    return False
+                if (fl & uomap.NOSHOOT) and not (fl & uomap.SURFACE) and z >= 3:
+                    return False
     return True
 
 
@@ -383,29 +420,37 @@ def find_launch_stand_tile(
     dm_pos: tuple[int, int],
     ocean_map: OceanMap | None,
     *,
+    world: dict | None = None,
     max_dm_dist: int = 12,
-    min_current_hits: int = 8,
+    min_current_hits: int = 10,
 ) -> tuple[int, int] | None:
     """Find a reachable pier/shore tile within `max_dm_dist` of the Dockmaster that has unobstructed
-    open-sky LOS to open water (clr>=2 within 6..12 tiles). Returns `None` if current `pos` already
-    has plenty of clear water LOS (e.g. DTF Guild House)."""
+    static+multi LOS to sailable water within Outlands' ship-placement range (5..8.6 tiles).
+    Returns `None` if current `pos` already has >= `min_current_hits` clear in-range water tiles."""
     if ocean_map is None:
         return None
     try:
         umap = uomap.UoMap(0)
-        walk = pathfind.Walk(umap)
+        walk = pathfind.Walkers().get(
+            0,
+            ground=pathfind.ground_items((world.get("items") or {}).values()) if world else (),
+            inside=(int(pos[0]), int(pos[1]), int(pos[2])),
+        ) or pathfind.Walk(umap)
     except Exception:
         return None
     td = walk.td
+    g_idx = _build_ground_los_index(world, umap)
     px, py, pz = int(pos[0]), int(pos[1]), int(pos[2])
     dm_x, dm_y = int(dm_pos[0]), int(dm_pos[1])
 
     def _los_hits(sx: int, sy: int) -> int:
         n = 0
-        for wy in range(sy - 12, sy + 13, 2):
-            for wx in range(sx - 12, sx + 13, 2):
+        for wy in range(sy - 8, sy + 9):
+            for wx in range(sx - 8, sx + 9):
                 d = max(abs(wx - sx), abs(wy - sy))
-                if 6 <= d <= 12 and ocean_map.is_sailable(wx, wy, 2) and _open_sky_los(umap, td, sx, sy, wx, wy):
+                if d < 5 or math.hypot(wx - sx, wy - sy) > 8.6:
+                    continue
+                if ocean_map.is_sailable(wx, wy, 1) and _open_sky_los(umap, td, sx, sy, wx, wy, g_idx):
                     n += 1
         return n
 
@@ -441,39 +486,48 @@ def launch_water_candidates(
     pos: tuple[float, float],
     ocean_map: OceanMap | None,
     *,
+    world: dict | None = None,
     dm_pos: tuple[float, float] | None = None,
-    min_dist: int = 6,
-    max_dist: int = 12,
+    min_dist: int = 5,
+    max_dist: int = 9,
+    max_euclid: float = 8.9,
     max_dm_dist: int = 14,
     limit: int = 24,
 ) -> list[tuple[int, int]]:
-    """Well-spaced LOS-clear sailable water tiles within Outlands' ship-placement range.
-    Live Saltshore & DTF captures verified d>=14 from player or d>=15 from Dockmaster returns
-    'That location is too far away.' (e.g. DTF (4155,1412) d_stand=8, d_dm=13 launched while
-    (4154,1409) d_dm=16 failed)."""
+    """Well-spaced static+multi LOS-clear sailable water tiles within Outlands' ship-placement range.
+    Live DTF & Saltshore captures verified Outlands rejects placements > ~8.6 tiles from player
+    (DTF (4156,1419)->(4155,1412) eu=7.1 and (4157,1420)->(4153,1414) eu=7.2 launched;
+    (4158,1423)->(4149..4158,1414) eu=9..12.7 all returned 'That location is too far away.')."""
     px, py = int(round(pos[0])), int(round(pos[1]))
     if ocean_map is None:
         return [(px + dx, py + dy) for dx, dy in (
-            (0, -11), (0, 11), (11, 0), (-11, 0), (9, -9), (-9, -9), (9, 9), (-9, 9),
+            (0, -7), (0, 7), (7, 0), (-7, 0), (6, -6), (-6, -6), (6, 6), (-6, 6),
         )]
     umap = None
     td = None
+    g_idx = None
     try:
         umap = uomap.UoMap(0)
         td = uomap.tiledata()
+        g_idx = _build_ground_los_index(world, umap)
     except Exception:
         umap = None
     dmx = int(round(dm_pos[0])) if dm_pos is not None else None
     dmy = int(round(dm_pos[1])) if dm_pos is not None else None
-    scored: list[tuple[int, int, int, float, int, int, int]] = []
+    scored: list[tuple[int, int, int, int, float, int, int, int]] = []
     for dy in range(-max_dist, max_dist + 1):
         for dx in range(-max_dist, max_dist + 1):
             d = max(abs(dx), abs(dy))
-            if d < min_dist or d > max_dist:
+            eu = math.hypot(dx, dy)
+            if d < min_dist or d > max_dist or eu > max_euclid:
                 continue
             x, y = px + dx, py + dy
             if not ocean_map.is_sailable(x, y, 1):
                 continue
+            # Strictly filter out tiles blocked by walls/roofs/multis when map is available
+            if umap is not None and not _open_sky_los(umap, td, px, py, x, y, g_idx):
+                continue
+            in_sweet_range = 0 if eu <= 8.5 else 1
             dm_tier = 0
             if dmx is not None and dmy is not None:
                 d_dm = max(abs(x - dmx), abs(y - dmy))
@@ -482,13 +536,12 @@ def launch_water_candidates(
                 elif d_dm > 13:
                     dm_tier = 1
             clr = 3 if ocean_map.is_sailable(x, y, 3) else (2 if ocean_map.is_sailable(x, y, 2) else 1)
-            los_ok = 0 if (umap is None or _open_sky_los(umap, td, px, py, x, y)) else 1
-            # Prefer within Dockmaster placement range (<=13t), LOS-clear, wider clearance, ~8-10t from player
-            scored.append((dm_tier, los_ok, 0 if clr >= 2 else 1, abs(d - 8.5), -clr, x, y))
+            # Prefer sweet range (<=8.5 euclid), within Dockmaster range (<=13t), wider clearance, ~7.2t from player
+            scored.append((in_sweet_range, dm_tier, 0 if clr >= 2 else 1, -clr, abs(eu - 7.2), d, x, y))
     scored.sort()
     chosen: list[tuple[int, int]] = []
-    for _, _, _, _, _, x, y in scored:
-        if all(max(abs(x - cx), abs(y - cy)) >= 3 for cx, cy in chosen):
+    for _, _, _, _, _, _, x, y in scored:
+        if all(max(abs(x - cx), abs(y - cy)) >= 2 for cx, cy in chosen):
             chosen.append((x, y))
             if len(chosen) >= limit:
                 break
@@ -562,7 +615,7 @@ def launch_ship(
                     ref = (m_pos[0], m_pos[1]) if (m_pos and len(m_pos) >= 2) else (s_pos.get("x") or 0, s_pos.get("y") or 0)
                     dm_now = find_dockmaster_mobile(st["world"], ref)
                     dm_xy = (dm_now[1]["x"], dm_now[1]["y"]) if dm_now is not None else None
-                    candidates = launch_water_candidates(ref, ocean_map, dm_pos=dm_xy)
+                    candidates = launch_water_candidates(ref, ocean_map, world=st["world"], dm_pos=dm_xy)
                 if cand_idx >= len(candidates):
                     raise DockError(f"all {len(candidates)} water placement tiles rejected for {ship.name!r}")
                 wx, wy = candidates[cand_idx]

@@ -721,10 +721,10 @@ class FishingLoop:
         # If not positioned at the target dock's launch spot yet, travel via home/DTF library and walk out
         _, pos, _, _ = self._me_and_boat(st)
         if target.method == "dtf_walk" and target.landing is not None:
-            # At DTF Guild House, BigDockEnergy is inside the house; Logan must stand outside at the NE corner.
+            # At DTF Guild House, BigDockEnergy is inside the house; Logan must stand right on the NE shoreline.
             at_target_dock = (
                 pos is not None
-                and max(abs(pos[0] - target.landing[0]), abs(pos[1] - target.landing[1])) <= 3
+                and max(abs(pos[0] - target.landing[0]), abs(pos[1] - target.landing[1])) <= 1
                 and boat_dock.find_dockmaster_mobile(st["world"]) is not None
             )
         else:
@@ -735,7 +735,7 @@ class FishingLoop:
             )
         if not at_target_dock:
             lib_rune = home_mod.library_rune(h)
-            if lib_rune and (pos is None or max(abs(pos[0] - lib_rune["landing"][0]), abs(pos[1] - lib_rune["landing"][1])) > 30):
+            if lib_rune and (pos is None or max(abs(pos[0] - lib_rune["landing"][0]), abs(pos[1] - lib_rune["landing"][1])) > 45):
                 self._set_intent(f"Recalling to {lib_rune['name']}", "travel", target=tuple(lib_rune["landing"][:2]))
                 st = self._recall_own_rune(st, lib_rune["name"])
             if target.method == "dtf_tome_recall" and target.tome_serial and target.rune_name:
@@ -753,7 +753,7 @@ class FishingLoop:
                     st, _ = self.io.poll()
             elif target.method == "dtf_walk" and target.landing is not None:
                 self._set_intent(f"Walking to DTF NE shore ({target.landing[0]},{target.landing[1]})", "travel", target=target.landing)
-                self._walk_land(target.landing, 2, f"to {target.dock['name']} NE shore")
+                self._walk_land(target.landing, 1, f"to {target.dock['name']} NE shore")
                 st, _ = self.io.poll()
 
         def _on_launch_wait(rem: float, st_w: dict, evs_w: list[dict]):
@@ -778,6 +778,7 @@ class FishingLoop:
                 (int(mpos[0]), int(mpos[1]), int(mpos[2])),
                 (int(dm_hit[1]["x"]), int(dm_hit[1]["y"])),
                 self.om,
+                world=st["world"],
             )
             if stand is not None and stand != (int(mpos[0]), int(mpos[1])):
                 self._set_intent(f"Walking to open dock edge ({stand[0]},{stand[1]})", "launch", target=stand)
