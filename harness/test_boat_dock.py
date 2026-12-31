@@ -143,6 +143,34 @@ class TestBoatDock(unittest.TestCase):
         # Sent two dclicks (0x06) and two gump responses (0xB1)
         self.assertEqual([p[0] for p in io.sent], [0x06, 0xB1, 0x06, 0xB1])
 
+    def test_launch_answers_0x6c_placement_cursor_and_retries_blocked_tile(self):
+        now = [150.0]
+        def clock(): return now[0]
+        def sleep(dt): now[0] += dt
+
+        def _st(gumps=(), cursor_id=None):
+            s = _land_state(gumps)
+            if cursor_id is not None:
+                s["world"]["target"] = {"active": True, "cursor_id": cursor_id, "cursor_type": 0}
+            return s
+
+        io = FakeIO([
+            (_st([REAL_DOCKED_GUMP]), []),
+            (_st(cursor_id=0x02BC9001), []),
+            (_st(), [{"ev": "speech_heard", "text": "That location is blocked."}]),
+            (_st([REAL_DOCKED_GUMP]), []),
+            (_st(cursor_id=0x02BC9002), []),
+            (_st(), [{"ev": "speech_heard", "text": "You launch the ship."}]),
+        ])
+        res = bd.launch_ship(io, "Prom Night", clock=clock, sleep=sleep)
+        self.assertTrue(res["ok"])
+        # B1 Launch -> 6C target_xyz (1st tile) -> B1 Launch -> 6C target_xyz (2nd tile)
+        self.assertEqual([p[0] for p in io.sent], [0xB1, 0x6C, 0xB1, 0x6C])
+        # The two 0x6C target coordinates must differ!
+        t1 = (int.from_bytes(io.sent[1][11:15], "big"), int.from_bytes(io.sent[1][15:19], "big"))
+        t2 = (int.from_bytes(io.sent[3][11:15], "big"), int.from_bytes(io.sent[3][15:19], "big"))
+        self.assertNotEqual(t1, t2)
+
     def test_shipping_crate_and_dock_ship_retry_stationary_wait(self):
         now = [200.0]
         def clock(): return now[0]

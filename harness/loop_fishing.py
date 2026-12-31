@@ -168,6 +168,7 @@ class FishingLoop:
         self.last_track_click_t: float = 0.0
         self.last_spy_open_t: float = 0.0
         self.last_repair_t: float = 0.0
+        self.last_ability_t: float = 0.0
         self.last_intent_key = None
         self._prev_special_nets: int | None = None
 
@@ -524,7 +525,7 @@ class FishingLoop:
         link = getattr(self.io, "link", None)
         if link is None or self.mem is None:
             return
-        mover = Mover(link, self.mem, Human(1.0), max_blocked=20, doors=True)
+        mover = Mover(link, self.mem, Human(), max_blocked=20, doors=True)
         mover.walk_to(lambda: goal, radius, label, max_moves=160)
 
     def _ensure_launched(self, st: dict) -> dict:
@@ -560,7 +561,12 @@ class FishingLoop:
 
         # If not within 18 tiles of the target dockmaster yet, recall via home/DTF library to the launch dock
         _, pos, _, _ = self._me_and_boat(st)
-        if boat_dock.find_dockmaster_mobile(st["world"]) is None:
+        at_target_dock = (
+            pos is not None
+            and max(abs(pos[0] - target.dock["x"]), abs(pos[1] - target.dock["y"])) <= boat_dock.DOCKMASTER_RANGE
+            and boat_dock.find_dockmaster_mobile(st["world"]) is not None
+        )
+        if not at_target_dock:
             lib_rune = home_mod.library_rune(h)
             if lib_rune and (pos is None or max(abs(pos[0] - lib_rune["landing"][0]), abs(pos[1] - lib_rune["landing"][1])) > 25):
                 self._set_intent(f"Recalling to {lib_rune['name']}", "travel", target=tuple(lib_rune["landing"][:2]))
@@ -596,8 +602,22 @@ class FishingLoop:
             self._set_intent(f"Launch cooldown ({int(rem)}s) at {target.dock['name']}", "launch",
                              target=(target.dock["x"], target.dock["y"]), spot=target.dock["name"])
 
+        # If standing under a dockhouse roof or behind walls (e.g. Saltshore Docks), step to an open pier edge
+        dm_hit = boat_dock.find_dockmaster_mobile(st["world"])
+        mpos = (st.get("movement") or {}).get("pos")
+        if dm_hit is not None and mpos and len(mpos) >= 3:
+            stand = boat_dock.find_launch_stand_tile(
+                (int(mpos[0]), int(mpos[1]), int(mpos[2])),
+                (int(dm_hit[1]["x"]), int(dm_hit[1]["y"])),
+                self.om,
+            )
+            if stand is not None and stand != (int(mpos[0]), int(mpos[1])):
+                self._set_intent(f"Walking to open dock edge ({stand[0]},{stand[1]})", "launch", target=stand)
+                self._walk_land(stand, 0, f"to open dock edge {stand[0]},{stand[1]}")
+                st, _ = self.io.poll()
+
         res = boat_dock.launch_ship(
-            self.io, self.cfg.ship_name, on_wait=_on_launch_wait, clock=self.clock, sleep=self.sleep,
+            self.io, self.cfg.ship_name, ocean_map=self.om, on_wait=_on_launch_wait, clock=self.clock, sleep=self.sleep,
         )
         st = res["state"]
         start_res = boat_dock.startup_ship(self.io, clock=self.clock, sleep=self.sleep)
@@ -667,6 +687,25 @@ class FishingLoop:
             self.evade_clear_since = None
             self.route = []
             self.phase = "sail"
+
+        # 1b. Steer away from any hostile NPC ship that closes within 34 tiles (or camps our target spot)
+        close_npcs: list[tuple[float, float]] = []
+        for hz in hazards:
+            if hz.kind == "npc_ship" and ocean_nav.ocean_dist(pos, (hz.x, hz.y)) <= 34.0:
+                close_npcs.append((hz.x, hz.y))
+        if close_npcs and self.phase not in ("to_dock", "dock"):
+            if self.target_spot is not None and any(ocean_nav.ocean_dist(self.target_spot, np) <= 44.0 for np in close_npcs):
+                self.recent_spots = (self.recent_spots + [self.target_spot])[-RECENT_SPOTS_MAX:]
+                self.target_spot = None
+                self.fisher.reset()
+            if self.phase in ("fish", "to_spot") or not self.route or ocean_nav.ocean_dist(pos, self.route[-1]) <= 18.0:
+                away = self.om.evasion_waypoint(pos, close_npcs, hazards=hazards, dist=75)
+                if away is not None:
+                    self._plan_route(pos, away, hazards)
+                    self.phase = "sail"
+            self._set_intent(f"Steering clear of NPC ship ({len(close_npcs)})", "sail", target=self.route_goal)
+            self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=14.0)
+            return self.phase
 
         # 2. Active sea-monster combat (termite > sea serpent > other)
         target_mob = fc.pick_sea_target(w, me, own_ship_serial=own_ser)
@@ -757,7 +796,7 @@ class FishingLoop:
                             except Exception as e:
                                 log(f"home special-net deposit skipped: {e}")
                             try:
-                                dropoff_mod.run(self.io, Human(1.0), h["dropoff"])
+                                dropoff_mod.run(self.io, Human(), h["dropoff"])
                             except Exception as e:
                                 log(f"home dropoff skipped: {e}")
                             try:
@@ -814,6 +853,19 @@ class FishingLoop:
                 self._plan_route(pos, self.target_spot, hazards)
                 self.phase = "to_spot"
                 return self.phase
+
+            # Activate Mariner's Fortune on Ship Abilities Hotbar (0x69C42589) whenever Ready before fishing
+            if not self.cfg.dry_run and (now - self.last_ability_t) >= 3.0:
+                mf = fc.find_ready_ship_ability(w, "mariner's fortune")
+                if mf is not None:
+                    mf_g, mf_btn = mf
+                    self.io.send(actions.gump_reply(
+                        combat._serial(mf_g["serial"]), fc.GUMP_SHIP_ABILITIES, mf_btn,
+                        mf_g.get("layout") or "", mf_g.get("lines") or (),
+                    ))
+                    self.last_ability_t = now
+                    log(f"activated Mariner's Fortune (button {mf_btn})")
+                    return self.phase
 
             dser = self.fisher.next_throw(w, pos, now)
             self._set_intent(f"Fishing spot ({self.fisher.throws} throws, {self.stats.special_nets_looted} nets)",
@@ -951,7 +1003,7 @@ def main(argv=None):
     p.add_argument("--no-castaways", action="store_true", help="Skip Castaway rescues")
     p.add_argument("--dry-run", action="store_true", help="Read state and plan routes without sending C2S packets")
     p.add_argument("--char", default=os.environ.get("UO_CHAR"), help="Character name or serial")
-    p.add_argument("--db", default=DEFAULT_DB, help="Harness memory SQLite path")
+    p.add_argument("--memory", "--db", dest="db", default=DEFAULT_DB, help="Harness memory SQLite path")
     p.add_argument("--control-port", type=int, default=25941)
     p.add_argument("--state-port", type=int, default=25942)
     args = p.parse_args(argv)

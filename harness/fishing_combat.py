@@ -46,6 +46,12 @@ ACTION_GAP_S = healing.USE_GAP_S     # 0.55 s server action delay
 STAT_POTION_RECHECK_S = 120.0        # fallback timer if server buff title is blank
 FOOD_RECHECK_S = 600.0
 COMBAT_RANGE = 14
+HUMAN_BODY_GRAPHICS = frozenset({0x0190, 0x0191, 0x0192, 0x0193, 0x025D, 0x025E})
+NPC_CREW_WORDS = (
+    "captain", "crew", "pirate", "raider", "norse", "druid", "tradesman",
+    "merchant", "explorer", "corsair", "marauder", "reaver", "sailor",
+    "boatswain", "quartermaster", "fisherman",
+)
 
 _GAUGE_RE = re.compile(r"(\d+)\s*/\s*(\d+)(?:\s*\(([\d.]+)%\))?")
 
@@ -89,11 +95,14 @@ def pick_sea_target(
             continue
         if m.get("notoriety") in (1, 2, 7):
             continue
-        # Never target another player (flag 0x20) or any castaway
+        # Never target another player (flag 0x20), humanoid NPC ship crew (0x0190/0x0191), or Castaways
         if (m.get("flags") or 0) & 0x20:
             continue
+        if (m.get("graphic") or 0) in HUMAN_BODY_GRAPHICS:
+            continue
         lbl = (world.get("labels") or {}).get(k) or m.get("name") or ""
-        if "castaway" in lbl.lower():
+        low = lbl.lower()
+        if "castaway" in low or any(w in low for w in NPC_CREW_WORDS):
             continue
         # Skip non-combat crew carried on own ship (notoriety 2 already excluded above)
         if k in own_passengers and m.get("notoriety") not in combat.ATTACKABLE_NOTORIETY:
@@ -331,6 +340,45 @@ def parse_ship_status(world: dict) -> ShipIntegrity:
         repair_ready=(rep_status is not None and rep_status.lower() == "ready"),
         repair_status=rep_status,
     )
+
+
+def find_ready_ship_ability(world: dict, keyword: str = "mariner's fortune") -> tuple[dict, int] | None:
+    """If Ship Abilities Hotbar (`0x69C42589`) shows ability `keyword` as `Ready`, return `(gump, button_id)`."""
+    g = None
+    for cand in reversed(world.get("gumps") or ()):
+        if cand.get("open") and fishing_spot.gump_id_int(cand) == GUMP_SHIP_ABILITIES:
+            g = cand
+            break
+    if g is None:
+        return None
+    layout = g.get("layout") or ""
+    lines = list(g.get("lines") or ())
+    buttons: list[tuple[int, int]] = []
+    texts: list[tuple[int, str]] = []
+    for tok in re.findall(r"\{\s*([^}]+?)\s*\}", layout):
+        parts = tok.split()
+        if not parts:
+            continue
+        cmd = parts[0].lower()
+        try:
+            if cmd == "button" and len(parts) >= 8:
+                buttons.append((int(parts[2]), int(parts[7])))
+            elif cmd == "text" and len(parts) >= 5:
+                idx = int(parts[4])
+                if 0 <= idx < len(lines):
+                    texts.append((int(parts[2]), lines[idx]))
+        except ValueError:
+            continue
+    kw = keyword.lower()
+    for ty, txt in texts:
+        if kw not in txt.lower():
+            continue
+        if not any(0 <= (sy - ty) <= 35 and "ready" in stxt.lower() for sy, stxt in texts):
+            continue
+        near_btn = min(((abs(by - ty), bid) for by, bid in buttons if abs(by - ty) <= 24), default=None)
+        if near_btn is not None:
+            return g, near_btn[1]
+    return None
 
 
 def plan_ship_repair(

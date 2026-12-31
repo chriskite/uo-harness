@@ -18,8 +18,11 @@ import fishing_combat as fc
 import fishing_spot as fs
 import healing
 import home as home_mod
+import pathfind
 import places
 import pouch
+import uomap
+from collections import deque
 from ocean_nav import OceanMap, ocean_dist
 
 GUMP_DOCKMASTER = 0xC3F338D5         # 3287496917
@@ -359,19 +362,142 @@ def open_dockmaster(
     raise DockError(f"dockmaster {dm[2]!r} did not open gump 0x{GUMP_DOCKMASTER:08X} within {timeout_s:.1f}s")
 
 
+def _open_sky_los(umap: uomap.UoMap, td, x0: int, y0: int, x1: int, y1: int) -> bool:
+    """True when no wall, roof, or non-surface LOS blocker (z >= 3) obstructs `(x0,y0) -> (x1,y1)`."""
+    steps = max(abs(x1 - x0), abs(y1 - y0), 1)
+    for i in range(0, steps):
+        x = int(round(x0 + (x1 - x0) * i / steps))
+        y = int(round(y0 + (y1 - y0) * i / steps))
+        for s in umap.statics(x, y):
+            fl = td.item(s.graphic).flags
+            if (fl & (uomap.WALL | uomap.ROOF)) and s.z >= 3:
+                return False
+            if (fl & uomap.NOSHOOT) and not (fl & uomap.SURFACE) and s.z >= 3:
+                return False
+    return True
+
+
+def find_launch_stand_tile(
+    pos: tuple[int, int, int],
+    dm_pos: tuple[int, int],
+    ocean_map: OceanMap | None,
+    *,
+    max_dm_dist: int = 12,
+    min_current_hits: int = 8,
+) -> tuple[int, int] | None:
+    """Find a reachable pier/shore tile within `max_dm_dist` of the Dockmaster that has unobstructed
+    open-sky LOS to open water (clr>=2 within 6..12 tiles). Returns `None` if current `pos` already
+    has plenty of clear water LOS (e.g. DTF Guild House)."""
+    if ocean_map is None:
+        return None
+    try:
+        umap = uomap.UoMap(0)
+        walk = pathfind.Walk(umap)
+    except Exception:
+        return None
+    td = walk.td
+    px, py, pz = int(pos[0]), int(pos[1]), int(pos[2])
+    dm_x, dm_y = int(dm_pos[0]), int(dm_pos[1])
+
+    def _los_hits(sx: int, sy: int) -> int:
+        n = 0
+        for wy in range(sy - 12, sy + 13, 2):
+            for wx in range(sx - 12, sx + 13, 2):
+                d = max(abs(wx - sx), abs(wy - sy))
+                if 6 <= d <= 12 and ocean_map.is_sailable(wx, wy, 2) and _open_sky_los(umap, td, sx, sy, wx, wy):
+                    n += 1
+        return n
+
+    if _los_hits(px, py) >= min_current_hits:
+        return None
+
+    q = deque([(px, py, pz)])
+    seen = {(px, py): pz}
+    best = None
+    best_key = (0, 999)
+    while q:
+        x, y, z = q.popleft()
+        if z >= 0 and max(abs(x - dm_x), abs(y - dm_y)) <= max_dm_dist:
+            hits = _los_hits(x, y)
+            if hits > 0:
+                key = (-hits, max(abs(x - px), abs(y - py)))
+                if best is None or key < best_key:
+                    best_key = key
+                    best = (x, y)
+        for d in range(8):
+            res = walk.can_walk(x, y, z, d)
+            if res is None:
+                continue
+            nx, ny, nz = res
+            if nz < 0 or (nx, ny) in seen or max(abs(nx - dm_x), abs(ny - dm_y)) > max_dm_dist + 2:
+                continue
+            seen[(nx, ny)] = nz
+            q.append((nx, ny, nz))
+    return best
+
+
+def launch_water_candidates(
+    pos: tuple[float, float],
+    ocean_map: OceanMap | None,
+    *,
+    min_dist: int = 6,
+    max_dist: int = 12,
+    limit: int = 18,
+) -> list[tuple[int, int]]:
+    """Well-spaced LOS-clear sailable water tiles within Outlands' ~12-tile ship-placement range of `pos`.
+    Live Saltshore Docks verified d>=14 returns 'That location is too far away.' while clr>=2
+    (>=8 tiles water clearance) fits a 5x15 Medium Dragonship."""
+    px, py = int(round(pos[0])), int(round(pos[1]))
+    if ocean_map is None:
+        return [(px + dx, py + dy) for dx, dy in (
+            (0, -11), (0, 11), (11, 0), (-11, 0), (9, -9), (-9, -9), (9, 9), (-9, 9),
+        )]
+    umap = None
+    td = None
+    try:
+        umap = uomap.UoMap(0)
+        td = uomap.tiledata()
+    except Exception:
+        umap = None
+    scored: list[tuple[int, int, float, int, int, int]] = []
+    for dy in range(-max_dist, max_dist + 1):
+        for dx in range(-max_dist, max_dist + 1):
+            d = max(abs(dx), abs(dy))
+            if d < min_dist or d > max_dist:
+                continue
+            x, y = px + dx, py + dy
+            if not ocean_map.is_sailable(x, y, 1):
+                continue
+            clr = 3 if ocean_map.is_sailable(x, y, 3) else (2 if ocean_map.is_sailable(x, y, 2) else 1)
+            los_ok = 0 if (umap is None or _open_sky_los(umap, td, px, py, x, y)) else 1
+            # Prefer LOS-clear, then clr>=2 (fits Medium Dragonship) at d~10-12 tiles, then wider clearance
+            scored.append((los_ok, 0 if clr >= 2 else 1, abs(d - 10.5), -clr, x, y))
+    scored.sort()
+    chosen: list[tuple[int, int]] = []
+    for _, _, _, _, x, y in scored:
+        if all(max(abs(x - cx), abs(y - cy)) >= 3 for cx, cy in chosen):
+            chosen.append((x, y))
+            if len(chosen) >= limit:
+                break
+    return chosen
+
+
 def launch_ship(
     io,
     ship_name: str = "Prom Night",
     *,
+    ocean_map: OceanMap | None = None,
     max_cooldown_wait_s: float = 210.0,
     on_wait=None,
     clock=time.monotonic,
     sleep=time.sleep,
 ) -> dict:
     """Open the nearby Dockmaster and launch `ship_name`, waiting out the 3-minute post-travel
-    cooldown if the server requires it."""
+    cooldown if required and answering the `0x6C` water-placement cursor (cliloc 502482)."""
     want = ship_name.strip().lower()
     t_start = clock()
+    candidates: list[tuple[int, int]] | None = None
+    cand_idx = 0
 
     while True:
         dm_gump, st, _ = open_dockmaster(io, clock=clock, sleep=sleep)
@@ -380,11 +506,14 @@ def launch_ship(
             names = [s.name for s in dm_gump.ships]
             raise DockError(f"ship {ship_name!r} not in Dockmaster list (found: {names})")
 
+        prev_cur = (st["world"].get("target") or {}).get("cursor_id") if (st["world"].get("target") or {}).get("active") else None
         io.send(actions.gump_reply(
             dm_gump.serial, GUMP_DOCKMASTER, ship.launch_button, dm_gump.layout, dm_gump.lines,
         ))
-        wait_deadline = clock() + 4.0
+        wait_deadline = clock() + 4.5
         cooldown_s: float | None = None
+        targeted_cursor: int | None = prev_cur
+        placement_rejected = False
         while clock() < wait_deadline:
             sleep(0.2)
             st, evs = io.poll()
@@ -398,12 +527,37 @@ def launch_ship(
                 if "traveled too recently" in low or "must wait" in low:
                     cooldown_s = parse_wait_seconds(txt) or 15.0
                     break
-            if cooldown_s is not None:
+                if targeted_cursor is not None and (
+                    "that location" in low or "cannot place" in low or "blocked" in low
+                    or "too far" in low or "line of sight" in low
+                ):
+                    placement_rejected = True
+                    break
+            if cooldown_s is not None or placement_rejected:
                 break
             # Also succeed if self is now carried inside a boat (0xF6)
             me_key = (st["world"].get("self") or {}).get("serial")
             if me_key and any(me_key in (b.get("passengers") or ()) for b in (st["world"].get("boats") or {}).values()):
                 return {"ok": True, "ship": ship.name, "state": st}
+            # Answer server's 0x6C ground target cursor ("Where do you wish to place the ship?")
+            cur = st["world"].get("target") or {}
+            if cur.get("active") and cur.get("cursor_id") is not None and cur["cursor_id"] != targeted_cursor:
+                if candidates is None:
+                    s_pos = st["world"].get("self") or {}
+                    m_pos = (st.get("movement") or {}).get("pos")
+                    ref = (m_pos[0], m_pos[1]) if (m_pos and len(m_pos) >= 2) else (s_pos.get("x") or 0, s_pos.get("y") or 0)
+                    candidates = launch_water_candidates(ref, ocean_map)
+                if cand_idx >= len(candidates):
+                    raise DockError(f"all {len(candidates)} water placement tiles rejected for {ship.name!r}")
+                wx, wy = candidates[cand_idx]
+                cand_idx += 1
+                targeted_cursor = cur["cursor_id"]
+                io.send(actions.target_xyz(targeted_cursor, wx, wy, -5, 0, cur.get("cursor_type") or 0))
+                wait_deadline = max(wait_deadline, clock() + 3.5)
+
+        if placement_rejected:
+            sleep(0.6)
+            continue
 
         if cooldown_s is None:
             raise DockError(f"no launch confirmation or cooldown after clicking Launch ({ship.launch_button})")
@@ -597,19 +751,26 @@ def supply_check(
     return SupplyReport(ok=(len(missing) == 0), missing=missing, counts=counts)
 
 
-def _open_container_wait(io, serial: int, *, timeout_s: float = 2.0, clock=time.monotonic, sleep=time.sleep) -> dict:
-    """Double-click container `serial` and wait until it appears in `world['containers']`."""
+def _open_container_wait(io, serial: int, *, timeout_s: float = 2.4, clock=time.monotonic, sleep=time.sleep) -> dict:
+    """Double-click container `serial` and wait until it appears in `world['containers']`,
+    re-clicking once after 0.8 s if Outlands' object-use cooldown dropped the first click."""
     st, _ = io.poll()
     ck = f"0x{serial:08X}"
     if ck in (st["world"].get("containers") or ()):
         return st
     io.send(actions.dclick(serial))
-    end = clock() + timeout_s
+    sent_t = clock()
+    retried = False
+    end = sent_t + timeout_s
     while clock() < end:
         sleep(0.15)
         st, _ = io.poll()
         if ck in (st["world"].get("containers") or ()):
+            sleep(0.6)   # respect Outlands ~0.6s object-use cooldown before the next container open
             return st
+        if not retried and (clock() - sent_t) >= 0.8:
+            io.send(actions.dclick(serial))
+            retried = True
     return st
 
 

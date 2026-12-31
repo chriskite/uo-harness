@@ -297,12 +297,18 @@ def pick_fishing_spot(
         est = r.est_pos(origin)
         if any(ocean_dist(est, prev) <= recent_radius for prev in recent_spots):
             continue
-        # Penalize spots very close to a known ship hazard
+        # Skip spots sitting right on top of a hostile NPC/player ship
+        blocked_by_ship = False
         hz_pen = 0.0
         for hz in ship_hazards:
             d = ocean_dist(est, (hz.x, hz.y))
-            if d < hz.radius:
+            if d < (40.0 if hz.kind == "npc_ship" else 65.0):
+                blocked_by_ship = True
+                break
+            if d < hz.radius + 20.0:
                 hz_pen += 200.0 if hz.kind != "npc_ship" else 60.0
+        if blocked_by_ship:
+            continue
         score = r.distance + hz_pen
         if score < best_score:
             best_score = score

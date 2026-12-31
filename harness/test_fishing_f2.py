@@ -262,6 +262,42 @@ class TestFishingCombat(unittest.TestCase):
         w["gumps"][1]["lines"] = ["2m 15s"]
         self.assertTrue(fc.emergency_hull_retreat(w, ME))
 
+    def test_ignores_npc_ship_crew_and_activates_mariners_fortune(self):
+        w = _base_world()
+        # Real live Norse ship crew from 20261230_235127: humanoid graphics 0x0190/0x0191, notoriety 3
+        w["mobiles"]["0x00872860"] = {"name": "a norse captain", "graphic": 0x0190, "notoriety": 3, "x": 3264, "y": 2621, "z": -2}
+        w["mobiles"]["0x00872861"] = {"name": "a norse crewman", "graphic": 0x0191, "notoriety": 3, "x": 3265, "y": 2621, "z": -2}
+        w["self"]["x"], w["self"]["y"] = 3274, 2614
+        self.assertIsNone(fc.pick_sea_target(w, ME, own_ship_serial=SHIP))
+
+        # Real Ship Abilities Hotbar (0x69C42589) captured live 20261230_235127
+        w["gumps"] = [{
+            "serial": "0x08450F70",
+            "gump_id": "0x69C42589",
+            "open": True,
+            "lines": ["No Ability Installed", "Mariner's Fortune", "Ready"],
+            "layout": (
+                "{ resizepic 15 124 11571 335 200 }"
+                "{ button 32 232 2151 2154 1 0 7 }"
+                "{ text 70 226 2606 1 18 0 1 0 0 0 }"
+                "{ text 70 245 2655 2 18 0 1 0 0 0 }"
+            ),
+        }]
+        hit = fc.find_ready_ship_ability(w, "mariner's fortune")
+        self.assertIsNotNone(hit)
+        self.assertEqual(hit[1], 7)
+
+        # On cooldown -> None
+        w["gumps"][0]["lines"][2] = "4m 12s"
+        self.assertIsNone(fc.find_ready_ship_ability(w, "mariner's fortune"))
+
+        # Spyglass spot camped by NPC ship (13t West spot + 14t SW Norse ship -> ~11t apart) is skipped!
+        spot = fs.SpyglassRow(0, "fishing_spot", "a fishing spot", 13, "West", fs.SPYGLASS_SPOT_ICON, 2102, 100, 200)
+        norse = fs.SpyglassRow(1, "npc_ship", "a medium norse ship", 14, "Southwest", fs.SPYGLASS_SHIP_ICON, 2102, 101, 201)
+        spy = fs.SpyglassParsed(serial=1, continuous=True, player_radius=82, other_radius=164, rows=[spot, norse])
+        hazards, _ = fs.spyglass_hazards(spy, (3278, 2614))
+        self.assertIsNone(fs.pick_fishing_spot(spy, (3278, 2614), ship_hazards=hazards))
+
 
 if __name__ == "__main__":
     unittest.main()
