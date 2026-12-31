@@ -983,3 +983,248 @@ def deposit_special_nets_to_chest(
         sleep(0.3)
         moved += amt
     return {"moved": moved, "stacks": len(nets), "dest": f"0x{dest:08X}", "used_pouch": dest != chest}
+
+
+BANK_CURRENCY_GRAPHICS = frozenset({fs.GOLD_GRAPHIC, fs.DOUBLOON_GRAPHIC})
+
+
+def bank_deposit_safe_serial(home: dict) -> int | None:
+    """Resolve the house's Bank Deposit Safe serial from `home['dropoff']['steps']`."""
+    steps = ((home or {}).get("dropoff") or {}).get("steps") or ()
+    for step in steps:
+        if "bank deposit safe" in (step.get("name") or "").lower() and step.get("serial"):
+            return combat._serial(step["serial"])
+    return None
+
+
+def _is_bank_currency(world: dict, serial_key: str, item: dict) -> bool:
+    gr = item.get("graphic")
+    if gr in BANK_CURRENCY_GRAPHICS:
+        return True
+    nm = (item.get("name") or (world.get("labels") or {}).get(serial_key) or "").lower()
+    return "bank check" in nm or "prevalia coin" in nm
+
+
+def _open_crates_and_pouches(io, *, clock=time.monotonic, sleep=time.sleep) -> tuple[dict, list[int]]:
+    """Open every Shipping Crate on HOME_SHIPPING_CRATE_TILE and any nested pouches inside them."""
+    st, _ = io.poll()
+    w = st["world"]
+    crate_sers = find_home_shipping_crates(w)
+    for cser in crate_sers:
+        st = _open_container_wait(io, cser, clock=clock, sleep=sleep)
+        w = st["world"]
+        ck = f"0x{cser:08X}"
+        nested_pouches = sorted(
+            combat._serial(k) for k, it in (w.get("items") or {}).items()
+            if it.get("container") == ck and it.get("graphic") == pouch.POUCH_GRAPHIC
+        )
+        for pser in nested_pouches:
+            st = _open_container_wait(io, pser, clock=clock, sleep=sleep)
+            w = st["world"]
+    return st, crate_sers
+
+
+def carve_and_cut_fish_in_pack(
+    io,
+    *,
+    cut_exotic: bool = True,
+    clock=time.monotonic,
+    sleep=time.sleep,
+) -> dict:
+    """Carve regular raw fish (`CARVABLE_FISH_GRAPHICS`: 0x09CC..0x09CF, 0x1E1E) via double-click
+    (0x06) and optionally cut exotic fish (`EXOTIC_FISH_GRAPHICS`) with scissors (0x0F9F) in
+    Logan's backpack so the Resource Stockpile accepts the resulting fillets and steaks."""
+    st, _ = io.poll()
+    w = st["world"]
+    me_ser = (w.get("self") or {}).get("serial")
+    if not me_ser:
+        return {"carved": 0, "exotic_cut": 0}
+    me = combat._serial(me_ser)
+    pack = combat.backpack(w.get("items") or {}, me)
+    if pack is None:
+        return {"carved": 0, "exotic_cut": 0}
+
+    carved = 0
+    carvable = [
+        combat._serial(k) for k, it in combat.pack_items(w.get("items") or {}, pack)
+        if it.get("graphic") in fs.CARVABLE_FISH_GRAPHICS
+    ]
+    for fser in carvable:
+        io.send(actions.dclick(fser))
+        carved += 1
+        sleep(0.75)
+
+    exotic_cut = 0
+    if cut_exotic:
+        st, _ = io.poll()
+        w = st["world"]
+        scissors_list = healing.in_pack(w, me, fs.SCISSORS_GRAPHIC)
+        if scissors_list:
+            sc_ser = scissors_list[0][0]
+            exotics = [
+                (combat._serial(k), int(it.get("graphic") or 0))
+                for k, it in combat.pack_items(w.get("items") or {}, pack)
+                if it.get("graphic") in fs.EXOTIC_FISH_GRAPHICS
+            ]
+            for fser, fgr in exotics:
+                io.send(actions.dclick(sc_ser))
+                deadline = clock() + 1.8
+                cur = None
+                while clock() < deadline:
+                    sleep(0.1)
+                    st, evs = io.poll()
+                    for ev in evs:
+                        if ev.get("ev") == "target" and ev.get("active"):
+                            cur = ev
+                            break
+                    if cur is not None:
+                        break
+                    tcur = (st.get("world") or {}).get("target") or {}
+                    if tcur.get("active"):
+                        cur = tcur
+                        break
+                if cur is None:
+                    continue
+                io.send(actions.target_object(
+                    cur["cursor_id"], fser, 0, 0, 0, fgr, cur.get("cursor_type") or 0,
+                ))
+                exotic_cut += 1
+                sleep(0.75)
+    return {"carved": carved, "exotic_cut": exotic_cut}
+
+
+def unpack_home_shipping_crates(
+    io,
+    home: dict,
+    *,
+    cut_exotic: bool = True,
+    dropoff_fn=None,
+    max_batches: int = 8,
+    weight_margin: int = 35,
+    clock=time.monotonic,
+    sleep=time.sleep,
+) -> dict:
+    """Full Logan's House post-voyage Shipping Crate unpack + dropoff sequence:
+      1. Open Shipping Crates on (3573, 3249) and nested pouches.
+      2. Move Special Fishing Nets -> main chest Special Nets pouch (0x74D47288).
+      3. Drop Gold (0x0EED), Doubloons (0x0F33), Bank Checks directly -> Bank Deposit Safe (0x431E86F5).
+      4. In weight-safe batches: pull remaining crate items into backpack, carve whole raw fish
+         (0x09CC..0x09CF, 0x1E1E) + cut exotic fish with scissors, then run `dropoff_fn`
+         (Tomes, Resource Stockpile, Bank Deposit Safe, Magic Item Recycler, to_chest, Storage Shelf).
+      5. Always runs at least one carve/cut + `dropoff_fn` pass even when no Shipping Crate is present.
+    """
+    st, crate_sers = _open_crates_and_pouches(io, clock=clock, sleep=sleep)
+    w = st["world"]
+    me_ser = (w.get("self") or {}).get("serial")
+    if not me_ser:
+        return {"nets": 0, "currency_stacks": 0, "crate_items_moved": 0, "carved": 0, "exotic_cut": 0, "batches": 0}
+    me = combat._serial(me_ser)
+    pack = combat.backpack(w.get("items") or {}, me)
+
+    # 1. Special Fishing Nets -> main house chest pouch
+    net_res = deposit_special_nets_to_chest(io, home, include_crates=True, clock=clock, sleep=sleep)
+
+    # 2. Gold & Doubloons directly from Shipping Crates -> Bank Deposit Safe (avoids backpack weight)
+    currency_stacks = 0
+    safe_ser = bank_deposit_safe_serial(home)
+    if safe_ser is not None and crate_sers:
+        st, _ = io.poll()
+        w = st["world"]
+        items = w.get("items") or {}
+        currencies: list[tuple[int, int]] = []
+        seen_c: set[int] = set()
+        for cser in crate_sers:
+            for k, it in combat.pack_items(items, cser):
+                ser = combat._serial(k)
+                if ser in seen_c:
+                    continue
+                if _is_bank_currency(w, k, it):
+                    seen_c.add(ser)
+                    currencies.append((ser, int(it.get("amount") or 1)))
+        for ser, amt in currencies:
+            io.send(actions.lift(ser, amt))
+            sleep(0.25)
+            io.send(actions.drop(ser, combat.DROP_AUTO, combat.DROP_AUTO, 0, container_serial=safe_ser))
+            sleep(0.35)
+            currency_stacks += 1
+
+    # 3. Remaining crate items -> backpack in weight-safe batches -> carve/cut fish -> dropoff_fn
+    crate_items_moved = 0
+    total_carved = 0
+    total_exotic = 0
+    batches = 0
+    tried: set[int] = set()
+
+    while batches < max_batches:
+        st, _ = io.poll()
+        w = st["world"]
+        items = w.get("items") or {}
+        s_now = w.get("self") or {}
+        max_w = int(s_now.get("max_weight") or 450)
+        moved_this_batch = 0
+
+        if pack is not None and crate_sers:
+            pending: list[tuple[int, int]] = []
+            seen_p: set[int] = set()
+            for cser in crate_sers:
+                for k, it in combat.pack_items(items, cser):
+                    ser = combat._serial(k)
+                    if ser in tried or ser in seen_p:
+                        continue
+                    # Skip nested pouch containers themselves (their contents are yielded by pack_items)
+                    if it.get("graphic") == pouch.POUCH_GRAPHIC:
+                        continue
+                    # Already handled in Steps 1-2 (avoid re-lifting if server 0x1D removal lags)
+                    if fs.is_special_fishing_net(w, k, it):
+                        continue
+                    if safe_ser is not None and _is_bank_currency(w, k, it):
+                        continue
+                    seen_p.add(ser)
+                    pending.append((ser, int(it.get("amount") or 1)))
+
+            for ser, amt in pending:
+                cur_w = int(((st["world"].get("self") or {}).get("weight")) or 0)
+                if moved_this_batch > 0 and cur_w >= max_w - weight_margin:
+                    break
+                tried.add(ser)
+                io.send(actions.lift(ser, amt))
+                sleep(0.25)
+                io.send(actions.drop(ser, combat.DROP_AUTO, combat.DROP_AUTO, 0, container_serial=pack))
+                sleep(0.3)
+                moved_this_batch += 1
+                crate_items_moved += 1
+                st, _ = io.poll()
+
+        fish_res = carve_and_cut_fish_in_pack(io, cut_exotic=cut_exotic, clock=clock, sleep=sleep)
+        total_carved += fish_res["carved"]
+        total_exotic += fish_res["exotic_cut"]
+
+        if dropoff_fn is not None:
+            dropoff_fn()
+        batches += 1
+
+        if moved_this_batch == 0:
+            break
+        # Check if any untried non-pouch items still remain in Shipping Crates
+        st, _ = io.poll()
+        w_after = st["world"]
+        items_after = (w_after.get("items") or {})
+        more = any(
+            combat._serial(k) not in tried
+            and it.get("graphic") != pouch.POUCH_GRAPHIC
+            and not fs.is_special_fishing_net(w_after, k, it)
+            and not (safe_ser is not None and _is_bank_currency(w_after, k, it))
+            for cser in crate_sers
+            for k, it in combat.pack_items(items_after, cser)
+        )
+        if not more:
+            break
+
+    return {
+        "nets": net_res.get("moved", 0),
+        "currency_stacks": currency_stacks,
+        "crate_items_moved": crate_items_moved,
+        "carved": total_carved,
+        "exotic_cut": total_exotic,
+        "batches": batches,
+    }

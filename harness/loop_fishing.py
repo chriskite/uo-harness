@@ -656,6 +656,32 @@ class FishingLoop:
         return None
 
     # ------------------------------------------------------------ land launch & home restock
+    def _home_unpack_and_dropoff(self, h: dict) -> None:
+        def _run_dropoff():
+            if not h.get("dropoff"):
+                return
+            try:
+                dropoff_mod.run(self.io, Human(), h["dropoff"])
+            except Exception as e:
+                log(f"home dropoff skipped: {e}")
+
+        try:
+            res = boat_dock.unpack_home_shipping_crates(
+                self.io,
+                h,
+                cut_exotic=self.cfg.cut_exotic,
+                dropoff_fn=_run_dropoff,
+                clock=self.clock,
+                sleep=self.sleep,
+            )
+            log(
+                f"home unpack: nets={res['nets']} currency={res['currency_stacks']} "
+                f"crate_items={res['crate_items_moved']} carved={res['carved']} "
+                f"exotic_cut={res['exotic_cut']} batches={res['batches']}"
+            )
+        except Exception as e:
+            log(f"home unpack skipped: {e}")
+
     def _recall_own_rune(self, st: dict, rune_name: str | None) -> dict:
         """Recall using one of our backpack runebooks/runetomes (preferring the remembered book holding `rune_name`)."""
         w = st["world"]
@@ -701,21 +727,13 @@ class FishingLoop:
             log(f"[dry-run] would launch {self.cfg.ship_name} from {target.dock['name']} ({target.method})")
             return st
 
-        # If starting at Logan's House, deposit any Special Fishing Nets and resupply from the Storage Shelf
-        # (loadout supplies 5 spyglasses, leather fishing nets, ship repair kits, potions, bandages)
+        # If starting at Logan's House, unpack any Shipping Crates (nets, gold/doubloons, carve/cut fish)
+        # and run full dropoff + Storage Shelf resupply before departing
         h = home_mod.for_character((st["world"].get("self") or {}).get("name"))
         s_now = st["world"].get("self") or {}
         if h and home_mod.at_home((s_now.get("x"), s_now.get("y")), s_now.get("map"), h):
-            try:
-                boat_dock.deposit_special_nets_to_chest(self.io, h, clock=self.clock, sleep=self.sleep)
-            except Exception as e:
-                log(f"home special-net deposit skipped: {e}")
-            if h.get("dropoff"):
-                try:
-                    dropoff_mod.run(self.io, Human(), h["dropoff"])
-                    st, _ = self.io.poll()
-                except Exception as e:
-                    log(f"home resupply skipped: {e}")
+            self._home_unpack_and_dropoff(h)
+            st, _ = self.io.poll()
 
         # If not positioned at the target dock's launch spot yet, travel via home/DTF library and walk out
         _, pos, _, _ = self._me_and_boat(st)
@@ -1122,16 +1140,7 @@ class FishingLoop:
                             (st_home["world"]["self"].get("x"), st_home["world"]["self"].get("y")),
                             st_home["world"]["self"].get("map"), h
                         ):
-                            try:
-                                boat_dock.deposit_special_nets_to_chest(
-                                    self.io, h, clock=self.clock, sleep=self.sleep,
-                                )
-                            except Exception as e:
-                                log(f"home special-net deposit skipped: {e}")
-                            try:
-                                dropoff_mod.run(self.io, Human(), h["dropoff"])
-                            except Exception as e:
-                                log(f"home dropoff skipped: {e}")
+                            self._home_unpack_and_dropoff(h)
                 self.end_reason = "done" if (finish or self._time_up(now)) else "restock"
                 self._set_intent(f"Docked & home ({self.end_reason})", "done")
                 return "done"

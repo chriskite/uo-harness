@@ -128,9 +128,11 @@ Uses `harness/dockmasters.py` + `harness/places.py` (`rune_libraries.json`) + `h
     - **If supplies OK & shift continues:** sail straight back out into `SailSearch` (**0 launch cooldown!**).
     - **If low on supplies or shift ending:** click **`Dock Ship` (`button 7`)** (wait out stationary 5 s / combat 10 s timer if prompted), confirm `"You dock the ship at the dockmaster."`, then recall to **Logan's House** (`3575, 3251, 6`).
 - **Home unpack & restock (`Logan's House` at `3575, 3251, 6`):**
-  - Call `boat_dock.deposit_special_nets_to_chest()` **before** `dropoff.py` to move all looted **Special Fishing Nets (`0x0DCA`, non-leather)** from the backpack and any home Shipping Crates (`0x0E3D`, including nested pouches) into the **Special Fishing Nets pouch (`0x74D47288`, `homes.json` `Logan Wolf.fishing.special_nets_pouch`, auto-discovered by contents if replaced)** inside the main house chest (`0x4AE0DD2C`), leaving crafted leather nets in the backpack.
-  - Run `dropoff.py` (`New Drop Off` tomes, stockpile, bank deposit safe, magic item recycler, and **Storage Shelf `0x6CEB65CD` Resupply** — which automatically resupplies **5 spyglasses (`0x14F5`)**, **crafted leather fishing nets (`0x0DCA`)**, **ship repair kits (`0x649E`)**, potions, bandages, and food). Also called when starting a shift at Logan's House so departure always has a full loadout.
-  - Shipping Crate containers on `(3573, 3249, 6)` are detected by `find_home_shipping_crates()`.
+  - Call `boat_dock.unpack_home_shipping_crates()` (both at home-start and after docking/recalling home):
+    1. Open all home Shipping Crates (`0x0E3D`) on `(3573, 3249, 6)` and any nested pouches inside them.
+    2. Deposit looted **Special Fishing Nets (`0x0DCA`, non-leather)** from backpack and crates into the **Special Fishing Nets pouch (`0x74D47288`, `homes.json` `Logan Wolf.fishing.special_nets_pouch`, auto-discovered by contents if replaced)** inside the main house chest (`0x4AE0DD2C`), leaving crafted leather nets in the backpack.
+    3. Drop **Gold (`0x0EED`)**, **Doubloons (`0x0F33`)**, and **Bank Checks** directly from Shipping Crates onto the **Bank Deposit Safe (`0x431E86F5`)** (zero backpack weight).
+    4. In weight-safe batches: lift remaining Shipping Crate items (uncut fish, raw crabs/lobsters/fillets, maps, scrolls, gems, magic items, rares) into backpack → **carve whole raw fish** (`0x09CC..0x09CF` raw large fish → `0x1E1C` raw fish fillet; `0x1E1E` raw fish → `0x097A` raw fish steak) via double-click (`0x06`) and **cut exotic fish** (`EXOTIC_FISH_GRAPHICS`) with scissors (`0x0F9F`) → run `dropoff.py` (all 7 tomes, **Resource Stockpile `0x62645C82`**, **Bank Deposit Safe `0x431E86F5`**, **Magic Item Recycler**, `to_chest`, and **Storage Shelf `0x6CEB65CD` Resupply** for 5 spyglasses, leather nets, repair kits, potions, bandages, food).
 
 ### 3.4 Fishing Spot cycle, loot & exotic fish cutting (`harness/fishing_spot.py`)
 

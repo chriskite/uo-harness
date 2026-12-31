@@ -38,10 +38,15 @@ FISH_CODEX_GRAPHIC = 0x2E78
 ROPE_GRAPHIC = 0x14FA
 FOOD_TRAY_GRAPHIC = 0x70D5
 RAW_FISH_FILLET_GRAPHIC = 0x1E1C
+RAW_FISH_STEAK_GRAPHIC = 0x097A
+# Whole regular raw fish that carve in-place into fillets (0x1E1C) or steaks (0x097A) on double-click (0x06) in backpack
+# Verified live 20261231_121419 (0x09CC raw large fish -> 0x1E1C raw fish fillet; 0x1E1E raw fish -> 0x097A raw fish steak)
+CARVABLE_FISH_GRAPHICS = frozenset({0x09CC, 0x09CD, 0x09CE, 0x09CF, 0x1E1E})
 RAW_FISH_GRAPHICS = frozenset({
-    0x09CC, 0x09CD, 0x09CE, 0x09CF,  # fish
-    0x1E1C, 0x1E1D, 0x1E1E,          # raw fish fillets / steaks
-    0x44D1, 0x44D2, 0x44D3, 0x44D4,  # crabs / lobsters
+    0x097A,                          # raw fish steaks
+    0x09CC, 0x09CD, 0x09CE, 0x09CF,  # whole raw fish / raw large fish
+    0x1E1C, 0x1E1D, 0x1E1E,          # raw fish fillets / whole raw fish
+    0x44D1, 0x44D2, 0x44D3, 0x44D4,  # raw crabs / raw lobsters
 })
 
 # Explicit allowlist of sea-fishing & sea-monster loot graphics safe to dump into Ship's Hold

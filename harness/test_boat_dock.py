@@ -312,5 +312,180 @@ class TestBoatDock(unittest.TestCase):
         self.assertEqual(bd._water_target_z_and_graphic(um, td, 4155, 1412), (-5, 0))
 
 
+    def test_unpack_home_shipping_crates_banks_currency_carves_fish_and_runs_dropoff(self):
+        now = [500.0]
+        def clock(): return now[0]
+        def sleep(dt): now[0] += dt
+
+        chest = 0x4AE0DD2C
+        net_pouch = 0x74D47288
+        bank_safe = 0x431E86F5
+        crate = 0x78798DAD
+        scissors = 0x40000301
+        c_chest, c_net, c_crate, c_pack = (
+            f"0x{chest:08X}", f"0x{net_pouch:08X}", f"0x{crate:08X}", f"0x{PACK:08X}"
+        )
+        home = {
+            "chest": {"serial": c_chest},
+            "fishing": {"special_nets_pouch": c_net},
+            "dropoff": {
+                "steps": [
+                    {"serial": "0x62645C82", "name": "a resource stockpile", "entry": 3006349, "target": "pack"},
+                    {"serial": f"0x{bank_safe:08X}", "name": "a bank deposit safe", "entry": 1095566},
+                ]
+            },
+        }
+
+        # Dynamic stateful FakeIO simulating live container opens, lift/drop moves, carving, scissors target
+        world = _land_state()["world"]
+        world["self"]["weight"] = 180
+        world["self"]["max_weight"] = 450
+        world["containers"] = []
+        world["items"][c_chest] = {"graphic": 0x0E41, "x": 3575, "y": 3250, "z": 23}
+        world["items"][c_crate] = {"graphic": 0x0E3D, "x": 3573, "y": 3249, "z": 6}
+        world["items"][f"0x{scissors:08X}"] = {"graphic": fs.SCISSORS_GRAPHIC, "container": c_pack}
+        world["items"]["0x40000302"] = {"graphic": fs.NET_GRAPHIC, "hue": 0, "amount": 1, "container": c_pack}
+        crate_items_initial = {
+            "0x78721262": {"graphic": fs.NET_GRAPHIC, "hue": 0x0B17, "amount": 1, "container": c_crate},
+            "0x787260FB": {"graphic": fs.GOLD_GRAPHIC, "amount": 821, "container": c_crate},
+            "0x787260FC": {"graphic": fs.DOUBLOON_GRAPHIC, "amount": 706, "container": c_crate},
+            "0x786FC9C2": {"graphic": 0x09CC, "amount": 13, "container": c_crate},      # raw large fish (carvable)
+            "0x78710152": {"graphic": 0x1E1E, "amount": 9, "container": c_crate},       # raw fish (carvable)
+            "0x786FDCDF": {"graphic": 0x44D1, "amount": 14, "container": c_crate},      # raw crab (stockpile)
+            "0x787012A1": {"graphic": 0x44D3, "amount": 11, "container": c_crate},      # raw lobster (stockpile)
+            "0x78705555": {"graphic": 0xB881, "amount": 1, "container": c_crate},       # exotic bulletfish (scissors)
+        }
+        chest_items_initial = {
+            c_net: {"graphic": 0x0E79, "container": c_chest},
+        }
+
+        class StatefulIO:
+            def __init__(self):
+                self.sent = []
+                self.pending_evs = []
+                self.pending_target = False
+                self.dropped = []   # (serial, dest_container)
+                self.carved = []    # serials dclicked
+                self.cut_targets = []  # serials targeted by scissors
+
+            def poll(self):
+                evs = list(self.pending_evs)
+                self.pending_evs.clear()
+                return {"world": world, "movement": {"pos": [3575, 3251, 6]}}, evs
+
+            def send(self, pkt: bytes):
+                self.sent.append(pkt)
+                op = pkt[0]
+                if op == 0x06:
+                    ser = int.from_bytes(pkt[1:5], "big")
+                    sk = f"0x{ser:08X}"
+                    if ser == crate and c_crate not in world["containers"]:
+                        world["containers"].append(c_crate)
+                        world["items"].update(crate_items_initial)
+                    elif ser == chest and c_chest not in world["containers"]:
+                        world["containers"].append(c_chest)
+                        world["items"].update(chest_items_initial)
+                    elif ser == scissors:
+                        self.pending_evs.append({"ev": "target", "active": True, "cursor_id": 0x9999, "cursor_type": 0})
+                    elif sk in world["items"] and world["items"][sk].get("graphic") in fs.CARVABLE_FISH_GRAPHICS:
+                        self.carved.append(ser)
+                        world["items"][sk]["graphic"] = fs.RAW_FISH_FILLET_GRAPHIC
+                elif op == 0x08:
+                    ser = int.from_bytes(pkt[1:5], "big")
+                    dest = int.from_bytes(pkt[18:22], "big")
+                    self.dropped.append((ser, dest))
+                    sk = f"0x{ser:08X}"
+                    if dest == bank_safe:
+                        world["items"].pop(sk, None)
+                    elif sk in world["items"]:
+                        world["items"][sk]["container"] = f"0x{dest:08X}"
+                elif op == 0x6C:
+                    tser = int.from_bytes(pkt[7:11], "big")
+                    self.cut_targets.append(tser)
+                    sk = f"0x{tser:08X}"
+                    if sk in world["items"]:
+                        world["items"][sk]["graphic"] = fs.RAW_FISH_FILLET_GRAPHIC
+
+        io = StatefulIO()
+        dropoff_calls = []
+
+        def fake_dropoff():
+            # Simulate Resource Stockpile sweeping all fillets/crabs/lobsters out of backpack
+            swept = [
+                k for k, it in list(world["items"].items())
+                if it.get("container") == c_pack and it.get("graphic") in fs.RAW_FISH_GRAPHICS
+            ]
+            for k in swept:
+                world["items"].pop(k, None)
+            dropoff_calls.append(len(swept))
+
+        res = bd.unpack_home_shipping_crates(
+            io, home, cut_exotic=True, dropoff_fn=fake_dropoff, clock=clock, sleep=sleep,
+        )
+        self.assertEqual(res["nets"], 1)
+        self.assertEqual(res["currency_stacks"], 2)
+        self.assertEqual(res["crate_items_moved"], 5)
+        self.assertEqual(res["carved"], 2)
+        self.assertEqual(res["exotic_cut"], 1)
+        self.assertEqual(res["batches"], 1)
+        # Verify destinations: special net -> chest pouch; gold & doubloons -> Bank Deposit Safe; fish/crab/lobster -> pack
+        by_ser = dict(io.dropped)
+        self.assertEqual(by_ser[0x78721262], net_pouch)
+        self.assertEqual(by_ser[0x787260FB], bank_safe)
+        self.assertEqual(by_ser[0x787260FC], bank_safe)
+        for s in (0x786FC9C2, 0x78710152, 0x786FDCDF, 0x787012A1, 0x78705555):
+            self.assertEqual(by_ser[s], PACK)
+        # Both whole raw fish stacks were double-clicked to carve; exotic bulletfish was cut with scissors
+        self.assertEqual(set(io.carved), {0x786FC9C2, 0x78710152})
+        self.assertEqual(io.cut_targets, [0x78705555])
+        # Resource Stockpile swept all 5 seafood stacks (2 carved fillets + 1 exotic fillet + crab + lobster)
+        self.assertEqual(dropoff_calls, [5])
+        # Crafted leather net stayed untouched in backpack
+        self.assertIn("0x40000302", world["items"])
+
+    def test_unpack_home_shipping_crates_splits_batches_when_heavy(self):
+        now = [600.0]
+        def clock(): return now[0]
+        def sleep(dt): now[0] += dt
+
+        crate = 0x78798DAE
+        c_crate, c_pack = f"0x{crate:08X}", f"0x{PACK:08X}"
+        home = {"chest": {"serial": "0x4AE0DD2C"}, "dropoff": {"steps": []}}
+
+        world = _land_state()["world"]
+        world["self"]["weight"] = 300
+        world["self"]["max_weight"] = 450
+        world["containers"] = [c_crate]
+        world["items"][c_crate] = {"graphic": 0x0E3D, "x": 3573, "y": 3249, "z": 6}
+        world["items"]["0x78000001"] = {"graphic": 0x44D1, "amount": 100, "container": c_crate}
+        world["items"]["0x78000002"] = {"graphic": 0x44D3, "amount": 100, "container": c_crate}
+
+        class HeavyIO:
+            def poll(self):
+                return {"world": world, "movement": {"pos": [3575, 3251, 6]}}, []
+
+            def send(self, pkt: bytes):
+                if pkt[0] == 0x08:
+                    ser = int.from_bytes(pkt[1:5], "big")
+                    dest = int.from_bytes(pkt[18:22], "big")
+                    world["items"][f"0x{ser:08X}"]["container"] = f"0x{dest:08X}"
+                    world["self"]["weight"] += 150
+
+        batches = []
+
+        def fake_dropoff():
+            swept = [k for k, it in list(world["items"].items()) if it.get("container") == c_pack and it.get("graphic") in fs.RAW_FISH_GRAPHICS]
+            for k in swept:
+                world["items"].pop(k, None)
+            world["self"]["weight"] = 300
+            batches.append(len(swept))
+
+        res = bd.unpack_home_shipping_crates(
+            HeavyIO(), home, cut_exotic=False, dropoff_fn=fake_dropoff, clock=clock, sleep=sleep,
+        )
+        self.assertEqual(res["crate_items_moved"], 2)
+        self.assertEqual(res["batches"], 2)
+        self.assertEqual(batches, [1, 1])
+
 if __name__ == "__main__":
     unittest.main()
