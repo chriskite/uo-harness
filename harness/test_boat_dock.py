@@ -337,6 +337,12 @@ class TestBoatDock(unittest.TestCase):
         top_x, top_y = cands[0]
         self.assertLessEqual(max(abs(top_x - bd.DTF_LAUNCH_STAND[0]), abs(top_y - bd.DTF_LAUNCH_STAND[1])), 8)
         self.assertLessEqual(max(abs(top_x - 4156), abs(top_y - 1425)), 13)
+        # Coastal water tile (4153, 1414) has land z=-15 + static 0x179C at z=-5 -> must send static graphic!
+        um = uomap.UoMap(0)
+        td = uomap.tiledata()
+        self.assertEqual(bd._water_target_z_and_graphic(um, td, 4153, 1414), (-5, 0x179C))
+        # Open ocean tile (4155, 1412) has land z=-5 and no statics -> graphic 0!
+        self.assertEqual(bd._water_target_z_and_graphic(um, td, 4155, 1412), (-5, 0))
 
 
 if __name__ == "__main__":

@@ -47,7 +47,7 @@ STARTUP_COMMANDS = (
 
 LAWLESS_DOCK_IDS = frozenset({"pub_corpse_creek"})
 DTF_DOCK_TOME_TITLES = ("Public Dockmasters", "Alliance Dockmasters 2")
-DTF_LAUNCH_STAND = (4156, 1420)           # outside NE shoreline of DTF island (5t from BigDockEnergy; 35 LOS-clear water tiles within 8.6t)
+DTF_LAUNCH_STAND = (4156, 1419)           # outside NE shoreline gap between willow/cedar trees (6t from BigDockEnergy; 38 LOS-clear water tiles)
 
 _TOKEN_RE = re.compile(r"\{\s*([^}]+?)\s*\}")
 _WAIT_MIN_SEC_RE = re.compile(r"(?:(\d+)\s*minutes?(?:\s+and\s+)?)?(?:(\d+)\s*seconds?)?", re.I)
@@ -381,6 +381,22 @@ def _build_ground_los_index(world: dict | None, umap: uomap.UoMap) -> dict[tuple
     return g_idx
 
 
+def _water_target_z_and_graphic(umap: uomap.UoMap | None, td, wx: int, wy: int) -> tuple[int, int]:
+    """Return `(z, graphic)` for a `0x6C` water target at `(wx, wy)`.
+    Coastal water tiles have underwater land at `z=-15` covered by a water static (`0x1796..0x17B2`,
+    `WET`, `z=-5`): targeting `graphic=0` hits the `-15` seabed and fails LOS, while sending the
+    water static's graphic targets the `-5` surface (verified live 20261230_205751 & 20261231_114611)."""
+    if umap is None:
+        return -5, 0
+    for s in umap.statics(wx, wy):
+        it = td.item(s.graphic) if td is not None else None
+        is_water = (0x1796 <= s.graphic <= 0x17B2) or (it is not None and bool(it.flags & uomap.WET))
+        if is_water:
+            return int(s.z), int(s.graphic)
+    _, lz = umap.land(wx, wy)
+    return int(lz), 0
+
+
 def _open_sky_los(
     umap: uomap.UoMap,
     td,
@@ -390,17 +406,21 @@ def _open_sky_los(
     y1: int,
     ground_idx: dict[tuple[int, int], list[tuple[int, int]]] | None = None,
 ) -> bool:
-    """True when no wall, roof, or non-surface LOS blocker (z >= 3) in map statics OR live
-    house multis/ground items obstructs `(x0,y0) -> (x1,y1)`."""
+    """True when no wall, roof, tree (`IMPASSABLE` height >= 8), or non-surface `NOSHOOT` blocker
+    in map statics OR live house multis/ground items obstructs `(x0,y0) -> (x1,y1)`."""
     steps = max(abs(x1 - x0), abs(y1 - y0), 1)
     for i in range(0, steps):
         x = int(round(x0 + (x1 - x0) * i / steps))
         y = int(round(y0 + (y1 - y0) * i / steps))
         for s in umap.statics(x, y):
-            fl = td.item(s.graphic).flags
-            if (fl & (uomap.WALL | uomap.ROOF)) and s.z >= 3:
+            it = td.item(s.graphic)
+            fl = it.flags
+            top = s.z + max(it.height, 1)
+            if (fl & (uomap.WALL | uomap.ROOF)) and top >= 4:
                 return False
-            if (fl & uomap.NOSHOOT) and not (fl & uomap.SURFACE) and s.z >= 3:
+            if (fl & uomap.NOSHOOT) and not (fl & uomap.SURFACE) and top >= 4:
+                return False
+            if i > 0 and (fl & uomap.IMPASSABLE) and not (fl & uomap.WET) and it.height >= 8 and top >= 6:
                 return False
         if ground_idx:
             for g, z in ground_idx.get((x, y), ()):
@@ -408,9 +428,12 @@ def _open_sky_los(
                 if it is None:
                     continue
                 fl = it.flags
-                if (fl & (uomap.WALL | uomap.ROOF)) and z >= 3:
+                top = z + max(it.height, 1)
+                if (fl & (uomap.WALL | uomap.ROOF)) and top >= 4:
                     return False
-                if (fl & uomap.NOSHOOT) and not (fl & uomap.SURFACE) and z >= 3:
+                if (fl & uomap.NOSHOOT) and not (fl & uomap.SURFACE) and top >= 4:
+                    return False
+                if i > 0 and (fl & uomap.IMPASSABLE) and not (fl & uomap.WET) and it.height >= 8 and top >= 6:
                     return False
     return True
 
@@ -621,7 +644,14 @@ def launch_ship(
                 wx, wy = candidates[cand_idx]
                 cand_idx += 1
                 targeted_cursor = cur["cursor_id"]
-                io.send(actions.target_xyz(targeted_cursor, wx, wy, -5, 0, cur.get("cursor_type") or 0))
+                wz, wgr = -5, 0
+                if ocean_map is not None:
+                    try:
+                        _um = uomap.UoMap(0)
+                        wz, wgr = _water_target_z_and_graphic(_um, uomap.tiledata(), wx, wy)
+                    except Exception:
+                        wz, wgr = -5, 0
+                io.send(actions.target_xyz(targeted_cursor, wx, wy, wz, wgr, cur.get("cursor_type") or 0))
                 wait_deadline = max(wait_deadline, clock() + 3.5)
 
         if placement_rejected:
