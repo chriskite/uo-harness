@@ -510,10 +510,14 @@ class FishingLoop:
             log(f"[dry-run] would launch {self.cfg.ship_name} from {target.dock['name']} ({target.method})")
             return st
 
-        # If starting at Logan's House, top up spyglasses from the main house chest pouch before departing
+        # If starting at Logan's House, deposit any Special Fishing Nets and top up spyglasses before departing
         h = home_mod.for_character((st["world"].get("self") or {}).get("name"))
         s_now = st["world"].get("self") or {}
         if h and home_mod.at_home((s_now.get("x"), s_now.get("y")), s_now.get("map"), h):
+            try:
+                boat_dock.deposit_special_nets_to_chest(self.io, h, clock=self.clock, sleep=self.sleep)
+            except Exception as e:
+                log(f"home special-net deposit skipped: {e}")
             try:
                 boat_dock.restock_spyglasses_from_chest(
                     self.io, h, target_count=self.cfg.target_spyglasses, clock=self.clock, sleep=self.sleep,
@@ -691,6 +695,12 @@ class FishingLoop:
                             (st_home["world"]["self"].get("x"), st_home["world"]["self"].get("y")),
                             st_home["world"]["self"].get("map"), h
                         ):
+                            try:
+                                boat_dock.deposit_special_nets_to_chest(
+                                    self.io, h, clock=self.clock, sleep=self.sleep,
+                                )
+                            except Exception as e:
+                                log(f"home special-net deposit skipped: {e}")
                             try:
                                 dropoff_mod.run(self.io, h)
                             except Exception as e:

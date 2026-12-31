@@ -224,6 +224,70 @@ class TestBoatDock(unittest.TestCase):
         # Two container opens (0x06 chest, 0x06 pouch) + 3 x (0x07 lift + 0x08 drop)
         self.assertEqual([p[0] for p in io.sent], [0x06, 0x06, 0x07, 0x08, 0x07, 0x08, 0x07, 0x08])
 
+    def test_deposit_special_nets_to_chest_pouch_from_pack_and_crate(self):
+        now = [400.0]
+        def clock(): return now[0]
+        def sleep(dt): now[0] += dt
+
+        chest = 0x4AE0DD2C
+        net_pouch = 0x74D47288
+        spy_pouch = 0x74C91A11
+        crate = 0x761C3D99
+        crate_pouch = 0x757067D2
+        home = {"chest": {"serial": f"0x{chest:08X}"}}  # no hint -> tests auto-discovery!
+
+        def _mk(containers=()):
+            st = _land_state()
+            w = st["world"]
+            pk = f"0x{PACK:08X}"
+            w["containers"] = list(containers)
+            # Backpack: 1 crafted leather net (must stay!) + 1 special fishing net stack (amt=2)
+            w["items"]["0x40000201"] = {"graphic": fs.NET_GRAPHIC, "hue": 0, "amount": 1, "container": pk}
+            w["items"]["0x40000202"] = {"graphic": fs.NET_GRAPHIC, "hue": 2814, "amount": 2, "container": pk, "name": "special fishing net"}
+            # Ground Shipping Crate inside house (at 3574, 3251) holding a nested pouch with 1 special net
+            w["items"][f"0x{crate:08X}"] = {"graphic": 0x0E3D, "x": 3574, "y": 3251, "z": 6, "name": "(13 items)"}
+            if f"0x{crate:08X}" in containers:
+                w["items"][f"0x{crate_pouch:08X}"] = {"graphic": 0x0E79, "container": f"0x{crate:08X}"}
+                w["items"]["0x40000203"] = {"graphic": fs.NET_GRAPHIC, "hue": 2871, "amount": 1, "container": f"0x{crate:08X}"}
+            if f"0x{crate_pouch:08X}" in containers:
+                w["items"]["0x40000204"] = {"graphic": fs.NET_GRAPHIC, "hue": 2839, "amount": 3, "container": f"0x{crate_pouch:08X}"}
+            # Main house chest with two pouches: spyglass pouch (lower serial) + special nets pouch (0x74D47288)
+            w["items"][f"0x{chest:08X}"] = {"graphic": 0x0E43, "x": 3575, "y": 3250, "z": 23}
+            if f"0x{chest:08X}" in containers:
+                w["items"][f"0x{spy_pouch:08X}"] = {"graphic": 0x0E79, "container": f"0x{chest:08X}"}
+                w["items"][f"0x{net_pouch:08X}"] = {"graphic": 0x0E79, "container": f"0x{chest:08X}"}
+            if f"0x{spy_pouch:08X}" in containers:
+                w["items"]["0x50000301"] = {"graphic": fs.SPYGLASS_GRAPHIC, "container": f"0x{spy_pouch:08X}"}
+            if f"0x{net_pouch:08X}" in containers:
+                w["items"]["0x50000302"] = {"graphic": fs.NET_GRAPHIC, "hue": 2795, "amount": 1, "container": f"0x{net_pouch:08X}"}
+            return st
+
+        c_crate = f"0x{crate:08X}"
+        c_cpouch = f"0x{crate_pouch:08X}"
+        c_chest = f"0x{chest:08X}"
+        c_spy = f"0x{spy_pouch:08X}"
+        c_net = f"0x{net_pouch:08X}"
+        io = FakeIO([
+            (_mk(), []),                                              # initial poll
+            (_mk(), []),                                              # open crate
+            (_mk([c_crate]), []),                                     # crate opened
+            (_mk([c_crate]), []),                                     # open crate_pouch
+            (_mk([c_crate, c_cpouch]), []),                           # crate_pouch opened
+            (_mk([c_crate, c_cpouch]), []),                           # open chest
+            (_mk([c_crate, c_cpouch, c_chest]), []),                  # chest opened -> sees spy_pouch, net_pouch
+            (_mk([c_crate, c_cpouch, c_chest]), []),                  # open spy_pouch
+            (_mk([c_crate, c_cpouch, c_chest, c_spy]), []),           # spy_pouch has spyglasses, not nets
+            (_mk([c_crate, c_cpouch, c_chest, c_spy]), []),           # open net_pouch
+            (_mk([c_crate, c_cpouch, c_chest, c_spy, c_net]), []),    # net_pouch has special net -> chosen!
+        ])
+        res = bd.deposit_special_nets_to_chest(io, home, clock=clock, sleep=sleep)
+        self.assertEqual(res, {"moved": 6, "stacks": 3, "dest": c_net, "used_pouch": True})
+        # Verify every 0x08 drop targeted net_pouch (0x74D47288), and crafted leather net 0x40000201 was NOT lifted!
+        lifts = [int.from_bytes(p[1:5], "big") for p in io.sent if p[0] == 0x07]
+        drops = [int.from_bytes(p[18:22], "big") for p in io.sent if p[0] == 0x08]
+        self.assertEqual(set(lifts), {0x40000202, 0x40000203, 0x40000204})
+        self.assertEqual(drops, [net_pouch, net_pouch, net_pouch])
+
     @unittest.skipUnless(os.path.exists(os.path.join(uomap.INSTALL, "map0.uoo")), "map0.uoo not installed")
     def test_pick_nearest_dock_excludes_lawless_corpse_creek(self):
         om = ocean_nav.OceanMap.load()

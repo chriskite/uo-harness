@@ -534,8 +534,8 @@ def dock_ship(io, *, max_wait_s: float = 20.0, clock=time.monotonic, sleep=time.
 
 
 # ---------------------------------------------------------------- Home Shipping Crates & Supply check
-def find_home_shipping_crates(world: dict, crate_tile: tuple[int, int] = HOME_SHIPPING_CRATE_TILE, *, max_dist: int = 2) -> list[int]:
-    """Find Shipping Crate ground containers sitting on Logan's House Shipping Crate tile."""
+def find_home_shipping_crates(world: dict, crate_tile: tuple[int, int] = HOME_SHIPPING_CRATE_TILE, *, max_dist: int = 3) -> list[int]:
+    """Find Shipping Crate ground containers sitting inside Logan's House near the Shipping Crate tile."""
     out = []
     for k, it in (world.get("items") or {}).items():
         if it.get("container") is not None or it.get("data_type") == 2:
@@ -544,7 +544,8 @@ def find_home_shipping_crates(world: dict, crate_tile: tuple[int, int] = HOME_SH
         if x is None or y is None or max(abs(x - crate_tile[0]), abs(y - crate_tile[1])) > max_dist:
             continue
         nm = (it.get("name") or (world.get("labels") or {}).get(k) or "").lower()
-        if "shipping crate" in nm or (it.get("graphic") in CRATE_GRAPHICS and "crate" in nm):
+        g = it.get("graphic")
+        if "shipping crate" in nm or (g in CRATE_GRAPHICS and ("crate" in nm or "item" in nm or not nm)):
             out.append(combat._serial(k))
     return sorted(out)
 
@@ -668,3 +669,91 @@ def restock_spyglasses_from_chest(
         sleep(0.3)
         taken += 1
     return {"have": have + taken, "taken": taken, "short": max(0, need - taken)}
+
+
+def deposit_special_nets_to_chest(
+    io,
+    home: dict,
+    *,
+    include_crates: bool = True,
+    clock=time.monotonic,
+    sleep=time.sleep,
+) -> dict:
+    """Deposit looted Special Fishing Nets (0x0DCA, non-leather) from Logan's backpack and any
+    home Shipping Crates into the Special Fishing Nets pouch inside the main house chest
+    (0x4AE0DD2C -> pouch 0x74D47288, or auto-discovered pouch holding special fishing nets).
+
+    Crafted Leather Fishing Nets stay untouched in the backpack."""
+    st, _ = io.poll()
+    w = st["world"]
+    me_ser = (w.get("self") or {}).get("serial")
+    if not me_ser:
+        return {"moved": 0, "stacks": 0, "dest": None, "used_pouch": False}
+    me = combat._serial(me_ser)
+    pack = combat.backpack(w.get("items") or {}, me)
+
+    # Open home Shipping Crates (and any nested pouches inside them) so their Special Nets are visible
+    crate_sers: list[int] = []
+    if include_crates:
+        crate_sers = find_home_shipping_crates(w)
+        for cser in crate_sers:
+            st = _open_container_wait(io, cser, clock=clock, sleep=sleep)
+            w = st["world"]
+            ck = f"0x{cser:08X}"
+            nested_pouches = sorted(
+                combat._serial(k) for k, it in (w.get("items") or {}).items()
+                if it.get("container") == ck and it.get("graphic") == pouch.POUCH_GRAPHIC
+            )
+            for pser in nested_pouches:
+                st = _open_container_wait(io, pser, clock=clock, sleep=sleep)
+                w = st["world"]
+
+    items = w.get("items") or {}
+    roots = ([pack] if pack is not None else []) + crate_sers
+    nets: list[tuple[int, int]] = []
+    seen: set[int] = set()
+    for root in roots:
+        for k, it in combat.pack_items(items, root):
+            ser = combat._serial(k)
+            if ser in seen:
+                continue
+            if fs.is_special_fishing_net(w, k, it):
+                seen.add(ser)
+                nets.append((ser, int(it.get("amount") or 1)))
+    if not nets:
+        return {"moved": 0, "stacks": 0, "dest": None, "used_pouch": False}
+
+    # Open the main house chest and resolve the Special Fishing Nets pouch inside it
+    chest = home_mod.chest_serial(home)
+    st = _open_container_wait(io, chest, clock=clock, sleep=sleep)
+    w = st["world"]
+    ck = f"0x{chest:08X}"
+    dest = chest
+
+    hint_raw = ((home.get("fishing") or {}).get("special_nets_pouch")) if isinstance(home, dict) else None
+    if hint_raw:
+        hint_ser = combat._serial(hint_raw)
+        hint_it = (w.get("items") or {}).get(f"0x{hint_ser:08X}")
+        if hint_it and hint_it.get("container") == ck:
+            dest = hint_ser
+
+    if dest == chest:
+        pouches = sorted(
+            combat._serial(k) for k, it in (w.get("items") or {}).items()
+            if it.get("container") == ck and it.get("graphic") == pouch.POUCH_GRAPHIC
+        )
+        for pser in pouches:
+            st = _open_container_wait(io, pser, clock=clock, sleep=sleep)
+            w = st["world"]
+            if any(fs.is_special_fishing_net(w, k, it) for k, it in combat.pack_items(w.get("items") or {}, pser)):
+                dest = pser
+                break
+
+    moved = 0
+    for ser, amt in nets:
+        io.send(actions.lift(ser, amt))
+        sleep(0.25)
+        io.send(actions.drop(ser, combat.DROP_AUTO, combat.DROP_AUTO, 0, container_serial=dest))
+        sleep(0.3)
+        moved += amt
+    return {"moved": moved, "stacks": len(nets), "dest": f"0x{dest:08X}", "used_pouch": dest != chest}
