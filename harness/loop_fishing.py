@@ -772,11 +772,12 @@ class FishingLoop:
 
     @staticmethod
     def _deck_offsets(facing: int) -> tuple[tuple[int, int], ...]:
-        """Walkable deck tile offsets relative to ship center for Prom Night (Medium Dragonship):
-        centerline ±4 fore/aft plus 3-wide side rails ±1 beam × ±2 fore/aft (avoids tapered bow/stern water corners)."""
+        """Exact walkable deck tile offsets relative to ship center for Prom Night (Medium Dragonship),
+        verified live 2026-12-31 from cannon/hold/crew positions:
+        centerline ±3 fore/aft (hold occupies ±4) plus 3-wide gunwale rails ±1 beam × ±1 fore/aft."""
         if (facing & 6) in (0, 4):  # N / S
-            return tuple([(0, dy) for dy in range(-4, 5)] + [(dx, dy) for dx in (-1, 1) for dy in range(-2, 3)])
-        return tuple([(dx, 0) for dx in range(-4, 5)] + [(dx, dy) for dx in range(-2, 3) for dy in (-1, 1)])
+            return tuple([(0, dy) for dy in range(-3, 4)] + [(dx, dy) for dx in (-1, 1) for dy in range(-1, 2)])
+        return tuple([(dx, 0) for dx in range(-3, 4)] + [(dx, dy) for dx in range(-1, 2) for dy in (-1, 1)])
 
     @staticmethod
     def _deck_bounds(own_boat: dict | None) -> tuple[int, int, int, int] | None:
@@ -880,10 +881,11 @@ class FishingLoop:
         tx, ty = target_xy
         if own_boat is None and self.own_ship_serial is not None:
             own_boat = ((link.state().get("world") or {}).get("boats") or {}).get(f"0x{self.own_ship_serial:08X}")
-        bounds = self._deck_bounds(own_boat)
+        deck_set: set[tuple[int, int]] | None = None
         if own_boat is not None and own_boat.get("x") is not None and own_boat.get("y") is not None:
             bx, by = int(own_boat["x"]), int(own_boat["y"])
             deck_tiles = [(bx + dx, by + dy) for dx, dy in self._deck_offsets(int(own_boat.get("facing") or 0))]
+            deck_set = set(deck_tiles)
             gx, gy = min(deck_tiles, key=lambda p: (max(abs(p[0] - tx), abs(p[1] - ty)), abs(p[0] - tx) + abs(p[1] - ty)))
             goal_stop = 0 if (gx, gy) != (tx, ty) else stop_dist
         else:
@@ -909,7 +911,7 @@ class FishingLoop:
                 nx, ny = px + dx, py + dy
                 if (nx, ny) in visited:
                     continue
-                if bounds is not None and not (bounds[0] <= nx <= bounds[1] and bounds[2] <= ny <= bounds[3]):
+                if deck_set is not None and (nx, ny) not in deck_set:
                     continue
                 nd = max(abs(gx - nx), abs(gy - ny))
                 nman = abs(gx - nx) + abs(gy - ny)

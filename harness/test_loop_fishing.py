@@ -526,7 +526,7 @@ class TestLoopFishing(unittest.TestCase):
     def test_hull_aware_corpse_reach_slides_forward_past_fishing_spot(self):
         """Reproduces live 2026-12-31 Prom Night case: ship facing South at (211, 247),
         Fishing Spot at x=204..208 y=253..258, sea serpent corpse at (208, 254).
-        Must slide 3 tiles straight South ([Forward) to (211, 250) so west rail (210, 252)
+        Must slide 4 tiles straight South ([Forward) to (211, 251) so west cannon-rail (210, 252)
         reaches the corpse cleanly without ramming SW into the spot or looping."""
         om = _synthetic_ocean()
         st = _ship_state(211, 247, facing=4)  # boat center (211, 247) facing South
@@ -554,7 +554,7 @@ class TestLoopFishing(unittest.TestCase):
         plan = runner._plan_corpse_boat_center((211, 247), 4, (208, 254), st["world"], [])
         self.assertIsNotNone(plan)
         target_bc, is_direct = plan
-        self.assertEqual(target_bc, (211, 250))
+        self.assertEqual(target_bc, (211, 251))
         self.assertTrue(is_direct)
 
         # Executing one step must send straight [Forward (South) — NOT [Forward Left into the spot!
