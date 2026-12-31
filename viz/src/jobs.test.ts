@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { addDays, boardsRateSeries, eventView, fmtIngotPrice, legEnd, legText, localDay, miningKpis, parseRange, presetRange, rangeBounds, rangeQuery, routeQuery, routeRange, splitShares, fmtGp, fmtHours, fmtInt, fmtNum, huntKpis, kpis, outcomeKind, phaseList, theftLoss, tripHome, woodShares, type HuntTotals, type JobEvent, type JobTotals, type JobTrip, type MiningTotals } from "./jobs.ts";
+import { addDays, boardsRateSeries, eventView, fishingEventView, fishingKpis, fishingOutcomeKind, fmtIngotPrice, legEnd, legText, localDay, miningKpis, parseRange, presetRange, rangeBounds, rangeQuery, routeQuery, routeRange, splitShares, fmtGp, fmtHours, fmtInt, fmtNum, huntKpis, kpis, outcomeKind, phaseList, theftLoss, tripHome, woodShares, type FishingTotals, type HuntTotals, type JobEvent, type JobTotals, type JobTrip, type MiningTotals } from "./jobs.ts";
 
 function totals(p: Partial<JobTotals> = {}): JobTotals {
   return {
@@ -337,5 +337,123 @@ describe("date range", () => {
     expect(presetRange("30d", "2026-01-10")).toEqual({ from: "2025-12-12", to: null });
     expect(addDays("2026-02-28", 1)).toBe("2026-03-01");
     expect(addDays("2026-02-30", 1)).toBeNull();
+  });
+});
+
+function fishingTotals(p: Partial<FishingTotals> = {}): FishingTotals {
+  return {
+    voyages: 0,
+    active_s: 0,
+    first_t: null,
+    last_t: null,
+    spots: 0,
+    serpents: 0,
+    kills: 0,
+    special_nets: 0,
+    crates: 0,
+    castaways: 0,
+    evasions: 0,
+    repairs: 0,
+    net_breaks: 0,
+    stalls: 0,
+    exotic_cut: 0,
+    deaths: 0,
+    nets_per_hour: null,
+    spots_per_hour: null,
+    serpents_per_hour: null,
+    outcomes: {},
+    ...p,
+  };
+}
+
+describe("fishingKpis / fishingOutcomeKind / fishingEventView", () => {
+  test("fishingKpis: populated voyage stats and rates", () => {
+    const by = Object.fromEntries(
+      fishingKpis(
+        fishingTotals({
+          voyages: 3,
+          active_s: 5400,
+          spots: 30,
+          serpents: 12,
+          kills: 17,
+          special_nets: 8,
+          crates: 4,
+          castaways: 2,
+          evasions: 3,
+          repairs: 2,
+          net_breaks: 1,
+          stalls: 1,
+          exotic_cut: 10,
+          deaths: 0,
+          nets_per_hour: 5.33,
+          spots_per_hour: 20,
+          serpents_per_hour: 8,
+        }),
+      ).map((x) => [x.key, x]),
+    );
+    expect([by.nets!.value, by.nets!.sub]).toEqual(["8", "5.3 / hr"]);
+    expect([by.spots!.value, by.spots!.sub]).toEqual(["30", "20 / hr"]);
+    expect([by.serpents!.value, by.serpents!.sub]).toEqual(["12", "8 / hr · 17 kills"]);
+    expect([by.voyages!.value, by.voyages!.sub]).toEqual(["3", "1.5 h (1h 30m)"]);
+    expect([by.crates!.value, by.crates!.sub]).toEqual(["4", "10 exotic cut"]);
+    expect([by.castaways!.value, by.castaways!.tone]).toEqual(["2", "ok"]);
+    expect([by.evasions!.value, by.evasions!.sub, by.evasions!.tone]).toEqual(["3", "0 deaths", "warn"]);
+    expect([by.repairs!.value, by.repairs!.sub, by.repairs!.tone]).toEqual(["2 · 1", "1 stall", "warn"]);
+  });
+
+  test("fishingKpis: empty data shows dashes and ok safety tone; death turns evasions tile bad", () => {
+    const empty = Object.fromEntries(fishingKpis(fishingTotals()).map((x) => [x.key, x]));
+    expect([empty.nets!.value, empty.nets!.sub]).toEqual(["0", "— / hr"]);
+    expect([empty.spots!.value, empty.spots!.sub]).toEqual(["0", "— / hr"]);
+    expect([empty.evasions!.tone, empty.repairs!.tone, empty.castaways!.tone]).toEqual(["ok", "dim", "dim"]);
+
+    const dead = Object.fromEntries(fishingKpis(fishingTotals({ deaths: 1, evasions: 0 })).map((x) => [x.key, x]));
+    expect([dead.evasions!.sub, dead.evasions!.tone]).toEqual(["1 death", "bad"]);
+  });
+
+  test("fishingOutcomeKind: maps outcomes to tones", () => {
+    expect(fishingOutcomeKind("done")).toBe("ok");
+    expect(fishingOutcomeKind("restock")).toBe("ok");
+    expect(fishingOutcomeKind("stopped")).toBe("info");
+    expect(fishingOutcomeKind("stalled")).toBe("warn");
+    expect(fishingOutcomeKind("staff_hold")).toBe("warn");
+    expect(fishingOutcomeKind("dead")).toBe("bad");
+    expect(fishingOutcomeKind("aborted")).toBe("bad");
+    expect(fishingOutcomeKind("abort: stuck")).toBe("bad");
+    expect(fishingOutcomeKind("unknown")).toBe("dim");
+    expect(fishingOutcomeKind(null)).toBe("dim");
+  });
+
+  test("fishingEventView: friendly labels for fishing events and fallback to eventView", () => {
+    expect(fishingEventView(ev("shipping_crate", { dock: "Saltshore Docks", crates: 2, special_nets: 5 }, 1200, 2300))).toEqual({
+      label: "Shipping crate sent",
+      detail: "Saltshore Docks · crate #2 · 5 special nets · 1200,2300",
+      tone: "ok",
+    });
+    expect(fishingEventView(ev("player_ship_evade", { count: 1 }, 1500, 2500))).toEqual({
+      label: "Evaded player ship",
+      detail: "1500,2500",
+      tone: "warn",
+    });
+    expect(fishingEventView(ev("player_ship_evade", { count: 3 }, 1500, 2500))).toEqual({
+      label: "Evaded 3 player ships",
+      detail: "1500,2500",
+      tone: "warn",
+    });
+    expect(fishingEventView(ev("castaway_rescued", { town: "Prevalia" }, 900, 1100))).toEqual({
+      label: "Castaway rescued",
+      detail: "to Prevalia · 900,1100",
+      tone: "ok",
+    });
+    expect(fishingEventView(ev("gm_suspected", { reason: "staff nearby" }))).toEqual({
+      label: "Staff hold",
+      detail: "staff nearby",
+      tone: "bad",
+    });
+    expect(fishingEventView(ev("death", { cause: "mob" }, 10, 20))).toEqual({
+      label: "Died (monster)",
+      detail: "10,20",
+      tone: "bad",
+    });
   });
 });

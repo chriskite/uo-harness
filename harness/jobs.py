@@ -1027,6 +1027,192 @@ def _metal_rows(legs, ingots) -> list[dict]:
     return sorted(rows, key=lambda r: (-r["made"], -r["stored"], r["name"]))
 
 
+# ------------------------------------------------------------------ fishing
+def _fishing_outcome(end_reason) -> str:
+    """Canonical outcome label for a fishing voyage's end_reason."""
+    if not isinstance(end_reason, str) or not end_reason.strip():
+        return "unknown"
+    r = end_reason.strip()
+    if r.lower().startswith("abort"):
+        return "aborted"
+    return r
+
+
+def _fishing_blank():
+    return {"voyages": 0, "active_s": 0.0, "spots": 0, "serpents": 0, "kills": 0,
+            "special_nets": 0, "crates": 0, "castaways": 0, "evasions": 0,
+            "repairs": 0, "net_breaks": 0, "stalls": 0, "exotic_cut": 0,
+            "deaths": 0, "outcomes": {}}
+
+
+def _fishing_add_voyage(agg, v):
+    agg["voyages"] += 1
+    agg["active_s"] += v["duration_s"] or 0.0
+    for k in ("spots", "serpents", "kills", "special_nets", "crates", "castaways",
+              "evasions", "repairs", "net_breaks", "stalls", "exotic_cut"):
+        agg[k] += v[k]
+    out = v["outcome"]
+    agg["outcomes"][out] = agg["outcomes"].get(out, 0) + 1
+
+
+def _fishing_finish(agg):
+    agg["active_s"] = round(agg["active_s"], 1)
+    agg["nets_per_hour"] = _rate(agg["special_nets"], agg["active_s"])
+    agg["spots_per_hour"] = _rate(agg["spots"], agg["active_s"])
+    agg["serpents_per_hour"] = _rate(agg["serpents"], agg["active_s"])
+    return agg
+
+
+def _voyage_row(i, row):
+    t0, t1 = row.get("t_start"), row.get("t_end")
+    if _num(t0, None) is not None and _num(t1, None) is not None:
+        duration = round(max(0.0, t1 - t0), 1)
+    else:
+        raw_d = _num(row.get("duration_s"), None)
+        duration = round(max(0.0, float(raw_d)), 1) if raw_d is not None else None
+    spots = int(_num(row.get("spots")))
+    serpents = int(_num(row.get("serpents")))
+    special_nets = int(_num(row.get("special_nets")))
+    end_reason = row.get("end_reason")
+    return {
+        "n": i + 1,
+        "t_start": t0,
+        "t_end": t1,
+        "duration_s": duration,
+        "ship": row.get("ship"),
+        "launch_dock": row.get("launch_dock"),
+        "end_reason": end_reason,
+        "outcome": _fishing_outcome(end_reason),
+        "spots": spots,
+        "serpents": serpents,
+        "kills": int(_num(row.get("kills"))),
+        "special_nets": special_nets,
+        "crates": int(_num(row.get("crates"))),
+        "castaways": int(_num(row.get("castaways"))),
+        "evasions": int(_num(row.get("evasions"))),
+        "repairs": int(_num(row.get("repairs"))),
+        "net_breaks": int(_num(row.get("net_breaks"))),
+        "stalls": int(_num(row.get("stalls"))),
+        "exotic_cut": int(_num(row.get("exotic_cut"))),
+        "nets_per_hour": _rate(special_nets, duration),
+        "spots_per_hour": _rate(spots, duration),
+        "serpents_per_hour": _rate(serpents, duration),
+        "events": {},
+    }
+
+
+def fishing_rolling(voyages: list[dict], window_s: float = ROLLING_WINDOW_S) -> list[dict]:
+    """One point per timed voyage, at its t_end: special nets/hr and spots/hr over
+    the voyages that ended within the last `window_s` (active time only), and cumulative."""
+    timed = sorted((v for v in voyages if v["duration_s"] and v["t_end"] is not None), key=lambda v: v["t_end"])
+    out, cum_nets, cum_spots, cum_s = [], 0, 0, 0.0
+    for i, v in enumerate(timed):
+        cum_nets += v["special_nets"]
+        cum_spots += v["spots"]
+        cum_s += v["duration_s"]
+        win = [u for u in timed[:i + 1] if u["t_end"] > v["t_end"] - window_s]
+        win_s = sum(u["duration_s"] for u in win)
+        out.append({
+            "t": v["t_end"],
+            "n": v["n"],
+            "window_voyages": len(win),
+            "nets_per_hour": _rate(sum(u["special_nets"] for u in win), win_s),
+            "cum_nets_per_hour": _rate(cum_nets, cum_s),
+            "spots_per_hour": _rate(sum(u["spots"] for u in win), win_s),
+            "cum_spots_per_hour": _rate(cum_spots, cum_s),
+        })
+    return out
+
+
+def compute_fishing(episodes: list[dict], events: list[dict], since: float = 0.0, utc_offset_s: int = 0,
+                    window_s: float = ROLLING_WINDOW_S, until: float | None = None) -> dict:
+    """Pure core of the fishing dashboard. episodes: loop_fishing voyage rows; events:
+    job_events dicts of the fishing job (shipping_crate, player_ship_evade, castaway_rescued, ...)."""
+    since = float(since)
+    rows = [r for r in episodes if isinstance(r, dict) and in_range(r.get("t_start"), since, until)]
+    rows.sort(key=lambda r: _num(r.get("t_start"), 0))
+    voyages = [_voyage_row(i, r) for i, r in enumerate(rows)]
+    evs = sorted(({**e, "data": e.get("data") if isinstance(e.get("data"), dict) else {}}
+                  for e in events if in_range(_num(e.get("t"), 0), since, until)),
+                 key=lambda e: (e["t"], e.get("id") or 0))
+
+    totals, docks, days = _fishing_blank(), {}, {}
+    for v in voyages:
+        _fishing_add_voyage(totals, v)
+        dock_key = v["launch_dock"] or "unknown"
+        d_agg = docks.setdefault(dock_key, {
+            "dock": dock_key, "voyages": 0, "active_s": 0.0, "spots": 0, "serpents": 0,
+            "kills": 0, "special_nets": 0, "crates": 0, "evasions": 0,
+        })
+        d_agg["voyages"] += 1
+        d_agg["active_s"] += v["duration_s"] or 0.0
+        for k in ("spots", "serpents", "kills", "special_nets", "crates", "evasions"):
+            d_agg[k] += v[k]
+        if v["t_start"] is not None:
+            day_key = _day(v["t_start"], utc_offset_s)
+            day_agg = days.setdefault(day_key, {
+                "day": day_key, "voyages": 0, "active_s": 0.0, "spots": 0, "serpents": 0,
+                "kills": 0, "special_nets": 0, "crates": 0, "castaways": 0, "evasions": 0,
+            })
+            day_agg["voyages"] += 1
+            day_agg["active_s"] += v["duration_s"] or 0.0
+            for k in ("spots", "serpents", "kills", "special_nets", "crates", "castaways", "evasions"):
+                day_agg[k] += v[k]
+
+    timed = [(i, v) for i, v in enumerate(voyages) if v["t_start"] is not None and v["t_end"] is not None]
+    timed.sort(key=lambda it: it[1]["t_start"])
+    started, nxt = [], 0
+    death_events = 0
+    for e in evs:
+        if e["kind"] == "death":
+            death_events += 1
+        while nxt < len(timed) and timed[nxt][1]["t_start"] <= e["t"]:
+            heapq.heappush(started, timed[nxt])
+            nxt += 1
+        while started and started[0][1]["t_end"] < e["t"]:
+            heapq.heappop(started)
+        if started:
+            ev_counts = started[0][1]["events"]
+            ev_counts[e["kind"]] = ev_counts.get(e["kind"], 0) + 1
+
+    totals["deaths"] = death_events + sum(
+        1 for v in voyages if v["outcome"] == "dead" and v["events"].get("death", 0) == 0
+    )
+    _fishing_finish(totals)
+    stamps = [t for v in voyages for t in (v["t_start"], v["t_end"]) if t is not None] + [e["t"] for e in evs]
+    totals["first_t"] = min(stamps) if stamps else None
+    totals["last_t"] = max(stamps) if stamps else None
+
+    dock_rows = []
+    for d in sorted(docks.values(), key=lambda x: (-x["special_nets"], -x["spots"], x["dock"])):
+        d["active_s"] = round(d["active_s"], 1)
+        d["nets_per_hour"] = _rate(d["special_nets"], d["active_s"])
+        d["spots_per_hour"] = _rate(d["spots"], d["active_s"])
+        dock_rows.append(d)
+
+    day_rows = []
+    for day_key in sorted(days):
+        a = days[day_key]
+        a["active_s"] = round(a["active_s"], 1)
+        a["nets_per_hour"] = _rate(a["special_nets"], a["active_s"])
+        a["spots_per_hour"] = _rate(a["spots"], a["active_s"])
+        day_rows.append(a)
+
+    return {
+        "job": "fishing",
+        "since": since,
+        "until": until,
+        "utc_offset_s": utc_offset_s,
+        "window_s": window_s,
+        "voyages": voyages,
+        "totals": totals,
+        "docks": dock_rows,
+        "days": day_rows,
+        "rolling": fishing_rolling(voyages, window_s),
+        "events": timeline(evs),
+    }
+
+
 _DEFAULT = object()
 
 
@@ -1035,9 +1221,9 @@ def analytics(memory, job: str = "lumber", since: float = 0.0, until: float | No
     """Analytics from a harness.memory.Memory, or empty ones for memory None (no store
     yet), over [since, until) (until None = open-ended); the store reads are bounded
     by the range too (indexes episodes_loop_t, job_events_job_t, harvest_attempts_t).
-    `hunt` gets compute_hunt(), `mining` compute_mining(); every other job the trip analytics, logs valued
-    from the store's board:<wood> price history. `woods`: a load_woods() dict, None for
-    no fallback values, or default = harness/data/woods.json if present. Harvest
+    `hunt` gets compute_hunt(), `mining` compute_mining(), `fishing` compute_fishing(); every other job
+    the trip analytics, logs valued from the store's board:<wood> price history. `woods`: a load_woods()
+    dict, None for no fallback values, or default = harness/data/woods.json if present. Harvest
     outcomes come only for the lumber job (harvest_attempts has no job column).
     Lumber: the supplies priced from the store's prices (lumber_opt.supply_gp). The
     optimizer's plan is separate (lumber_plan, all history; the viz serves it on its own
@@ -1046,13 +1232,15 @@ def analytics(memory, job: str = "lumber", since: float = 0.0, until: float | No
     # no t_start bound when since <= 0: rows without t_start stay in the unbounded range (in_range)
     episodes = memory.episodes(job, since if since > 0 else None, until) if memory is not None else []
     # the trip analytics count stands per trip and read nothing else of them
-    bare = () if job in ("hunt", "mining") else LUMBER_PER_STAND_KINDS
+    bare = () if job in ("hunt", "mining", "fishing") else LUMBER_PER_STAND_KINDS
     events = memory.job_events(job, since, until, bare_kinds=bare) if memory is not None else []
     if job == "hunt":
         return compute_hunt(episodes, events, since, utc_offset_s, window_s, until)
     if job == "mining":
         ingots = price_series(memory.price_history("ingot:"), "ingot:") if memory is not None else None
         return compute_mining(episodes, events, since, utc_offset_s, window_s, until, ingots)
+    if job == "fishing":
+        return compute_fishing(episodes, events, since, utc_offset_s, window_s, until)
     if woods is _DEFAULT:
         woods = load_woods()
     attempts = harvest_rows(memory, since, until) if memory is not None and job == "lumber" else None
@@ -1080,7 +1268,8 @@ def main(argv=None):
         out = analytics(m, a.job, a.since, a.until, utc_offset_s=time.localtime().tm_gmtoff)
     finally:
         m.close()
-    keys = {"hunt": ("totals", "days", "monsters"), "mining": ("totals", "days", "spots")}.get(
+    keys = {"hunt": ("totals", "days", "monsters"), "mining": ("totals", "days", "spots"),
+            "fishing": ("totals", "days", "docks")}.get(
         a.job, ("totals", "days", "harvest"))
     print(json.dumps({k: out[k] for k in keys}, indent=1))
     return 0

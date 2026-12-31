@@ -74,7 +74,7 @@ function subscribeShort(l: () => void): () => void {
 /** The Jobs tab last shown (lumber when none): the job the Jobs page opens on from another page. */
 function storedJob(): JobKind {
   const v = localStorage.getItem(JOB_KEY);
-  return v === "hunt" || v === "mining" ? v : "lumber";
+  return v === "hunt" || v === "mining" || v === "fishing" ? v : "lumber";
 }
 
 /** The strip beside a side column that hides and shows it. On a desktop it is a thin
@@ -97,7 +97,7 @@ function SideRail({ side, hidden, label, onToggle }: { side: "left" | "right"; h
   );
 }
 
-/** The page and the Jobs date range live in the URL hash (#jobs, #jobs/hunt, #jobs/mining, #events/winterlands-2026,
+/** The page and the Jobs date range live in the URL hash (#jobs, #jobs/hunt, #jobs/mining, #jobs/fishing, #events/winterlands-2026,
  *  #nystul, #razor, #sim, with ?from=YYYY-MM-DD&to=YYYY-MM-DD, or ?all; #sim?trace=…&t=…), so they survive reloads and
  *  can be linked. No dates = today. Off the Jobs page the job is the last one shown (storedJob), so the header's Jobs
  *  button returns to it. #events alone is the first event's tab. */
@@ -112,6 +112,7 @@ function routeFromHash(): { page: Page; job: JobKind; range: DateRange; event: E
 function routeJob(path: string, range: DateRange): { page: Page; job: JobKind; range: DateRange } {
   if (path === "#jobs/hunt") return { page: "Jobs", job: "hunt", range };
   if (path === "#jobs/mining") return { page: "Jobs", job: "mining", range };
+  if (path === "#jobs/fishing") return { page: "Jobs", job: "fishing", range };
   if (path === "#nystul") return { page: "Nystul", job: storedJob(), range };
   if (path === "#razor") return { page: "Razor", job: storedJob(), range };
   if (path === "#sim") return { page: "Sim", job: storedJob(), range };

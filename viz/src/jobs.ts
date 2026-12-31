@@ -543,6 +543,11 @@ export const EVENT_HELP: Record<string, string> = {
   resurrect: "We were resurrected.",
   mob_attack: "A creature attacked us.",
   leave: "The hunt runner left the spot (low hits, done, …).",
+  shipping_crate: "Sent a Shipping Crate from a friendly dockmaster to unload the ship's hold.",
+  player_ship_evade: "Spotted a player ship on the ocean and steered clear to evade it.",
+  castaway_rescued: "Picked up a Castaway at sea and escorted them back to town.",
+  gm_suspected: "Suspected staff presence caused the runner to halt.",
+  staff_hold: "Staff sighting caused the runner to pause.",
 };
 
 /** Short display names of event kinds where the stored kind isn't clear (`stand` is a harvest). */
@@ -554,6 +559,9 @@ const EVENT_NAME: Record<string, string> = {
   speech_hold: "paused (speech)",
   speech_clear: "resumed",
   stand: "harvest",
+  shipping_crate: "crate",
+  player_ship_evade: "evaded",
+  castaway_rescued: "castaway",
 };
 
 /** An event kind as the dashboards show it: its short name, else the kind with spaces. */
@@ -1245,6 +1253,239 @@ export function miningKpis(t: MiningTotals): Kpi[] {
     {
       key: "threats", label: "deaths · threats", value: `${t.deaths} · ${t.sent_home}`, sub: "threats sent us home", tone: t.deaths ? "bad" : t.sent_home ? "warn" : "ok",
       hint: "Legs that ended in a death, and legs a threat sent home (recall, the guards, a threat: reason).",
+    },
+  ];
+}
+
+// ------------------------------------------------------------------ fishing job
+// /api/jobs?job=fishing (harness/jobs.py compute_fishing). One row per voyage of
+// loop_fishing (ocean ship fishing: special nets, fishing spots, sea serpents,
+// shipping crates, castaway rescues, player-ship evasions).
+
+export interface FishingVoyage {
+  /** 1-based over all voyages in the answer */
+  n: number;
+  t_start: number | null;
+  t_end: number | null;
+  duration_s: number | null;
+  ship: string | null;
+  launch_dock: string | null;
+  end_reason: string | null;
+  outcome: string;
+  spots: number;
+  serpents: number;
+  kills: number;
+  special_nets: number;
+  crates: number;
+  castaways: number;
+  evasions: number;
+  repairs: number;
+  net_breaks: number;
+  stalls: number;
+  exotic_cut: number;
+  nets_per_hour: number | null;
+  spots_per_hour: number | null;
+  serpents_per_hour: number | null;
+  events: Record<string, number>;
+}
+
+export interface FishingTotals {
+  voyages: number;
+  active_s: number;
+  first_t: number | null;
+  last_t: number | null;
+  spots: number;
+  serpents: number;
+  kills: number;
+  special_nets: number;
+  crates: number;
+  castaways: number;
+  evasions: number;
+  repairs: number;
+  net_breaks: number;
+  stalls: number;
+  exotic_cut: number;
+  deaths: number;
+  nets_per_hour: number | null;
+  spots_per_hour: number | null;
+  serpents_per_hour: number | null;
+  outcomes: Record<string, number>;
+}
+
+export interface FishingDock {
+  dock: string;
+  voyages: number;
+  active_s: number;
+  spots: number;
+  serpents: number;
+  kills: number;
+  special_nets: number;
+  crates: number;
+  evasions: number;
+  nets_per_hour: number | null;
+  spots_per_hour: number | null;
+}
+
+export interface FishingDay {
+  day: string;
+  voyages: number;
+  active_s: number;
+  spots: number;
+  serpents: number;
+  kills: number;
+  special_nets: number;
+  crates: number;
+  castaways: number;
+  evasions: number;
+  nets_per_hour: number | null;
+  spots_per_hour: number | null;
+}
+
+export interface FishingRollingPoint {
+  t: number;
+  n: number;
+  window_voyages: number;
+  nets_per_hour: number | null;
+  cum_nets_per_hour: number | null;
+  spots_per_hour: number | null;
+  cum_spots_per_hour: number | null;
+}
+
+export interface FishingResponse {
+  job: "fishing";
+  since: number;
+  until: number | null;
+  utc_offset_s: number;
+  window_s: number;
+  store: boolean;
+  voyages: FishingVoyage[];
+  totals: FishingTotals;
+  docks: FishingDock[];
+  days: FishingDay[];
+  rolling: FishingRollingPoint[];
+  events: JobEvent[];
+}
+
+/** Badge tone for a fishing voyage's normalized outcome. */
+export function fishingOutcomeKind(outcome: string | null | undefined): Tone {
+  if (!outcome) return "dim";
+  if (outcome === "done" || outcome === "restock") return "ok";
+  if (outcome === "stopped") return "info";
+  if (outcome === "stalled" || outcome === "staff_hold") return "warn";
+  if (outcome === "dead" || outcome === "aborted" || outcome.startsWith("abort")) return "bad";
+  return "dim";
+}
+
+/** Timeline wording for one fishing job event; falls back to eventView for standard kinds. */
+export function fishingEventView(e: JobEvent): EventView {
+  const d = e.data;
+  const at = e.x !== null && e.y !== null ? `${e.x},${e.y}` : "";
+  switch (e.kind) {
+    case "shipping_crate": {
+      const dock = str(d.dock);
+      const crates = typeof d.crates === "number" ? `crate #${d.crates}` : null;
+      const nets = typeof d.special_nets === "number" ? `${d.special_nets} special net${d.special_nets === 1 ? "" : "s"}` : null;
+      return {
+        label: "Shipping crate sent",
+        detail: [dock, crates, nets, at].filter(Boolean).join(" · "),
+        tone: "ok",
+      };
+    }
+    case "player_ship_evade": {
+      const count = typeof d.count === "number" && d.count > 0 ? d.count : 1;
+      return {
+        label: count === 1 ? "Evaded player ship" : `Evaded ${count} player ships`,
+        detail: [str(d.name), at].filter(Boolean).join(" · "),
+        tone: "warn",
+      };
+    }
+    case "castaway_rescued": {
+      const town = str(d.town);
+      return {
+        label: "Castaway rescued",
+        detail: [town ? `to ${town}` : null, at].filter(Boolean).join(" · "),
+        tone: "ok",
+      };
+    }
+    case "gm_suspected":
+    case "staff_hold":
+      return {
+        label: "Staff hold",
+        detail: [str(d.name), str(d.reason), at].filter(Boolean).join(" · "),
+        tone: "bad",
+      };
+    default:
+      return eventView(e);
+  }
+}
+
+/** The fishing KPI tile row, in display order. */
+export function fishingKpis(t: FishingTotals): Kpi[] {
+  const hours = fmtHours(t.active_s);
+  return [
+    {
+      key: "nets",
+      label: "special nets",
+      value: fmtInt(t.special_nets),
+      sub: `${fmtNum(t.nets_per_hour, 1)} / hr`,
+      tone: "info",
+      hint: "Special Fishing Nets looted across voyages in range, and nets per active hour.",
+    },
+    {
+      key: "spots",
+      label: "spots fished",
+      value: fmtInt(t.spots),
+      sub: `${fmtNum(t.spots_per_hour, 1)} / hr`,
+      tone: "info",
+      hint: "Ocean fishing spots completed, and spots per active hour.",
+    },
+    {
+      key: "serpents",
+      label: "sea serpents",
+      value: fmtInt(t.serpents),
+      sub: `${fmtNum(t.serpents_per_hour, 1)} / hr · ${fmtInt(t.kills)} kill${t.kills === 1 ? "" : "s"}`,
+      tone: "info",
+      hint: "Deep Sea Serpents killed (per active hour) and total ocean monster kills.",
+    },
+    {
+      key: "voyages",
+      label: "voyages",
+      value: String(t.voyages),
+      sub: `${hours.value} (${hours.sub})`,
+      tone: "dim",
+      hint: "Voyages that started in the date range, and total active time at sea.",
+    },
+    {
+      key: "crates",
+      label: "shipping crates",
+      value: fmtInt(t.crates),
+      sub: t.exotic_cut ? `${fmtInt(t.exotic_cut)} exotic cut` : "sent from docks",
+      tone: "info",
+      hint: "Shipping Crates sent from friendly dockmasters to unload loot.",
+    },
+    {
+      key: "castaways",
+      label: "castaways",
+      value: fmtInt(t.castaways),
+      sub: "rescued",
+      tone: t.castaways > 0 ? "ok" : "dim",
+      hint: "Castaways picked up at sea and escorted back to town.",
+    },
+    {
+      key: "evasions",
+      label: "player evasions",
+      value: fmtInt(t.evasions),
+      sub: `${t.deaths} death${t.deaths === 1 ? "" : "s"}`,
+      tone: t.deaths > 0 ? "bad" : t.evasions > 0 ? "warn" : "ok",
+      hint: "Player ships spotted and evaded at sea, and deaths recorded.",
+    },
+    {
+      key: "repairs",
+      label: "repairs · breaks",
+      value: `${fmtInt(t.repairs)} · ${fmtInt(t.net_breaks)}`,
+      sub: t.stalls ? `${t.stalls} stall${t.stalls === 1 ? "" : "s"}` : "hull & nets",
+      tone: t.stalls > 0 || t.net_breaks > 0 ? "warn" : "dim",
+      hint: "Ship hull repairs performed and fishing net breaks (plus any navigation stalls below).",
     },
   ];
 }
