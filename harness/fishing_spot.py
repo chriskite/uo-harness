@@ -38,7 +38,25 @@ FISH_CODEX_GRAPHIC = 0x2E78
 ROPE_GRAPHIC = 0x14FA
 FOOD_TRAY_GRAPHIC = 0x70D5
 RAW_FISH_FILLET_GRAPHIC = 0x1E1C
-RAW_FISH_GRAPHICS = frozenset({0x1E1E, 0x1E1C, 0x09CC, 0x44D1, 0x44D3})
+RAW_FISH_GRAPHICS = frozenset({
+    0x09CC, 0x09CD, 0x09CE, 0x09CF,  # fish
+    0x1E1C, 0x1E1D, 0x1E1E,          # raw fish fillets / steaks
+    0x44D1, 0x44D2, 0x44D3, 0x44D4,  # crabs / lobsters
+})
+
+# Explicit allowlist of sea-fishing & sea-monster loot graphics safe to dump into Ship's Hold
+# (matches `Minimum Viable Pooner - Dump Loot to Hold.razor`; NEVER touches kit/bags/weapons/satchel!)
+HOLD_LOOT_GRAPHICS = (
+    RAW_FISH_GRAPHICS
+    | frozenset({
+        GOLD_GRAPHIC, DOUBLOON_GRAPHIC,
+        0x099F, 0x14EC, 0x14ED,               # message in a bottle / treasure & fishing maps
+        0x1081, 0x1BF2, 0x0F3F, 0x1BFB,       # leather / ingots / arrows / bolts
+        0x0F10, 0x0F13, 0x0F15, 0x0F16, 0x0F19, 0x0F21, 0x0F25, 0x0F26, 0x0F2D,  # gems
+        0x5736, 0x5740, 0x5F72, 0xB103,       # seeds, orbs, research materials, cores/extracts
+    })
+    | frozenset(range(0x1F2D, 0x1F6D))        # spell scrolls (7981..8044)
+)
 
 # Clickable Fishing Spot water item graphics (20261230_181501 + Minimum Viable Pooner - Spyglass and Fish.razor)
 FISHING_SPOT_GRAPHICS = frozenset({
@@ -567,12 +585,15 @@ def plan_hold_dump(
     hold_serial: int,
     *,
     loot_bag_serial: int | None = None,
+    looted_serials: set[int] | frozenset[int] = frozenset(),
+    include_exotic_fish: bool = False,
 ) -> list[tuple[int, int, int]]:
     """Plan `[(item_serial, amount, dest_container), ...]` moves from backpack top-level
-    into the Ship's Hold (matching `Minimum Viable Pooner - Dump Loot to Hold.razor`).
+    into the Ship's Hold using an EXPLICIT allowlist (matching `Dump Loot to Hold.razor`).
 
-    Never dumps Logan's kit (crafted leather nets, spyglasses, repair kits, potions, bandages,
-    scissors, food tray, weapons, runebooks/tomes, codex, ship rune, trapped pouches).
+    Only moves: Special Fishing Nets, fish/crabs/lobsters/fillets, gold, doubloons, gems,
+    scrolls, maps/MIBs, explicitly `unidentified` gear, and items recorded in `looted_serials`
+    from sea-monster corpses this run. Never touches bags, satchels, weapons, spellbooks, or kit.
     """
     items = world.get("items") or {}
     pack = combat.backpack(items, me)
@@ -586,16 +607,21 @@ def plan_hold_dump(
         g = it.get("graphic")
         if g is None or g in KIT_GRAPHICS:
             continue
-        if g == NET_GRAPHIC and is_crafted_leather_net(world, k, it):
-            continue
+        ser = combat._serial(k)
         nm = (it.get("name") or (world.get("labels") or {}).get(k) or "").lower()
-        # Keep personal bags / runebooks / codices / pouches in pack
-        if any(w in nm for w in ("runebook", "rune tome", "ship rune", "codex", "pouch", "backpack", "bag", "spyglass", "repair kit")):
+        is_unid = "unidentified" in nm
+        allowed = (
+            is_special_fishing_net(world, k, it)
+            or g in HOLD_LOOT_GRAPHICS
+            or (include_exotic_fish and g in EXOTIC_FISH_GRAPHICS)
+            or is_unid
+            or (ser in looted_serials)
+        )
+        if not allowed:
             continue
         amt = int(it.get("amount") or 1)
-        is_unid = "unidentified" in nm
         dest = (loot_bag_serial or hold_serial) if is_unid else hold_serial
-        moves.append((combat._serial(k), amt, dest))
+        moves.append((ser, amt, dest))
     # Prioritize Special Fishing Nets, doubloons, gold first
     def _prio(mv):
         it = items.get(f"0x{mv[0]:08X}") or {}

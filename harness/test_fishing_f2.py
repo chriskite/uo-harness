@@ -306,6 +306,16 @@ class TestFishingCombat(unittest.TestCase):
         self.assertEqual(hit_spot[0], 0x72B1D9F1)
         self.assertEqual(fs.find_hold(w, None, (2981, 2500)), 0x763212E7)
 
+        # plan_hold_dump uses an explicit allowlist: NEVER dumps adventurer's satchel, broadsword, or empty bottles!
+        pk = f"0x{PACK:08X}"
+        w["items"]["0x4C6E0214"] = {"graphic": 0x5EB6, "container": pk, "name": "adventurer's satchel"}
+        w["items"]["0x75CC41C5"] = {"graphic": 0x0F5E, "container": pk}   # broadsword
+        w["items"]["0x764182C9"] = {"graphic": 0x0F0E, "container": pk, "amount": 9}  # empty bottles
+        w["items"]["0x76447486"] = {"graphic": 0x0F33, "container": pk, "amount": 640}  # doubloons
+        w["items"]["0x76447487"] = {"graphic": 0x0DCA, "hue": 2814, "container": pk, "amount": 1}  # special net
+        dump_sers = {m[0] for m in fs.plan_hold_dump(w, ME, 0x763212E7)}
+        self.assertEqual(dump_sers, {0x76447486, 0x76447487})
+
 
 if __name__ == "__main__":
     unittest.main()

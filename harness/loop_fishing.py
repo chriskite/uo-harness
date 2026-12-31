@@ -160,6 +160,7 @@ class FishingLoop:
         self.recent_spots: list[tuple[float, float]] = []
         self.visited_patrol: list[tuple[float, float]] = []
         self.looted_corpses: set[int] = set()
+        self.looted_items: set[int] = set()
         self.corpse_attempts: dict[int, int] = {}
         self.target_corpse: tuple[int, tuple[int, int]] | None = None
         self.fish_entered_t: float = 0.0
@@ -550,6 +551,7 @@ class FishingLoop:
                 self.sleep(0.25)
                 self.io.send(actions.drop(iser, combat.DROP_AUTO, combat.DROP_AUTO, 0, container_serial=pack))
                 self.sleep(0.3)
+                self.looted_items.add(iser)
                 moved += 1
             if loot:
                 self.stats.corpses_looted += 1
@@ -579,13 +581,25 @@ class FishingLoop:
                 st, _ = self.io.poll()
                 world = st["world"]
 
-        # 2. Dump loot to Ship's Hold
+        # 2. Dump allowlisted sea loot to Ship's Hold (stepping on deck within 2 tiles of the Hold hatch first!)
         if self.hold_serial is not None:
-            for iser, amt, dest in fs.plan_hold_dump(world, me, self.hold_serial):
-                self.io.send(actions.lift(iser, amt))
-                self.sleep(0.25)
-                self.io.send(actions.drop(iser, combat.DROP_AUTO, combat.DROP_AUTO, 0, container_serial=dest))
-                self.sleep(0.3)
+            moves = fs.plan_hold_dump(
+                world, me, self.hold_serial,
+                looted_serials=self.looted_items,
+                include_exotic_fish=not self.cfg.cut_exotic,
+            )
+            if moves:
+                hit = (world.get("items") or {}).get(f"0x{self.hold_serial:08X}")
+                if hit and hit.get("x") is not None and hit.get("y") is not None:
+                    p_now = self._step_on_deck_toward((int(hit["x"]), int(hit["y"])), max_steps=10)
+                    if p_now is not None and max(abs(int(hit["x"]) - p_now[0]), abs(int(hit["y"]) - p_now[1])) > 2:
+                        return  # out of reach of Ship's Hold -> don't bounce items!
+                for iser, amt, dest in moves:
+                    self.io.send(actions.lift(iser, amt))
+                    self.sleep(0.25)
+                    self.io.send(actions.drop(iser, combat.DROP_AUTO, combat.DROP_AUTO, 0, container_serial=dest))
+                    self.sleep(0.3)
+                    self.looted_items.discard(iser)
 
     def _track_special_nets_delta(self, world: dict, me: int):
         cur = fs.count_special_nets(world, me, self.hold_serial)
