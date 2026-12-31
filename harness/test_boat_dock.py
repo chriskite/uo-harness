@@ -1,0 +1,206 @@
+"""Offline unit tests for harness/boat_dock.py (Phase F3)."""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import boat_dock as bd  # noqa: E402
+import fishing_combat as fc  # noqa: E402
+import fishing_spot as fs  # noqa: E402
+import healing  # noqa: E402
+import ocean_nav  # noqa: E402
+import uomap  # noqa: E402
+
+ME = 0x00104A60
+PACK = 0x445E9F92
+DM_SER = 0x0078D1EF
+
+
+class FakeIO:
+    """Deterministic fake LinkIO driving Dockmaster / Launch / Crate / Dock sequences."""
+
+    def __init__(self, states_and_events):
+        self.queue = list(states_and_events)
+        self.sent = []
+        self.last_st = self.queue[0][0]
+
+    def send(self, pkt: bytes):
+        self.sent.append(pkt)
+
+    def poll(self):
+        if self.queue:
+            st, evs = self.queue.pop(0)
+            self.last_st = st
+            return st, evs
+        return self.last_st, []
+
+
+def _land_state(gumps=()):
+    return {
+        "world": {
+            "self": {"serial": f"0x{ME:08X}", "x": 4154, "y": 1425, "z": 6, "map": 0},
+            "mobiles": {
+                f"0x{DM_SER:08X}": {"name": "BigDockEnergy", "x": 4156, "y": 1425, "z": 6, "notoriety": 7},
+            },
+            "labels": {f"0x{DM_SER:08X}": "BigDockEnergy the dockmaster"},
+            "items": {
+                f"0x{PACK:08X}": {"graphic": 0x0E75, "container": f"0x{ME:08X}", "layer": 0x15},
+            },
+            "gumps": list(gumps),
+            "boats": {},
+        }
+    }
+
+
+REAL_DOCKED_GUMP = {
+    "serial": "0x08020001",
+    "gump_id": f"0x{bd.GUMP_DOCKMASTER:08X}",
+    "open": True,
+    "lines": [
+        "Guide", "Dockmaster", "Docked Ships on Account", "Infamy", "0",
+        "Sort by Ship Value", "Launch", "10", "Prom Night", "Inspect",
+        "Medium Dragonship", "Ship Value", "15,600", "Retrieve Deed", "Add Ship Deed to Dock",
+    ],
+    "layout": (
+        "{ button 14 15 2094 2095 1 0 1 }"
+        "{ button 41 111 2151 2154 1 0 10 }{ text 90 111 1152 8 }{ text 90 130 2036 10 }{ text 250 130 2036 12 }"
+        "{ button 171 142 2118 2117 1 0 20 }{ button 465 111 2151 2154 1 0 30 }"
+        "{ button 39 515 4011 4013 1 0 6 }"
+    ),
+}
+
+REAL_ONBOARD_GUMP = {
+    "serial": "0x08020002",
+    "gump_id": f"0x{bd.GUMP_DOCKMASTER:08X}",
+    "open": True,
+    "lines": ["Guide", "Dockmaster", "Docked Ships on Account", "Infamy", "0",
+              "Sort by Ship Value", "Add Ship Deed to Dock", "Dock Ship", "Shipping Crate"],
+    "layout": (
+        "{ button 39 515 4011 4013 1 0 6 }"
+        "{ button 241 515 4020 4022 1 0 7 }"
+        "{ button 369 515 4029 4031 1 0 8 }"
+    ),
+}
+
+
+class TestBoatDock(unittest.TestCase):
+    def test_parse_dockmaster_gump_and_wait_seconds(self):
+        dg = bd.parse_dockmaster_gump(REAL_DOCKED_GUMP)
+        self.assertEqual(dg.infamy, 0)
+        self.assertFalse(dg.can_dock)
+        self.assertFalse(dg.can_shipping_crate)
+        self.assertEqual(len(dg.ships), 1)
+        self.assertEqual(dg.ships[0].name, "Prom Night")
+        self.assertEqual(dg.ships[0].ship_type, "Medium Dragonship")
+        self.assertEqual(dg.ships[0].launch_button, 10)
+
+        og = bd.parse_dockmaster_gump(REAL_ONBOARD_GUMP)
+        self.assertTrue(og.can_dock)
+        self.assertTrue(og.can_shipping_crate)
+        self.assertEqual(og.ships, [])
+
+        self.assertEqual(bd.parse_wait_seconds("You have traveled too recently and must wait another 2 minutes and 15 seconds before you may launch a ship."), 135.0)
+        self.assertEqual(bd.parse_wait_seconds("The ship has not been stationary long enough to dock. You must wait 2 seconds."), 2.0)
+        self.assertEqual(bd.parse_wait_seconds("You must wait 1 minute before doing that."), 60.0)
+        self.assertIsNone(bd.parse_wait_seconds("You launch the ship."))
+
+    def test_resolve_launch_dock_dtf_and_any_tome_dock(self):
+        t_dtf = bd.resolve_launch_dock("dtf")
+        self.assertEqual(t_dtf.method, "dtf_walk")
+        self.assertEqual(t_dtf.dock["id"], "allied_dtf_gh")
+
+        t_wh = bd.resolve_launch_dock("Winter Harbor")
+        self.assertEqual(t_wh.method, "dtf_tome_recall")
+        self.assertIn("Winter Harbor", t_wh.rune_name)
+        self.assertIn(t_wh.tome_title, bd.DTF_DOCK_TOME_TITLES)
+
+        t_sh = bd.resolve_launch_dock("Shelter Island")
+        self.assertEqual(t_sh.method, "dtf_tome_recall")
+        self.assertEqual(t_sh.dock["id"], "pub_shelter_island")
+
+    def test_launch_handles_cooldown_then_succeeds(self):
+        now = [100.0]
+        def clock(): return now[0]
+        def sleep(dt): now[0] += dt
+
+        waits = []
+        io = FakeIO([
+            (_land_state(), []),                                   # poll before open -> dclick DM
+            (_land_state([REAL_DOCKED_GUMP]), []),                 # gump opens -> click launch (btn 10)
+            (_land_state(), [{"ev": "speech_heard", "text": "You have traveled too recently and must wait another 3 seconds before you may launch a ship."}]),
+            # During cooldown sleep (4s -> 4 polls)
+            (_land_state(), []), (_land_state(), []), (_land_state(), []), (_land_state(), []),
+            # Retry open & launch -> succeeds!
+            (_land_state(), []),
+            (_land_state([REAL_DOCKED_GUMP]), []),
+            (_land_state(), [{"ev": "speech_heard", "text": "You launch the ship."}]),
+        ])
+        res = bd.launch_ship(io, "Prom Night", on_wait=lambda r, s, e: waits.append(r), clock=clock, sleep=sleep)
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["ship"], "Prom Night")
+        self.assertGreater(len(waits), 0)
+        # Sent two dclicks (0x06) and two gump responses (0xB1)
+        self.assertEqual([p[0] for p in io.sent], [0x06, 0xB1, 0x06, 0xB1])
+
+    def test_shipping_crate_and_dock_ship_retry_stationary_wait(self):
+        now = [200.0]
+        def clock(): return now[0]
+        def sleep(dt): now[0] += dt
+
+        # Shipping crate succeeds on first press
+        io_crate = FakeIO([
+            (_land_state([REAL_ONBOARD_GUMP]), []),
+            (_land_state(), [{"ev": "speech_heard", "text": "You pay 250 gold to have your ship's hold contents transported to your house. The shipping crate is now at your house's shipping crate tile location (3573, 3249, 6)."}]),
+        ])
+        r1 = bd.send_shipping_crate(io_crate, clock=clock, sleep=sleep)
+        self.assertTrue(r1["ok"])
+        self.assertEqual([p[0] for p in io_crate.sent], [0xB1])
+
+        # Dock ship hits 2s stationary wait then succeeds on retry
+        io_dock = FakeIO([
+            (_land_state([REAL_ONBOARD_GUMP]), []),
+            (_land_state(), [{"ev": "speech_heard", "text": "The ship has not been stationary long enough to dock. You must wait 2 seconds."}]),
+            (_land_state([REAL_ONBOARD_GUMP]), []),
+            (_land_state(), [{"ev": "speech_heard", "text": "You dock the ship at the dockmaster. You may now access this ship in the future at any dockmaster."}]),
+        ])
+        r2 = bd.dock_ship(io_dock, clock=clock, sleep=sleep)
+        self.assertTrue(r2["ok"])
+        self.assertEqual([p[0] for p in io_dock.sent], [0xB1, 0xB1])
+
+    def test_supply_check_and_home_shipping_crates(self):
+        st = _land_state()
+        w = st["world"]
+        pk = f"0x{PACK:08X}"
+        w["items"]["0x40000101"] = {"graphic": fs.SPYGLASS_GRAPHIC, "container": pk}
+        w["items"]["0x40000102"] = {"graphic": fs.NET_GRAPHIC, "container": pk, "name": "exceptional leather fishing net"}
+        w["items"]["0x40000103"] = {"graphic": fc.REPAIR_KIT_GRAPHIC, "container": pk}
+        w["items"]["0x40000104"] = {"graphic": fc.BANDAGE_GRAPHIC, "container": pk, "amount": 50}
+        w["items"]["0x40000105"] = {"graphic": healing.HEAL_POTION_GRAPHIC, "container": pk, "amount": 15}
+        w["items"]["0x40000106"] = {"graphic": healing.CURE_POTION_GRAPHIC, "container": pk, "amount": 10}
+        w["items"]["0x40000107"] = {"graphic": fc.HARPOON_GRAPHIC, "container": pk}
+        w["items"]["0x76000001"] = {"graphic": 0x0E3C, "x": 3573, "y": 3249, "z": 6, "name": "a shipping crate"}
+
+        rep = bd.supply_check(w, ME)
+        self.assertTrue(rep.ok, rep.missing)
+        self.assertEqual(bd.find_home_shipping_crates(w), [0x76000001])
+
+        # Drop spyglasses to 0 -> triggers home restock
+        del w["items"]["0x40000101"]
+        rep2 = bd.supply_check(w, ME)
+        self.assertFalse(rep2.ok)
+        self.assertTrue(any("spyglasses" in m for m in rep2.missing))
+
+    @unittest.skipUnless(os.path.exists(os.path.join(uomap.INSTALL, "map0.uoo")), "map0.uoo not installed")
+    def test_pick_nearest_dock_excludes_lawless_corpse_creek(self):
+        om = ocean_nav.OceanMap.load()
+        # Right near Corpse Creek (838, 744) -> excludes lawless Corpse Creek, picks Sunken City or Terran!
+        pick = bd.pick_nearest_dock((800, 760), om, exclude_lawless=True)
+        self.assertIsNotNone(pick)
+        dm, ap = pick
+        self.assertNotEqual(dm["id"], "pub_corpse_creek")
+        self.assertTrue(om.is_sailable(ap[0], ap[1], 1))
+
+
+if __name__ == "__main__":
+    unittest.main()

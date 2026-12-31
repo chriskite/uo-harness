@@ -1,0 +1,590 @@
+"""Dockmaster gump automation, multi-dock launching, Shipping Crate, docking & supply checks (docs/FISHING_LOOP.md §3.3).
+
+IO-agnostic like `escape.py` and `dropoff.py`: `io` exposes `send(pkt)` and
+`poll() -> (state, new_world_events)`. All waits accept injectable `clock` and `sleep`
+so unit tests run in milliseconds with zero network.
+"""
+from __future__ import annotations
+
+import math
+import re
+import time
+from dataclasses import dataclass
+
+import actions
+import combat
+import dockmasters as dockmasters_mod
+import fishing_combat as fc
+import fishing_spot as fs
+import healing
+import places
+from ocean_nav import OceanMap, ocean_dist
+
+GUMP_DOCKMASTER = 0xC3F338D5         # 3287496917
+BTN_ADD_DEED = 6
+BTN_DOCK_SHIP = 7
+BTN_SHIPPING_CRATE = 8
+DOCKMASTER_RANGE = 18
+
+HOME_SHIPPING_CRATE_TILE = (3573, 3249)   # observed live 20261230_181501 & 205751 at Logan's House
+CRATE_GRAPHICS = frozenset({0x0E3C, 0x0E3D, 0x0E3E, 0x0E3F, 0x0E7E, 0x09A9})
+
+STARTUP_COMMANDS = (
+    "[Embark",
+    "[EmbarkFollowers",
+    "[recallBoarding",
+    "[Reload",
+    "[ReadyCrew",
+    "[ShipHotbars",
+    "[AbilitiesHotbar",
+)
+
+LAWLESS_DOCK_IDS = frozenset({"pub_corpse_creek"})
+DTF_DOCK_TOME_TITLES = ("Public Dockmasters", "Alliance Dockmasters 2")
+
+_TOKEN_RE = re.compile(r"\{\s*([^}]+?)\s*\}")
+_WAIT_MIN_SEC_RE = re.compile(r"(?:(\d+)\s*minutes?(?:\s+and\s+)?)?(?:(\d+)\s*seconds?)?", re.I)
+_WAIT_CLAUSE_RE = re.compile(r"must wait(?:\s+another)?\s+([^.]+)", re.I)
+
+
+class DockError(Exception):
+    """A Dockmaster launch / Shipping Crate / Dock step could not complete."""
+
+
+# ---------------------------------------------------------------- Dockmaster gump parsing
+@dataclass(frozen=True)
+class DockedShip:
+    row_idx: int
+    name: str
+    ship_type: str | None
+    value: str | None
+    launch_button: int       # 10 + i
+    inspect_button: int      # 20 + i
+    retrieve_button: int     # 30 + i
+
+
+@dataclass
+class DockmasterGump:
+    serial: int
+    layout: str
+    lines: list[str]
+    infamy: int
+    ships: list[DockedShip]
+    can_dock: bool
+    can_shipping_crate: bool
+
+
+def find_dockmaster_gump(world: dict) -> dict | None:
+    for g in reversed(world.get("gumps") or ()):
+        if g.get("open") and fs.gump_id_int(g) == GUMP_DOCKMASTER:
+            return g
+    return None
+
+
+def parse_dockmaster_gump(gump: dict) -> DockmasterGump:
+    """Parse Dockmaster gump `0xC3F338D5`: docked ship rows, Infamy, and Dock/Crate buttons."""
+    layout = gump.get("layout") or ""
+    lines = list(gump.get("lines") or ())
+
+    infamy = 0
+    for i, ln in enumerate(lines):
+        if ln.strip().lower() == "infamy" and i + 1 < len(lines):
+            try:
+                infamy = int(lines[i + 1].replace(",", "").strip())
+            except ValueError:
+                pass
+            break
+
+    buttons: list[tuple[int, int]] = []   # (y, button_id)
+    texts: list[tuple[int, int, str]] = []  # (y, x, text)
+    for tok in _TOKEN_RE.findall(layout):
+        parts = tok.split()
+        if not parts:
+            continue
+        cmd = parts[0].lower()
+        try:
+            if cmd == "button" and len(parts) >= 8:
+                buttons.append((int(parts[2]), int(parts[7])))
+            elif cmd == "text" and len(parts) >= 5:
+                idx = int(parts[4])
+                if 0 <= idx < len(lines):
+                    texts.append((int(parts[2]), int(parts[1]), lines[idx]))
+            elif cmd == "croppedtext" and len(parts) >= 7:
+                idx = int(parts[6])
+                if 0 <= idx < len(lines):
+                    texts.append((int(parts[2]), int(parts[1]), lines[idx]))
+        except ValueError:
+            continue
+
+    btn_ids = {bid for _, bid in buttons}
+    can_dock = BTN_DOCK_SHIP in btn_ids
+    can_crate = BTN_SHIPPING_CRATE in btn_ids
+
+    # Pair each Launch button (10..19) with ship name/type/value on the same row band
+    ships: list[DockedShip] = []
+    launch_btns = sorted(((y, bid) for y, bid in buttons if 10 <= bid < 20), key=lambda b: b[1])
+    if launch_btns:
+        for row_idx, (by, lbid) in enumerate(launch_btns):
+            slot = lbid - 10
+            row_texts = [t for ty, tx, t in sorted(texts, key=lambda r: (r[0], r[1])) if abs(ty - by) <= 45]
+            # Fallback if layout lacks text tokens (e.g. compact test fixtures): slice `lines` after "Launch"
+            if not row_texts and "Launch" in lines:
+                li = lines.index("Launch")
+                row_texts = lines[li + 1 : li + 8]
+            skip = {"launch", "inspect", "retrieve deed", "ship value", "add ship deed to dock"}
+            cand = [t.strip() for t in row_texts if t.strip() and t.strip().lower() not in skip]
+            # Skip numeric crew/slot badge like "10" right before ship name
+            name = None
+            ship_type = None
+            value = None
+            for t in cand:
+                if re.fullmatch(r"[\d,]+", t):
+                    if name is not None and value is None:
+                        value = t
+                    continue
+                if name is None:
+                    name = t
+                elif ship_type is None:
+                    ship_type = t
+            if name:
+                ships.append(DockedShip(
+                    row_idx=row_idx,
+                    name=name,
+                    ship_type=ship_type,
+                    value=value,
+                    launch_button=lbid,
+                    inspect_button=20 + slot,
+                    retrieve_button=30 + slot,
+                ))
+    elif "Launch" in lines:
+        # Layout-less fallback when lines alone are present
+        li = lines.index("Launch")
+        tail = [t.strip() for t in lines[li + 1 : li + 8] if t.strip()]
+        skip = {"inspect", "retrieve deed", "ship value", "add ship deed to dock"}
+        non_num = [t for t in tail if t.lower() not in skip and not re.fullmatch(r"[\d,]+", t)]
+        if non_num:
+            ships.append(DockedShip(
+                row_idx=0,
+                name=non_num[0],
+                ship_type=non_num[1] if len(non_num) > 1 else None,
+                value=None,
+                launch_button=10,
+                inspect_button=20,
+                retrieve_button=30,
+            ))
+
+    return DockmasterGump(
+        serial=combat._serial(gump["serial"]),
+        layout=layout,
+        lines=lines,
+        infamy=infamy,
+        ships=ships,
+        can_dock=can_dock,
+        can_shipping_crate=can_crate,
+    )
+
+
+def parse_wait_seconds(text: str) -> float | None:
+    """Parse server wait messages like 'must wait another 2 minutes and 15 seconds' or 'must wait 2 seconds'."""
+    m = _WAIT_CLAUSE_RE.search(text or "")
+    if not m:
+        return None
+    clause = m.group(1)
+    mins = 0
+    secs = 0
+    mm = re.search(r"(\d+)\s*minutes?", clause, re.I)
+    ms = re.search(r"(\d+)\s*seconds?", clause, re.I)
+    if mm:
+        mins = int(mm.group(1))
+    if ms:
+        secs = int(ms.group(1))
+    total = mins * 60 + secs
+    return float(total) if total > 0 else None
+
+
+# ---------------------------------------------------------------- Dockmaster & launch target selection
+def find_dockmaster_mobile(world: dict, ref_pos: tuple[float, float] | None = None, *, max_range: int = DOCKMASTER_RANGE) -> tuple[int, dict, str] | None:
+    """Find the closest Dockmaster NPC (`notoriety 7`, label contains 'dockmaster') within `max_range` tiles."""
+    s = world.get("self") or {}
+    if ref_pos is None and s.get("x") is not None and s.get("y") is not None:
+        ref_pos = (s["x"], s["y"])
+    if ref_pos is None:
+        return None
+    best = None
+    best_d = max_range + 1
+    for k, m in (world.get("mobiles") or {}).items():
+        if m.get("notoriety") != 7:
+            continue
+        lbl = (world.get("labels") or {}).get(k) or m.get("name") or ""
+        if "dockmaster" not in lbl.lower():
+            continue
+        x, y = m.get("x"), m.get("y")
+        if x is None or y is None:
+            continue
+        d = max(abs(x - ref_pos[0]), abs(y - ref_pos[1]))
+        if d <= max_range and d < best_d:
+            best_d = d
+            best = (combat._serial(k), m, lbl)
+    return best
+
+
+def pick_nearest_dock(
+    pos: tuple[float, float],
+    ocean_map: OceanMap,
+    *,
+    mem_con=None,
+    exclude_lawless: bool = True,
+    dock_list: list[dict] | None = None,
+) -> tuple[dict, tuple[int, int]] | None:
+    """Pick the nearest reachable friendly Dockmaster (owned/allied/public) with a valid water approach."""
+    dms = dock_list if dock_list is not None else dockmasters_mod.load_dockmasters(mem_con)
+    best = None
+    best_score = math.inf
+    for dm in dms:
+        if dm.get("facet", 0) != 0:
+            continue
+        if exclude_lawless and dm.get("id") in LAWLESS_DOCK_IDS:
+            continue
+        ap = ocean_map.approach_point((dm["x"], dm["y"]), min_clearance=2, max_radius=24, prefer_from=pos)
+        if ap is None:
+            continue
+        d = ocean_dist(pos, ap)
+        # Small preference for owned (-25t) and allied (-15t) over public when close in distance
+        kind_bonus = -25.0 if dm.get("kind") == "owned" else (-15.0 if dm.get("kind") == "allied" else 0.0)
+        score = d + kind_bonus
+        if score < best_score:
+            best_score = score
+            best = (dm, ap)
+    return best
+
+
+@dataclass(frozen=True)
+class LaunchTarget:
+    """How to reach a chosen friendly Dockmaster on land before launching a ship."""
+    dock: dict
+    method: str              # "dtf_walk" (already at DTF GH) | "dtf_tome_recall" (recall via DTF dock tome)
+    tome_serial: str | None = None
+    tome_title: str | None = None
+    rune_name: str | None = None
+    landing: tuple[int, int] | None = None
+
+
+def resolve_launch_dock(query: str | None = None, *, mem_con=None) -> LaunchTarget:
+    """Resolve `--dock <name|id|dtf>` to a friendly Dockmaster + DTF library travel plan.
+
+    - `None` / `'dtf'` / `'bigdockenergy'` -> DTF Guild House (`BigDockEnergy` at 4156, 1425).
+    - Any other friendly dockmaster name/id (e.g. `'Winter Harbor'`, `'Shelter Island'`,
+      `'pub_southreach_inn'`) -> matches the closest rune in DTF's `'Public Dockmasters'` or
+      `'Alliance Dockmasters 2'` tomes so Logan can launch from any dockmaster in the library.
+    """
+    dms = dockmasters_mod.load_dockmasters(mem_con)
+    q = (query or "dtf").strip().lower()
+    if q in ("dtf", "guild", "bigdockenergy", "allied_dtf_gh"):
+        dtf_dm = next((d for d in dms if d["id"] == "allied_dtf_gh"), None)
+        if dtf_dm is None:
+            raise DockError("DTF Guild House dockmaster (allied_dtf_gh) not found in dockmasters list")
+        return LaunchTarget(dock=dtf_dm, method="dtf_walk", landing=(4154, 1425))
+
+    # Match dockmaster by exact id, exact name, or all query words
+    hit = [d for d in dms if d["id"].lower() == q or d["name"].lower() == q]
+    if not hit:
+        words = q.split()
+        hit = [d for d in dms if words and all(w in (d["name"] + " " + d["id"]).lower() for w in words)]
+    if not hit:
+        raise DockError(f"no friendly dockmaster matches {query!r}")
+    if len(hit) > 1:
+        # Prefer shortest exact-ish match or raise if genuinely ambiguous
+        hit.sort(key=lambda d: len(d["name"]))
+    dm = hit[0]
+    if dm["id"] == "allied_dtf_gh":
+        return LaunchTarget(dock=dm, method="dtf_walk", landing=(4154, 1425))
+
+    # Match closest rune in DTF's Public Dockmasters / Alliance Dockmasters 2 tomes
+    dtf_rows = [r for r in places.runes("dtf") if r.get("tome_title") in DTF_DOCK_TOME_TITLES and r.get("x") is not None]
+    best_rune = None
+    best_d = 45.0
+    for r in dtf_rows:
+        d = math.hypot(r["x"] - dm["x"], r["y"] - dm["y"])
+        if d < best_d:
+            best_d = d
+            best_rune = r
+    if best_rune is None:
+        raise DockError(f"dockmaster {dm['name']!r} ({dm['x']},{dm['y']}) has no matching rune in DTF dock tomes")
+    return LaunchTarget(
+        dock=dm,
+        method="dtf_tome_recall",
+        tome_serial=best_rune["tome"],
+        tome_title=best_rune["tome_title"],
+        rune_name=best_rune["name"],
+        landing=(int(best_rune["x"]), int(best_rune["y"])),
+    )
+
+
+# ---------------------------------------------------------------- IO-agnostic Dockmaster flows
+def open_dockmaster(
+    io,
+    *,
+    max_range: int = DOCKMASTER_RANGE,
+    timeout_s: float = 4.0,
+    clock=time.monotonic,
+    sleep=time.sleep,
+) -> tuple[DockmasterGump, dict, list[dict]]:
+    """Double-click the nearest Dockmaster NPC and wait for gump `0xC3F338D5`."""
+    st, evs = io.poll()
+    world = st["world"]
+    existing = find_dockmaster_gump(world)
+    if existing is not None:
+        return parse_dockmaster_gump(existing), st, evs
+
+    dm = find_dockmaster_mobile(world, max_range=max_range)
+    if dm is None:
+        raise DockError(f"no dockmaster mobile within {max_range} tiles")
+    io.send(actions.dclick(dm[0]))
+
+    deadline = clock() + timeout_s
+    all_evs = list(evs)
+    while clock() < deadline:
+        sleep(0.15)
+        st, evs = io.poll()
+        all_evs.extend(evs)
+        g = find_dockmaster_gump(st["world"])
+        if g is not None:
+            return parse_dockmaster_gump(g), st, all_evs
+    raise DockError(f"dockmaster {dm[2]!r} did not open gump 0x{GUMP_DOCKMASTER:08X} within {timeout_s:.1f}s")
+
+
+def launch_ship(
+    io,
+    ship_name: str = "Prom Night",
+    *,
+    max_cooldown_wait_s: float = 210.0,
+    on_wait=None,
+    clock=time.monotonic,
+    sleep=time.sleep,
+) -> dict:
+    """Open the nearby Dockmaster and launch `ship_name`, waiting out the 3-minute post-travel
+    cooldown if the server requires it."""
+    want = ship_name.strip().lower()
+    t_start = clock()
+
+    while True:
+        dm_gump, st, _ = open_dockmaster(io, clock=clock, sleep=sleep)
+        ship = next((s for s in dm_gump.ships if want in s.name.lower()), None)
+        if ship is None:
+            names = [s.name for s in dm_gump.ships]
+            raise DockError(f"ship {ship_name!r} not in Dockmaster list (found: {names})")
+
+        io.send(actions.gump_reply(
+            dm_gump.serial, GUMP_DOCKMASTER, ship.launch_button, dm_gump.layout, dm_gump.lines,
+        ))
+        wait_deadline = clock() + 4.0
+        cooldown_s: float | None = None
+        while clock() < wait_deadline:
+            sleep(0.2)
+            st, evs = io.poll()
+            for ev in evs:
+                if ev.get("ev") != "speech_heard":
+                    continue
+                txt = ev.get("text") or ""
+                low = txt.lower()
+                if "you launch the ship" in low:
+                    return {"ok": True, "ship": ship.name, "state": st}
+                if "traveled too recently" in low or "must wait" in low:
+                    cooldown_s = parse_wait_seconds(txt) or 15.0
+                    break
+            if cooldown_s is not None:
+                break
+            # Also succeed if self is now carried inside a boat (0xF6)
+            me_key = (st["world"].get("self") or {}).get("serial")
+            if me_key and any(me_key in (b.get("passengers") or ()) for b in (st["world"].get("boats") or {}).values()):
+                return {"ok": True, "ship": ship.name, "state": st}
+
+        if cooldown_s is None:
+            raise DockError(f"no launch confirmation or cooldown after clicking Launch ({ship.launch_button})")
+        if (clock() - t_start) + cooldown_s > max_cooldown_wait_s:
+            raise DockError(f"launch cooldown ({cooldown_s:.0f}s) exceeds budget ({max_cooldown_wait_s:.0f}s)")
+
+        # Wait out cooldown in short slices so caller can run speech_guard / stop checks
+        until = clock() + cooldown_s + 1.0
+        while clock() < until:
+            rem = max(0.0, until - clock())
+            sleep(min(1.0, rem))
+            st, evs = io.poll()
+            if on_wait is not None:
+                on_wait(rem, st, evs)
+
+
+def startup_ship(io, *, gap_s: float = 0.35, clock=time.monotonic, sleep=time.sleep) -> dict:
+    """Run the `Minimum Viable Pooner - Boat Startup` command sequence, open Ship's Hold,
+    and verify Spyglass Continuous Search is active."""
+    for cmd in STARTUP_COMMANDS:
+        io.send(actions.say_ascii(cmd))
+        sleep(gap_s)
+    st, _ = io.poll()
+    w = st["world"]
+    s = w.get("self") or {}
+    me = combat._serial(s["serial"]) if s.get("serial") else None
+    ref = (s["x"], s["y"]) if s.get("x") is not None and s.get("y") is not None else None
+
+    # Open Ship's Hold once so contents are populated in StateStore
+    hold = fs.find_hold(w, None, ref)
+    if hold is not None:
+        io.send(actions.dclick(hold))
+        sleep(0.4)
+        st, _ = io.poll()
+        w = st["world"]
+
+    # Ensure Spyglass is open with Continuous Search enabled (button 12)
+    spy_g = fs.find_spyglass_gump(w)
+    if spy_g is None and me is not None:
+        spies = healing.in_pack(w, me, fs.SPYGLASS_GRAPHIC)
+        if spies:
+            io.send(actions.dclick(spies[0][0]))
+            deadline = clock() + 3.0
+            while clock() < deadline:
+                sleep(0.2)
+                st, _ = io.poll()
+                spy_g = fs.find_spyglass_gump(st["world"])
+                if spy_g is not None:
+                    break
+    if spy_g is not None:
+        parsed = fs.parse_spyglass_gump(spy_g)
+        if not parsed.continuous:
+            io.send(actions.gump_reply(
+                parsed.serial, fs.GUMP_SPYGLASS, parsed.toggle_continuous_button,
+                spy_g.get("layout") or "", spy_g.get("lines") or (),
+            ))
+            sleep(0.35)
+            st, _ = io.poll()
+    return {"hold": hold, "spyglass_open": spy_g is not None, "state": st}
+
+
+def send_shipping_crate(io, *, max_wait_s: float = 18.0, clock=time.monotonic, sleep=time.sleep) -> dict:
+    """Click `Shipping Crate` (button 8, 250 gp) on the nearby Dockmaster to teleport Ship's Hold
+    loot to Logan's House Shipping Crate tile without docking the ship."""
+    deadline = clock() + max_wait_s
+    while clock() < deadline:
+        dm_gump, st, _ = open_dockmaster(io, clock=clock, sleep=sleep)
+        if not dm_gump.can_shipping_crate:
+            raise DockError("Dockmaster gump has no Shipping Crate button (not onboard or out of range?)")
+        io.send(actions.gump_reply(
+            dm_gump.serial, GUMP_DOCKMASTER, BTN_SHIPPING_CRATE, dm_gump.layout, dm_gump.lines,
+        ))
+        wait_s = None
+        reply_end = clock() + 3.0
+        while clock() < reply_end:
+            sleep(0.2)
+            st, evs = io.poll()
+            for ev in evs:
+                if ev.get("ev") != "speech_heard":
+                    continue
+                txt = ev.get("text") or ""
+                low = txt.lower()
+                if "shipping crate is now at your house" in low or "hold contents transported" in low:
+                    return {"ok": True, "message": txt, "state": st}
+                if "nothing in your ship's hold" in low or "hold is empty" in low:
+                    return {"ok": True, "empty": True, "message": txt, "state": st}
+                if "must wait" in low:
+                    wait_s = parse_wait_seconds(txt) or 2.0
+                    break
+            if wait_s is not None:
+                break
+        if wait_s is not None:
+            sleep(min(wait_s + 0.5, max(0.0, deadline - clock())))
+            continue
+        raise DockError("no Shipping Crate confirmation from server")
+    raise DockError(f"Shipping Crate timed out after {max_wait_s:.0f}s")
+
+
+def dock_ship(io, *, max_wait_s: float = 20.0, clock=time.monotonic, sleep=time.sleep) -> dict:
+    """Click `Dock Ship` (button 7) on the nearby Dockmaster, waiting out the stationary/combat timer."""
+    deadline = clock() + max_wait_s
+    while clock() < deadline:
+        dm_gump, st, _ = open_dockmaster(io, clock=clock, sleep=sleep)
+        if not dm_gump.can_dock:
+            raise DockError("Dockmaster gump has no Dock Ship button")
+        io.send(actions.gump_reply(
+            dm_gump.serial, GUMP_DOCKMASTER, BTN_DOCK_SHIP, dm_gump.layout, dm_gump.lines,
+        ))
+        wait_s = None
+        reply_end = clock() + 3.0
+        while clock() < reply_end:
+            sleep(0.2)
+            st, evs = io.poll()
+            for ev in evs:
+                if ev.get("ev") != "speech_heard":
+                    continue
+                txt = ev.get("text") or ""
+                low = txt.lower()
+                if "you dock the ship at the dockmaster" in low:
+                    return {"ok": True, "message": txt, "state": st}
+                if "not been stationary long enough" in low or "must wait" in low:
+                    wait_s = parse_wait_seconds(txt) or 2.0
+                    break
+            if wait_s is not None:
+                break
+        if wait_s is not None:
+            sleep(min(wait_s + 0.6, max(0.0, deadline - clock())))
+            continue
+        raise DockError("no Dock Ship confirmation from server")
+    raise DockError(f"Dock Ship timed out after {max_wait_s:.0f}s")
+
+
+# ---------------------------------------------------------------- Home Shipping Crates & Supply check
+def find_home_shipping_crates(world: dict, crate_tile: tuple[int, int] = HOME_SHIPPING_CRATE_TILE, *, max_dist: int = 2) -> list[int]:
+    """Find Shipping Crate ground containers sitting on Logan's House Shipping Crate tile."""
+    out = []
+    for k, it in (world.get("items") or {}).items():
+        if it.get("container") is not None or it.get("data_type") == 2:
+            continue
+        x, y = it.get("x"), it.get("y")
+        if x is None or y is None or max(abs(x - crate_tile[0]), abs(y - crate_tile[1])) > max_dist:
+            continue
+        nm = (it.get("name") or (world.get("labels") or {}).get(k) or "").lower()
+        if "shipping crate" in nm or (it.get("graphic") in CRATE_GRAPHICS and "crate" in nm):
+            out.append(combat._serial(k))
+    return sorted(out)
+
+
+@dataclass(frozen=True)
+class SupplyReport:
+    ok: bool
+    missing: list[str]
+    counts: dict[str, int]
+
+
+def supply_check(
+    world: dict,
+    me: int,
+    *,
+    min_spyglasses: int = 1,
+    min_leather_nets: int = 1,
+    min_repair_kits: int = 1,
+    min_bandages: int = 20,
+    min_heal_pots: int = 5,
+    min_cure_pots: int = 3,
+) -> SupplyReport:
+    """Check whether Logan has enough fishing/survival supplies to continue sailing."""
+    def _qty(graphic: int) -> int:
+        return sum(int(it.get("amount") or 1) for _, it in healing.in_pack(world, me, graphic))
+
+    counts = {
+        "spyglasses": len(healing.in_pack(world, me, fs.SPYGLASS_GRAPHIC)),
+        "leather_nets": fs.count_leather_nets(world, me),
+        "repair_kits": len(healing.in_pack(world, me, fc.REPAIR_KIT_GRAPHIC)),
+        "bandages": _qty(fc.BANDAGE_GRAPHIC),
+        "heal_pots": _qty(healing.HEAL_POTION_GRAPHIC),
+        "cure_pots": _qty(healing.CURE_POTION_GRAPHIC),
+        "weapon": int(fc.has_weapon_equipped(world, me) or fc.find_fishing_weapon_in_pack(world, me) is not None),
+    }
+    floors = (
+        ("spyglasses", min_spyglasses),
+        ("leather_nets", min_leather_nets),
+        ("repair_kits", min_repair_kits),
+        ("bandages", min_bandages),
+        ("heal_pots", min_heal_pots),
+        ("cure_pots", min_cure_pots),
+        ("weapon", 1),
+    )
+    missing = [f"{k} ({counts[k]}<{lo})" for k, lo in floors if counts[k] < lo]
+    return SupplyReport(ok=(len(missing) == 0), missing=missing, counts=counts)
