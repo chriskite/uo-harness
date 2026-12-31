@@ -174,6 +174,7 @@ class FishingLoop:
         self.looted_items: set[int] = set()
         self.corpse_attempts: dict[int, int] = {}
         self.corpse_nudge_blocked: set[int] = set()
+        self.corpse_deck_walk_failed: set[tuple[int, tuple[int, int], int]] = set()
         self.target_corpse: tuple[int, tuple[int, int]] | None = None
         self.fish_entered_t: float = 0.0
         self._fish_deck_positioned: bool = False
@@ -832,14 +833,91 @@ class FishingLoop:
                 return cser, (int(it["x"]), int(it["y"]))
         return None
 
-    @staticmethod
-    def _deck_offsets(facing: int) -> tuple[tuple[int, int], ...]:
+    # Exact walkable deck tile offsets in canonical North-facing (facing=0) coordinates for
+    # Prom Night (Medium Dragonship), verified live 2026-12-31 from 0xF6 passenger telemetry:
+    # bow (0,-4)..(0,-2), 3-wide waist (-1..+1, -1..+2) EXCEPT main mast (0,0), aft (0,+3)..(0,+4).
+    _CANONICAL_DECK_N: tuple[tuple[int, int], ...] = (
+        (0, -4), (0, -3), (0, -2),
+        (-1, -1), (0, -1), (1, -1),
+        (-1, 0),           (1, 0),
+        (-1, 1),  (0, 1),  (1, 1),
+        (-1, 2),  (0, 2),  (1, 2),
+        (0, 3),   (0, 4),
+    )
+
+    @classmethod
+    def _deck_offsets(cls, facing: int) -> tuple[tuple[int, int], ...]:
         """Exact walkable deck tile offsets relative to ship center for Prom Night (Medium Dragonship),
-        verified live 2026-12-31 from cannon/hold/crew positions:
-        centerline ±3 fore/aft (hold occupies ±4) plus 3-wide gunwale rails ±1 beam × ±1 fore/aft."""
-        if (facing & 6) in (0, 4):  # N / S
-            return tuple([(0, dy) for dy in range(-3, 4)] + [(dx, dy) for dx in (-1, 1) for dy in range(-1, 2)])
-        return tuple([(dx, 0) for dx in range(-3, 4)] + [(dx, dy) for dx in range(-1, 2) for dy in (-1, 1)])
+        rotated for ship `facing` (0=N, 2=E, 4=S, 6=W), excluding the impassable main mast at (0,0)."""
+        f = int(facing) & 6
+        if f == 0:
+            return cls._CANONICAL_DECK_N
+        if f == 2:  # E: bow +x, starboard +y
+            return tuple((-y, x) for x, y in cls._CANONICAL_DECK_N)
+        if f == 4:  # S: bow +y, starboard -x
+            return tuple((-x, -y) for x, y in cls._CANONICAL_DECK_N)
+        return tuple((y, -x) for x, y in cls._CANONICAL_DECK_N)  # W: bow -x, starboard -y
+
+    @staticmethod
+    def _deck_bfs_path(
+        start: tuple[int, int],
+        target_xy: tuple[int, int],
+        deck_set: set[tuple[int, int]],
+        *,
+        blocked: set[tuple[int, int]] | None = None,
+        stop_dist: int = 2,
+    ) -> list[tuple[int, int]]:
+        """Shortest legal UO walk path on `deck_set` from `start` to the closest reachable deck tile
+        to `target_xy` (stopping as soon as Chebyshev distance <= `stop_dist`).
+        Enforces UO's diagonal corner-cut rule: stepping diagonally (dx, dy) requires BOTH orthogonal
+        neighbors (x+dx, y) and (x, y+dy) to be walkable deck tiles (never cutting across water/mast)."""
+        from collections import deque
+        walkable = set(deck_set) - (blocked or set())
+        walkable.add(start)
+        tx, ty = target_xy
+        dirs = ((0, -1), (1, 0), (0, 1), (-1, 0), (1, -1), (1, 1), (-1, 1), (-1, -1))
+
+        def can_step(a: tuple[int, int], b: tuple[int, int]) -> bool:
+            if b not in walkable:
+                return False
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            if dx != 0 and dy != 0:
+                if (a[0] + dx, a[1]) not in deck_set or (a[0], a[1] + dy) not in deck_set:
+                    return False
+            return True
+
+        parent: dict[tuple[int, int], tuple[int, int] | None] = {start: None}
+        q = deque([start])
+        while q:
+            cur = q.popleft()
+            for dx, dy in dirs:
+                nxt = (cur[0] + dx, cur[1] + dy)
+                if nxt in parent or not can_step(cur, nxt):
+                    continue
+                parent[nxt] = cur
+                q.append(nxt)
+
+        # Pick the best reachable tile: prefer any tile within stop_dist (fewest steps), else closest to target_xy
+        def path_len(node: tuple[int, int]) -> int:
+            n = 0
+            c = node
+            while parent[c] is not None:
+                c = parent[c]  # type: ignore[assignment]
+                n += 1
+            return n
+
+        in_reach = [p for p in parent if max(abs(p[0] - tx), abs(p[1] - ty)) <= stop_dist]
+        if in_reach:
+            goal = min(in_reach, key=lambda p: (path_len(p), max(abs(p[0] - tx), abs(p[1] - ty)), abs(p[0] - tx) + abs(p[1] - ty)))
+        else:
+            goal = min(parent, key=lambda p: (max(abs(p[0] - tx), abs(p[1] - ty)), abs(p[0] - tx) + abs(p[1] - ty), path_len(p)))
+        path: list[tuple[int, int]] = []
+        c: tuple[int, int] | None = goal
+        while c is not None and c != start:
+            path.append(c)
+            c = parent[c]
+        path.reverse()
+        return path
 
     @staticmethod
     def _deck_bounds(own_boat: dict | None) -> tuple[int, int, int, int] | None:
@@ -865,8 +943,12 @@ class FishingLoop:
         cpos: tuple[int, int],
         world: dict,
         hazards: list[ocean_nav.Hazard],
+        *,
+        reach_offsets: tuple[tuple[int, int], ...] | None = None,
+        exclude_current: bool = False,
     ) -> tuple[tuple[int, int], bool] | None:
-        """Pick the best collision-free ship-center `(tx, ty)` that puts a walkable deck tile within
+        """Pick the best collision-free ship-center `(tx, ty)` that puts a walkable deck tile (or
+        explicit `reach_offsets`, e.g. Logan's current standing offset when deck-walk is blocked) within
         2 tiles of water corpse `cpos`. Prefers a straight, unobstructed shift along the ship's current
         facing (e.g. sliding 3 tiles `[Forward` past a Fishing Spot) over turning or wide detours.
         Returns `(target_boat_xy, is_direct_line_clear)` or `None`."""
@@ -874,7 +956,7 @@ class FishingLoop:
         cx, cy = int(cpos[0]), int(cpos[1])
         f = int(facing) & 6
         hx, hy = (2, 5) if f in (0, 4) else (5, 2)
-        offs = self._deck_offsets(f)
+        offs = reach_offsets if reach_offsets is not None else self._deck_offsets(f)
 
         spot_tiles: set[tuple[int, int]] = set()
         for it in (world.get("items") or {}).values():
@@ -913,6 +995,8 @@ class FishingLoop:
         best = None
         for tx in range(cx - 7, cx + 8):
             for ty in range(cy - 7, cy + 8):
+                if exclude_current and (tx, ty) == (bx, by):
+                    continue
                 if not any(max(abs(tx + odx - cx), abs(ty + ody - cy)) <= 2 for odx, ody in offs):
                     continue
                 if not hull_clear(tx, ty):
@@ -930,68 +1014,100 @@ class FishingLoop:
         target_xy: tuple[int, int],
         *,
         own_boat: dict | None = None,
-        max_steps: int = 10,
+        max_steps: int = 12,
         allow_sidestep: bool = True,
         stop_dist: int = 2,
     ) -> tuple[int, int] | None:
-        """Walk across our own ship's deck toward `target_xy` via `Mover.step`, targeting the closest
-        actually-walkable deck tile on the hull so Logan walks cleanly around masts/bows to the rail."""
+        """Walk across our own ship's deck toward `target_xy` via BFS on the exact Prom Night deck
+        graph (avoiding the main mast at (0,0), obeying UO diagonal corner-cut rules, routing around
+        blocking crewmembers, and always reading fresh state per `Mover.step` call)."""
         link = getattr(self.io, "link", None)
         if link is None or self.cfg.dry_run:
             return None
         mover = Mover(link, self.mem, Human(), max_blocked=8, doors=False)
         tx, ty = target_xy
+        st0 = link.state()
         if own_boat is None and self.own_ship_serial is not None:
-            own_boat = ((link.state().get("world") or {}).get("boats") or {}).get(f"0x{self.own_ship_serial:08X}")
+            own_boat = ((st0.get("world") or {}).get("boats") or {}).get(f"0x{self.own_ship_serial:08X}")
         deck_set: set[tuple[int, int]] | None = None
         if own_boat is not None and own_boat.get("x") is not None and own_boat.get("y") is not None:
             bx, by = int(own_boat["x"]), int(own_boat["y"])
-            deck_tiles = [(bx + dx, by + dy) for dx, dy in self._deck_offsets(int(own_boat.get("facing") or 0))]
-            deck_set = set(deck_tiles)
-            gx, gy = min(deck_tiles, key=lambda p: (max(abs(p[0] - tx), abs(p[1] - ty)), abs(p[0] - tx) + abs(p[1] - ty)))
-            goal_stop = 0 if (gx, gy) != (tx, ty) else stop_dist
-        else:
-            gx, gy = tx, ty
-            goal_stop = stop_dist
-        dirs = ((0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1))
-        visited: set[tuple[int, int]] = set()
+            deck_set = {(bx + dx, by + dy) for dx, dy in self._deck_offsets(int(own_boat.get("facing") or 0))}
+        dir_of = {(0, -1): 0, (1, -1): 1, (1, 0): 2, (1, 1): 3, (0, 1): 4, (-1, 1): 5, (-1, 0): 6, (-1, -1): 7}
+        hard_blocked: set[tuple[int, int]] = set()
+
         for _ in range(max_steps):
             st = link.state()
             mpos = (st.get("movement") or {}).get("pos")
             if not mpos or len(mpos) < 2:
                 return None
             px, py = int(mpos[0]), int(mpos[1])
-            visited.add((px, py))
             if max(abs(tx - px), abs(ty - py)) <= stop_dist:
                 return (px, py)
-            cur_d = max(abs(gx - px), abs(gy - py))
-            if cur_d <= goal_stop:
-                return (px, py)
-            cman = abs(gx - px) + abs(gy - py)
+            if deck_set is not None:
+                # Re-anchor deck_set if boat moved slightly
+                cur_boat = ((st.get("world") or {}).get("boats") or {}).get(f"0x{self.own_ship_serial:08X}") if self.own_ship_serial is not None else own_boat
+                if cur_boat and cur_boat.get("x") is not None and cur_boat.get("y") is not None:
+                    bx, by = int(cur_boat["x"]), int(cur_boat["y"])
+                    deck_set = {(bx + dx, by + dy) for dx, dy in self._deck_offsets(int(cur_boat.get("facing") or 0))}
+                me_ser = ((st.get("world") or {}).get("self") or {}).get("serial")
+                crew_tiles: set[tuple[int, int]] = set()
+                for mk, m in ((st.get("world") or {}).get("mobiles") or {}).items():
+                    try:
+                        if me_ser is not None and int(mk, 16) == int(me_ser):
+                            continue
+                    except Exception:
+                        pass
+                    mx, my = m.get("x"), m.get("y")
+                    if mx is not None and my is not None and (int(mx), int(my)) in deck_set:
+                        crew_tiles.add((int(mx), int(my)))
+                path = self._deck_bfs_path(
+                    (px, py), (tx, ty), deck_set,
+                    blocked=hard_blocked | crew_tiles, stop_dist=stop_dist,
+                )
+                if not path and crew_tiles:
+                    # Try again without crew_tiles (friendly crew can sometimes be pushed at full stam)
+                    path = self._deck_bfs_path(
+                        (px, py), (tx, ty), deck_set,
+                        blocked=hard_blocked, stop_dist=stop_dist,
+                    )
+                if not path:
+                    return (px, py)
+                nx, ny = path[0]
+                d_idx = dir_of.get((nx - px, ny - py))
+                if d_idx is None:
+                    return (px, py)
+                # NEVER pass stale `st` across retries: `mover.step(d_idx, run=False)` fetches fresh pos/dir
+                res = mover.step(d_idx, run=False, st=st)
+                if res == "turned":
+                    res = mover.step(d_idx, run=False)
+                if res != "moved":
+                    hard_blocked.add((nx, ny))
+                continue
+
+            # Fallback when own_boat is unknown: orthogonal-first greedy with fresh state every step
+            dirs = ((0, -1), (1, 0), (0, 1), (-1, 0), (1, -1), (1, 1), (-1, 1), (-1, -1))
+            cur_d = max(abs(tx - px), abs(ty - py))
+            cman = abs(tx - px) + abs(ty - py)
             scored = []
-            for d_idx, (dx, dy) in enumerate(dirs):
+            for dx, dy in dirs:
                 nx, ny = px + dx, py + dy
-                if (nx, ny) in visited:
+                if (nx, ny) in hard_blocked:
                     continue
-                if deck_set is not None and (nx, ny) not in deck_set:
-                    continue
-                nd = max(abs(gx - nx), abs(gy - ny))
-                nman = abs(gx - nx) + abs(gy - ny)
-                if allow_sidestep:
-                    if nd <= cur_d and nman <= cman + 1:
-                        scored.append((nd, nman, d_idx))
-                else:
-                    if nd < cur_d or (nd == cur_d and nman < cman):
-                        scored.append((nd, nman, d_idx))
+                nd = max(abs(tx - nx), abs(ty - ny))
+                nman = abs(tx - nx) + abs(ty - ny)
+                if nd < cur_d or (allow_sidestep and nd <= cur_d and nman <= cman + 1):
+                    scored.append((nd, nman, dir_of[(dx, dy)], (nx, ny)))
             scored.sort()
             moved = False
-            for _, _, d_idx in scored:
-                res = mover.step(d_idx, run=False, st=st)
+            for _, _, d_idx, nxy in scored:
+                res = mover.step(d_idx, run=False)
                 if res == "turned":
                     res = mover.step(d_idx, run=False)
                 if res == "moved":
                     moved = True
                     break
+                hard_blocked.add(nxy)
             if not moved:
                 return (px, py)
         st = link.state()
@@ -1536,27 +1652,65 @@ class FishingLoop:
                             else pos
                         )
                         facing = int((own_boat or {}).get("facing") or 0)
-                        already_in_deck_reach = d_self <= 2 or self._deck_can_reach(boat_xy, facing, cpos, reach=2)
+                        deck_key = (cser, boat_xy, facing & 6)
+                        deck_walk_failed_here = deck_key in self.corpse_deck_walk_failed
+                        already_in_deck_reach = (
+                            d_self <= 2
+                            or (not deck_walk_failed_here and self._deck_can_reach(boat_xy, facing, cpos, reach=2))
+                        )
                         if already_in_deck_reach:
                             self._stop_ship(now)
-                            self._step_on_deck_toward(cpos, own_boat=own_boat, max_steps=10, allow_sidestep=True)
+                            p_after = self._step_on_deck_toward(cpos, own_boat=own_boat, max_steps=12, allow_sidestep=True)
                             st_l, _ = self.io.poll()
                             _, pos_l, _, _ = self._me_and_boat(st_l)
                             if pos_l is not None:
                                 self._loot_nearby_corpses(st_l["world"], me, pos_l)
                             st_l, _ = self.io.poll()
                             self._organize_loot(st_l["world"], me)
-                            tries = self.corpse_attempts.get(cser, 0) + (0 if cser in self.looted_corpses else 1)
-                            self.corpse_attempts[cser] = tries
-                            if cser in self.looted_corpses or tries >= 5:
-                                self.looted_corpses.add(cser)
+                            if cser in self.looted_corpses:
                                 self.target_corpse = None
                                 self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
-                            return self.phase
+                                return self.phase
+                            # Check whether Logan actually got within 2 tiles of the corpse!
+                            mpos_a = (st_l.get("movement") or {}).get("pos")
+                            after_xy = (
+                                (int(mpos_a[0]), int(mpos_a[1]))
+                                if (mpos_a and len(mpos_a) >= 2)
+                                else (p_after or s_xy)
+                            )
+                            d_after = max(abs(cpos[0] - after_xy[0]), abs(cpos[1] - after_xy[1]))
+                            if d_after > 2:
+                                # Deck-walk couldn't reach within 2 tiles from this ship pose (e.g. crew
+                                # standing on the rail). Do NOT abandon the corpse — fall through to
+                                # sliding the boat closer so Logan's own standing tile reaches it!
+                                self.corpse_deck_walk_failed.add(deck_key)
+                                log(f"deck-walk left Logan {d_after}t from corpse 0x{cser:08X}; shifting boat closer")
+                            else:
+                                tries = self.corpse_attempts.get(cser, 0) + 1
+                                self.corpse_attempts[cser] = tries
+                                if tries >= 5:
+                                    self.looted_corpses.add(cser)
+                                    self.target_corpse = None
+                                    self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
+                                return self.phase
 
-                        plan = self._plan_corpse_boat_center(boat_xy, facing, cpos, w, hazards)
+                        # If deck-walk already failed at this boat pose, plan a boat shift that brings
+                        # the corpse within 2 tiles of Logan's OWN current standing offset on deck!
+                        reach_offs = None
+                        if deck_key in self.corpse_deck_walk_failed:
+                            rel = (s_xy[0] - boat_xy[0], s_xy[1] - boat_xy[1])
+                            if abs(rel[0]) <= 4 and abs(rel[1]) <= 4:
+                                reach_offs = (rel,)
+                        plan = self._plan_corpse_boat_center(
+                            boat_xy, facing, cpos, w, hazards, reach_offsets=reach_offs,
+                            exclude_current=(reach_offs is not None),
+                        )
+                        if plan is None and reach_offs is not None:
+                            plan = self._plan_corpse_boat_center(
+                                boat_xy, facing, cpos, w, hazards, exclude_current=True,
+                            )
                         if plan is not None and plan[1] and cser not in self.corpse_nudge_blocked:
-                            # Clear straight-line hull shift (e.g. sliding [Forward past a Fishing Spot)
+                            # Clear straight-line hull shift (e.g. sliding [Forward / [Right beside corpse)
                             target_bc, _ = plan
                             shift_dist = ocean_nav.ocean_dist(boat_xy, target_bc)
                             des_dir = ocean_nav.ocean_dir(boat_xy, target_bc)
@@ -1579,7 +1733,7 @@ class FishingLoop:
                                 self.corpse_nudge_blocked.add(cser)
                                 self.route = []
                             elif pos_l is not None and self._deck_can_reach(boat_xy_l, int((own_boat_l or {}).get("facing") or facing), cpos, reach=2):
-                                self._step_on_deck_toward(cpos, own_boat=own_boat_l, max_steps=10, allow_sidestep=True)
+                                self._step_on_deck_toward(cpos, own_boat=own_boat_l, max_steps=12, allow_sidestep=True)
                                 st_l, _ = self.io.poll()
                                 _, pos_l, _, _ = self._me_and_boat(st_l)
                                 if pos_l is not None:
@@ -1588,7 +1742,7 @@ class FishingLoop:
                                 self._organize_loot(st_l["world"], me)
                             tries = self.corpse_attempts.get(cser, 0) + (0 if cser in self.looted_corpses else 1)
                             self.corpse_attempts[cser] = tries
-                            if cser in self.looted_corpses or tries >= 6:
+                            if cser in self.looted_corpses or tries >= 10:
                                 self.looted_corpses.add(cser)
                                 self.target_corpse = None
                                 self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
@@ -1610,7 +1764,7 @@ class FishingLoop:
                             if arrived or stall_abort:
                                 self._stop_ship(now)
                                 if arrived:
-                                    self._step_on_deck_toward(cpos, own_boat=own_boat, max_steps=10, allow_sidestep=True)
+                                    self._step_on_deck_toward(cpos, own_boat=own_boat, max_steps=12, allow_sidestep=True)
                                     st_l, _ = self.io.poll()
                                     _, pos_l, _, _ = self._me_and_boat(st_l)
                                     if pos_l is not None:
@@ -1619,7 +1773,7 @@ class FishingLoop:
                                     self._organize_loot(st_l["world"], me)
                                 tries = self.corpse_attempts.get(cser, 0) + (0 if cser in self.looted_corpses else 1)
                                 self.corpse_attempts[cser] = tries
-                                if stall_abort or cser in self.looted_corpses or tries >= 5:
+                                if stall_abort or cser in self.looted_corpses or tries >= 10:
                                     self.looted_corpses.add(cser)
                                     self.target_corpse = None
                                     self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"

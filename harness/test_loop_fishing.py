@@ -625,6 +625,62 @@ class TestLoopFishing(unittest.TestCase):
             self.assertEqual(runner.step_once(st, [], now[0]), "to_dock")
         self.assertFalse(runner.enroute_fish_ok)
 
+    def test_deck_bfs_avoids_mast_and_illegal_diagonal_corner_cuts(self):
+        """Reproduces live 14:07:34 bug: North-facing Prom Night at (4253, 1337), Logan at
+        (4253, 1335), corpse at (4256, 1336). Direct SE diagonal to (4254, 1336) cuts across
+        water (4254, 1335) and is rejected by UO; BFS must route orthogonally South then East,
+        and must also route cleanly around the main mast at (0, 0)."""
+        bx, by = 4253, 1337
+        deck_n = {(bx + dx, by + dy) for dx, dy in lf.FishingLoop._deck_offsets(0)}
+        # Main mast (0, 0) must NOT be in walkable deck
+        self.assertNotIn((bx, by), deck_n)
+        # Path from fore deck (4253, 1335) to corpse (4256, 1336): South -> East (no illegal SE diagonal!)
+        path = lf.FishingLoop._deck_bfs_path((4253, 1335), (4256, 1336), deck_n, stop_dist=2)
+        self.assertEqual(path, [(4253, 1336), (4254, 1336)])
+        # Path from fore (4253, 1336) to aft (4253, 1338) must go around the mast (4253, 1337)
+        path2 = lf.FishingLoop._deck_bfs_path((4253, 1336), (4253, 1338), deck_n, stop_dist=0)
+        self.assertNotIn((bx, by), path2)
+        self.assertEqual(path2[-1], (4253, 1338))
+        for a, b in zip([(4253, 1336)] + path2, path2):
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            if dx != 0 and dy != 0:
+                self.assertIn((a[0] + dx, a[1]), deck_n)
+                self.assertIn((a[0], a[1] + dy), deck_n)
+
+    def test_corpse_deck_walk_failure_shifts_boat_instead_of_abandoning(self):
+        """If deck-walk cannot get Logan within 2 tiles of a water corpse (e.g. crew blocking
+        the starboard rail), loot_corpse must NOT abandon the corpse — it must record the failed
+        pose and immediately shift the boat closer (`[Right`) so Logan's own standing tile reaches it."""
+        om = _synthetic_ocean()
+        # Boat facing North at (200, 240); Logan standing at fore deck (200, 238); corpse 3t East at (203, 239)
+        st = _ship_state(200, 240, facing=0)
+        st["movement"]["pos"] = [200, 238, -2, 0]
+        cser = 0x78ED4685
+        st["world"]["items"][f"0x{cser:08X}"] = {
+            "graphic": 0x2006, "name": "a sea serpent corpse", "x": 203, "y": 239, "z": -4, "container": None,
+        }
+        io = ScriptedIO(st)
+        now = [1000.0]
+        runner = lf.FishingLoop(
+            io, om, lf.FishingConfig(),
+            clock=lambda: now[0], wall=lambda: now[0], sleep=lambda dt: now.__setitem__(0, now[0] + dt),
+        )
+        runner.own_ship_serial = SHIP
+        runner.hold_serial = HOLD
+        runner.phase = "loot_corpse"
+        runner.target_corpse = (cser, (203, 239))
+
+        # Simulate deck-walk leaving Logan stuck at (200, 238) (3t from corpse)
+        runner._step_on_deck_toward = lambda *a, **kw: (200, 238)
+        runner._loot_nearby_corpses = lambda *a, **kw: 0
+
+        phase = runner.step_once(st, [], now[0])
+        self.assertEqual(phase, "loot_corpse")
+        self.assertNotIn(cser, runner.looted_corpses)
+        self.assertIn((cser, (200, 240), 0), runner.corpse_deck_walk_failed)
+        cmds = [p for p in io.sent if b"[" in p]
+        self.assertTrue(any(b"[Right" in p for p in cmds), f"expected [Right hull shift, got {cmds}")
+
 
 if __name__ == "__main__":
     unittest.main()
