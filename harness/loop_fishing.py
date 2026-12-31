@@ -22,6 +22,7 @@ Drives Logan Wolf aboard Prom Night:
 from __future__ import annotations
 
 import argparse
+import math
 import os
 import sys
 import time
@@ -1330,9 +1331,31 @@ class FishingLoop:
         spy, hazards, player_threats = self._collect_hazards_and_threats(w, pos, own_ser, now)
 
         # 1. Player ship evasion overrides everything except survival
+        #    Exception: if already sprinting to a nearby friendly dock that moves us AWAY from every
+        #    player threat (never toward/through them), finish docking immediately instead of diverting!
         sc_now = w.get("spyglass_scan")
         scan_t = sc_now.get("t") if isinstance(sc_now, dict) else None
         spy_refreshed = scan_t is not None and scan_t != self.last_spy_scan_t
+        if player_threats and self.phase == "to_dock" and self.target_dock is not None:
+            dock_xy = self.route_goal or (self.target_dock["x"], self.target_dock["y"])
+            vx = ocean_nav.wrap_dx(pos[0], dock_xy[0])
+            vy = dock_xy[1] - pos[1]
+            vlen = math.hypot(vx, vy)
+            if vlen <= 140.0:
+                dock_moves_away = True
+                for t_xy in player_threats:
+                    ax = ocean_nav.wrap_dx(t_xy[0], pos[0])
+                    ay = pos[1] - t_xy[1]
+                    alen = math.hypot(ax, ay)
+                    if ocean_nav.ocean_dist(dock_xy, t_xy) < 75.0:
+                        dock_moves_away = False
+                        break
+                    if vlen > 1.0 and (alen < 1.0 or (vx * ax + vy * ay) / (vlen * alen) < 0.45):
+                        dock_moves_away = False
+                        break
+                if dock_moves_away:
+                    self.enroute_fish_ok = False
+                    player_threats = []
         if player_threats:
             entering_evade = self.phase != "evade"
             if entering_evade:

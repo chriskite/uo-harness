@@ -522,6 +522,19 @@ class TestLoopFishing(unittest.TestCase):
         self.assertGreater(runner.evade_target[0], 240)
         self.assertGreater(runner.route[-1][0], 240)
 
+        # Conversely, when heading EAST to a nearby dock (300, 240) and threat is BEHIND us to the West,
+        # keep sprinting into the dock (with en-route fishing disabled) instead of diverting!
+        runner.phase = "to_dock"
+        runner.target_dock = {"name": "Terran", "x": 300, "y": 240}
+        runner.route = [(300, 240)]
+        runner.route_idx = 0
+        runner.route_goal = (300, 240)
+        runner.enroute_fish_ok = True
+        now[0] += 1.0
+        phase2 = runner.step_once(st, [], now[0])
+        self.assertEqual(phase2, "to_dock")
+        self.assertFalse(runner.enroute_fish_ok)
+
 
     def test_hull_aware_corpse_reach_slides_forward_past_fishing_spot(self):
         """Reproduces live 2026-12-31 Prom Night case: ship facing South at (211, 247),
