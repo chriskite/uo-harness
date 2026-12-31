@@ -312,8 +312,10 @@ class TestLoopFishing(unittest.TestCase):
         runner.route = []
         now[0] += 1.0
         runner.step_once(st, [], now[0])
-        # Direct line crosses the Fishing Spot at (298, 240) -> marks corpse_nudge_blocked and plans detour route!
-        self.assertIn(0x74D5E7E7, runner.corpse_nudge_blocked)
+        # Direct line crosses the Fishing Spot at (298, 240) -> plans detour route around the spot instead of nudging into it!
+        plan = runner._plan_corpse_boat_center((294, 240), 2, (301, 240), st["world"], hazards)
+        self.assertIsNotNone(plan)
+        self.assertFalse(plan[1])
         self.assertTrue(len(runner.route) >= 1)
 
     def test_remembered_player_ship_ttl_prevents_bouncing_back_to_same_spot(self):
@@ -519,6 +521,47 @@ class TestLoopFishing(unittest.TestCase):
         # Must discard the West dock route and head EAST (away from West threat)!
         self.assertGreater(runner.evade_target[0], 240)
         self.assertGreater(runner.route[-1][0], 240)
+
+
+    def test_hull_aware_corpse_reach_slides_forward_past_fishing_spot(self):
+        """Reproduces live 2026-12-31 Prom Night case: ship facing South at (211, 247),
+        Fishing Spot at x=204..208 y=253..258, sea serpent corpse at (208, 254).
+        Must slide 3 tiles straight South ([Forward) to (211, 250) so west rail (210, 252)
+        reaches the corpse cleanly without ramming SW into the spot or looping."""
+        om = _synthetic_ocean()
+        st = _ship_state(211, 247, facing=4)  # boat center (211, 247) facing South
+        st["world"]["self"]["x"], st["world"]["self"]["y"] = 211, 251  # Logan at bow
+        st["movement"]["pos"] = [211, 251, -2, 4]
+        # Fishing Spot props west of the ship (x=204..208, y=253..258)
+        for idx, (sx, sy) in enumerate([(204, 255), (206, 254), (207, 253), (208, 253), (207, 257)]):
+            st["world"]["items"][f"0x77DBB8{idx:02X}"] = {
+                "graphic": 0x722C, "x": sx, "y": sy, "z": -6, "container": None, "name": "fishing spot",
+            }
+        # Floating sea serpent corpse at (208, 254)
+        st["world"]["items"]["0x78C2E55E"] = {
+            "graphic": 0x2006, "x": 208, "y": 254, "z": -4, "container": None, "name": "a sea serpent corpse",
+        }
+        io = ScriptedIO(st)
+        now = [900.0]
+        runner = lf.FishingLoop(
+            io, om, lf.FishingConfig(),
+            clock=lambda: now[0], wall=lambda: now[0], sleep=lambda dt: now.__setitem__(0, now[0] + dt),
+        )
+        runner.own_ship_serial = SHIP
+        runner.phase = "loot_corpse"
+        runner.target_corpse = (0x78C2E55E, (208, 254))
+
+        plan = runner._plan_corpse_boat_center((211, 247), 4, (208, 254), st["world"], [])
+        self.assertIsNotNone(plan)
+        target_bc, is_direct = plan
+        self.assertEqual(target_bc, (211, 250))
+        self.assertTrue(is_direct)
+
+        # Executing one step must send straight [Forward (South) — NOT [Forward Left into the spot!
+        runner.step_once(st, [], now[0])
+        cmds = [p for p in io.sent if b"[" in p]
+        self.assertTrue(any(b"[Forward\x00" in p or b"[Forward" in p for p in cmds), f"expected [Forward, got {cmds}")
+        self.assertFalse(any(b"Left" in p or b"Right" in p for p in cmds), f"unexpected lateral/diagonal ram: {cmds}")
 
 
 if __name__ == "__main__":
