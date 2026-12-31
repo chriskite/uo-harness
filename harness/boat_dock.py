@@ -1336,12 +1336,23 @@ def unpack_home_shipping_crates(
                     break
                 tried.add(ser)
                 io.send(actions.lift(ser, amt))
-                sleep(0.25)
+                sleep(0.30)
                 io.send(actions.drop(ser, combat.DROP_AUTO, combat.DROP_AUTO, 0, container_serial=pack))
-                sleep(0.3)
+                sleep(0.38)
+                st, evs_mv = io.poll()
+                if any(
+                    ev.get("ev") == "speech_heard"
+                    and "must wait another moment" in (ev.get("text") or "").lower()
+                    for ev in evs_mv
+                ):
+                    sleep(0.65)
+                    io.send(actions.lift(ser, amt))
+                    sleep(0.30)
+                    io.send(actions.drop(ser, combat.DROP_AUTO, combat.DROP_AUTO, 0, container_serial=pack))
+                    sleep(0.38)
+                    st, _ = io.poll()
                 moved_this_batch += 1
                 crate_items_moved += 1
-                st, _ = io.poll()
 
         fish_res = carve_and_cut_fish_in_pack(io, cut_exotic=cut_exotic, clock=clock, sleep=sleep)
         total_carved += fish_res["carved"]
