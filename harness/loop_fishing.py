@@ -194,6 +194,8 @@ class FishingLoop:
         self.castaway_serial: int | None = None
         self.castaway_towns: dict[int, str] = {}
         self.skipped_castaways: set[int] = set()
+        self.castaway_board_attempts: dict[int, int] = {}
+        self._spawned_spot_xy: tuple[int, int] | None = None
         self.last_opportunistic_crate_t: dict[str, float] = {}
         self.last_attack_serial: int | None = None
         self.last_attack_t: float = 0.0
@@ -731,6 +733,8 @@ class FishingLoop:
             st, evs = self.io.poll()
             for ev in evs:
                 if ev.get("ev") == "speech_heard" and "danger still lurks" in (ev.get("text") or "").lower():
+                    # Spot hasn't triggered a qualifying creature spawn yet; wait for the next spawn.
+                    self._spawned_spot_xy = None
                     return False, town, st
             w2 = st["world"]
             pass_set = set(((w2.get("boats") or {}).get(own_key) or {}).get("passengers") or ()) if own_key else set()
@@ -738,7 +742,10 @@ class FishingLoop:
                 return True, town, st
             cm = (w2.get("mobiles") or {}).get(ck)
             if cm and cm.get("x") is not None and cm.get("y") is not None:
-                if max(abs(int(cm["x"]) - pos[0]), abs(int(cm["y"]) - pos[1])) <= 4 and (cm.get("z") is not None and int(cm["z"]) >= -3):
+                cx_now, cy_now = int(cm["x"]), int(cm["y"])
+                # Castaways on Fishing Spot rafts already stand at z=4, so require actual movement
+                # onto our deck (changed coords + within 3t of ship center), not merely z >= -3.
+                if (cx_now, cy_now) != (ca.x, ca.y) and max(abs(cx_now - pos[0]), abs(cy_now - pos[1])) <= 3:
                     return True, town, st
         return False, town, st
 
@@ -1283,7 +1290,10 @@ class FishingLoop:
                 if "sea serpent" in (ev.get("name") or "").lower():
                     self.stats.serpents_killed += 1
             elif ev.get("ev") == "speech_heard":
-                txt = (ev.get("text") or "").lower()
+                raw_txt = ev.get("text") or ""
+                txt = raw_txt.lower()
+                if "something emerges from the water" in txt and self.target_spot is not None:
+                    self._spawned_spot_xy = self.target_spot
                 if "arrived home!" in txt and self.castaway_escort_town:
                     self.stats.castaways_rescued += 1
                     self._job_event("castaway_rescued", town=self.castaway_escort_town)
@@ -1291,6 +1301,15 @@ class FishingLoop:
                     self.castaway_dest = None
                     self.castaway_dock = None
                     self.castaway_serial = None
+                elif ev.get("serial") is not None and ("(" in raw_txt or "take me" in txt):
+                    try:
+                        s_id = combat._serial(ev["serial"])
+                    except Exception:
+                        s_id = 0
+                    if s_id and s_id not in (0xFFFFFFFF,):
+                        town = fs.parse_castaway_town(raw_txt)
+                        if town:
+                            self.castaway_towns[s_id] = town
 
     def _check_staff(self, world: dict, me: int, evs: list[dict], now: float) -> str | None:
         me_key = f"0x{me:08X}" if me else None
@@ -1667,6 +1686,8 @@ class FishingLoop:
         target_mob = fc.pick_sea_target(w, me, own_ship_serial=own_ser)
         if target_mob is not None and self.phase in ("fish", "fight", "to_spot", "sail"):
             tser, tmob, tlbl = target_mob
+            if self.target_spot is not None:
+                self._spawned_spot_xy = self.target_spot
             self.phase = "fight"
             self._stop_ship(now)
             self._set_intent(f"Fighting {tlbl}", "fight", target=(tmob["x"], tmob["y"]), target_serial=tser)
@@ -1881,8 +1902,28 @@ class FishingLoop:
             if need_dock:
                 nets_cur = fs.count_special_nets(w, me, self.hold_serial)
                 urgent_dock = must_dock or ("hold " in why) or (nets_cur >= self.cfg.max_nets + ENROUTE_EXTRA_NET_CAP)
+                # Don't yank Logan away before he can board an unlocked Castaway standing at this spot,
+                # or away from an active safe-town Castaway delivery (which piggybacks Shipping Crate on arrival).
+                castaway_waiting = (
+                    self.cfg.rescue_castaways
+                    and self.phase == "fish"
+                    and self.target_spot is not None
+                    and self._spawned_spot_xy == self.target_spot
+                    and any(
+                        not ca.aboard and ca.serial not in self.skipped_castaways
+                        for ca in fs.find_castaways(w, pos, own_ship_serial=own_ser)
+                    )
+                )
+                castaway_crate_on_route = (
+                    self.phase == "castaway"
+                    and not urgent_dock
+                    and self.castaway_dock is not None
+                    and self.castaway_dock.get("id") not in boat_dock.LAWLESS_DOCK_IDS
+                )
                 # Let an active en-route Fishing Spot finish unless banking just became urgent!
-                if not (self.enroute_spot_active and self.phase in ("to_spot", "fish", "loot_corpse") and not urgent_dock):
+                if not castaway_waiting and not castaway_crate_on_route and not (
+                    self.enroute_spot_active and self.phase in ("to_spot", "fish", "loot_corpse") and not urgent_dock
+                ):
                     avoid_pts = [xy for _, xy in self.player_memory]
                     pick = boat_dock.pick_nearest_dock(
                         pos, self.om, mem_con=self.mem.con if self.mem else None, avoid_points=avoid_pts,
@@ -2040,10 +2081,15 @@ class FishingLoop:
                         self.route, self.route_idx, self.route_goal = [cpos], 0, cpos
                     self.phase = "loot_corpse"
                     return self.phase
-                # Check if a Castaway is waiting at the spot (now that spawn is cleared)
+                # Check for any Castaway still at the spot OR already boarded mid-spot!
                 if self.cfg.rescue_castaways:
                     for ca in fs.find_castaways(w, pos, own_ship_serial=own_ser):
-                        if ca.aboard or ca.serial in self.skipped_castaways:
+                        if ca.serial in self.skipped_castaways:
+                            continue
+                        if ca.aboard:
+                            town = self._resolve_castaway_town(ca, w)
+                            if town and self._start_castaway_delivery(ca, town, pos, hazards):
+                                return self.phase
                             continue
                         boarded, town, st = self._try_board_castaway(ca, st, pos, own_ser, own_boat, hazards, now)
                         if boarded and town:
@@ -2051,9 +2097,34 @@ class FishingLoop:
                                 return self.phase
                         break
                 self.target_spot = None
+                self._spawned_spot_xy = None
                 self.fisher.reset()
                 self.phase = "sail"
                 return self.phase
+
+            # Board any Castaway waiting on the Fishing Spot raft as soon as the FIRST creature spawn has
+            # been triggered & cleared — BEFORE the final throw fishes out the spot and despawns them!
+            if (
+                self.cfg.rescue_castaways
+                and self.target_spot is not None
+                and self._spawned_spot_xy == self.target_spot
+            ):
+                for ca in fs.find_castaways(w, pos, own_ship_serial=own_ser):
+                    if ca.aboard or ca.serial in self.skipped_castaways:
+                        continue
+                    prev_spawned = self._spawned_spot_xy
+                    boarded, town, st = self._try_board_castaway(ca, st, pos, own_ser, own_boat, hazards, now)
+                    if boarded and town:
+                        log(f"boarded castaway 0x{ca.serial:08X} -> {town} mid-spot (finishing spot before delivery)")
+                        self.castaway_escort_town = town
+                        self.castaway_serial = ca.serial
+                    elif self._spawned_spot_xy == prev_spawned and ca.serial not in self.skipped_castaways:
+                        tries = self.castaway_board_attempts.get(ca.serial, 0) + 1
+                        self.castaway_board_attempts[ca.serial] = tries
+                        if tries >= 3:
+                            self.skipped_castaways.add(ca.serial)
+                            log(f"skipping castaway 0x{ca.serial:08X} after {tries} failed boarding attempts")
+                    return self.phase
 
             # Walk Logan to the closest deck edge facing the Fishing Spot once on arrival (free +4-6t reach!)
             if not self._fish_deck_positioned and self.target_spot is not None:

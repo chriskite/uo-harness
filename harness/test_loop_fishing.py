@@ -771,6 +771,77 @@ class TestLoopFishing(unittest.TestCase):
         self.assertEqual(runner.stats.spots_fished, 1)
         self.assertIsNone(runner.target_spot)
 
+    def test_castaway_boarded_after_first_creature_spawn_before_spot_finishes(self):
+        """Live 2026-12-31 bug: finishing a Fishing Spot despawns (0x1D) any unboarded Castaway
+        standing on the spot raft. Runner must board the Castaway right after the first creature
+        spawn is killed, BEFORE throwing the next net, then finish the spot and deliver them."""
+        om = _synthetic_ocean()
+        st = _ship_state(240, 240, facing=0)
+        # Active Fishing Spot water prop 6t North + Birkita the castaway on the raft at z=4
+        st["world"]["items"]["0x79000001"] = {
+            "graphic": 0x722C, "x": 240, "y": 234, "z": -6, "container": None, "name": "fishing spot",
+        }
+        st["world"]["mobiles"]["0x008E436C"] = {
+            "name": "Birkita", "x": 241, "y": 234, "z": 4, "notoriety": 7,
+        }
+        st["world"]["labels"]["0x008E436C"] = "Birkita the castaway"
+
+        class BoardMidSpotIO(ScriptedIO):
+            def send(self, pkt):
+                super().send(pkt)
+                if pkt and pkt[0] == 0x03 and b"I will take thee" in pkt:
+                    # Server moves Birkita onto Prom Night's deck & passengers list
+                    st["world"]["boats"][f"0x{SHIP:08X}"]["passengers"].append("0x008E436C")
+                    st["world"]["mobiles"]["0x008E436C"]["x"] = 240
+                    st["world"]["mobiles"]["0x008E436C"]["y"] = 240
+
+        io = BoardMidSpotIO(st)
+        now = [1200.0]
+        runner = lf.FishingLoop(
+            io, om, lf.FishingConfig(),
+            clock=lambda: now[0], wall=lambda: now[0], sleep=lambda dt: now.__setitem__(0, now[0] + dt),
+        )
+        runner.phase = "fish"
+        runner.target_spot = (240, 234)
+        runner._fish_deck_positioned = True
+        runner.fish_entered_t = 1190.0
+
+        # 1. Passive (Terran) overhead speech caches town without needing a second single-click;
+        #    before any creature spawns, runner must NOT say "I will take thee" yet!
+        evs_arrival = [{"ev": "speech_heard", "serial": 0x008E436C, "text": "(Terran)"}]
+        runner.step_once(st, evs_arrival, now[0])
+        self.assertEqual(runner.castaway_towns.get(0x008E436C), "Terran")
+        self.assertFalse(any(b"I will take thee" in p for p in io.sent))
+
+        # 2. First sea serpent emerges & is cleared -> _spawned_spot_xy matches target_spot!
+        #    On the very next fish tick (BEFORE another net throw), runner boards Birkita and
+        #    STAYS in phase == "fish" to finish the spot!
+        now[0] += 5.0
+        io.sent.clear()
+        phase = runner.step_once(st, [{"ev": "speech_heard", "serial": ME, "text": "Something emerges from the water!"}], now[0])
+        self.assertEqual(phase, "fish")
+        self.assertTrue(any(b"I will take thee" in p for p in io.sent), f"expected boarding speech, got {io.sent}")
+        self.assertEqual(runner.castaway_escort_town, "Terran")
+        self.assertEqual(runner.castaway_serial, 0x008E436C)
+        self.assertIn("0x008E436C", st["world"]["boats"][f"0x{SHIP:08X}"]["passengers"])
+
+        # 3. Once the spot finishes, Birkita (safely aboard!) triggers immediate delivery to Terran.
+        dm_terran = {"id": "pub_terran", "name": "Terran", "kind": "public", "x": 260, "y": 240}
+        orig_pick = lf.boat_dock.pick_town_dock
+        try:
+            lf.boat_dock.pick_town_dock = lambda t, p, o, **kw: (dm_terran, (258, 240)) if t == "Terran" else None
+            now[0] += 5.0
+            phase2 = runner.step_once(
+                st,
+                [{"ev": "speech_heard", "serial": 0xFFFFFFFF, "text": "You have completely fished out that location."}],
+                now[0],
+            )
+            self.assertEqual(phase2, "castaway")
+            self.assertEqual(runner.castaway_escort_town, "Terran")
+            self.assertEqual(runner.castaway_dock["name"], "Terran")
+        finally:
+            lf.boat_dock.pick_town_dock = orig_pick
+
 
 if __name__ == "__main__":
     unittest.main()
