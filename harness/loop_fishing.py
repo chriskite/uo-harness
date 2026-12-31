@@ -53,6 +53,8 @@ import task_wrap as tw  # noqa: E402
 
 TICK_S = 0.25
 EVADE_CLEAR_S = 30.0
+PLAYER_MEMORY_TTL_S = 120.0
+PLAYER_SPOT_AVOID_R = 115.0
 SPOT_ARRIVAL_R = 5.5
 CORPSE_LOOT_REACH = 3.5
 DOCK_ARRIVAL_R = 5.0
@@ -170,6 +172,7 @@ class FishingLoop:
         self._fish_deck_positioned: bool = False
         self.evade_clear_since: float | None = None
         self.evade_target: tuple[int, int] | None = None
+        self.player_memory: list[tuple[float, tuple[float, float]]] = []  # [(expires_t, (x, y)), ...]
         self.npc_evade_until: float = 0.0
         self.last_spy_scan_t: float | None = None
         self.last_replan_t: float = 0.0
@@ -359,6 +362,27 @@ class FishingLoop:
             out.append(ocean_nav.Hazard(cx, cy, radius=5.0, weight=200.0, hard=True, kind="fishing_spot"))
         return out
 
+    def _remember_player_ships(self, threats: list[tuple[float, float]], now: float) -> None:
+        """Record live player-ship sightings with a 2-minute TTL so we don't bounce right back
+        into a player-occupied Fishing Spot as soon as evade_clear_s expires."""
+        self.player_memory = [(exp, xy) for exp, xy in self.player_memory if exp > now]
+        exp_new = now + PLAYER_MEMORY_TTL_S
+        for tx, ty in threats:
+            updated = False
+            for i, (_, old_xy) in enumerate(self.player_memory):
+                if ocean_nav.ocean_dist((tx, ty), old_xy) <= 35.0:
+                    self.player_memory[i] = (exp_new, (float(tx), float(ty)))
+                    updated = True
+                    break
+            if not updated:
+                self.player_memory.append((exp_new, (float(tx), float(ty))))
+
+    def _near_player_hazard(self, xy: tuple[float, float], hazards: list[ocean_nav.Hazard]) -> bool:
+        return any(
+            hz.kind.startswith("player_") and ocean_nav.ocean_dist(xy, (hz.x, hz.y)) < PLAYER_SPOT_AVOID_R
+            for hz in hazards
+        )
+
     def _collect_hazards_and_threats(self, world: dict, pos: tuple[int, int], own_ser: int | None, now: float):
         hazards = (
             self._in_view_ship_hazards(world, own_ser)
@@ -387,6 +411,9 @@ class FishingLoop:
             if x is not None and y is not None and (z is None or z <= -1):
                 threats.append((x, y))
                 hazards.append(ocean_nav.Hazard(x, y, radius=110.0, weight=120.0, hard=False, kind="player_unknown"))
+        self._remember_player_ships(threats, now)
+        for _, (px, py) in self.player_memory:
+            hazards.append(ocean_nav.Hazard(px, py, radius=130.0, weight=160.0, hard=False, kind="player_recent"))
         return spy, hazards, threats
 
     def _humanized_spyglass_click(self, spy: fs.SpyglassState, spy_g: dict, btn: int, now: float) -> bool:
@@ -1010,6 +1037,10 @@ class FishingLoop:
                 self.route_idx = 0
                 self.route_goal = None
                 self.evade_target = None
+            if self.target_spot is not None and self._near_player_hazard(self.target_spot, hazards):
+                self.recent_spots = (self.recent_spots + [self.target_spot])[-RECENT_SPOTS_MAX:]
+                self.target_spot = None
+                self.fisher.reset()
             self.phase = "evade"
             self.evade_clear_since = None
             if entering_evade or spy_refreshed or not self.route or ocean_nav.ocean_dist(pos, self.route[-1]) <= 24:
@@ -1445,6 +1476,7 @@ class FishingLoop:
                     ocean_nav.ocean_dist((ax, ay), self.target_spot) > 16.0
                     and ocean_nav.ocean_dist(pos, (ax, ay)) + 25.0 < ocean_nav.ocean_dist(pos, self.target_spot)
                     and not any(ocean_nav.ocean_dist((ax, ay), prev) <= 24.0 for prev in self.recent_spots)
+                    and not self._near_player_hazard((ax, ay), hazards)
                 ):
                     ap = self._spot_standoff_goal(pos, (ax, ay), hazards)
                     if self._plan_route(pos, ap, hazards):
@@ -1479,7 +1511,10 @@ class FishingLoop:
         arrow = (w.get("tracking") or {}).get("arrow")
         if arrow and "fishing spot" in (arrow.get("text") or "").lower():
             ax, ay = int(arrow["x"]), int(arrow["y"])
-            if not any(ocean_nav.ocean_dist((ax, ay), prev) <= 24.0 for prev in self.recent_spots):
+            if (
+                not any(ocean_nav.ocean_dist((ax, ay), prev) <= 24.0 for prev in self.recent_spots)
+                and not self._near_player_hazard((ax, ay), hazards)
+            ):
                 ap = self._spot_standoff_goal(pos, (ax, ay), hazards)
                 if self._plan_route(pos, ap, hazards):
                     self.target_spot = (ax, ay)

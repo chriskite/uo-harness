@@ -161,12 +161,12 @@ class TestLoopFishing(unittest.TestCase):
         self.assertEqual(runner.step_once(st, [], now[0]), "evade")
         self.assertEqual(runner.stats.player_evasions, 1)
 
-        # 6. Clear player ship from Spyglass -> waits evade_clear_s (5s) then resumes heading to spot
+        # 6. Clear player ship from Spyglass -> waits evade_clear_s (5s) then resumes sail (NOT bouncing back into the player's spot!)
         st["world"]["gumps"].pop()
         now[0] += 1.0
         self.assertEqual(runner.step_once(st, [], now[0]), "evade")
         now[0] += 6.0
-        self.assertEqual(runner.step_once(st, [], now[0]), "to_spot")
+        self.assertEqual(runner.step_once(st, [], now[0]), "sail")
 
     def test_eight_nets_triggers_shipping_crate_and_continue_then_low_supplies_docks_and_records_episode(self):
         om = _synthetic_ocean()
@@ -315,6 +315,49 @@ class TestLoopFishing(unittest.TestCase):
         # Direct line crosses the Fishing Spot at (298, 240) -> marks corpse_nudge_blocked and plans detour route!
         self.assertIn(0x74D5E7E7, runner.corpse_nudge_blocked)
         self.assertTrue(len(runner.route) >= 1)
+
+    def test_remembered_player_ship_ttl_prevents_bouncing_back_to_same_spot(self):
+        om = _synthetic_ocean()
+        st = _ship_state(240, 240, facing=2)
+        io = ScriptedIO(st)
+        now = [100.0]
+        runner = lf.FishingLoop(
+            io, om, lf.FishingConfig(evade_clear_s=5.0),
+            clock=lambda: now[0], wall=lambda: now[0], sleep=lambda dt: now.__setitem__(0, now[0] + dt),
+        )
+        # 1. Tracking arrow points to Fishing Spot at (310, 240)
+        st["world"]["tracking"]["arrow"] = {"x": 310, "y": 240, "z": -5, "text": "[Spyglass] A Fishing Spot"}
+        self.assertEqual(runner.step_once(st, [], now[0]), "to_spot")
+
+        # 2. Player ship appears 70t East (~310, 240, right on that Fishing Spot) -> evades & remembers player for 120s
+        st["world"]["gumps"].append({
+            "serial": "0x08005555",
+            "gump_id": f"0x{fs.GUMP_SPYGLASS:08X}",
+            "open": True,
+            "lines": ["a galleon", "70 Tiles East", "Player", "82", "Other", "164", "Continuous Search"],
+            "layout": "{ tilepichue 145 45 5363 1256 }{ croppedtext 180 45 150 20 2603 0 }{ text 180 63 2036 1 }{ button 221 508 2154 2151 1 0 12 }",
+        })
+        now[0] += 1.0
+        self.assertEqual(runner.step_once(st, [], now[0]), "evade")
+        self.assertEqual(len(runner.player_memory), 1)
+        self.assertIsNone(runner.target_spot)
+
+        # 3. Player clears Spyglass and evade_clear_s (5s) passes -> returns to sail, MUST NOT bounce back to (310, 240)!
+        st["world"]["gumps"].pop()
+        now[0] += 1.0
+        self.assertEqual(runner.step_once(st, [], now[0]), "evade")
+        now[0] += 6.0
+        self.assertEqual(runner.step_once(st, [], now[0]), "sail")
+        # Even a fresh spot arrow at (340, 240) (30t from remembered player, outside recent_spots 24t) is rejected within 120s TTL!
+        st["world"]["tracking"]["arrow"] = {"x": 340, "y": 240, "z": -5, "text": "[Spyglass] A Fishing Spot"}
+        now[0] += 1.0
+        self.assertEqual(runner.step_once(st, [], now[0]), "sail")
+        self.assertIsNone(runner.target_spot)
+
+        # 4. After 120s TTL expires, player memory clears and (340, 240) becomes selectable again!
+        now[0] += 125.0
+        self.assertEqual(runner.step_once(st, [], now[0]), "to_spot")
+        self.assertEqual(runner.target_spot, (340, 240))
 
     def test_ossuarian_sightless_seer_monster_does_not_trigger_staff_alarm(self):
         st = _ship_state(x=4260, y=1334)

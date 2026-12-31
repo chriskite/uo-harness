@@ -65,7 +65,7 @@ def _spyglass_gump() -> dict:
         "a galleon",
         "90 Tiles Southwest",
         "A Fishing Spot",
-        "110 Tiles West",
+        "110 Tiles North",
     ]
     layout = (
         "{ tilepic 33 51 5365 }"
@@ -89,7 +89,7 @@ class TestFishingSpot(unittest.TestCase):
         self.assertEqual(len(threats), 1)
 
         # Spot 0 (48t NE) sits right on top of the NPC raider ship (53t NE -> +60 penalty = 108 vs 110):
-        # If spot 0 is in recent_spots, pick_fishing_spot chooses spot 3 (110t West, track_button 103).
+        # If spot 0 is in recent_spots, pick_fishing_spot chooses spot 3 (110t North, clear of SW player ship).
         spot0_est = spy.rows[0].est_pos((1000, 1000))
         picked = fs.pick_fishing_spot(spy, (1000, 1000), recent_spots=[spot0_est], ship_hazards=hazards)
         self.assertIsNotNone(picked)
