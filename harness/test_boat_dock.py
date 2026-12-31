@@ -541,5 +541,37 @@ class TestBoatDock(unittest.TestCase):
         self.assertEqual(res_out["reason"], "not_in_house")
         self.assertEqual(len(io_out.sent), 1)
 
+    def test_pick_town_dock_and_friendly_nearby(self):
+        class _FakeOceanMap:
+            def approach_point(self, pt, **_kw):
+                return (int(pt[0]), int(pt[1]) + 2)
+
+        # Corpse Creek is lawless and must be skipped
+        self.assertIsNone(bd.pick_town_dock("Corpse Creek", (900, 700), _FakeOceanMap()))
+        # Prevalia has multiple docks; returns closest non-lawless one
+        res = bd.pick_town_dock("Prevalia", (1640, 1730), _FakeOceanMap())
+        self.assertIsNotNone(res)
+        dm, ap = res
+        self.assertIn("prevalia", dm["name"].lower())
+        self.assertEqual(ap, (dm["x"], dm["y"] + 2))
+
+        # Friendly dockmaster nearby requires both NPC mobile in view and non-lawless dock within max_dist
+        w = {
+            "mobiles": {
+                "0x00001234": {"x": dm["x"], "y": dm["y"], "notoriety": 7, "name": "Harrin the dockmaster"},
+            },
+        }
+        near = bd.is_friendly_dockmaster_nearby(w, (dm["x"], dm["y"] + 5), max_dist=14.0)
+        self.assertIsNotNone(near)
+        self.assertEqual(near["id"], dm["id"])
+
+        # Corpse Creek dockmaster in view must NOT trigger friendly dockmaster nearby
+        cc_w = {
+            "mobiles": {
+                "0x00001235": {"x": 850, "y": 650, "notoriety": 7, "name": "Salty the dockmaster"},
+            },
+        }
+        self.assertIsNone(bd.is_friendly_dockmaster_nearby(cc_w, (850, 655), max_dist=14.0))
+
 if __name__ == "__main__":
     unittest.main()

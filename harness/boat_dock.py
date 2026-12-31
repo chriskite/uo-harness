@@ -250,7 +250,7 @@ def pick_town_dock(
     if exclude_lawless and fs.is_lawless_town(town):
         return None
     q = town.strip().lower()
-    dms = dockmasters.load_dockmasters(mem_con)
+    dms = dockmasters_mod.load_dockmasters(mem_con)
     best = None
     best_d = None
     for d in dms:
@@ -280,7 +280,7 @@ def is_friendly_dockmaster_nearby(
     tiles AND a Dockmaster NPC mobile is currently in view."""
     if find_dockmaster_mobile(world, pos, max_range=int(max_dist) + 4) is None:
         return None
-    dms = dockmasters.load_dockmasters(mem_con)
+    dms = dockmasters_mod.load_dockmasters(mem_con)
     best = None
     best_d = max_dist + 1.0
     for d in dms:
