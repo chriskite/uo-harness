@@ -255,7 +255,10 @@ class TestLoopFishing(unittest.TestCase):
         self.assertEqual(own_ser, SHIP)
         self.assertIsNotNone(own_boat)
         self.assertEqual(own_boat["facing"], 6)
-        # Own ship must NEVER be mistaken for an in-view NPC ship hazard!
+        # Own ship and stilt-house multis (graphic >= 0x60, z=-5) must NEVER be mistaken for NPC ship hazards!
+        st["world"]["items"]["0x4B0BDC1F"] = {
+            "graphic": 0x00A0, "x": 225, "y": 240, "z": -5, "data_type": 2, "container": None,
+        }
         self.assertEqual(runner._in_view_ship_hazards(st["world"], own_ser), [])
         # Heading West toward (180, 240) with facing=6 must send [Forward, NOT [TurnLeft!
         runner.route = [(180, 240)]

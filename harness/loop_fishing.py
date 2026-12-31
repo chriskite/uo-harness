@@ -165,6 +165,7 @@ class FishingLoop:
         self.fish_entered_t: float = 0.0
         self.evade_clear_since: float | None = None
         self.evade_target: tuple[int, int] | None = None
+        self.npc_evade_until: float = 0.0
         self.castaway_escort_town: str | None = None
         self.castaway_dest: tuple[int, int] | None = None
         self.last_attack_serial: int | None = None
@@ -268,6 +269,8 @@ class FishingLoop:
             for k, it in items.items():
                 if it.get("container") is not None or it.get("data_type") != 2 or it.get("z") != -5:
                     continue
+                if (it.get("graphic") or 0) >= 0x60:
+                    continue
                 x, y = it.get("x"), it.get("y")
                 if x is None or y is None:
                     continue
@@ -302,14 +305,16 @@ class FishingLoop:
         return me, pos, own_ser, own_boat
 
     def _in_view_ship_hazards(self, world: dict, own_ser: int | None) -> list[ocean_nav.Hazard]:
+        """Hostile in-view ships only: ship multis have graphic < 0x60 (house multis like stilt
+        houses on water have graphic >= 0x60 and must NOT be treated as NPC ships)."""
         hazards: list[ocean_nav.Hazard] = []
         own_key = f"0x{own_ser:08X}" if own_ser is not None else None
+        boats = world.get("boats") or {}
         for k, it in (world.get("items") or {}).items():
             if k == own_key or it.get("container") is not None or it.get("data_type") != 2:
                 continue
             g = it.get("graphic") or 0
-            z = it.get("z")
-            if z == -5 or g < 0x60 or k in (world.get("boats") or {}):
+            if g < 0x60 or k in boats:
                 x, y = it.get("x"), it.get("y")
                 if x is not None and y is not None:
                     hazards.append(ocean_nav.Hazard(x, y, radius=IN_VIEW_NPC_RADIUS, weight=50.0, hard=False, kind="npc_ship"))
@@ -807,12 +812,13 @@ class FishingLoop:
             self.route = []
             self.phase = "sail"
 
-        # 1b. Steer away from any hostile NPC ship that closes within 34 tiles (or camps our target spot)
+        # 1b. Steer away from any hostile NPC ship that closes within 34 tiles (with 10s hysteresis)
         close_npcs: list[tuple[float, float]] = []
         for hz in hazards:
             if hz.kind == "npc_ship" and ocean_nav.ocean_dist(pos, (hz.x, hz.y)) <= 34.0:
                 close_npcs.append((hz.x, hz.y))
         if close_npcs and self.phase not in ("to_dock", "dock"):
+            self.npc_evade_until = now + 10.0
             if self.target_spot is not None and any(ocean_nav.ocean_dist(self.target_spot, np) <= 44.0 for np in close_npcs):
                 self.recent_spots = (self.recent_spots + [self.target_spot])[-RECENT_SPOTS_MAX:]
                 self.target_spot = None
@@ -824,6 +830,13 @@ class FishingLoop:
                     self.phase = "sail"
             self._set_intent(f"Steering clear of NPC ship ({len(close_npcs)})", "sail", target=self.route_goal)
             self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=14.0)
+            return self.phase
+        if now < self.npc_evade_until and self.route and self.phase == "sail":
+            self._set_intent("Clearing NPC ship", "sail", target=self.route_goal)
+            arrived, stall_abort = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=14.0)
+            if arrived or stall_abort:
+                self.npc_evade_until = 0.0
+                self.route = []
             return self.phase
 
         # 2. Active sea-monster combat (termite > sea serpent > other)
