@@ -71,7 +71,6 @@ class FishingConfig:
     launch_dock: str = "dtf"
     max_nets: int = DEFAULT_MAX_NETS
     hold_cap: int = DEFAULT_HOLD_CAP
-    target_spyglasses: int = boat_dock.TARGET_SPYGLASSES
     max_spots: int = 0          # 0 = unlimited until stop/low supplies
     max_min: float = 0.0        # 0 = unlimited
     max_crates: int = 0         # 0 = unlimited
@@ -702,7 +701,8 @@ class FishingLoop:
             log(f"[dry-run] would launch {self.cfg.ship_name} from {target.dock['name']} ({target.method})")
             return st
 
-        # If starting at Logan's House, deposit any Special Fishing Nets and top up spyglasses before departing
+        # If starting at Logan's House, deposit any Special Fishing Nets and resupply from the Storage Shelf
+        # (loadout supplies 5 spyglasses, leather fishing nets, ship repair kits, potions, bandages)
         h = home_mod.for_character((st["world"].get("self") or {}).get("name"))
         s_now = st["world"].get("self") or {}
         if h and home_mod.at_home((s_now.get("x"), s_now.get("y")), s_now.get("map"), h):
@@ -710,13 +710,12 @@ class FishingLoop:
                 boat_dock.deposit_special_nets_to_chest(self.io, h, clock=self.clock, sleep=self.sleep)
             except Exception as e:
                 log(f"home special-net deposit skipped: {e}")
-            try:
-                boat_dock.restock_spyglasses_from_chest(
-                    self.io, h, target_count=self.cfg.target_spyglasses, clock=self.clock, sleep=self.sleep,
-                )
-                st, _ = self.io.poll()
-            except Exception as e:
-                log(f"home spyglass restock skipped: {e}")
+            if h.get("dropoff"):
+                try:
+                    dropoff_mod.run(self.io, Human(), h["dropoff"])
+                    st, _ = self.io.poll()
+                except Exception as e:
+                    log(f"home resupply skipped: {e}")
 
         # If not positioned at the target dock's launch spot yet, travel via home/DTF library and walk out
         _, pos, _, _ = self._me_and_boat(st)
@@ -1133,12 +1132,6 @@ class FishingLoop:
                                 dropoff_mod.run(self.io, Human(), h["dropoff"])
                             except Exception as e:
                                 log(f"home dropoff skipped: {e}")
-                            try:
-                                boat_dock.restock_spyglasses_from_chest(
-                                    self.io, h, target_count=self.cfg.target_spyglasses, clock=self.clock, sleep=self.sleep,
-                                )
-                            except Exception as e:
-                                log(f"home spyglass restock skipped: {e}")
                 self.end_reason = "done" if (finish or self._time_up(now)) else "restock"
                 self._set_intent(f"Docked & home ({self.end_reason})", "done")
                 return "done"
