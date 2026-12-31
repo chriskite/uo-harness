@@ -300,8 +300,11 @@ def pick_nearest_dock(
     mem_con=None,
     exclude_lawless: bool = True,
     dock_list: list[dict] | None = None,
+    avoid_points: list[tuple[float, float]] | None = None,
+    avoid_radius: float = 160.0,
 ) -> tuple[dict, tuple[int, int]] | None:
-    """Pick the nearest reachable friendly Dockmaster (owned/allied/public) with a valid water approach."""
+    """Pick the nearest reachable friendly Dockmaster (owned/allied/public) with a valid water approach,
+    penalizing docks near recent player-ship sightings (`avoid_points`)."""
     dms = dock_list if dock_list is not None else dockmasters_mod.load_dockmasters(mem_con)
     best = None
     best_score = math.inf
@@ -320,7 +323,12 @@ def pick_nearest_dock(
         d = ocean_dist(pos, ap)
         # Small preference for owned (-25t) and allied (-15t) over public when close in distance
         kind_bonus = -25.0 if dm.get("kind") == "owned" else (-15.0 if dm.get("kind") == "allied" else 0.0)
-        score = d + kind_bonus
+        avoid_pen = 0.0
+        if avoid_points:
+            for ax, ay in avoid_points:
+                if ocean_dist(ap, (ax, ay)) < avoid_radius:
+                    avoid_pen += 450.0
+        score = d + kind_bonus + avoid_pen
         if score < best_score:
             best_score = score
             best = (dm, ap)
@@ -970,7 +978,7 @@ def supply_check(
     counts = {
         "spyglasses": len(healing.in_pack(world, me, fs.SPYGLASS_GRAPHIC)),
         "leather_nets": fs.count_leather_nets(world, me),
-        "repair_kits": len(healing.in_pack(world, me, fc.REPAIR_KIT_GRAPHIC)),
+        "repair_kits": _qty(fc.REPAIR_KIT_GRAPHIC),
         "bandages": _qty(fc.BANDAGE_GRAPHIC),
         "heal_pots": _qty(healing.HEAL_POTION_GRAPHIC),
         "cure_pots": _qty(healing.CURE_POTION_GRAPHIC),

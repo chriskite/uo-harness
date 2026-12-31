@@ -564,5 +564,54 @@ class TestLoopFishing(unittest.TestCase):
         self.assertFalse(any(b"Left" in p or b"Right" in p for p in cmds), f"unexpected lateral/diagonal ram: {cmds}")
 
 
+    def test_enroute_dandori_fishing_during_nonurgent_to_dock_and_urgent_override(self):
+        """While sailing to a dock for a routine 8-net Shipping Crate, fish Fishing Spots along
+        the way (ignoring spots behind us), stay on the en-route spot until done, and beeline
+        directly once urgent (e.g. >= max_nets + 4 = 12 nets)."""
+        om = _synthetic_ocean()
+        st = _ship_state(100, 240, facing=2)  # heading East toward dock at (360, 240)
+        # Put 8 Special Fishing Nets in Ship's Hold -> triggers routine non-urgent to_dock
+        st["world"]["items"]["0x74D50001"] = {
+            "graphic": 0x0DCA, "hue": 2795, "amount": 8, "container": f"0x{HOLD:08X}",
+            "name": "special fishing net",
+        }
+        io = ScriptedIO(st)
+        now = [1000.0]
+        runner = lf.FishingLoop(
+            io, om, lf.FishingConfig(max_nets=8),
+            clock=lambda: now[0], wall=lambda: now[0], sleep=lambda dt: now.__setitem__(0, now[0] + dt),
+        )
+        runner.own_ship_serial = SHIP
+        runner.hold_serial = HOLD
+        runner.phase = "to_dock"
+        runner.target_dock = {"id": "pub_terran", "name": "Terran", "x": 360, "y": 240, "kind": "public", "facet": 0}
+        runner.route = [(360, 240)]
+        runner.route_idx = 0
+        runner.route_goal = (360, 240)
+        runner.enroute_fish_ok = True
+
+        # 1. Spot BEHIND us at (40, 240) must be ignored (keep sailing to Terran!)
+        st["world"]["tracking"]["arrow"] = {"x": 40, "y": 240, "z": -5, "text": "[Spyglass] A Fishing Spot"}
+        self.assertEqual(runner.step_once(st, [], now[0]), "to_dock")
+        self.assertFalse(runner.enroute_spot_active)
+
+        # 2. Spot ALONG THE WAY at (220, 255) -> switches to to_spot and stays there on next tick!
+        st["world"]["tracking"]["arrow"] = {"x": 220, "y": 255, "z": -5, "text": "[Spyglass] A Fishing Spot"}
+        now[0] += 1.0
+        self.assertEqual(runner.step_once(st, [], now[0]), "to_spot")
+        self.assertTrue(runner.enroute_spot_active)
+        self.assertEqual(runner.target_spot, (220, 255))
+        now[0] += 1.0
+        self.assertEqual(runner.step_once(st, [], now[0]), "to_spot")
+
+        # 3. Once nets reach max_nets + ENROUTE_EXTRA_NET_CAP (12), banking becomes urgent -> overrides back to to_dock!
+        from unittest import mock
+        st["world"]["items"]["0x74D50001"]["amount"] = 12
+        now[0] += 1.0
+        with mock.patch.object(lf.boat_dock, "pick_nearest_dock", return_value=(runner.target_dock, (360, 240))):
+            self.assertEqual(runner.step_once(st, [], now[0]), "to_dock")
+        self.assertFalse(runner.enroute_fish_ok)
+
+
 if __name__ == "__main__":
     unittest.main()

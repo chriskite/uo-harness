@@ -66,6 +66,10 @@ IN_VIEW_NPC_RADIUS = 26.0
 DEFAULT_MAX_NETS = 8
 DEFAULT_HOLD_CAP = 100
 DEFAULT_SHIP_NAME = "Prom Night"
+ENROUTE_MIN_DEST_DIST = 35.0
+ENROUTE_MAX_DETOUR = 95.0
+ENROUTE_MAX_BACKTRACK = 25.0
+ENROUTE_EXTRA_NET_CAP = 4
 
 
 @dataclass
@@ -159,6 +163,8 @@ class FishingLoop:
         self.target_dock: dict | None = None
         self.target_spot: tuple[int, int] | None = None
         self.want_dock_after_crate: bool = False
+        self.enroute_fish_ok: bool = False
+        self.enroute_spot_active: bool = False
         self.end_reason: str = "done"
 
         self.recent_spots: list[tuple[float, float]] = []
@@ -697,6 +703,61 @@ class FishingLoop:
             self.last_opportunistic_crate_t[dm["id"]] = now
         log(f"piggyback Shipping Crate sent at {dm.get('name')} ({hold_cnt} hold items, {nets} nets)")
         return True
+
+    def _try_enroute_fishing_spot(
+        self,
+        world: dict,
+        pos: tuple[int, int],
+        dest_xy: tuple[float, float],
+        spy: fs.SpyglassParsed | None,
+        hazards: list[ocean_nav.Hazard],
+        now: float,
+    ) -> bool:
+        """Dandori en-route fishing: while sailing toward a non-urgent dock or castaway town,
+        lock and fish safe Fishing Spots that lie roughly along our path instead of sailing past them."""
+        d_now = ocean_nav.ocean_dist(pos, dest_xy)
+        if d_now <= ENROUTE_MIN_DEST_DIST:
+            return False
+
+        # 1. If a tracking arrow already points to a safe, unvisited Fishing Spot along our way, lock it!
+        arrow = (world.get("tracking") or {}).get("arrow")
+        if arrow and "fishing spot" in (arrow.get("text") or "").lower():
+            ax, ay = int(arrow["x"]), int(arrow["y"])
+            if (
+                not any(ocean_nav.ocean_dist((ax, ay), prev) <= 24.0 for prev in self.recent_spots)
+                and not self._near_player_hazard((ax, ay), hazards)
+            ):
+                d_to = ocean_nav.ocean_dist(pos, (ax, ay))
+                d_rem = ocean_nav.ocean_dist((ax, ay), dest_xy)
+                extra = d_to + d_rem - d_now
+                if extra <= ENROUTE_MAX_DETOUR and d_rem <= d_now + ENROUTE_MAX_BACKTRACK:
+                    ap = self._spot_standoff_goal(pos, (ax, ay), hazards)
+                    if self._plan_route(pos, ap, hazards):
+                        self.target_spot = (ax, ay)
+                        self.enroute_spot_active = True
+                        self.phase = "to_spot"
+                        log(f"en-route Fishing Spot {(ax, ay)} ({d_to:.0f}t, +{extra:.0f}t detour)")
+                        return True
+
+        # 2. Otherwise click Track on the best on-route Spyglass Fishing Spot (keeps sailing while delay ticks!)
+        if spy is not None and spy.continuous and (now - self.last_track_click_t) >= 2.5:
+            sc = world.get("spyglass_scan")
+            origin = (sc["x"], sc["y"]) if (sc and sc.get("x") is not None) else pos
+            spot_row = fs.pick_fishing_spot(
+                spy, origin,
+                recent_spots=self.recent_spots,
+                ship_hazards=hazards,
+                toward=dest_xy,
+                max_detour=ENROUTE_MAX_DETOUR,
+                max_backtrack=ENROUTE_MAX_BACKTRACK,
+            )
+            if spot_row is not None:
+                spy_g = fs.find_spyglass_gump(world)
+                if spy_g and self._humanized_spyglass_click(spy, spy_g, spot_row.track_button, now):
+                    self.last_track_click_t = now
+            else:
+                self._spy_pending = None
+        return False
 
     # ------------------------------------------------------------ bank trigger & loot helpers
     def _needs_bank(self, world: dict, me: int, now: float) -> tuple[bool, bool, str]:
@@ -1545,18 +1606,33 @@ class FishingLoop:
         if self.phase not in ("to_dock", "dock"):
             need_dock, must_dock, why = self._needs_bank(w, me, now)
             if need_dock:
-                pick = boat_dock.pick_nearest_dock(pos, self.om, mem_con=self.mem.con if self.mem else None)
-                if pick is not None:
-                    self.target_dock, ap = pick
-                    self.want_dock_after_crate = must_dock
-                    self._plan_route(pos, ap, hazards)
-                    self.phase = "to_dock"
-                    self._set_intent(f"Heading to {self.target_dock['name']} ({why})", "to_dock",
-                                     target=ap, spot=self.target_dock["name"])
+                nets_cur = fs.count_special_nets(w, me, self.hold_serial)
+                urgent_dock = must_dock or ("hold " in why) or (nets_cur >= self.cfg.max_nets + ENROUTE_EXTRA_NET_CAP)
+                # Let an active en-route Fishing Spot finish unless banking just became urgent!
+                if not (self.enroute_spot_active and self.phase in ("to_spot", "fish", "loot_corpse") and not urgent_dock):
+                    avoid_pts = [xy for _, xy in self.player_memory]
+                    pick = boat_dock.pick_nearest_dock(
+                        pos, self.om, mem_con=self.mem.con if self.mem else None, avoid_points=avoid_pts,
+                    )
+                    if pick is not None:
+                        self.target_dock, ap = pick
+                        self.want_dock_after_crate = must_dock
+                        self.enroute_fish_ok = not urgent_dock
+                        self.enroute_spot_active = False
+                        if not self._plan_route(pos, ap, hazards):
+                            self.route, self.route_idx, self.route_goal = [ap], 0, ap
+                        self.phase = "to_dock"
+                        self._set_intent(f"Heading to {self.target_dock['name']} ({why})", "to_dock",
+                                         target=ap, spot=self.target_dock["name"])
 
-        # 4. Deliver Castaway aboard -> open town Dockmaster (#12655) & piggyback Shipping Crate
+        # 4. Deliver Castaway aboard -> fish spots along the way, open town Dockmaster (#12655) & piggyback Shipping Crate
         if self.phase == "castaway" and self.castaway_dest is not None:
             dm = self.castaway_dock
+            if not self.want_dock_after_crate and self._try_enroute_fishing_spot(w, pos, self.castaway_dest, spy, hazards, now):
+                return self.phase
+            if not self.route:
+                if not self._plan_route(pos, self.castaway_dest, hazards):
+                    self.route, self.route_idx, self.route_goal = [self.castaway_dest], 0, self.castaway_dest
             self._set_intent(f"Delivering castaway -> {self.castaway_escort_town}", "castaway",
                              target=self.castaway_dest, spot=dm["name"] if dm else self.castaway_escort_town)
             dm_in_view = boat_dock.find_dockmaster_mobile(w, pos) if dm is not None else None
@@ -1598,16 +1674,21 @@ class FishingLoop:
                 self.phase = "sail"
             return self.phase
 
-        # 5. Navigate to Dockmaster -> Shipping Crate (and Dock + Home if needed)
+        # 5. Navigate to Dockmaster -> fish spots along the way (if non-urgent), then Shipping Crate / Dock
         if self.phase == "to_dock" and self.target_dock is not None:
             dm = self.target_dock
             ap = self.route_goal or (dm["x"], dm["y"])
-            self._set_intent(f"Sailing to {dm['name']}", "to_dock", target=ap, spot=dm["name"])
             dm_in_view = boat_dock.find_dockmaster_mobile(w, pos)
             if dm_in_view is not None and ocean_nav.ocean_dist(pos, (dm["x"], dm["y"])) <= 14.0:
                 self._stop_ship(now)
                 self.phase = "dock"
                 return self.phase
+            if self.enroute_fish_ok and self._try_enroute_fishing_spot(w, pos, ap, spy, hazards, now):
+                return self.phase
+            if not self.route:
+                if not self._plan_route(pos, ap, hazards):
+                    self.route, self.route_idx, self.route_goal = [ap], 0, ap
+            self._set_intent(f"Sailing to {dm['name']}", "to_dock", target=ap, spot=dm["name"])
             arrived, stall_abort = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=DOCK_ARRIVAL_R)
             if stall_abort:
                 if dm_in_view is not None:
@@ -1803,6 +1884,7 @@ class FishingLoop:
         # 8. SailSearch: deliver any Castaway already aboard (e.g. after restart or 2nd castaway),
         #    else lock a Fishing Spot from Spyglass or patrol fresh ocean
         self.phase = "sail"
+        self.enroute_spot_active = False
         if self.cfg.rescue_castaways:
             for ca in fs.find_castaways(w, pos, own_ship_serial=own_ser):
                 if not ca.aboard or ca.serial in self.skipped_castaways:

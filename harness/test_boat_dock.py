@@ -573,5 +573,17 @@ class TestBoatDock(unittest.TestCase):
         }
         self.assertIsNone(bd.is_friendly_dockmaster_nearby(cc_w, (850, 655), max_dist=14.0))
 
+        # pick_nearest_dock avoids a dock camped by a recently spotted player ship
+        docks = [
+            {"id": "pub_terran", "name": "Terran", "x": 678, "y": 1558, "kind": "public", "facet": 0},
+            {"id": "pub_andaria", "name": "Andaria South", "x": 1000, "y": 1558, "kind": "public", "facet": 0},
+        ]
+        pick_clear = bd.pick_nearest_dock((600, 1558), _FakeOceanMap(), dock_list=docks)
+        self.assertEqual(pick_clear[0]["id"], "pub_terran")
+        pick_avoid = bd.pick_nearest_dock(
+            (600, 1558), _FakeOceanMap(), dock_list=docks, avoid_points=[(660, 1550)],
+        )
+        self.assertEqual(pick_avoid[0]["id"], "pub_andaria")
+
 if __name__ == "__main__":
     unittest.main()

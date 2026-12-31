@@ -311,11 +311,17 @@ def pick_fishing_spot(
     recent_spots: list[tuple[float, float]] = (),
     recent_radius: float = 28.0,
     ship_hazards: list[Hazard] = (),
+    toward: tuple[float, float] | None = None,
+    max_detour: float = 95.0,
+    max_backtrack: float = 25.0,
 ) -> SpyglassRow | None:
     """Pick the best Fishing Spot row from a Spyglass scan, skipping recently fished spots
-    and spots sitting right on top of a hostile NPC/player ship."""
+    and spots sitting right on top of a hostile NPC/player ship. When `toward` is given, only
+    considers spots roughly along the way to `toward` (detour overhead <= `max_detour` and
+    remaining distance <= current distance + `max_backtrack`)."""
     best = None
     best_score = math.inf
+    d_now = ocean_dist(origin, toward) if toward is not None else 0.0
     for r in spy.rows:
         if r.kind != "fishing_spot":
             continue
@@ -342,7 +348,14 @@ def pick_fishing_spot(
                     hz_pen += 60.0
         if blocked_by_ship:
             continue
-        score = r.distance + hz_pen
+        if toward is not None:
+            d_rem = ocean_dist(est, toward)
+            extra = r.distance + d_rem - d_now
+            if extra > max_detour or d_rem > d_now + max_backtrack:
+                continue
+            score = extra + 0.35 * r.distance + hz_pen
+        else:
+            score = r.distance + hz_pen
         if score < best_score:
             best_score = score
             best = r
