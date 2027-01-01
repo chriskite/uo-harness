@@ -3349,6 +3349,39 @@ class TestStuckShip(unittest.TestCase):
         self.assertEqual(_drive(runner, io, now, 40), "to_dock")
         self.assertEqual(runner.end_reason, "done")
 
+    def test_replans_turn_the_ship_about_once_not_back_and_forth(self):
+        # live 20261231 22:49:52-22:52:17: two ways round an island swapped with every scan; ~130 helm commands
+        # within ten tiles of one place
+        st, io, now, runner = self._sailing()
+        west, south_east = [(240, 240), (200, 240), (100, 240)], [(240, 240), (262, 262), (262, 400), (100, 400)]
+        plans = iter([south_east, west, south_east, west, south_east, west, south_east])
+        runner.om.route = lambda *a, **k: list(next(plans))
+        runner.route, runner.route_idx, runner.route_goal = list(west), 1, (100, 240)
+        headings = []
+        for dt in (0.0, 2.0, 4.0, 6.0, 8.0, 25.0):
+            runner._replan_route((240, 240), (100, 240), [], 1000.0 + dt)
+            headings.append("west" if runner.route[1][0] < 240 else "south-east")
+        # the first turn about is taken; the four swaps of the next 8 s are not; after 20 s one more is
+        self.assertEqual(headings, ["south-east"] * 5 + ["west"])
+        # a route in hand that runs within 22 tiles of an NPC ship is left at once, whatever the time
+        ship = lf.ocean_nav.Hazard(215, 240, radius=32.0, weight=60.0, kind="npc_ship")
+        runner._replan_route((240, 240), (100, 240), [ship], 1026.0)
+        self.assertEqual(runner.route, south_east)
+
+    def test_listed_dock_with_no_dockmaster_is_left_out_and_nothing_is_tried_there(self):
+        # live 20261231 22:33: pub_sunken_city is open water; two crates and three Dock Ships were tried at the
+        # empty place and the run aborted with the ship afloat
+        st, io, now, runner = self._sailing()
+        dock = {"id": "pub_nobody_home", "name": "Nobody Home", "kind": "public", "x": 244, "y": 240}
+        runner.phase, runner.target_dock = "to_dock", dock
+        runner.route, runner.route_idx, runner.route_goal = [(240, 240)], 0, (240, 240)
+        _drive(runner, io, now, 8)
+        self.assertIn("pub_nobody_home", runner._dead_docks)
+        self.assertIsNone(runner.target_dock)
+        self.assertNotIn(runner.phase, ("dock", "to_dock"))
+        self.assertEqual(runner.end_reason, "done")
+        self.assertFalse([p for p in io.sent if p[0] in (0xB1, 0xBF)], _cmds(io.sent))   # no menu, no gump button
+
     def test_route_ending_beside_a_moored_hull_still_docks(self):
         # OceanMap.route with a hull over the approach cell ends on free water beside it, not on the goal
         st, io, now, runner = self._sailing()
@@ -4200,6 +4233,27 @@ class TestDumpBeforeCrate(unittest.TestCase):
             _drive(runner, io, now, 8)
         self.assertEqual(left, [[]])
         self.assertEqual(runner.stats.special_nets_looted, looted)          # shipped nets are not new loot
+
+    def test_nets_already_in_a_hold_read_for_the_first_time_are_not_counted_as_looted(self):
+        # live 20261231 22:43: a run started aboard read its Hold for the first time and its tally jumped by 11
+        st = _ship_state(240, 240, facing=2, hold_opened=False)
+        hk, pk = f"0x{HOLD:08X}", f"0x{PACK:08X}"
+        st["world"]["items"]["0x40000902"] = {"graphic": fs.NET_GRAPHIC, "container": pk, "amount": 3,
+                                               "name": "special fishing net : 3"}
+        runner = _runner(ScriptedIO(st), now=[1000.0])
+        runner.own_ship_serial, runner.hold_serial = SHIP, HOLD
+        st["world"]["containers"] = []
+        runner._track_special_nets_delta(st["world"], ME)
+        runner._track_special_nets_delta(st["world"], ME)
+        # the Hold is opened: the server sends what was in it all along
+        st["world"]["items"]["0x40000901"] = {"graphic": fs.NET_GRAPHIC, "container": hk, "amount": 11,
+                                               "name": "special fishing net : 11"}
+        st["world"]["containers"] = [hk]
+        runner._track_special_nets_delta(st["world"], ME)
+        self.assertEqual(runner.stats.special_nets_looted, 0)
+        st["world"]["items"]["0x40000902"].update(amount=4, name="special fishing net : 4")    # one looted
+        runner._track_special_nets_delta(st["world"], ME)
+        self.assertEqual(runner.stats.special_nets_looted, 1)
 
     def test_fish_the_scissors_never_cut_go_to_the_hold_uncut(self):
         st, io, now, runner = _fishing_at_spot()

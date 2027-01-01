@@ -15766,6 +15766,48 @@ change takes effect at the proxy's next restart.
   as not aboard; each repeat got `You must wait a moment before you may accept this passenger.` The runner now
   remembers whom it took aboard (`FishingLoop._castaways`, `_boarded_castaways`) and takes the Castaway's own
   `I thank thee` as the boarding.
+- **`pub_sunken_city` (447, 572) has no Dockmaster**: open water, nothing but our crew in view from 4 tiles off
+  (22:33, `ctl npcs dockmaster` empty). The seed rows come from the DTF library's dock tomes and nothing had checked
+  that a Dockmaster stands at each. At 8 Special Fishing Nets the runner sailed there, entered `dock` with no
+  Dockmaster in view, tried two crates and three Dock Ships (`no dockmaster mobile within 18 tiles`) and aborted with
+  the ship afloat. Now: the seed row is `hidden` (the seed loader reads `hidden`), and a listed dock where no
+  Dockmaster is in view on arrival is left out for the run (`_dock_without_dockmaster`, job event
+  `dock_without_dockmaster`) and another is picked. The other seed rows are unchecked: a Dockmaster seen at a dock is
+  learned by `dockmaster_used`; one found empty shows as that job event.
+- **First Shipping Crate live** (22:45:54, Winter Harbor, Baul the dockmaster): `The ship has not been stationary long
+  enough to use this feature. You must wait 3 seconds.` was waited out, then `You pay 250 gold to have your ship's
+  hold contents transported to your house. The shipping crate is now at your house's shipping crate tile location
+  (3574, 3251, 6).` The tile differs from the `3573, 3249` of 20261230_205751 by (1, 2); the home unpack's 3-tile
+  search covers both. The run carried on to the Castaway's town.
+- **The looted-nets tally jumped by 11** when a run started aboard first read its Hold (22:43, `3 nets` to `14 nets`):
+  the Hold's nets were counted as gained. `_track_special_nets_delta` now takes a first reading of the Hold (or a
+  change of Hold) as a new baseline. The log now has a line for a Hold dump and for each Shipping Crate.
+- **The route swung between two ways for 2 min 25 s** (22:49:52-22:52:17, castaway leg to Anchor's Rest 320 tiles
+  west, ship within ten tiles of 4085,413, ~130 helm commands, `stalls: 4`, no log line). Every fresh Spyglass scan
+  (and every 1.5 s while a leg passed within 26 tiles of an NPC ship's estimated place) planned the whole route again
+  from where the ship was, and the plan came out west one time and south-east the next; Spyglass rows place a ship by
+  a distance and a compass word, so the estimates jump from scan to scan. `_replan_route` now keeps the route in
+  hand when a replan would turn the ship about for the second time within 20 s, unless that route runs within 22
+  tiles of an NPC ship.
+- **Logan died at 22:52:54 aboard, at (3951, 409), with the agent gate paused.** The gate was paused (not by the
+  Seer) at 22:52:17, the moment the ship got under way west after the wobble. A paused gate lets the runner send
+  nothing, `[Stop` included, so the ship ran on at full speed: 135 tiles in about 30 s, into a harbour with an NPC
+  ship (`a tradesman foreman *lights fuse*`) and shore monsters. Turn commands and Chivalry went out in that time
+  while the runner sent nothing [INFERENCE: the user was at the helm]. Logan took 15 hits of 1-11 in 15 s and no heal
+  went out; the pet died 16 s later. The run ended `dead`. Whether a pause made while the ship is under way should
+  let one `[Stop` through first was put to the user and skipped (2026-12-31): a pause still sends nothing.
+- **Prom Night was sunk at 22:54:49**, 115 s after Logan died, lying stopped under the NPC ship's guns: hull 60 % at
+  22:53:10, `*reloads cannons*` at 22:53:48 and 22:54:17, `ship's hold [10/125 items]` at 22:54:01, then `You are
+  now under the protection of the town guards.`, `You may visit a salvage foreman in town to recover your ship.`,
+  `Your ship has been sunk.`, `36,800 doubloons have been deposited in your bank box from the insurance refund of
+  your lost ship.` The ghost was moved by the server to (1713, 1487, 60), a guarded town. No task was running (the
+  run had ended `dead`), so no `ship_sunk` juncture was posted. What became of the Hold's 10 items and of the
+  corpse's kit is not known. A dead Logan ends the run with the ship where it lies: nothing sails it off.
+  The crate of 22:45:54 had taken the Hold's Special Fishing Nets (12 at the dock); one serpent was killed after it.
+  Voyage totals over its four processes (the Seer's count): 26 spots, 13 sea serpents, 13 Special Fishing Nets, 1
+  crate, 0 castaways delivered, 2 evasions, 2 net breaks (the run carried on after each).
+- The log now also has a line for each helm stall, each net that breaks and the death (with the position), and the
+  `death` juncture carries `pos`, `facet` and `phase`.
 - **A button press must name the gump open now.** The ship hotbars are re-sent every 3 s and the Spyglass gump every
   6 s, each time under a new serial. At 22:00:51.19 the runner pressed Mariner's Fortune on hotbar `0x090CCFC7`
   (sent 22:00:47.02) 1.17 s after the server had replaced it with `0x090CD1AD`: no answer, and the ability stayed

@@ -86,6 +86,8 @@ NPC_CLEAR_R = 34.0
 NPC_DODGE_MAX_S = 60.0            # a ship that keeps pace inside NPC_CLEAR_R is not fled from for ever
 SPOT_DODGES_MAX = 2
 NPC_ROUTE_LOOKAHEAD_TILES = 75.0
+ROUTE_REVERSAL_GAP_S = 20.0       # a replan turns the ship about once in this long, unless its route runs at a ship
+ROUTE_HEADING_MIN_TILES = 6.0     # a route's heading is read from its first waypoint at least this far off
 NPC_ROUTE_REPLAN_R = 26.0
 DEFAULT_MAX_NETS = 8
 DEFAULT_HOLD_CAP = 100
@@ -347,6 +349,7 @@ class FishingLoop:
         self._spot_dodges: tuple[tuple[int, int] | None, int] = (None, 0)   # (spot, dodges on the way to it)
         self.last_spy_scan_t: float | None = None
         self.last_replan_t: float = 0.0
+        self._route_reversed_t: float = -1e9     # when a replan last turned the ship about (_replan_route)
         self.castaway_escort_town: str | None = None
         self.castaway_dest: tuple[int, int] | None = None
         self.castaway_dock: dict | None = None
@@ -354,6 +357,7 @@ class FishingLoop:
         self.castaway_towns: dict[int, str] = {}
         self.skipped_castaways: set[int] = set()
         self._boarded_castaways: set[int] = set()   # taken aboard by us: the ship's passenger list lags (_castaways)
+        self._dead_docks: set[str] = set()          # listed docks found with no Dockmaster (_dock_without_dockmaster)
         self.castaway_board_attempts: dict[int, int] = {}
         self._spawned_spot_xy: tuple[int, int] | None = None
         self.last_opportunistic_crate_t: dict[str, float] = {}
@@ -368,6 +372,8 @@ class FishingLoop:
         self.last_intent_key = None
         self._logged_plan = None          # what the log last said the runner is doing (_set_intent)
         self._prev_special_nets: int | None = None
+        self._nets_hold_known: tuple | None = None   # (Hold serial, its contents loaded) the net count was last read with
+        self._dumped = 0                             # items put in the Hold since the last "Hold dump" log line
         # the event sink (observe_events) and the staff check it feeds
         self.speech = speech_guard.SpeechGuard(now=wall)
         self.speech.upto = 0                 # the sink only ever holds events polled by this run: none is history
@@ -549,6 +555,7 @@ class FishingLoop:
                 self.sustain.observe(fresh, now)
                 if self.fisher.observe(fresh, now).net_broke:
                     self.stats.net_breaks += 1
+                    log(f"a fishing net broke ({self.stats.net_breaks} this run)")
                 if self.helm.observe(fresh, self._helm_pos, self._helm_facing, now):
                     self._impacts += 1
         self._staff_scan()
@@ -1282,6 +1289,38 @@ class FishingLoop:
         self._escape_route = False
         return True
 
+    def _replan_route(self, pos: tuple[int, int], goal: tuple[int, int], hazards: list[ocean_nav.Hazard],
+                      now: float) -> bool:
+        """_plan_route for a route already being sailed (a fresh Spyglass scan, an NPC ship near its legs). The
+        new plan is taken unless it turns the ship about for the second time within ROUTE_REVERSAL_GAP_S while
+        the route in hand still keeps NPC_CLOSE_DANGER_R off every NPC ship: then the route in hand is kept.
+        Spyglass rows give a ship's place by a distance and one of eight compass words, so its estimate jumps
+        from scan to scan, and two ways round an island of near equal cost swap with it. Live 20261231
+        22:49:52-22:52:17: the plan to a dock 320 tiles west swung between west and south-east, and the helm
+        sent some 130 commands within ten tiles of one place."""
+        old_route, old_idx, old_escape = self.route, self.route_idx, self._escape_route
+        if not self._plan_route(pos, goal, hazards):
+            return False
+
+        def heading(route, idx):
+            for wp in route[idx:]:
+                dx, dy = ocean_nav.wrap_dx(pos[0], wp[0]), wp[1] - pos[1]
+                n = math.hypot(dx, dy)
+                if n >= ROUTE_HEADING_MIN_TILES:
+                    return dx / n, dy / n
+            return None
+
+        h_old = heading(old_route, old_idx) if old_route else None
+        h_new = heading(self.route, self.route_idx)
+        if h_old is None or h_new is None or (h_old[0] * h_new[0] + h_old[1] * h_new[1]) >= 0.0:
+            return True
+        if (now - self._route_reversed_t) < ROUTE_REVERSAL_GAP_S and not self._route_hits_npc(
+                pos, old_route, old_idx, hazards, lookahead_tiles=45.0, danger_r=NPC_CLOSE_DANGER_R):
+            self.route, self.route_idx, self._escape_route = old_route, old_idx, old_escape
+            return True
+        self._route_reversed_t = now
+        return True
+
     def _route_to(self, pos: tuple[int, int], goal: tuple[int, int], hazards: list[ocean_nav.Hazard]) -> bool:
         """Water connects us to `goal` (OceanMap.reachable: a label lookup) and a route to it is planned: it is
         `self.route` then. The `reachable=` of the dock pickers, so the dock picked is one we can sail to; the
@@ -1419,6 +1458,7 @@ class FishingLoop:
             self.helm.reset()
         elif act.stalled:
             self.stats.stalls += 1
+            log(f"helm stall {self.helm.stall_count} of {STALL_ABORT_LIMIT} at {pos[0]},{pos[1]} ({self.phase})")
             if self.helm.stall_count >= STALL_ABORT_LIMIT:
                 return False, True
             # (an escape's legs each keep their distance from the threat: a route planned afresh to their end
@@ -1789,6 +1829,22 @@ class FishingLoop:
         self.phase = "castaway"
         log(f"escorting castaway 0x{ca.serial:08X} -> {town} ({town_dm['name']})")
         return True
+
+    def _dock_without_dockmaster(self, dm: dict, pos: tuple[int, int], now: float) -> str:
+        """We lie at the listed dock and no Dockmaster is in view: the list is wrong about it. The dock is left out
+        for the rest of the run and another is picked from `sail`; nothing is tried at the empty place. Live
+        20261231 22:33: `pub_sunken_city` (447, 572) is open water with no Dockmaster; two crates and three Dock
+        Ships were tried there and the run aborted with the ship afloat and eight Special Fishing Nets aboard."""
+        log(f"no Dockmaster in view at {dm.get('name')} ({dm.get('x')},{dm.get('y')}) from {pos}: "
+            f"leaving this dock out and picking another")
+        self._dead_docks.add(dm.get("id"))
+        self._job_event("dock_without_dockmaster", pos, dock=dm.get("name"), dock_id=dm.get("id"))
+        self.target_dock = None
+        self.route, self.route_idx, self.route_goal = [], 0, None
+        self._crate_fails = 0
+        self._stop_ship(now)
+        self.phase = "sail"
+        return self.phase
 
     def _castaways(self, world: dict, pos, own_ser: int | None) -> list[fs.CastawayInfo]:
         """fs.find_castaways, with the Castaways we took aboard counted as aboard. The ship's passenger list is
@@ -2654,15 +2710,25 @@ class FishingLoop:
                                                  events=self._event_feed, clock=self.clock, sleep=self.sleep):
                         self.looted_items.discard(iser)
                         self._lift_fails.pop(iser, None)
+                        self._dumped += 1
                     else:
                         fails = self._lift_fails[iser] = self._lift_fails.get(iser, 0) + 1
                         again += fails < LIFT_FAILS_MAX
+                if pending + again == 0 and self._dumped:
+                    log(f"Hold dump: {self._dumped} items into the Hold")
+                    self._dumped = 0
                 return pending + again
         return pending
 
     def _track_special_nets_delta(self, world: dict, me: int):
+        """Special Fishing Nets gained: the rise of the count in pack plus Hold. When the Hold's contents first
+        become known (or stop being known) the count jumps by what was in it all along, which is no gain: live
+        20261231 22:43 a run started aboard read its Hold for the first time and counted its 11 nets as looted."""
         cur = fs.count_special_nets(world, me, self.hold_serial)
-        if self._prev_special_nets is not None and cur > self._prev_special_nets:
+        known = (self.hold_serial, self._hold_loaded(world))
+        if known != self._nets_hold_known:
+            self._nets_hold_known = known
+        elif self._prev_special_nets is not None and cur > self._prev_special_nets:
             self.stats.special_nets_looted += (cur - self._prev_special_nets)
         self._prev_special_nets = cur
 
@@ -2953,7 +3019,10 @@ class FishingLoop:
         s = w.get("self") or {}
         if s.get("dead"):
             self.end_reason = "dead"
-            self._juncture("death", "urgent", "Logan died while fishing")
+            where = [s.get("x"), s.get("y"), s.get("z")]
+            log(f"DEAD at {where} (phase {self.phase}): the run ends, the ship stays where it lies")
+            self._juncture("death", "urgent", f"Logan died while fishing at {where[0]},{where[1]} ({self.phase})",
+                           pos=where, facet=s.get("map"), phase=self.phase)
             return "stopped"
 
         # Every event reaches the observers through the one sink (those polled inside the last tick's waits and
@@ -3215,7 +3284,7 @@ class FishingLoop:
                 and (now - self.last_replan_t) >= 5.0
                 and not self._escape_route          # an escape's legs are kept as planned
             ):
-                self._plan_route(pos, self.route_goal, hazards)
+                self._replan_route(pos, self.route_goal, hazards, now)
                 self.last_replan_t = now
         elif (
             self.phase in ("sail", "to_spot", "to_dock", "castaway")
@@ -3226,7 +3295,7 @@ class FishingLoop:
             and not self._escape_route
             and self._route_hits_npc(pos, self.route, self.route_idx, hazards)
         ):
-            self._plan_route(pos, self.route_goal, hazards)
+            self._replan_route(pos, self.route_goal, hazards, now)
             self.last_replan_t = now
         # If sailing far to a spot and a much closer safe Fishing Spot pops up on Spyglass, switch to it
         # (polled outside `spy_refreshed` so the humanized reaction timer fires cleanly on a later tick).
@@ -3701,9 +3770,10 @@ class FishingLoop:
                         connected.append(ap_c)
                         return self._plan_route(pos, ap_c, hazards)
 
+                    docks = [d for d in dockmasters_mod.load_dockmasters(self.mem.con if self.mem else None)
+                             if d.get("id") not in self._dead_docks]
                     pick = boat_dock.pick_nearest_dock(
-                        pos, self.om, mem_con=self.mem.con if self.mem else None, avoid_points=avoid_pts,
-                        reachable=can_sail_to,
+                        pos, self.om, dock_list=docks, avoid_points=avoid_pts, reachable=can_sail_to,
                     )
                     if (pick is not None and (self.route_goal != pick[1] or not self.route)
                             and not can_sail_to(pick[1])):
@@ -3858,6 +3928,8 @@ class FishingLoop:
                     # Approach point was still outside Dockmaster interaction range: close onto tighter water
                     tight = self.om.approach_point(dm_xy, min_clearance=1, max_radius=11, prefer_from=pos)
                     if not (tight and tight != self.route_goal and self._route_to(pos, tight, hazards)):
+                        if dm_in_view is None:
+                            return self._dock_without_dockmaster(dm, pos, now)
                         self._stop_ship(now)
                         self.phase = "dock"
             return self.phase
@@ -3913,6 +3985,7 @@ class FishingLoop:
                 self._dock_crated = True
                 self._crate_fails = 0
                 self.stats.crates_sent += 1
+                log(f"Shipping Crate sent at {dock_name} (crate {self.stats.crates_sent} of this run)")
                 self._job_event("shipping_crate", pos, dock=dock_name,
                                 crates=self.stats.crates_sent, special_nets=self.stats.special_nets_looted)
                 # what the full Hold refused goes in now that the crate has emptied it, before the pack's
@@ -3925,6 +3998,8 @@ class FishingLoop:
                 self._crate_left(me)
                 if refused_here and not docking:
                     return self.phase
+            elif crate_failed is not None and "no dockmaster mobile" in crate_failed and self.target_dock is not None:
+                return self._dock_without_dockmaster(self.target_dock, pos, now)
             elif crate_failed is not None:
                 self._crate_fails += 1
                 log(f"Shipping Crate at {dock_name} not sent ({crate_failed}); try {self._crate_fails}")
