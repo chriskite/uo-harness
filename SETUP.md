@@ -168,6 +168,15 @@ All procedures live in the docs; follow them as written.
   wiki, news and forums"): plain system Python (§3's GPU stack for embedding; `forum_kb` needs
   `omp` for its LLM calls). Run them on one computer, the one that holds `outlands_web.db` and
   `forum_kb.db`; they write into whichever `harness.db` is there.
+- **Modal cloud simulator batches** (`harness/sim/modal_run.py`, `harness/sim/modal_app.py`; NOTES
+  "Cloud simulator batches on Modal"; without it `sim/run.py` and `sim/ocean_run.py` fall back to
+  local execution automatically):
+  1. `python -m pip install modal`
+  2. **(user)** `python -m modal setup` (authenticates `~/.modal.toml` to the `chriskite` workspace).
+  3. `python harness/sim/modal_run.py sync --check` (verifies the `uo-harness-sim` Modal volume,
+     uploads any missing or patched Outlands client data files and live `--prior` snapshots, and
+     smoke-tests maps, tiledata, speech, cliloc and priors inside a remote Modal container;
+     `status` checks sync state without uploading, `sync --dry-run` previews changes).
 
 ## 6. Backups
 

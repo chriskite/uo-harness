@@ -5,8 +5,10 @@ absent or unreadable in offline/sandboxed environments). Inside each Linux conta
 - `/app/harness` holds this checkout's `harness/` code and JSON data (mounted on container startup, `copy=False`, so
   local edits in any worktree run immediately without rebuilding the container image).
 - `/app/outlands_packet_table.json` holds the packet table.
-- `/vol/install` holds the read-only Outlands `.uoo`/`.mul`/`.idx`/`.enu` files (`UO_INSTALL=/vol/install`).
-- `/vol/cache/ocean_grid_f0.npz` holds the precomputed ocean routing grid (`UO_OCEAN_GRID`).
+- `/vol/install` holds the read-only Outlands client data files, staged into `/tmp/uo_install` (`UO_INSTALL`): hot
+  `mmap` files (`map0.uoo`, tiledata, multis, skills, speech, cliloc) are copied sequentially onto container NVMe so
+  random 4 KB `mmap` reads never fault over network FUSE, and auxiliary files (`map1..5.uoo`, `facet*.mul`, `.def`,
+  `.txt`) are symlinked in <1 ms.
 - `/vol/priors/<sha256>.prior.db` holds pre-seeded `--prior` SQLite snapshots.
 """
 from __future__ import annotations
@@ -14,6 +16,7 @@ from __future__ import annotations
 import glob
 import os
 import shutil
+import sqlite3
 import tempfile
 
 import modal
@@ -25,6 +28,27 @@ PACKET_TABLE = os.path.join(REPO_DIR, "outlands_packet_table.json")
 
 APP_NAME = "uo-harness-sim"
 VOLUME_NAME = "uo-harness-sim"
+
+# Hot files copied onto local container NVMe (`/tmp/uo_install`) to avoid random 4 KB FUSE page faults; every other
+# file in `/vol/install` (`map1..5.uoo`, `facet*.mul`, `.def`, `.txt`, `.rle`) is symlinked into `/tmp/uo_install`.
+HOT_STAGE_FILES = frozenset({
+    "map0.uoo",
+    "landdata.uoo",
+    "artdata.uoo",
+    "texmaps.uoo",
+    "landtiles.uoo",
+    "multi.idx",
+    "multi.mul",
+    "multi.uoo",
+    "Skills.idx",
+    "skills.mul",
+    "skillgrp.mul",
+    "speech.mul",
+    "Cliloc.enu",
+    "hues.mul",
+    "radarcol.mul",
+    "gumpdata.uoo",
+})
 
 # Exclude SQLite stores, media/captures, bytecode, logs, and test suites (matching sim/cache.py tree_hash).
 IGNORES = [
@@ -69,9 +93,8 @@ _STAGED = False
 
 
 def _stage_local_assets() -> None:
-    """Copy volume install files sequentially onto local container NVMe (`/tmp/uo_install`) once per container so
-    random 4 KB `mmap` reads never fault across the network FUSE volume, and ensure `/app/logs` exists for local
-    `ocean_nav` `.npz` grid caches."""
+    """Stage `/vol/install` into `/tmp/uo_install` once per warm container: copy hot `mmap` files onto local NVMe and
+    symlink auxiliary map/table files so every Outlands asset is immediately available."""
     global _STAGED
     if _STAGED:
         return
@@ -82,9 +105,17 @@ def _stage_local_assets() -> None:
     for name in os.listdir(src_dir):
         if name.startswith("."):
             continue
+        src = os.path.join(src_dir, name)
         dst = os.path.join(dst_dir, name)
-        if not os.path.exists(dst):
-            shutil.copyfile(os.path.join(src_dir, name), dst)
+        if os.path.lexists(dst) or not os.path.isfile(src):
+            continue
+        if name in HOT_STAGE_FILES:
+            shutil.copyfile(src, dst)
+        else:
+            try:
+                os.symlink(src, dst)
+            except OSError:
+                shutil.copyfile(src, dst)
     _STAGED = True
 
 
@@ -130,3 +161,74 @@ def run_ocean_job(job: tuple) -> dict:
     sc, seed, minutes, hunters, log, sets, runner = job
     return ocean_run.run_once(sc, seed, minutes, hunters=hunters, log=log, sets=sets, runner=runner)
 
+
+@app.function(
+    image=image,
+    volumes={"/vol": vol},
+    cpu=1.0,
+    memory=1024,
+    timeout=300,
+    include_source=False,
+)
+def verify_remote_assets(prior_paths: list[str] | None = None) -> dict:
+    """Smoke-test all staged Outlands assets and synced `--prior` SQLite snapshots inside a live Modal container."""
+    _stage_local_assets()
+    import ocean_nav
+    import uomap
+    from uo import cliloc, speech
+
+    staged = sorted(os.listdir("/tmp/uo_install"))
+    m0 = uomap.UoMap(0)
+    try:
+        land_count = m0.tiledata.land_count
+        item_count = m0.tiledata.item_count
+        map0_size = [m0.width, m0.height]
+        sample_land = m0.land(1955, 2589)
+    finally:
+        m0.close()
+    skills = uomap.skill_names()
+    sp = speech.load()
+    cl = cliloc.load()
+    om = ocean_nav.OceanMap.load()
+
+    priors_checked = []
+    for p in prior_paths or []:
+        con = sqlite3.connect(f"file:{p}?mode=ro", uri=True)
+        try:
+            qc = con.execute("PRAGMA quick_check").fetchone()[0]
+            n_ep = con.execute("SELECT COUNT(*) FROM episodes").fetchone()[0]
+            n_ev = con.execute("SELECT COUNT(*) FROM job_events").fetchone()[0]
+            n_pr = con.execute("SELECT COUNT(*) FROM prices").fetchone()[0]
+        finally:
+            con.close()
+        priors_checked.append({
+            "path": p,
+            "quick_check": qc,
+            "episodes": n_ep,
+            "job_events": n_ev,
+            "prices": n_pr,
+        })
+
+    ok = (
+        map0_size[0] > 0
+        and land_count > 0
+        and item_count > 0
+        and sample_land is not None
+        and len(skills) > 0
+        and len(sp) > 0
+        and len(cl) > 0
+        and om.w > 0
+        and all(x["quick_check"] == "ok" for x in priors_checked)
+    )
+    return {
+        "ok": ok,
+        "staged_files": len(staged),
+        "map0_size": map0_size,
+        "land_tiles": land_count,
+        "item_tiles": item_count,
+        "skills": len(skills),
+        "speech_entries": len(sp),
+        "cliloc_entries": len(cl),
+        "ocean_grid_shape": [om.h, om.w],
+        "priors": priors_checked,
+    }

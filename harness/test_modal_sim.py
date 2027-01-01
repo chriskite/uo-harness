@@ -181,12 +181,53 @@ def test_offline_fallback_and_cpu_budget() -> None:
             os.environ["UO_ALL_CPUS"] = old_all
 
 
+def test_discover_install_files_and_recovery() -> None:
+    print("== discover_install_files: auto-discovers map/table files, never ClassicUO/settings or huge media ==")
+    with tempfile.TemporaryDirectory() as d:
+        for keep in ("map0.uoo", "map2.uoo", "landdata.uoo", "artdata.uoo", "texmaps.uoo",
+                     "speech.mul", "Cliloc.enu", "Skills.idx", "skills.mul", "doors.txt", "new_patch_table.def"):
+            with open(os.path.join(d, keep), "wb") as f:
+                f.write(b"ok")
+        for skip in ("anim.uoo", "art.uoo", "gumps.uoo", "fonts.uoo", "sound.mul", "unifont12.mul",
+                     "Outlands.exe", "Outlands.exe.json", "settings.json", "Cliloc.jpn"):
+            with open(os.path.join(d, skip), "wb") as f:
+                f.write(b"skip")
+        os.makedirs(os.path.join(d, "ClassicUO"))
+        with open(os.path.join(d, "ClassicUO", "settings.json"), "wb") as f:
+            f.write(b"secret")
+
+        found = modal_run.discover_install_files(d)
+        check("discovers required + new patch files", "map0.uoo" in found and "map2.uoo" in found
+              and "new_patch_table.def" in found, str(found))
+        check("never includes settings.json, executables, or subdirectories",
+              not any("settings" in x.lower() or "outlands.exe" in x.lower() or "classicuo" in x.lower() for x in found))
+        check("skips giant sprite/audio/font archives and non-enu clilocs",
+              not ({"anim.uoo", "art.uoo", "gumps.uoo", "sound.mul", "unifont12.mul", "Cliloc.jpn"} & set(found)))
+
+        root, manifest, sha = modal_run.local_install_manifest(d)
+        check("local_install_manifest hashes all discovered files", root == d and len(manifest) == len(found) and len(sha) == 64)
+
+        os.unlink(os.path.join(d, "map0.uoo"))
+        missing_raised = False
+        try:
+            modal_run.local_install_manifest(d)
+        except FileNotFoundError:
+            missing_raised = True
+        check("missing required map0.uoo raises FileNotFoundError", missing_raised)
+
+    check("recognizes missing /vol/ FileNotFoundError for self-healing retry",
+          modal_run._is_missing_volume_asset(RuntimeError("FileNotFoundError: [Errno 2] No such file or directory: '/vol/install/map0.uoo'")))
+    check("ignores unrelated runtime errors",
+          not modal_run._is_missing_volume_asset(ValueError("bad scenario")))
+
+
 def main() -> int:
     for fn in (
         test_should_use_modal,
         test_cache_key_and_simjobs,
         test_prior_db_roundtrip,
         test_offline_fallback_and_cpu_budget,
+        test_discover_install_files_and_recovery,
     ):
         fn()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))

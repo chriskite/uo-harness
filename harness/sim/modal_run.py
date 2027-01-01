@@ -1,4 +1,4 @@
-"""Host-side Modal dispatcher, asset volume sync, and offline fallback for simulator batches.
+"""Host-side Modal dispatcher, repeatable asset/prior volume sync, remote health check, and offline fallback.
 
 Batches of more than `SMALL_RUNS` (2) runs without `--log` or `--trace` run on Modal by default (1 physical CPU core
 per career or ocean seed, zero local CPU load, no `batch_guard` wait behind other agents' batches), writing their
@@ -6,9 +6,10 @@ summaries into the same local `logs/sim_cache` as local runs. Pass `--local` (or
 execution, or `--modal` (or `UO_SIM_MODAL=1`) to force Modal even for 1-2 runs. When Modal is chosen automatically
 (not `--modal`) and is offline, unauthenticated, or blocked by a sandbox, execution falls back to the local pool.
 
-CLI:
-    python harness/sim/modal_run.py sync [--force]
+Repeatable sync & verification CLI (run after an Outlands client patch, on a new machine, or to verify Modal health):
+    python harness/sim/modal_run.py sync [--check] [--dry-run] [--force] [--prior DB | --no-prior]
     python harness/sim/modal_run.py status
+    python harness/sim/modal_run.py check
 """
 from __future__ import annotations
 
@@ -27,26 +28,24 @@ if os.path.dirname(HERE) not in sys.path:
 
 from sim import cache  # noqa: E402
 
-# Read-only Outlands client data files used across map/los/pathfind, multi/boats, skills, speech, cliloc, and radar.
-INSTALL_FILES = (
-    "map0.uoo",
-    "landdata.uoo",
-    "artdata.uoo",
-    "texmaps.uoo",
-    "landtiles.uoo",
-    "multi.idx",
-    "multi.mul",
-    "multi.uoo",
-    "Skills.idx",
-    "skills.mul",
-    "skillgrp.mul",
-    "speech.mul",
-    "Cliloc.enu",
-    "facet00.mul",
-    "hues.mul",
-    "radarcol.mul",
-    "gumpdata.uoo",
-)
+# Auto-discover top-level read-only Outlands client data files (`uomap.INSTALL`), never descending into `ClassicUO/`
+# (which holds `settings.json`, Constraint 3) and skipping executables and giant visual/audio/font archives unused by
+# headless simulation. Any new `.uoo`/`.mul`/`.idx`/`.enu`/`.def`/`.txt`/`.rle` data file added by a future client
+# patch is picked up automatically.
+ALLOWED_INSTALL_EXTS = (".uoo", ".mul", ".idx", ".enu", ".def", ".txt", ".rle")
+SKIP_INSTALL_EXACT = frozenset({
+    "anim.uoo",
+    "art.uoo",
+    "gumps.uoo",
+    "fonts.uoo",
+    "fonts.mul",
+    "sound.mul",
+    "soundidx.mul",
+    "light.mul",
+    "lightidx.mul",
+})
+SKIP_INSTALL_PREFIXES = ("unifont", "outlands.exe", "classicuo.exe", "settings")
+REQUIRED_INSTALL_FILES = ("map0.uoo", "landdata.uoo", "artdata.uoo", "texmaps.uoo", "speech.mul", "Cliloc.enu")
 
 MAX_CACHED_PRIORS = 20
 SYNC_STATE_PATH = os.path.join(cache.main_root(), "logs", "modal_sync.json")
@@ -77,6 +76,38 @@ def should_use_modal(
     return True, False
 
 
+def discover_install_files(install_dir: str) -> list[str]:
+    """Return sorted top-level filenames under `install_dir` eligible for headless simulator sync."""
+    out: list[str] = []
+    for name in sorted(os.listdir(install_dir)):
+        p = os.path.join(install_dir, name)
+        if not os.path.isfile(p):
+            continue
+        low = name.lower()
+        if not low.endswith(ALLOWED_INSTALL_EXTS):
+            continue
+        if low in SKIP_INSTALL_EXACT or low.startswith(SKIP_INSTALL_PREFIXES):
+            continue
+        out.append(name)
+    return out
+
+
+def local_install_manifest(install_dir: str | None = None) -> tuple[str, dict[str, list[int]], str]:
+    """`(root_dir, {filename: [size, mtime_ns]}, sha256)` for all eligible Outlands data files present locally."""
+    import uomap
+
+    root = install_dir or uomap.INSTALL
+    manifest: dict[str, list[int]] = {}
+    for name in discover_install_files(root):
+        st = os.stat(os.path.join(root, name))
+        manifest[name] = [st.st_size, st.st_mtime_ns]
+    missing = [req for req in REQUIRED_INSTALL_FILES if req not in manifest]
+    if missing:
+        raise FileNotFoundError(f"missing required Outlands file(s) under {root}: {', '.join(missing)}")
+    digest = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
+    return root, manifest, digest
+
+
 def prior_hash(prior_rows: tuple) -> str:
     """Content sha256 of `(episodes, job_events, prices)` returned by `sim.run.read_prior`."""
     return hashlib.sha256(json.dumps(prior_rows, default=str).encode()).hexdigest()
@@ -105,21 +136,11 @@ def build_prior_db(dst_path: str, prior_rows: tuple) -> int:
     return len(eps) + len(evs)
 
 
-def local_install_manifest(install_dir: str | None = None) -> tuple[str, dict[str, list[int]], str]:
-    """`(root_dir, {filename: [size, mtime_ns]}, sha256)` for the install files present locally."""
-    import uomap
+def scenario_player_serials() -> list[int]:
+    """Distinct `player.serial` values across every modeled simulator scenario."""
+    from sim import scenario, simjobs
 
-    root = install_dir or uomap.INSTALL
-    manifest: dict[str, list[int]] = {}
-    for name in INSTALL_FILES:
-        p = os.path.join(root, name)
-        if os.path.isfile(p):
-            st = os.stat(p)
-            manifest[name] = [st.st_size, st.st_mtime_ns]
-    if "map0.uoo" not in manifest:
-        raise FileNotFoundError(f"map0.uoo not found under {root}")
-    digest = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
-    return root, manifest, digest
+    return sorted({int(scenario.load(name)["player"]["serial"]) for name in simjobs.scenarios()})
 
 
 def _load_sync_state() -> dict:
@@ -155,6 +176,14 @@ def _read_remote_manifest(vol) -> dict[str, list[int]]:
         return {}
 
 
+def _remote_prior_names(vol) -> tuple[list, set[str]]:
+    try:
+        entries = list(vol.listdir("priors"))
+    except Exception:
+        entries = []
+    return entries, {os.path.basename(e.path.rstrip("/")) for e in entries}
+
+
 def _load_modal_app():
     """Import `sim.modal_app`, pre-checking `~/.modal.toml` so offline/sandboxed runs don't print Modal's banner."""
     if not (os.environ.get("MODAL_TOKEN_ID") and os.environ.get("MODAL_TOKEN_SECRET")):
@@ -167,23 +196,47 @@ def _load_modal_app():
     return modal_app
 
 
-def sync_install(*, force: bool = False, install_dir: str | None = None) -> dict:
-    """Ensure `/vol/install` on Modal matches the local Outlands client files, uploading only missing/changed files."""
+def sync_install(
+    *,
+    force: bool = False,
+    verify_remote: bool = False,
+    dry_run: bool = False,
+    install_dir: str | None = None,
+) -> dict:
+    """Ensure `/vol/install` on Modal matches the local Outlands client files, uploading missing/changed files.
+
+    `verify_remote=False` (used on every batch's hot path) short-circuits via `logs/modal_sync.json` when the local
+    install manifest hash hasn't changed. `verify_remote=True` (used by CLI `sync` and automatic recovery) always reads
+    `/install/.manifest.json` from the remote Modal volume so a reset or switched volume is healed automatically.
+    """
     modal_app = _load_modal_app()
 
     root, local_manifest, digest = local_install_manifest(install_dir)
     state = _load_sync_state()
-    if not force and state.get("install_sha") == digest:
-        return {"uploaded": [], "bytes": 0, "cached": True, "install_sha": digest}
+    if not force and not verify_remote and not dry_run and state.get("install_sha") == digest:
+        return {"uploaded": [], "removed": [], "bytes": 0, "cached": True, "install_sha": digest}
 
     vol = modal_app.vol
     remote_manifest = {} if force else _read_remote_manifest(vol)
     to_upload = [
         name for name, meta in sorted(local_manifest.items()) if remote_manifest.get(name) != meta
     ]
+    to_remove = sorted(set(remote_manifest) - set(local_manifest)) if not force else []
     uploaded_bytes = sum(local_manifest[name][0] for name in to_upload)
 
-    if to_upload or remote_manifest != local_manifest:
+    if dry_run:
+        return {
+            "dry_run": True,
+            "volume": modal_app.VOLUME_NAME,
+            "local_files": len(local_manifest),
+            "to_upload": to_upload,
+            "to_remove": to_remove,
+            "bytes": uploaded_bytes,
+            "in_sync": not to_upload and not to_remove and remote_manifest == local_manifest,
+            "install_sha": digest,
+        }
+
+    if to_upload or to_remove or remote_manifest != local_manifest:
         if to_upload:
             mb = uploaded_bytes / 1e6
             print(
@@ -197,21 +250,29 @@ def sync_install(*, force: bool = False, install_dir: str | None = None) -> dict
             for name in to_upload:
                 batch.put_file(os.path.join(root, name), f"/install/{name}")
             batch.put_file(io.BytesIO(manifest_bytes), "/install/.manifest.json")
+        for stale in to_remove:
+            try:
+                vol.remove_file(f"install/{stale}")
+            except Exception:
+                pass
         if to_upload:
             dt = time.perf_counter() - t0
             print(f"modal: synced {len(to_upload)} file(s) in {dt:.1f} s", file=sys.stderr, flush=True)
 
     state["install_sha"] = digest
+    state["volume"] = modal_app.VOLUME_NAME
     _save_sync_state(state)
     return {
         "uploaded": to_upload,
+        "removed": to_remove,
         "bytes": uploaded_bytes,
         "cached": False,
+        "total_files": len(local_manifest),
         "install_sha": digest,
     }
 
 
-def sync_prior(prior_rows: tuple) -> str:
+def sync_prior(prior_rows: tuple, *, force: bool = False, verify_remote: bool = False, dry_run: bool = False) -> str:
     """Ensure `/vol/priors/<sha>.prior.db` exists on Modal and return its container path."""
     modal_app = _load_modal_app()
 
@@ -220,17 +281,16 @@ def sync_prior(prior_rows: tuple) -> str:
     container_path = f"/vol/priors/{rel_name}"
     state = _load_sync_state()
     known: list[str] = list(state.get("priors") or [])
-    if sha in known:
+    if not force and not verify_remote and not dry_run and sha in known:
         return container_path
 
     vol = modal_app.vol
-    try:
-        entries = list(vol.listdir("priors"))
-    except Exception:
-        entries = []
-    existing_names = {os.path.basename(e.path.rstrip("/")) for e in entries}
+    entries, existing_names = _remote_prior_names(vol)
+    need_upload = force or rel_name not in existing_names
+    if dry_run:
+        return container_path
 
-    if rel_name not in existing_names:
+    if need_upload:
         t0 = time.perf_counter()
         tmp_dir = tempfile.mkdtemp(prefix="modal_prior_")
         tmp_db = os.path.join(tmp_dir, rel_name)
@@ -253,7 +313,6 @@ def sync_prior(prior_rows: tuple) -> str:
             except OSError:
                 pass
 
-        # Prune oldest prior files past MAX_CACHED_PRIORS so the volume stays tidy.
         if len(entries) >= MAX_CACHED_PRIORS:
             by_mtime = sorted(entries, key=lambda e: getattr(e, "mtime", 0))
             for old in by_mtime[: len(entries) - MAX_CACHED_PRIORS + 1]:
@@ -267,6 +326,63 @@ def sync_prior(prior_rows: tuple) -> str:
     state["priors"] = known[-MAX_CACHED_PRIORS:]
     _save_sync_state(state)
     return container_path
+
+
+def sync_live_priors(
+    db_path: str | None = None,
+    *,
+    force: bool = False,
+    verify_remote: bool = True,
+    dry_run: bool = False,
+) -> list[dict]:
+    """Extract and sync `--prior` snapshots for every modeled scenario character from `db_path` (default `live_db()`)."""
+    from sim import run as simrun
+
+    db = db_path or simrun.live_db()
+    if not os.path.isfile(db):
+        return []
+    modal_app = _load_modal_app()
+    _, existing_names = _remote_prior_names(modal_app.vol)
+    synced: list[dict] = []
+    for serial in scenario_player_serials():
+        rows = simrun.read_prior(db, serial)
+        sha = prior_hash(rows)
+        rel_name = f"{sha}.prior.db"
+        already = rel_name in existing_names and not force
+        path = f"/vol/priors/{rel_name}" if dry_run else sync_prior(
+            rows, force=force, verify_remote=verify_remote, dry_run=dry_run
+        )
+        synced.append({
+            "serial": f"0x{serial:08X}",
+            "prior_sha": sha,
+            "episodes": len(rows[0]),
+            "job_events": len(rows[1]),
+            "prices": len(rows[2]),
+            "remote_path": path,
+            "uploaded": not already,
+        })
+    return synced
+
+
+def check_remote(prior_paths: list[str] | None = None) -> dict:
+    """Run a live smoke check inside a Modal container verifying staged Outlands assets and synced prior DBs."""
+    modal_app = _load_modal_app()
+    if prior_paths is None:
+        _, names = _remote_prior_names(modal_app.vol)
+        prior_paths = [f"/vol/priors/{n}" for n in sorted(names) if n.endswith(".prior.db")][-3:]
+    t0 = time.perf_counter()
+    with modal_app.app.run():
+        res = modal_app.verify_remote_assets.remote(prior_paths)
+    res["elapsed_s"] = round(time.perf_counter() - t0, 2)
+    return res
+
+
+def _is_missing_volume_asset(err: BaseException) -> bool:
+    msg = str(err)
+    return isinstance(err, FileNotFoundError) or (
+        ("FileNotFoundError" in msg or "No such file or directory" in msg)
+        and ("/vol/" in msg or "/tmp/uo_install" in msg)
+    )
 
 
 def _rewrite_career_prior(careers: list[tuple], remote_prior: str | None) -> list[tuple]:
@@ -290,102 +406,158 @@ def dispatch_hunt(
     prior_rows: tuple | None = None,
     strict: bool = False,
 ) -> list[dict] | None:
-    """Run `sim/run.py` careers on Modal. Returns `None` on setup/connection failure when `strict=False`."""
+    """Run `sim/run.py` careers on Modal. Self-heals volume state once if a remote asset is missing; returns `None` on
+    setup/connection failure when `strict=False`."""
     total_runs = sum(len(rs) for _, rs in careers)
     try:
         modal_app = _load_modal_app()
-
-        sync_install()
-        remote_prior = sync_prior(prior_rows) if prior_rows is not None else None
-        payload = _rewrite_career_prior(careers, remote_prior)
-        t0 = time.perf_counter()
-        print(
-            f"modal: running {total_runs} hunt run(s) across {len(payload)} Modal container(s)...",
-            file=sys.stderr,
-            flush=True,
-        )
-        with modal_app.app.run():
-            results = [r for rs in modal_app.run_hunt_career.map(payload) for r in rs]
-        dt = time.perf_counter() - t0
-        print(f"modal: {len(results)} hunt run(s) done in {dt:.1f} s", file=sys.stderr, flush=True)
-        return results
+        for attempt in range(2):
+            verify = attempt > 0
+            sync_install(verify_remote=verify)
+            remote_prior = sync_prior(prior_rows, verify_remote=verify) if prior_rows is not None else None
+            payload = _rewrite_career_prior(careers, remote_prior)
+            t0 = time.perf_counter()
+            print(
+                f"modal: running {total_runs} hunt run(s) across {len(payload)} Modal container(s)...",
+                file=sys.stderr,
+                flush=True,
+            )
+            try:
+                with modal_app.app.run():
+                    results = [r for rs in modal_app.run_hunt_career.map(payload) for r in rs]
+                dt = time.perf_counter() - t0
+                print(f"modal: {len(results)} hunt run(s) done in {dt:.1f} s", file=sys.stderr, flush=True)
+                return results
+            except Exception as inner:
+                if attempt == 0 and _is_missing_volume_asset(inner):
+                    print("modal: remote volume asset missing; re-verifying volume sync and retrying...",
+                          file=sys.stderr, flush=True)
+                    continue
+                raise
     except Exception as e:
         if strict:
             raise
         msg = str(e).strip().splitlines()[0] if str(e).strip() else repr(e)
         print(f"modal: unavailable ({type(e).__name__}: {msg}); running locally", file=sys.stderr, flush=True)
         return None
+    return None
 
 
 def dispatch_ocean(jobs: list[tuple], *, strict: bool = False) -> list[dict] | None:
-    """Run `sim/ocean_run.py` jobs on Modal. Returns `None` on setup/connection failure when `strict=False`."""
+    """Run `sim/ocean_run.py` jobs on Modal. Self-heals volume state once if a remote asset is missing; returns `None`
+    on setup/connection failure when `strict=False`."""
     try:
         modal_app = _load_modal_app()
-
-        sync_install()
-        t0 = time.perf_counter()
-        print(
-            f"modal: running {len(jobs)} ocean run(s) on Modal...",
-            file=sys.stderr,
-            flush=True,
-        )
-        with modal_app.app.run():
-            results = list(modal_app.run_ocean_job.map(jobs))
-        dt = time.perf_counter() - t0
-        print(f"modal: {len(results)} ocean run(s) done in {dt:.1f} s", file=sys.stderr, flush=True)
-        return results
+        for attempt in range(2):
+            sync_install(verify_remote=attempt > 0)
+            t0 = time.perf_counter()
+            print(f"modal: running {len(jobs)} ocean run(s) on Modal...", file=sys.stderr, flush=True)
+            try:
+                with modal_app.app.run():
+                    results = list(modal_app.run_ocean_job.map(jobs))
+                dt = time.perf_counter() - t0
+                print(f"modal: {len(results)} ocean run(s) done in {dt:.1f} s", file=sys.stderr, flush=True)
+                return results
+            except Exception as inner:
+                if attempt == 0 and _is_missing_volume_asset(inner):
+                    print("modal: remote volume asset missing; re-verifying volume sync and retrying...",
+                          file=sys.stderr, flush=True)
+                    continue
+                raise
     except Exception as e:
         if strict:
             raise
         msg = str(e).strip().splitlines()[0] if str(e).strip() else repr(e)
         print(f"modal: unavailable ({type(e).__name__}: {msg}); running locally", file=sys.stderr, flush=True)
         return None
+    return None
 
 
-def status() -> dict:
-    """Report local sync state and remote Modal volume contents."""
+def status(db_path: str | None = None) -> dict:
+    """Report local vs remote Modal volume sync state for both Outlands client files and live `--prior` snapshots."""
+    from sim import run as simrun
+
     modal_app = _load_modal_app()
-
     _, local_manifest, digest = local_install_manifest()
     state = _load_sync_state()
     remote_manifest = _read_remote_manifest(modal_app.vol)
-    try:
-        priors = [os.path.basename(e.path.rstrip("/")) for e in modal_app.vol.listdir("priors")]
-    except Exception:
-        priors = []
-    try:
-        caches = [os.path.basename(e.path.rstrip("/")) for e in modal_app.vol.listdir("cache")]
-    except Exception:
-        caches = []
+    missing_or_changed = [
+        name for name, meta in sorted(local_manifest.items()) if remote_manifest.get(name) != meta
+    ]
+    extra_remote = sorted(set(remote_manifest) - set(local_manifest))
+
+    _, remote_priors = _remote_prior_names(modal_app.vol)
+    db = db_path or simrun.live_db()
+    live_priors = []
+    if os.path.isfile(db):
+        for serial in scenario_player_serials():
+            sha = prior_hash(simrun.read_prior(db, serial))
+            live_priors.append({
+                "serial": f"0x{serial:08X}",
+                "prior_sha": sha,
+                "on_remote": f"{sha}.prior.db" in remote_priors,
+            })
+
     return {
         "volume": modal_app.VOLUME_NAME,
         "local_files": len(local_manifest),
         "local_bytes": sum(v[0] for v in local_manifest.values()),
         "local_sha": digest,
         "remote_files": len(remote_manifest),
-        "in_sync": remote_manifest == local_manifest,
-        "ocean_grid_cached": "ocean_grid_f0.npz" in caches,
-        "priors_cached": len(priors),
+        "in_sync": not missing_or_changed and not extra_remote and remote_manifest == local_manifest,
+        "missing_or_changed": missing_or_changed,
+        "extra_remote": extra_remote,
+        "priors_cached_total": len(remote_priors),
+        "live_priors": live_priors,
+        "priors_in_sync": all(p["on_remote"] for p in live_priors),
         "state_file": SYNC_STATE_PATH,
         "state": state,
     }
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Manage Modal volume sync for uo-harness simulators")
+    ap = argparse.ArgumentParser(description="Sync and verify Outlands data & prior snapshots on Modal")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p_sync = sub.add_parser("sync", help="upload missing/updated Outlands data files to the Modal volume")
-    p_sync.add_argument("--force", action="store_true", help="re-upload all install files")
-    sub.add_parser("status", help="check local vs remote Modal volume sync state")
+
+    p_sync = sub.add_parser(
+        "sync",
+        help="verify remote volume and upload any missing/updated Outlands client files and live --prior snapshots",
+    )
+    p_sync.add_argument("--force", action="store_true", help="re-upload all install files and prior snapshots")
+    p_sync.add_argument("--dry-run", action="store_true", help="report what would be uploaded without modifying Modal")
+    p_sync.add_argument("--prior", default=None, metavar="DB", help="sync prior snapshots from DB (default: live_db)")
+    p_sync.add_argument("--no-prior", action="store_true", help="skip syncing live --prior SQLite snapshots")
+    p_sync.add_argument("--check", action="store_true", help="also run a remote container smoke check after syncing")
+
+    p_status = sub.add_parser("status", help="compare local Outlands files and live priors against the Modal volume")
+    p_status.add_argument("--prior", default=None, metavar="DB", help="check prior snapshots against DB (default: live_db)")
+
+    sub.add_parser("check", help="run a live Modal container smoke check opening maps, tiledata, speech, cliloc & priors")
+
     args = ap.parse_args(argv)
 
     if args.cmd == "sync":
-        info = sync_install(force=args.force)
-        print(json.dumps(info, indent=2))
-        return 0
+        install_info = sync_install(force=args.force, verify_remote=True, dry_run=args.dry_run)
+        priors_info = (
+            []
+            if args.no_prior
+            else sync_live_priors(args.prior, force=args.force, verify_remote=True, dry_run=args.dry_run)
+        )
+        out: dict = {"install": install_info, "priors": priors_info}
+        if args.check and not args.dry_run:
+            out["check"] = check_remote([p["remote_path"] for p in priors_info] or None)
+        print(json.dumps(out, indent=2))
+        return 0 if (not args.check or args.dry_run or out["check"].get("ok")) else 1
+
     if args.cmd == "status":
-        print(json.dumps(status(), indent=2))
+        print(json.dumps(status(args.prior), indent=2))
         return 0
+
+    if args.cmd == "check":
+        res = check_remote()
+        print(json.dumps(res, indent=2))
+        return 0 if res.get("ok") else 1
+
     return 1
 
 
