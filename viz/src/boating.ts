@@ -509,8 +509,8 @@ export const BELIEF_LOST_TILES = 150;
 export const BELIEF_ARROW_S = 15;
 /** Passive NPC ships: room for the hull only (docs/FISHING_AI.md §2, Layer A). */
 export const PASSIVE_RING_TILES = 14;
-/** Hostile NPC ships: how far their shots have been seen from; they may reach farther. */
-export const HOSTILE_RING_TILES = 18;
+/** Hostile NPC ships: how far their cannons reach (docs/NOTES.md "NPC cannons reach 21 tiles"). */
+export const HOSTILE_RING_TILES = 21;
 
 /** Each Spyglass row's track, in row order: same name and kind, the nearest distances paired first, and no track
  *  given to two rows. Null for a row the belief has no track for. */

@@ -64,8 +64,7 @@ def simulate(seeds, minutes: float, hunters: float) -> dict:
                 continue
             tr = min(cands, key=lambda c: gap(c.mean(), (obj.x, obj.y)))
             kind = "spot" if icon == fs.SPYGLASS_SPOT_ICON else obj.kind
-            a = fs.COMPASS_ANGLES[way.lower()]
-            mid = (sc["x"] + math.cos(a) * dist, sc["y"] + math.sin(a) * dist)
+            mid = fs.SpyglassRow(0, "", name, dist, way, 0, 0, 0, 0).est_pos((sc["x"], sc["y"]))
             errors[kind, tr.rows].append((gap(tr.mean(), (obj.x, obj.y)), gap(mid, (obj.x, obj.y))))
             if kind == "player":
                 p = players.setdefault((w.seed, obj.serial), {"hunter": obj.hunter is not None, "name": name, "t0": t, "d0": dist,

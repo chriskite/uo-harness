@@ -65,6 +65,10 @@ EVADE_CLEAR_S = 6.0
 PLAYER_EVADE_DIST = 100
 PLAYER_MEMORY_TTL_S = 120.0
 PLAYER_SPOT_AVOID_R = 100.0
+HULL_TURN_R = 16.0                # the ship turns its bow with another ship's origin no nearer than this
+ESCAPE_NPC_R = 45.0               # an escape from one ship heeds the NPC ships this near, and the player ships
+ESCAPE_PLAYER_R = 130.0           # this near (_plan_escape). [INFERENCE]: twice the cannons' reach; a Spyglass scan's
+SPOT_SEEN_MARGIN = 10.0           # a spot this much farther from a sighted player ship than we are is given up too
 SPOT_ARRIVAL_R = 5.5
 CORPSE_LOOT_REACH = 3.5
 DOCK_ARRIVAL_R = 5.0
@@ -78,12 +82,17 @@ STALL_ABORT_LIMIT = 6
 DEAD_LEG_MOVE = 8.0
 DEAD_LEGS_MAX = 4
 IN_VIEW_NPC_RADIUS = 32.0
-NPC_CLOSE_DANGER_R = 22.0
+# NPC cannons reach 21 tiles, Chebyshev, between the ships' origins: of 118 volleys that hit us (two of hull, sails
+# and guns down in one hotbar refresh, captures 20261230_181501 to 20261231_213615) the nearest ship was at most 21
+# off in the 5 s before every one, 20-21 before 14 of them, though ships are seen out to 27-30. The dodge begins at 25
+# (a turn takes ~1 s, two ships close at up to 12 tiles/s). Measured as a straight line, as it was, a ship on the
+# diagonal was let in to 16.
+NPC_CLOSE_DANGER_R = 25.0
 # A dodge, once begun, goes on until every NPC ship is this far off, and a Fishing Spot the ship was driven off
 # SPOT_DODGES_MAX times on the way to it is given up. Live 20261231 22:17:00-22:17:35: four dodges in 35 s on the
 # leg to one spot, each ended the moment the NPC ship was 22 tiles off and the leg went back at it, under its
-# cannons (guns to 59 %). [INFERENCE] 34 tiles: outside the 22-28 tiles the cannons were seen to reach.
-NPC_CLEAR_R = 34.0
+# cannons (guns to 59 %). [INFERENCE] 30 tiles, Chebyshev: 9 beyond the cannons' reach.
+NPC_CLEAR_R = 30.0
 NPC_DODGE_MAX_S = 60.0            # a ship that keeps pace inside NPC_CLEAR_R is not fled from for ever
 # A breakout: past an NPC ship that has us against the shore. An escape must end this far from every NPC ship or it
 # is none (they follow to about 28 tiles: docs/NOTES.md "The ocean simulator: what its numbers come from")
@@ -93,7 +102,14 @@ BREAKOUT_REPLAN_S = 4.0           # the NPC ships follow, so the way past them i
 BREAKOUT_HULL_R = 9.0             # centre to centre, two medium hulls side by side with room between them
 SPOT_DODGES_MAX = 2
 NPC_ROUTE_LOOKAHEAD_TILES = 75.0
-ROUTE_REVERSAL_GAP_S = 20.0       # a replan turns the ship about once in this long, unless its route runs at a ship
+ROUTE_REVERSAL_GAP_S = 20.0       # a replan turns the ship about once in this long, unless its route runs at a ship;
+ROUTE_REVERSAL_GAP_MAX_S = 320.0  # the gap doubles with every turn about on the way to one goal, up to this
+# NPC ships the Spyglass placed and no longer does (_remember_npc_ships). [INFERENCE] tuning values but the first
+NPC_PLACED_MAX = 130              # fs.spyglass_hazards places the rows up to this distance
+NPC_MEMORY_TTL_S = 180.0
+NPC_MEMORY_NEAR = 90.0            # this near its remembered place a ship still there would be placed by the scan
+NPC_MEMORY_SAME_R = 60.0          # a placing of the same name this near is the same ship
+NPC_MEMORY_FIT = 40.0             # its row's distance may differ this much from that of its remembered place
 ROUTE_HEADING_MIN_TILES = 6.0     # a route's heading is read from its first waypoint at least this far off
 NPC_ROUTE_REPLAN_R = 26.0
 DEFAULT_MAX_NETS = 8
@@ -351,7 +367,7 @@ class FishingLoop:
         self.evade_target: tuple[int, int] | None = None
         self.player_memory: list[tuple[float, tuple[float, float]]] = []  # [(expires_t, (x, y)), ...]
         self.npc_evade_until: float = 0.0
-        self._npc_dodging = False                # a dodge is under way: it ends at NPC_CLEAR_R, not at 22 tiles
+        self._npc_dodging = False                # a dodge is under way: it ends at NPC_CLEAR_R, not where it began
         self._npc_dodge_t0 = 0.0
         self._breakout_goal: tuple[int, int] | None = None   # where we are breaking out to, past the NPC ships
         self._breakout_t = 0.0
@@ -361,6 +377,10 @@ class FishingLoop:
         self.last_spy_scan_t: float | None = None
         self.last_replan_t: float = 0.0
         self._route_reversed_t: float = -1e9     # when a replan last turned the ship about (_replan_route)
+        self._route_reversals: tuple[tuple[int, int] | None, int] = (None, 0)   # (goal, turns about on the way to it)
+        self._npc_memory: list[tuple[float, str, tuple[float, float]]] = []     # (expires, name, place)
+        self._npc_memory_scan_t: float | None = None
+        self._npc_placed: list[tuple[float, float]] = []    # where the last scan placed NPC ships (in the hazards)
         self.castaway_escort_town: str | None = None
         self.castaway_dest: tuple[int, int] | None = None
         self.castaway_dock: dict | None = None
@@ -928,7 +948,7 @@ class FishingLoop:
         what = None
         if player_threats:
             what = f"{len(player_threats)} player ship(s) near: evading"
-        elif any(hz.kind == "npc_ship" and ocean_nav.ocean_dist(pos, (hz.x, hz.y)) <= NPC_CLOSE_DANGER_R
+        elif any(hz.kind == "npc_ship" and ocean_nav.ocean_cheb(pos, (hz.x, hz.y)) <= NPC_CLOSE_DANGER_R
                  for hz in hazards):
             what = "an NPC ship within cannon range: steering clear"
         elif hits is not None and c.get("hits") is not None and hits < c["hits"]:
@@ -1200,6 +1220,38 @@ class FishingLoop:
             out.append(ocean_nav.Hazard(cx, cy, radius=5.0, weight=200.0, hard=True, kind="fishing_spot"))
         return out
 
+    def _remember_npc_ships(self, spy: fs.SpyglassParsed | None, origin: tuple[float, float], scan_t: float | None,
+                            now: float) -> list[ocean_nav.Hazard]:
+        """The danger rings of NPC ships the Spyglass placed (rows within 130 tiles) and no longer does: the plan
+        that gave way to them must not forget them as the ship sails off. Live 20261231 23:41:00-23:41:52: three
+        ships plugged the channel west at 118-125 tiles, the route turned south, at 136 tiles they were no hazard
+        any more and the route turned back to them, again and again (the same place at 22:49:52, before Logan died).
+        A remembered ship keeps the place of its last placing for NPC_MEMORY_TTL_S after the last row that fits it
+        (its name at its distance); it is dropped when another placing of that name is near, when its row no
+        longer fits, and when we are so near its place that it would be placed afresh."""
+        mem = [m for m in self._npc_memory if m[0] > now]
+        if spy is not None and scan_t is not None and scan_t != self._npc_memory_scan_t:
+            self._npc_memory_scan_t = scan_t
+            rows = [r for r in spy.rows if r.kind == "npc_ship"]
+            placed = [(r.name, r.est_pos(origin)) for r in rows if r.distance <= NPC_PLACED_MAX]
+            kept = []
+            for exp, name, xy in mem:
+                d = ocean_nav.ocean_cheb(origin, xy)            # as a row's distance
+                if d <= NPC_MEMORY_NEAR or any(
+                        n == name and ocean_nav.ocean_dist(p, xy) <= NPC_MEMORY_SAME_R for n, p in placed):
+                    continue
+                listed = [r.distance for r in rows if r.name == name]
+                if listed and d <= (spy.other_radius or NPC_PLACED_MAX):
+                    if min(abs(f - d) for f in listed) > NPC_MEMORY_FIT:
+                        continue                                # it is elsewhere now
+                    exp = now + NPC_MEMORY_TTL_S
+                kept.append((exp, name, xy))
+            mem = kept + [(now + NPC_MEMORY_TTL_S, n, p) for n, p in placed]
+            self._npc_placed = [p for _, p in placed]
+        self._npc_memory = mem
+        return [ocean_nav.Hazard(x, y, radius=28.0, weight=45.0, hard=False, kind="npc_ship")
+                for _, _, (x, y) in mem if (x, y) not in self._npc_placed]
+
     def _remember_player_ships(self, threats: list[tuple[float, float]], now: float) -> None:
         """Record live player-ship sightings with a 2-minute TTL so we don't bounce right back
         into a player-occupied Fishing Spot as soon as evade_clear_s expires."""
@@ -1230,12 +1282,15 @@ class FishingLoop:
         threats: list[tuple[float, float]] = []
         spy_g = fs.find_spyglass_gump(world)
         spy = fs.parse_spyglass_gump(spy_g) if spy_g is not None else None
+        origin, scan_t = pos, None
         if spy is not None:
             sc = world.get("spyglass_scan")
-            origin = (sc["x"], sc["y"]) if (sc and sc.get("x") is not None and sc.get("y") is not None) else pos
+            if sc and sc.get("x") is not None and sc.get("y") is not None:
+                origin, scan_t = (sc["x"], sc["y"]), sc.get("t")
             shz, sth = fs.spyglass_hazards(spy, origin)
             hazards.extend(shz)
             threats.extend(sth)
+        hazards.extend(self._remember_npc_ships(spy, origin, scan_t, now))
         # Also include any non-friendly player mobile visually in view on water
         s = world.get("self") or {}
         own_key = f"0x{own_ser:08X}" if own_ser is not None else None
@@ -1332,11 +1387,16 @@ class FishingLoop:
         h_new = heading(self.route, self.route_idx)
         if h_old is None or h_new is None or (h_old[0] * h_new[0] + h_old[1] * h_new[1]) >= 0.0:
             return True
-        if (now - self._route_reversed_t) < ROUTE_REVERSAL_GAP_S and not self._route_hits_npc(
+        turns = self._route_reversals[1] if self._route_reversals[0] == goal else 0
+        gap = min(ROUTE_REVERSAL_GAP_S * 2 ** max(0, turns - 1), ROUTE_REVERSAL_GAP_MAX_S)
+        if (now - self._route_reversed_t) < gap and not self._route_hits_npc(
                 pos, old_route, old_idx, hazards, lookahead_tiles=45.0, danger_r=NPC_CLOSE_DANGER_R):
             self.route, self.route_idx, self._escape_route = old_route, old_idx, old_escape
             return True
         self._route_reversed_t = now
+        self._route_reversals = (goal, turns + 1)
+        log(f"new route to {goal[0]},{goal[1]} turns the ship about at {pos[0]},{pos[1]} "
+            f"({turns + 1} on the way there, {self.phase})")
         return True
 
     def _route_to(self, pos: tuple[int, int], goal: tuple[int, int], hazards: list[ocean_nav.Hazard]) -> bool:
@@ -1453,7 +1513,12 @@ class FishingLoop:
         cl_tiles = self.om.clearance_tiles(pos[0], pos[1])
         for hz in hazards:
             if hz.hard:
-                hd = int(max(0.0, ocean_nav.ocean_dist(pos, (hz.x, hz.y)) - hz.radius))
+                d_hz = ocean_nav.ocean_dist(pos, (hz.x, hz.y))
+                # another ship's hull: our bow sweeps 6 tiles and its own reaches at most 9 from its origin, so from
+                # 16 tiles on the ship may turn. Its 14-tile zone plus the 12 tiles a shore needs forbade it under 26:
+                # live 20270101 00:06:34-00:07:07 we fled an NPC ship backward at half speed, 13-20 tiles ahead of it
+                hd = int(max(0.0, d_hz - HULL_TURN_R + boat_ctl.TURN_CLEARANCE_TILES if hz.kind == "ship_hull"
+                             else d_hz - hz.radius))
                 if hd < cl_tiles:
                     cl_tiles = hd
         # Port/starboard open-water clearance 8 tiles out (guides lateral unstick if repeatedly bumped)
@@ -1556,11 +1621,22 @@ class FishingLoop:
         """Plan the route away from `threats`: the legs of OceanMap.evasion_route, followed as they are (each
         keeps its distance from every threat; a route of our own to their end point knows the threats only as a
         cost and may pass them), else straight along _escape_heading (`_evade_direct`). False, with the route
-        emptied, when neither is to be had: the caller stops the ship rather than keep its last heading."""
+        emptied, when neither is to be had: the caller stops the ship rather than keep its last heading.
+        The way out keeps its distance from the other ships about as well (NPC ships within ESCAPE_NPC_R, player
+        ships within ESCAPE_PLAYER_R), unless no such way exists. Live 20270101 00:06:30: the escape from a carrack
+        112 tiles off led from 36 to 13 tiles of an NPC ship, which then kept beside us for 40 s."""
         self._evade_plan_t = now
         self._escape_route = True
         self._escape_threats, self._escape_dist = list(threats), dist
-        legs = self.om.evasion_route(pos, threats, hazards=tuple(hazards), dist=dist)
+        # (a player ship fled from is not heeded a second time at the places it was seen at before)
+        players = any(hz.kind.startswith("player_") and (hz.x, hz.y) in threats for hz in hazards)
+        others = [(hz.x, hz.y) for hz in hazards
+                  if (hz.x, hz.y) not in threats and ocean_nav.ocean_cheb(pos, (hz.x, hz.y)) <= (
+                      ESCAPE_NPC_R if hz.kind == "npc_ship"
+                      else ESCAPE_PLAYER_R if hz.kind.startswith("player_") and not players else -1.0)]
+        legs = self.om.evasion_route(pos, list(threats) + others, hazards=tuple(hazards), dist=dist) if others else None
+        if not legs:
+            legs = self.om.evasion_route(pos, threats, hazards=tuple(hazards), dist=dist)
         if legs:
             self.route = [(int(x), int(y)) for x, y in legs]
             # the first point is the start cell's centre: behind us already
@@ -3336,7 +3412,13 @@ class FishingLoop:
                 self.evade_target = None
                 self._evade_direct = False
                 self._closing_in = False
-            if self.target_spot is not None and self._near_player_hazard(self.target_spot, hazards):
+            # a spot no farther from the player ship than we are is in its sight from there as from here: sailed
+            # back to, it only starts the next evasion. Live 20270101 00:02:17-00:04:18: five evasions in two
+            # minutes round one spot 112 tiles from a carrack that lay still, each seen at 118-126 tiles
+            if self.target_spot is not None and (self._near_player_hazard(self.target_spot, hazards) or any(
+                    ocean_nav.ocean_cheb(self.target_spot, t_xy) <= ocean_nav.ocean_cheb(pos, t_xy) + SPOT_SEEN_MARGIN
+                    for t_xy in player_threats)):
+                log(f"giving up Fishing Spot {self.target_spot[0]},{self.target_spot[1]}: a player ship sees it")
                 self.recent_spots = (self.recent_spots + [self.target_spot])[-RECENT_SPOTS_MAX:]
                 self.target_spot = None
                 self.fisher.reset()
@@ -3444,7 +3526,7 @@ class FishingLoop:
         npc_r = (NPC_CLEAR_R if self._npc_dodging and (now - self._npc_dodge_t0) < NPC_DODGE_MAX_S
                  else NPC_CLOSE_DANGER_R)
         for hz in hazards:
-            if hz.kind == "npc_ship" and ocean_nav.ocean_dist(pos, (hz.x, hz.y)) <= npc_r:
+            if hz.kind == "npc_ship" and ocean_nav.ocean_cheb(pos, (hz.x, hz.y)) <= npc_r:
                 close_npcs.append((hz.x, hz.y))
         if not close_npcs or self.phase in ("to_dock", "dock"):
             self._npc_dodging = False

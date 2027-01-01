@@ -298,6 +298,10 @@ def run(spec: dict) -> int:
                     break
                 time.sleep(POLL_S)
             code = child.wait()
+            if code == 0 and stop_requested(mem, spec["task_id"]):
+                # a runner that reads the stop key itself (loop_fishing) can be out before the poll above sees it:
+                # live 20261231 five of eight fishing stops were posted as task_done
+                stopped = True
             logf.write(f"== exit {code}{' (stopped)' if stopped else ''}\n".encode())
     except BaseException:
         with open(spec["log"], "a", encoding="utf-8") as f:

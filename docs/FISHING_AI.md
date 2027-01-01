@@ -37,7 +37,7 @@ Measured 2026-12-31 over captures `20261230_181501`, `_205751`, `_215327`, `_233
 | How many sightings would the distance rule still flee? | 5 of 29 came closer than `65t`; today's rule flees all 29 | The closing and Infamy rules add to the 5; Phase 2 counts them by replay |
 | Which NPC ships fire on us? | Shots landing on us, by crew at the muzzle: drow 123, orc 117, norse 116, hive 62, vile 48, **tradesman 47**, raider 42, blood 33, ossuarian 30, lizardman 20, pirate 20, ghost 15; 173 unattributed. No shot of ours came in the 5 minutes before the first tradesman shot | `#6746` (a 2022 patch note) calls tradesman ships non-hostile. They are treated as hostile |
 | Which hold their fire? | **fisherman**: 0 shots, 5 ships, 213 s within `26t`. Merchant ships were never near enough to judge | Only fisherman ships are passive. Merchant stays hostile until seen up close |
-| How far do NPC cannons reach? | 855 shots at us, half from `15t` or more, none from beyond `18t`. [INFERENCE] `18t` is where the client stops being sent effects, so the real range is unknown | `18t` is a lower bound. No distance in this plan counts as proven safe |
+| How far do NPC cannons reach? | **`21t`**, Chebyshev, between the ships' origins: of 118 volleys by the falls of Hull, Sails and Guns, none came from farther (`docs/NOTES.md`, 2027-01-01). Their balls show only to `18t`, where the client stops being sent effects | Beyond `21t` is out of range; a dodge starts a few tiles sooner, for the closing speed |
 | Can we outrun NPC ships? | Not all of them. Pirate, fisherman and small orc ships sail at `0xF6` speed byte `15`, the same as ours now (`16` in the first capture); larger ones run at `19-29` | Lures need a speed byte at least 3 slower than ours, read live |
 | How many spots show at once? | Two or more in 65 % of scans, six at most | A multi-spot tour is worth planning |
 | Does spot skill matter? | 1,675 throws. Small fish fell from 45 % of throws at skill `119` to 2 % at `192`. Most became crab, lobster and large fish | Every yield is learned together with the spot skill it was fished at (policy 5) |
@@ -59,10 +59,10 @@ Measured 2026-12-31 over captures `20261230_181501`, `_205751`, `_215327`, `_233
 
 2. **Three-Layer Handling of NPC Ships Camping Fishing Spots:**
    * **Layer A — Passive NPC Ship Filtering:** All NPC ships share Spyglass Grey `hue 2102` (`#4688`), so the name decides. Only **fisherman** ships are passive (section 2.0); tradesman ships fire on us and merchant ships are unjudged. The list is data, extended by evidence. Any shot from a passive class makes it hostile for the rest of the run. Passive ships carry a `14t` hard hull-collision footprint and **`0` cannon-threat ring**, eliminating false "camped spot" skips.
-   * **Layer B — Opposite-Side Standoff Masking (Zero-Lure Geometry):** Because spot props span `~3t`, Logan throws `12t` Chebyshev from the rail (`docs/BOATING.md` §3.4), and `Prom Night`'s rail sits `1-4t` from ship origin, the hull can park `12-14t` on the **far side** of a spot relative to a nearby hostile NPC ship (putting `26-30t` between hulls). Whether that is out of cannon range is not known (section 2.0), so a hit taken there ends the attempt.
+   * **Layer B — Opposite-Side Standoff Masking (Zero-Lure Geometry):** Because spot props span `~3t`, Logan throws `12t` Chebyshev from the rail (`docs/BOATING.md` §3.4), and `Prom Night`'s rail sits `1-4t` from ship origin, the hull can park `12-14t` on the **far side** of a spot relative to a nearby hostile NPC ship (putting `26-30t` between hulls). That is beyond their `21t` (section 2.0).
    * **Layer C — `LureAndReturn` (Decoy-Kite HTN Tactic scored by Utility AI):** When a **hostile** NPC ship whose `0xF6` speed byte is at least 3 slower than ours sits `< 14t` on top of a spot so no safe standoff exists:
      * **Maneuver:** Perform a **bow-out tangential aggro graze** at `~20-22t` (never stopping, never adjacent where `#7229` `-20%` Max Hull ramming triggers), confirm pursuit via `0xF6`, draw the NPC ship off the spot while staying **within `24t` of it**, and loop back to the spot's far-side standoff. Abort in `4 s` if the NPC ship does not chase.
-     * **The leash is short** (measured 2026-12-31). NPC ships sit still until we come near: no movement in 92-95 % of the 6 s gaps between searches. Inside about `24t`, 80-97 % of their steps came closer; at `24-27t` 61 %; beyond `28t` 33 %, which is no pursuit. So a long drag of `50-65t` won't work, and the whole lure runs inside the `18t`+ their cannons reach. It pays only when the chip damage is worth the spot.
+     * **The leash is short** (measured 2026-12-31). NPC ships sit still until we come near: no movement in 92-95 % of the 6 s gaps between searches. Inside about `24t`, 80-97 % of their steps came closer; at `24-27t` 61 %; beyond `28t` 33 %, which is no pursuit. So a long drag of `50-65t` won't work, and the lure runs mostly inside the `21t` their cannons reach, with `21-24t` the only band that holds their attention unhurt. It pays only when the chip damage is worth the spot.
      * **Untested:** no capture shows an NPC ship drawn off a spot on purpose. Lures stay off by default until Phase 7 has watched some.
      * **Economic Gate:** Utility AI compares `Utility(LureAndReturn)` (`~30-40 s` loop + small chip-damage cost) against `Utility(NextBestSpot)`. It **skips** unstarted camped spots when another clean spot is nearby on Spyglass, and **lures** when throws/spawns/Castaways are already invested in the spot OR when the ocean sector has no alternative spots and `Hull >= 85%` with repair ready/kits available.
 
@@ -258,6 +258,7 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
   | + remembers refused directions | 13 | 23 | 12.1 | 2,753 |
   | + knows its exact room, turns beside ships, breaks out past a ship that pins it | 4 | 246 | 15.2 | 1,527 |
   | + threads tight water with the exact hull | 3 | 1 | 15.3 | 1,273 |
+  | **+ main's fixes of 2027-01-01** (dodges at 25 tiles, remembers NPC ships; cannons at the measured 21) | **1** | **1** | **14.2** | **1,036** |
 
   Being stuck alone was not it: curing the stalls saved no voyage. **Lying still under fire was.** With shore behind it and an NPC ship in front, the escape planner found no way out, or one a few tiles deep, and the ship waited there to be shot. Lessons for the new runner: an escape that ends within an NPC ship's reach is none; going past costs a volley or two; a bow never turned means half speed. **The last row is the number to beat.**
 * **Ready for the new runner:** `harness/hull.py`: our hull's exact room to move and turn against land, hulls and props (`HullRoom`), and the quickest way through tight water (`thread`).
@@ -273,13 +274,14 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
 
   | Searches seen in | Fishing Spot | NPC ship | Legacy reading (spot / NPC ship) |
   |---|---|---|---|
-  | 1 | 33 | 33 | 45 / 49 |
-  | 2-3 | 14 | 14 | 40 / 41 |
-  | 4-7 | 3.0 | 3.0 | 29 / 30 |
-  | 8-15 | 0.8 | 1.3 | 25 / 31 |
+  | 1 | 31 | 34 | 32 / 36 |
+  | 2-3 | 11 | 14 | 26 / 31 |
+  | 4-7 | 2.3 | 4.2 | 21 / 25 |
+  | 8-15 | 0.7 | 1.9 | 19 / 24 |
+  | 16 and more | 0.2 | 0.4 | 14 / 25 |
 
-  The worst tenth stays 20-30 tiles out up to the 15th search: sailing along a contact's line says nothing new about it. The cloud's spread shows this, and the new runner should sail so as to learn. Live, 208 spots were 1.4-4.6 tiles from where their props then showed (after one search 7.9).
-* **Player ships are hardly better placed than before:** they move, and after 8-15 searches the median is 13 tiles out against the legacy reading's 11; over all 422 rows the belief is the better one (after 16 searches 7 against 14). Their distance is exact all the same, and that, their hull and how fast the distance closes decide who is dangerous.
+  The worst tenth stays 25-30 tiles out up to the 15th search: sailing along a contact's line says nothing new about it. The cloud's spread shows this, and the new runner should sail so as to learn. Live, 208 spots were 1.4-4.6 tiles from where their props then showed (after one search 7.9).
+* **Player ships gain less,** for they move: 15 tiles out against 17 after 4-7 searches, 6 against 13 after 8-15, on few ships (20). Their distance is exact all the same, and that, their hull and how fast the distance closes decide who is dangerous.
 * **Who is dangerous:** of 33 player ships in the captures 9 are called so, where the legacy rule flees all 33; of 29 simulated passers-by 1; of 12 simulated hunters all 12, at their first search. Every galleon and carrack row gives Infamy 0, the large dragonship 7. No tradesman is passive.
 * **Throws:** 1,845 in the five captures, which had grown since section 2.0 counted 1,675. The profile reads 181.8 / 191.8 at the end of `20261230_233551`, and 182.8 / 192.8 once the Harvest tier went to 4. The ship's bonus was first read late in the fourth capture, so 1,127 earlier throws have no known skill and are left out of the fit, which puts the end of small fish at 197.5.
 * **Goal:** Turn quantized 6 s Spyglass wedges into tracked velocity vectors, inferred Infamy, tiered Orange threat posture (`Evade` vs `Bow-Ready Watch`), passive NPC ship filtering, and negative-coverage sweep memory—and render all of it on the Live page.

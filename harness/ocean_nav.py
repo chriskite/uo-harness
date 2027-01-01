@@ -97,6 +97,11 @@ def ocean_dist(a: tuple[float, float], b: tuple[float, float], allow_wrap: bool 
     return math.hypot(wrap_dx(a[0], b[0], allow_wrap), b[1] - a[1])
 
 
+def ocean_cheb(a: tuple[float, float], b: tuple[float, float], allow_wrap: bool = True) -> float:
+    """The larger of the two axes' distances between two ocean points, as the server measures ranges."""
+    return max(abs(wrap_dx(a[0], b[0], allow_wrap)), abs(b[1] - a[1]))
+
+
 def ocean_dir(a: tuple[float, float], b: tuple[float, float], allow_wrap: bool = True) -> int:
     """Shortest 8-way compass direction (0=N..7=NW) from `a` to `b`."""
     dx = wrap_dx(a[0], b[0], allow_wrap)

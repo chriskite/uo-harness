@@ -817,6 +817,64 @@ class TestLoopFishing(unittest.TestCase):
         npc["x"] = 200                                       # the NPC ship gone: the arrow's spot is not taken up again
         self.assertEqual(drive(8.0), "sail")
 
+    def test_an_escape_from_a_player_ship_does_not_lead_under_an_npc_ships_cannons(self):
+        # live 20270101 00:06:30: a carrack 112 tiles off, an NPC ship at 36: the escape closed to 13 tiles of it
+        H = lf.ocean_nav.Hazard
+        st = _aboard_ready(_ship_state(240, 240, facing=4))
+        now = [1000.0]
+        runner = _runner(ScriptedIO(st), now=now)
+        player = (240.0, 352.0)
+        for npc in ((240.0, 204.0), (214.0, 214.0), (266.0, 214.0)):        # on the way straight out, and either side
+            hazards = [H(*player, radius=100.0, weight=120.0, kind="player_unknown"),
+                       H(*npc, radius=32.0, weight=60.0, kind="npc_ship")]
+            self.assertTrue(runner._plan_escape((240, 240), [player], hazards, now[0], dist=100))
+            pts = [(240, 240)] + runner.route
+            near = min(lf.ocean_nav.ocean_cheb((a[0] + (b[0] - a[0]) * i / 20, a[1] + (b[1] - a[1]) * i / 20), npc)
+                       for a, b in zip(pts, pts[1:]) for i in range(21))
+            self.assertGreater(near, 18.0, (npc, runner.route))
+            self.assertGreater(lf.ocean_nav.ocean_dist(runner.route[-1], player), 112.0 + 30.0, (npc, runner.route))
+
+    def test_the_ship_turns_its_bow_away_from_a_hull_sixteen_tiles_off(self):
+        # live 20270101 00:06:34: facing the NPC ship 14-20 tiles off it fled [Backward at half speed for 33 s
+        for d, cmd in ((18, "[Turn"), (13, "[Backward")):
+            st = _aboard_ready(_ship_state(240, 240, facing=4))
+            runner = _runner(ScriptedIO(st), now=[1000.0])
+            runner.own_ship_serial = SHIP
+            runner.route, runner.route_idx, runner.route_goal = [(240, 140)], 0, (240, 140)
+            hull = lf.ocean_nav.Hazard(240, 240 + d, radius=14.0, weight=250.0, hard=True, kind="ship_hull")
+            runner._sail_along_route((240, 240), st["world"]["boats"][f"0x{SHIP:08X}"], [hull], 1000.0)
+            self.assertTrue(_cmds(runner.io._inner.sent)[-1].startswith(cmd), (d, _cmds(runner.io._inner.sent)))
+
+    def test_a_spot_in_a_far_player_ships_sight_is_given_up_at_the_first_evasion(self):
+        # live 20270101 00:02:17-00:04:18: a carrack lying 112 tiles south of the spot, seen at 118-126 from beside it
+        for spot, kept in (((240, 246), False), ((240, 214), True)):
+            st = _aboard_ready(_ship_state(240, 240, facing=4))
+            now = [1000.0]
+            runner = _runner(ScriptedIO(st), now=now)
+            runner.own_ship_serial = SHIP
+            runner.last_spy_open_t = now[0]
+            runner.phase, runner.target_spot = "to_spot", spot
+            threat = (240.0, 359.0)
+            hz = lf.ocean_nav.Hazard(*threat, radius=100.0, weight=120.0, kind="player_unknown")
+            with mock.patch.object(runner, "_collect_hazards_and_threats", return_value=(None, [hz], [threat])):
+                self.assertEqual(runner.step_once(st, [], now[0]), "evade")
+            self.assertEqual(runner.target_spot, spot if kept else None)
+            self.assertEqual(spot in runner.recent_spots, not kept)
+
+    def test_an_npc_ship_is_dodged_before_its_cannons_reach_us_on_the_diagonal_too(self):
+        # 118 volleys measured: 21 tiles on the larger axis, so a ship 20 off both ways (28 in a line) hits us
+        for dx, dy, dodged in ((20, 20, True), (24, 0, True), (24, 24, True), (28, 0, False)):
+            st = _aboard_ready(_ship_state(300, 240, facing=6))
+            st["world"]["boats"]["0x76B69726"] = {"x": 300 + dx, "y": 240 + dy, "z": -5, "facing": 0, "moving": 0,
+                                                   "speed": 38}
+            now = [1000.0]
+            runner = _runner(ScriptedIO(st), now=now)
+            runner.own_ship_serial = SHIP
+            runner.last_spy_open_t = now[0]
+            runner.phase = "sail"
+            runner.step_once(st, [], now[0])
+            self.assertEqual(runner._npc_dodging, dodged, (dx, dy))
+
     def test_proactive_npc_route_replan_bends_around_ahead_npc_during_sail(self):
         """When an NPC ship sits 45t straight ahead on an active `sail` route (beyond the 22t
         close-evasion radius), proactive route checking must replan a curved detour around it
@@ -3055,6 +3113,32 @@ class TestHoldOpenedOnlyWhenStopped(unittest.TestCase):
         self.assertLess(i_stop, io.sent.index(actions.dclick(HOLD)))
 
 
+class TestStoppedTask(unittest.TestCase):
+    def test_a_runner_out_before_the_wrapper_polls_the_stop_is_still_reported_as_stopped(self):
+        # live 20261231: five of eight `ctl stop`s of this runner were posted as task_done
+        with tempfile.TemporaryDirectory() as td:
+            db, script = os.path.join(td, "t.db"), os.path.join(td, "runner.py")
+            Memory(db).close()
+            for asked in (True, False):
+                with open(script, "w", encoding="utf-8") as f:       # the stop comes and the runner obeys at once
+                    f.write(f"import sys\nsys.path.insert(0, {os.path.dirname(os.path.abspath(lf.__file__))!r})\n"
+                            "import task_wrap as tw\nfrom memory import Memory\n"
+                            f"m = Memory({db!r})\n" + ("tw.meta_set(m, tw.stop_key('t-1'), '1')\n" if asked else "")
+                            + "m.close()\n")
+                spec = {"db": db, "task_id": "t-1", "task": "fishing", "script": script, "args": [],
+                        "log": os.path.join(td, "t.log")}
+                with mock.patch.object(tw, "POLL_S", 4.0):
+                    self.assertEqual(tw.run(spec), 0)
+                mem = Memory(db)
+                try:
+                    kind, data = mem.con.execute("SELECT kind, data FROM junctures ORDER BY id DESC LIMIT 1").fetchone()
+                    self.assertIsNone(tw.meta_get(mem, tw.stop_key("t-1")))
+                finally:
+                    mem.close()
+                self.assertEqual((kind, '"stopped": true' in data),
+                                 ("task_failed", True) if asked else ("task_done", False))
+
+
 class TestHoldLostOverTheWrap(unittest.TestCase):
     """Live 20261231 23:20:30 and 23:22:36: crossing the ocean wrap, the character's move reached the world model
     before his ship's: the ship, its Hold and all in it were dropped, and the ship came back with no contents."""
@@ -3441,6 +3525,48 @@ class TestStuckShip(unittest.TestCase):
         helm.stall_count = 0                                # the helm clears its count when the ship moves on
         self.assertEqual(_drive(runner, io, now, 40), "to_dock")
         self.assertEqual(runner.end_reason, "done")
+
+    def test_npc_ships_that_turned_the_route_are_not_forgotten_as_the_ship_sails_off(self):
+        # live 20261231 23:41:00-23:41:52, the scans as the server sent them (name, distance, compass word)
+        st, io, now, runner = self._sailing()
+
+        def scan(t, origin, *ships):
+            rows = [fs.SpyglassRow(i, "npc_ship", n, d, c, fs.SPYGLASS_SHIP_ICON, 2102, 100 + i, 200 + i)
+                    for i, (n, d, c) in enumerate(ships)]
+            spy = fs.SpyglassParsed(serial=1, continuous=True, player_radius=97, other_radius=194, rows=rows)
+            return fs.spyglass_hazards(spy, origin)[0] + runner._remember_npc_ships(spy, origin, t, t)
+
+        def at_the_channel(hazards):
+            return sum(1 for h in hazards if lf.ocean_nav.ocean_dist((h.x, h.y), (3950, 399)) <= 15)
+
+        two = scan(1000.0, (4070, 399), ("a large lizardman ship", 118, "West"), ("a small ossuarian ship", 125, "West"))
+        self.assertEqual((len(two), at_the_channel(two)), (2, 2))
+        for t, origin, d in ((1006.0, (4096, 433), (146, 153)), (1012.0, (4099, 459), (149, 156)),
+                             (1018.0, (4099, 490), (149, 156)), (1024.0, (4099, 530), (153, 160))):
+            far = scan(t, origin, ("a large lizardman ship", d[0], "Northwest"),
+                       ("a small ossuarian ship", d[1], "Northwest"))
+            self.assertEqual((len(far), at_the_channel(far)), (2, 2), t)
+        # the lizardman is listed where it can't be that ship any more: gone from there; the other is out of range
+        self.assertEqual(at_the_channel(scan(1030.0, (4099, 530), ("a large lizardman ship", 60, "East"))), 1)
+        # back in sight of the place with nothing there: forgotten
+        self.assertEqual(at_the_channel(scan(1036.0, (4020, 399))), 0)
+        # never seen again: forgotten in time
+        scan(1100.0, (4070, 399), ("a small ossuarian ship", 125, "West"))
+        self.assertEqual(at_the_channel(scan(1200.0, (4200, 399))), 1)
+        self.assertEqual(at_the_channel(scan(1300.0, (4200, 399))), 0)
+
+    def test_each_turn_about_on_the_way_to_one_goal_makes_the_next_wait_longer(self):
+        st, io, now, runner = self._sailing()
+        west, east = [(240, 240), (200, 240), (100, 240)], [(240, 240), (280, 240), (100, 400)]
+        runner.om.route = lambda *a, **k: list(east if runner.route[1][0] < 240 else west)   # always the other way
+        runner.route, runner.route_idx, runner.route_goal = list(west), 1, (100, 240)
+        turns = []
+        for t in range(0, 300, 5):
+            before = runner.route[1]
+            runner._replan_route((240, 240), (100, 240), [], 1000.0 + t)
+            if runner.route[1] != before:
+                turns.append(t)
+        self.assertEqual(turns, [0, 20, 60, 140])
 
     def test_replans_turn_the_ship_about_once_not_back_and_forth(self):
         # live 20261231 22:49:52-22:52:17: two ways round an island swapped with every scan; ~130 helm commands

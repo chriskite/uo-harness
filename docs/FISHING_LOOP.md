@@ -21,7 +21,7 @@ Status: the runner (`harness/loop_fishing.py` with `ocean_nav.py`, `boat_ctl.py`
 | **Bank triggers** | Special Fishing Nets >= 8, or Ship's Hold >= 100 of 125 items, or an overweight backpack. | `--max-nets 8`, `--hold-cap 100`; a backpack within 200 stones of its cap is first unloaded at sea and is a dock's business only when still heavy (section 9). |
 | **Exotic / aquarium fish** | Cut with scissors (`0x0F9F`) into fillets. | As decided; `--no-cut-exotic` keeps them whole. |
 | **Player ships (orange / red)** | Sail away and stay outside Spyglass range without fleeing across the ocean; friendly (green) ships ignored. | An escape of up to 100 tiles that never closes on a threat, a 100-tile no-go memory of each sighting for 120 s, back to fishing after 6 s clear (section 6.5). |
-| **NPC ships** | Steer around, outside cannon range. | Cost rings of 32 tiles (in view) and 28 tiles (Spyglass estimate); within 22 tiles the runner breaks off and sails clear (section 6.4). |
+| **NPC ships** | Steer around, outside cannon range. | Cost rings of 32 tiles (in view) and 28 tiles (Spyglass estimate); within 25 tiles the runner breaks off and sails clear (section 6.4). Their cannons reach 21. |
 | **Castaways** | Rescue: clear the spot's spawn first (`#4431`), take them aboard, sail them to their town, resume. | As decided, by saying `I will take thee` (`#12655`); Corpse Creek castaways are skipped; `--no-castaways` turns it off (section 11). |
 | **Script ownership** | The runner does everything itself: steering, Spyglass, throws, combat, healing, cutting, Hold, repairs, docking. The user stops the Razor `Minimum Viable Pooner` scripts during a runner shift so cursors and double-clicks do not collide. | The runner does not detect Razor scripts; stopping them is the user's step (the skill's checklist). |
 | **Net throws** (2026-12-31) | "net throwing doesn't need humanized delay since players use razor scripts for that" (`#17470`). | A flat 3.55 s between throws. |
@@ -221,6 +221,7 @@ A launch that cannot complete (no such ship in the menu, every placement tile re
 - A search that the soft zones used up is asked once more with the hard obstacles only: a way through a zone to keep clear of beats no way.
 - The ship is never pointed in a straight line at a goal no route reaches. The exceptions are short moves: the last leg beside a corpse (at most 12 tiles, every tile of its line on sailable water), the close-in of about 3 tiles on a spot, and the sub-second hull nudges toward a Dockmaster, a Castaway or a corpse.
 - A route is planned again on every fresh Spyglass scan (at most every 5 s, goal more than 16 tiles off) and whenever its next 75 tiles pass within 26 tiles of another ship (at most every 1.5 s).
+- A new plan that turns the ship about is logged (`new route to ... turns the ship about`). After one, the next on the way to the same goal is taken only 20 s later, then 40, 80, up to 320 s, unless the route in hand passes within 25 tiles of an NPC ship in its next 45 tiles.
 
 ### 6.3 Hazards
 
@@ -229,6 +230,7 @@ A launch that cannot complete (no such ship in the menu, every placement tile re
 | Ship hull | Every other ship multi in view | 14 | yes |
 | NPC ship ring | A ship in view that is not a friend's | 32 | no |
 | NPC ship estimate | Spyglass row of hue `2102` within 130 tiles, placed by its distance and compass word | 28 | no |
+| Remembered NPC ship | An estimate the Spyglass no longer places (farther than 130 tiles, or out of its range), for 180 s after the last row that fits it | 28 | no |
 | Player ship | Spyglass row classed unknown or infamous; a non-friendly player on the water in view | 100 | no |
 | Remembered player ship | Each sighting, for 120 s | 100 | no |
 | Fishing Spot | In-view spot props, clustered | 5 | yes |
@@ -238,17 +240,18 @@ A ship in view is a friend's when a green player (notoriety 2: guild or alliance
 
 ### 6.4 NPC ships
 
-- Beyond 22 tiles the cost rings and the replans of 6.2 curve the route round the ship.
-- Within 22 tiles (in any phase but `to_dock` and `dock`) the runner breaks off: a spot within 24 tiles of the ship is given up, and unless the route already leads away, a 48-tile escape is planned and sailed in `sail`; with no water away from the ship it stops rather than sail on toward it.
+- NPC cannons reach 21 tiles on the larger axis between the two ships' origins (118 volleys in the captures of 2026-12-30 and 31, none from farther). The distances of this section are measured that way.
+- Beyond 25 tiles the cost rings and the replans of 6.2 curve the route round the ship.
+- Within 25 tiles (in any phase but `to_dock` and `dock`) the runner breaks off: a spot within 24 tiles of the ship is given up, and unless the route already leads away, a 48-tile escape is planned and sailed in `sail`; with no water away from the ship it stops rather than sail on toward it.
 - An escape that ends within 30 tiles of an NPC ship (`NPC_LEASH_R`: a few tiles deeper into a cove) is none. The ship then breaks out past the NPC ships to open water instead (`_plan_breakout`), their hulls the only walls, planned again every 4 s as they follow.
-- A dodge, once begun, lasts until every NPC ship is more than 34 tiles off (`NPC_CLEAR_R`; for 60 s at most, then 22 tiles again) and 4 s more. A Fishing Spot the ship is driven off twice, on the way to it or at it, is given up. Live 2026-12-31 the dodge ended at 22 tiles and the leg to the spot went straight back under the cannons, four times in 35 s.
+- A dodge, once begun, lasts until every NPC ship is more than 30 tiles off (`NPC_CLEAR_R`; for 60 s at most, then 25 tiles again) and 4 s more. A Fishing Spot the ship is driven off twice, on the way to it or at it, is given up. Live 2026-12-31 the dodge ended at 22 tiles and the leg to the spot went straight back under the cannons, four times in 35 s.
 - NPC ships are never attacked, and their crews are never picked as targets.
 
 ### 6.5 Player ships
 
 - **What counts as one:** a Spyglass ship row whose hue is neither the NPC hue `2102` nor one of the friendly hues, and any player (not notoriety 2 or 7) standing at water level in view who is not on our ship. Every captured ship row has hue `2102` or `1256`; the friendly (green) and infamous (red) hue sets are in the code without a capture behind them [INFERENCE].
-- **Entering `evade`** (from any phase, before fights and docks): the `player_ship_evade` job event, the route dropped at once, a tracked spot within 100 tiles of the sighting given up.
-- **The escape** is `OceanMap.evasion_route`: legs up to 100 tiles long that each stay at least 0.75 times as far from every threat as the ship is now, and outside every hull. They are followed as given, and planned again on each fresh Spyglass scan and near their end. With no such route (a strait, a harbour) the ship runs straight away from the nearest threat, or 45 degrees to either side, for 12 to 48 tiles of clear water, re-planned every 1.5 s; with land every way it stops rather than keep a heading that may lead at the threat.
+- **Entering `evade`** (from any phase, before fights and docks): the `player_ship_evade` job event, the route dropped at once, and a tracked spot given up when it lies within 100 tiles of the sighting or no more than 10 tiles farther from it than our ship does (the player ship is in sight from there too).
+- **The escape** is `OceanMap.evasion_route`: legs up to 100 tiles long that each stay at least 0.75 times as far from every threat as the ship is now, and outside every hull. The legs keep the same distance from NPC ships within 45 tiles when such a way exists (and a dodge of an NPC ship keeps it from player ships within 130). They are followed as given, and planned again on each fresh Spyglass scan and near their end. With no such route (a strait, a harbour) the ship runs straight away from the nearest threat, or 45 degrees to either side, for 12 to 48 tiles of clear water, re-planned every 1.5 s; with land every way it stops rather than keep a heading that may lead at the threat.
 - **Leaving:** after 6 s with no player ship (`EVADE_CLEAR_S`) the phase is `sail` again. Each sighting stays a 100-tile hazard for 120 s, no spot within 100 tiles of it is picked, and a dock near it is scored 450 tiles worse.
 - **Exception:** a ship already on `to_dock`, within 140 tiles of a dock that lies away from every threat (and at least 75 tiles from each), finishes the run for the dock instead of diverting.
 - Separately from the runner, the proxy's player-ship alarm (`harness/boat_alarm.py`) rings in the room for the same sightings.
@@ -269,7 +272,7 @@ With no Fishing Spot to track, the runner picks one waypoint at a time: 180 to 4
 ## 7. The helm (`harness/boat_ctl.py`)
 
 - The helm turns a waypoint into the stock ship commands, said as ASCII speech like the Razor hotkeys: `[Forward`, `[ForwardLeft`, `[ForwardRight`, `[Left`, `[Right`, `[Backward`, `[BackwardLeft`, `[BackwardRight`, `[TurnLeft`, `[TurnRight`, `[Stop`. It reads the ship's position, facing and speed from `world.boats` (`0xF6`), with the facing of a stationary turn from the multi's graphic (`0xF3`).
-- Prom Night sails about 6.23 tiles/s forward and 3.05 tiles/s sideways or astern (`docs/BOATING.md`). The bow is turned toward the waypoint on legs of 18 tiles or more when the nearest shore and the nearest hard hazard are both at least 12 tiles off (`TURN_CLEARANCE_TILES`) and no stall is counted; otherwise the ship strafes or backs toward it without turning. With our ship's hull known (`harness/hull.py`) the turn is instead checked tile by tile against land, other hulls and spot props.
+- Prom Night sails about 6.23 tiles/s forward and 3.05 tiles/s sideways or astern (`docs/BOATING.md`). The bow is turned toward the waypoint on legs of 18 tiles or more when the nearest shore and the nearest hard hazard's edge are both at least 12 tiles off (`TURN_CLEARANCE_TILES`), another ship's origin at least 16 (`HULL_TURN_R`), and no stall is counted; otherwise the ship strafes or backs toward it without turning. With our ship's hull known (`harness/hull.py`) the turn is instead checked tile by tile against land, other hulls and spot props.
 - The same check goes before every move. A direction with no room is slid past at 45 degrees; where that is shut too, the hull is threaded through by single tiles and turns to a point 12 to 42 tiles along the route (`HullRoom.thread`); only when no thread is found does it count as a stall.
 - A command is sent once and not repeated while the ship moves as asked; it is said again after 8 s when the ship has not moved for 1 s.
 - `[Stop` is said only at a route's last waypoint, 2 tiles early when running `[Forward` at 4.5 tiles/s or more; waypoints on the way are passed within 8 tiles without stopping. The ship counts as stationary after 0.6 s without movement.
@@ -468,7 +471,7 @@ The rail is the lumber and mining runners' (`harness/data/loops/lumber.json`, `A
 - **Over** only on the server's "Captcha successful.". Unsolved for 600 s, the run ends `abort: captcha not solved within 600 s`.
 - **While one is open, stopped:** throws, loot, cuts, the Hold dump, name queries, Spyglass and hotbar upkeep, fights, Dockmaster clicks. The ship is stopped once.
 - **While one is open, still going:** cure and heal potions, `[Holylight`, the refresh potion; the hull's repair (not sails or guns); evasion of player ships and the NPC-ship dodge through the helm; and a critical hull's run for a dock. A bandage only in `auto` mode: its target cursor would come up in the client the user is clicking in.
-- In `human` mode, a player ship near, an NPC ship within 22 tiles, lost hits or a monster in reach raises one more urgent `captcha` juncture that says so.
+- In `human` mode, a player ship near, an NPC ship within 25 tiles, lost hits or a monster in reach raises one more urgent `captcha` juncture that says so.
 
 ### 13.3 Staff
 

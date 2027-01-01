@@ -215,7 +215,7 @@ def arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--tier", type=int, default=None, help="the Harvest aspect's tier")
     ap.add_argument("--hunters", type=float, default=0.0, help="player ships that hunt us, an hour (a stress test)")
     ap.add_argument("--player-ships", type=float, default=None, help="player ships passing, an hour")
-    ap.add_argument("--cannon-range", type=int, default=None, help="how far NPC ships fire (unknown live)")
+    ap.add_argument("--cannon-range", type=int, default=None, help="how far NPC ships fire (21 tiles live)")
     ap.add_argument("--set", action="append", default=[], metavar="module.NAME=value", help="a runner constant for this batch")
     ap.add_argument("--log", default=None, help="the runner's log: a file (one run) or a directory (several)")
     ap.add_argument("--json", action="store_true", help="print the summaries as JSON lines")

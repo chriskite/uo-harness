@@ -57,8 +57,8 @@
   "supplies": {"bandage": 200, "heal": 30, "cure": 20, "refresh": 20, "strength": 10, "agility": 10, "resist": 10, "repair_kits": 8, "food": 3}
  },
  "npc_ships": {
-  "src": "captures: 4.61 ships per 100,000 tiles of water; names by their count over 268 scans. Idle until we come near (95 % of scans unmoved); engaged, 80-97 % of their steps came closer. 8 balls the usual volley, 185 points of damage a volley over Hull, Sails and Guns. Fisherman ships never fired (213 s within 26 tiles). fire_range is unknown: no shot was seen from beyond the client's 18 tiles [INFERENCE 20]. crew_dps [INFERENCE] (Logan lost hits beside a tradesman ship, 2026-12-31 22:52). No ramming: hulls touched in 40 steps and no Hull fall was over 355 (know 7229 says 20 % of it)",
-  "count": 534, "engage_r": 24, "leash_r": 28, "fire_range": 20, "keep_r": 7, "reload_s": [9.0, 13.0], "closer_p": 0.85, "duty": 0.75, "ball_damage": 23.0, "ball_hit_p": 0.85,
+  "src": "captures: 4.61 ships per 100,000 tiles of water; names by their count over 268 scans. Idle until we come near (95 % of scans unmoved); engaged, 80-97 % of their steps came closer. 8 balls the usual volley, 185 points of damage a volley over Hull, Sails and Guns. Fisherman ships never fired (213 s within 26 tiles). fire_range: 118 volleys, none from beyond 21 tiles (docs/NOTES.md 'NPC cannons reach 21 tiles'). crew_dps [INFERENCE] (Logan lost hits beside a tradesman ship, 2026-12-31 22:52). No ramming: hulls touched in 40 steps and no Hull fall was over 355 (know 7229 says 20 % of it)",
+  "count": 534, "engage_r": 24, "leash_r": 28, "fire_range": 21, "keep_r": 7, "reload_s": [9.0, 13.0], "closer_p": 0.85, "duty": 0.75, "ball_damage": 23.0, "ball_hit_p": 0.85,
   "crew_range": 11, "crew_dps": 2.0,
   "sizes": {"small": {"multi": 0, "cs": [15, 17], "balls": 4}, "medium": {"multi": 8, "cs": [16, 21], "balls": 7}, "large": {"multi": 16, "cs": [18, 19], "balls": 8}, "carrack": {"multi": 24, "cs": [22, 26], "balls": 10}, "galleon": {"multi": 28, "cs": [22, 27], "balls": 12}, "longship": {"multi": 76, "cs": [20, 25], "balls": 14}},
   "passive": ["fishing"],

@@ -15822,6 +15822,39 @@ change takes effect at the proxy's next restart.
   stack back into the model). A restart aboard read 12 and headed for Winter Harbor at once. Now the runner opens the
   Hold again at the next spot each time its contents are lost, and until then counts what it last held
   (`_note_hold`, `_nets_aboard`, `_hold_count`); the tally follows the pack alone meanwhile.
+- **The route swing at 4085,413 again, and its cause** (23:40:28-23:42:37, castaway leg to Anchor's Rest, seen by the
+  Seer; the same place as at 22:49:52 before Logan died). NPC ships lay in the channel west at about (3950, 399). At
+  118-125 tiles the Spyglass rows became danger rings (`fs.spyglass_hazards` places rows up to 130 tiles) and the plan
+  went round by the south (660 tiles against 422); sailing south, the same ships read 136-160 tiles, were no hazard
+  any more, and the plan turned back to the channel; near it they were placed again. The 20 s reversal guard did not
+  hold, each swing took 27 s. `_remember_npc_ships` now keeps a ship's ring when the Spyglass stops placing it, and
+  the wait before another turn about doubles on the way to one goal. Simulated on the real map with the ships where
+  they lay: one turn about and 101 tiles clear of them, against three turns and 65 tiles without the memory.
+- **A Spyglass row's distance is the larger of the two axes' (Chebyshev):** a ship lying at x 3950 read 118, 146, 149,
+  151, 153 tiles from x 4070, 4096, 4099, 4101, 4103, due west and 130 tiles further south alike. `est_pos` took it as
+  the straight-line distance and placed every diagonal row 30 % too near; fixed in `fishing_spot.SpyglassRow.est_pos`.
+  `harness/boat_alarm.py` and `viz/src/boating.ts` still place rows the old way.
+- **NPC cannons reach 21 tiles** on the larger axis between the two ships' origins. Measured by replaying the four
+  2026-12-30 captures and 20261231_213615: 119 volleys (at least two of hull, sails and guns lower in one Status hotbar
+  refresh), one with no ship in view; before the other 118 the nearest ship had been within 21 tiles in the last 5 s
+  (20-21 before 14 of them), while ships stood in view out to 27-30. The runner's dodge began at 22 in a straight line,
+  which lets a ship on the diagonal in to 16: two encounters at 23:49 and 23:55 cost 8 % and 9 % of the hull. It now
+  begins at 25 and ends at 30, both on the larger axis.
+- **Five evasions in two minutes round one Fishing Spot** (2027-01-01 00:02:17-00:04:18, spot 4223,1738). An unknown
+  player's carrack lay still about 112 tiles south of it. The Spyglass listed it at 118-126 tiles whenever our ship
+  was at the spot (the gump's player radius read 97; why rows beyond it are listed is not known), each sighting
+  started an evasion, and the spot, farther than 100 tiles from the carrack, was picked again after it. A spot no
+  farther from the sighted ship than we are (plus 10 tiles) is now given up when the evasion begins.
+- **Fled an NPC ship backward at half speed** (00:06:30-00:07:07, an ossuarian ship 13-20 tiles behind, Logan
+  120 -> 78 from its casters, hull -47). The dodge had ended, the Castaway leg had turned the bow south toward the
+  ship, then the player-ship evasion began, heeding only the carrack 112 tiles off: three seconds forward at the NPC
+  ship, then `[Backward` / `[BackwardLeft` at 3 tiles/s (forward is 6.2) for 33 s. The helm turns only with 12 tiles
+  of clearance, and another ship's 14-tile hull zone was subtracted first, so no turn within 26 tiles of any ship.
+  Now: a turn is allowed from 16 tiles between the ships' origins (`HULL_TURN_R`), and an escape from one ship keeps
+  its distance from the others near (`ESCAPE_NPC_R`, `ESCAPE_PLAYER_R`).
+- **Nine evasions in seven minutes from one carrack** (00:01-00:08), which moved about 75 tiles in that time and was
+  listed at 98-129 tiles. Whether a player ship that far off and not closing should be evaded is the user's decision
+  (docs/FISHING_LOOP.md section 1: stay outside Spyglass range).
 - **A button press must name the gump open now.** The ship hotbars are re-sent every 3 s and the Spyglass gump every
   6 s, each time under a new serial. At 22:00:51.19 the runner pressed Mariner's Fortune on hotbar `0x090CCFC7`
   (sent 22:00:47.02) 1.17 s after the server had replaced it with `0x090CD1AD`: no answer, and the ability stayed

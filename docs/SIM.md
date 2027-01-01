@@ -8852,7 +8852,7 @@ live-shaped packets through the real client model.
 python harness/sim/ocean_run.py --runs 50                          # 50 voyages of 60 minutes: about 85 s
 python harness/sim/ocean_run.py --seed 7 --log run.log             # one voyage with the runner's log
 python harness/sim/ocean_run.py --runs 50 --spyglass avarite --net copperhide --tier 6     # another build
-python harness/sim/ocean_run.py --runs 50 --cannon-range 30        # how far NPC ships fire: unknown live
+python harness/sim/ocean_run.py --runs 50 --cannon-range 30        # NPC ships that fire farther than the 21 tiles measured
 python harness/sim/ocean_run.py --runs 50 --hunters 2              # player ships that hunt us, 2 an hour: a stress test
 python harness/sim/ocean_run.py --runs 50 --set loop_fishing.NPC_CLEAR_R=40
 python harness/sim/ocean_scan.py logs/session_20261231_213615 --from 22:04:45 --to 22:21:19    # live, in the same rates
@@ -8892,9 +8892,8 @@ The simulated column leaves out the 13 of 50 voyages that ended badly. The live 
 and with its launches and most dock trips left out, so that gap isn't settled. Look at differences between two batches on the same
 seeds, not at the absolute numbers. 50 voyages give special nets an hour to about 6 %.
 
-**Not known, and it matters:** how far NPC cannons reach, whether an NPC ship ever tires of a ship it holds against the shore, and
-what its crew does to Logan (`crew_dps`, which causes most of the simulated deaths). The count of lost voyages rests on these
-three. What lost them in the legacy runner, and what it loses since: `docs/FISHING_AI.md` Phase 1.
+**Not known, and it matters:** whether an NPC ship ever tires of a ship it holds against the shore, and what its crew does to
+Logan (`crew_dps`, which causes most of the simulated deaths). The count of lost voyages rests on these two. What lost them in the legacy runner, and what it loses since: `docs/FISHING_AI.md` Phase 1.
 
 ## Hunting Grounds simulator (2026-11-22)
 
