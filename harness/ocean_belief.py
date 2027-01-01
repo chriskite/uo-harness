@@ -48,6 +48,7 @@ RED_INFAMY = 30
 PASSIVE_CREWS = re.compile(r"\bfish(?:ing|erman|ermen)\b", re.I)
 
 # Player-ship tiers (docs/FISHING_AI.md §2, policy 1)
+SIZES = ("small", "medium", "large")
 CHASER_HULLS = ("small", "medium")
 CHASER_R = 75.0
 CLOSE_R = 65.0
@@ -284,7 +285,7 @@ class OceanBelief:
                 continue
             serial = int(k, 16)
             shown.add(serial)
-            tr = next((t for t in self.tracks.values() if t.serial == serial), None) or self._cloud_at(x, y)
+            tr = next((t for t in self.tracks.values() if t.serial == serial), None) or self._cloud_at(x, y, g)
             if tr is None:
                 continue                            # no search has named it yet: hull.HullRoom keeps us off it
             tr.serial = serial
@@ -298,11 +299,21 @@ class OceanBelief:
         for t in self.tracks.values():
             if t.serial is not None and t.serial not in shown:
                 t.serial = None
+                if t.kind == "npc_ship":
+                    # out of view is out of its leash: most likely it lies where it was last seen, whatever its last step
+                    still = self.rng.random(len(t.x)) < STILL_P["npc_ship"]
+                    t.vx, t.vy = np.where(still, 0.0, t.vx), np.where(still, 0.0, t.vy)
 
-    def _cloud_at(self, x: float, y: float) -> Track | None:
+    def _cloud_at(self, x: float, y: float, multi: int) -> Track | None:
+        """The nearest track that may be the ship `multi` at a place: one of its size (docs/BOATING.md: eight graphics a
+        size from the small ones up; what lies beyond the large ones is only known to be none of them)."""
+        size = SIZES[multi // 8] if multi // 8 < len(SIZES) else None
         best, best_d = None, 12.0
         for t in self.tracks.values():
             if t.serial is None and t.kind != "fishing_spot":
+                k = hull_class(t.name)
+                if k is not None and (k if k in SIZES else None) != size:
+                    continue
                 dx, dy = _offsets(x, y, t.x, t.y)
                 d = float(np.min(np.maximum(np.abs(dx), np.abs(dy))))
                 if d < best_d:
@@ -413,6 +424,12 @@ class OceanBelief:
 
     def _see(self, tr: Track, cloud, s: Sight, origin, t: float):
         """Weigh the cloud by a row, and draw it again where the row leaves too little of it."""
+        if tr.serial is not None:
+            # in view its place and course are exact: a row read against a cloud set this instant gave it hundreds of
+            # tiles a second
+            tr.rows += 1
+            self._note_infamy(tr, s)
+            return
         dt = max(t - tr.t, 1e-3)
         px, py = cloud
         vx, vy = tr.vx.copy(), tr.vy.copy()
@@ -479,7 +496,8 @@ class OceanBelief:
         """A search without this track: its places that the search would have shown are ruled out. -> False when that is
         all of them (fished out, sunk, or not there)."""
         if tr.serial is not None:
-            return True
+            # (a ship in view that a search of its water does not name is another than we took it for)
+            return float(np.max(np.maximum(*map(np.abs, _offsets(*origin, tr.x, tr.y))))) > min(reach, MIN_PLAYER_RADIUS) - 2
         r = reach
         if tr.group == "player":
             k = hull_class(tr.name)
