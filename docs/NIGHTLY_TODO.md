@@ -582,6 +582,19 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     is wrong: the tree spirit does blink (354 of 360 named again in December's logs, most after 3-8 s), so its 8 s were right;
     about 96 % of the named targets that left the view were kinds that come back, so little is left to win there.
   Left besides: (b)'s second half, an awake area hitter judged where it is going.
+  2027-01-01 (nightly, no dungeon time in the window): (a) and (d) batched apart, Tidal Tomb 3 with its crowd, 192 paired
+  seeds from 17 on the code of 3b8ab2f9 (base: runs with a Logan death 6, value 182,021 an hour, pet deaths 185):
+  - (d) `DIP_LATE_S` 0.4: 175 of 192 runs played differently; runs with a Logan death 6 -> 7 (5 only with it, 4 only
+    without), value -205 +- 4,506 a run, damage on Logan -12.5 +- 23.1 a run, pet deaths 185 -> 208: no gain shown, not
+    kept. The +13.3 a run of the three together on 2026-12-27 doesn't show for it alone on today's code.
+  - (a) `LOST_HOLD_S` 3: all 192 runs the same to the point. It never decides a tick there: in 3 runs looked into, every
+    target that vanished (giant kelpdweller, greater voidfin) was of a kind that comes back; in 4 Ossuary 3 runs none
+    vanished at all. No batch on those levels can judge it. Stays off.
+  - (b)'s second half, no rule built: the live walk (35ad finding 5) was to a pet at about 94 %, and since 17a06f80 a walk
+    to a live pet with a fight on starts under `TO_PET_WALK_AT` 80 % (more only by what it loses on the way,
+    `TO_PET_AHEAD`). The layout of 07:29:06 replayed: at 94 % the walk with `TO_PET_WALK_AT` 1.0 (as then), none at 94, 88
+    and 82 % now, at 79 % the walk. The review asked for its rule from 75 % up, so 75-80 % is still walked.
+  Left: (c) alone, which needs a live moment in a dungeon with the pets alive and out of hearing.
 
 ## Done
 
