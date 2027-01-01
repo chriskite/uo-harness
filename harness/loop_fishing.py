@@ -51,6 +51,7 @@ import fishing_spot as fs  # noqa: E402
 import healing  # noqa: E402
 import home as home_mod  # noqa: E402
 from memory import DEFAULT_DB, Memory  # noqa: E402
+import nav  # noqa: E402
 import ocean_nav  # noqa: E402
 import places  # noqa: E402
 import shelf as shelf_mod  # noqa: E402
@@ -2302,7 +2303,9 @@ class FishingLoop:
         link = getattr(self.io, "link", None)
         if link is None:
             return None
-        mover = Mover(link, self.mem, Human(), max_blocked=8, doors=False)
+        # the deck's own graph plans these steps, so the Mover gets an empty walk memory: handed the store it
+        # reads every walk move of the facet on each call (about a minute; the first live run crawled on it)
+        mover = Mover(link, nav.WalkMemory(), Human(), max_blocked=8, doors=False)
         tx, ty = target_xy
         st0 = link.state()
         if own_boat is None and self.own_ship_serial is not None:

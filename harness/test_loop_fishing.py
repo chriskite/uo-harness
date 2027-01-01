@@ -4,6 +4,7 @@ import sys
 import contextlib
 import io as io_mod
 import tempfile
+import types
 import unittest
 from unittest import mock
 
@@ -3120,6 +3121,24 @@ class TestStuckShip(unittest.TestCase):
                 self.assertEqual(_drive(runner, io, now, int(300 / lf.TICK_S)), "sail")
                 self.assertEqual((runner.end_reason, io.sent), ("done", []))
                 self.assertEqual(mem.con.execute("SELECT COUNT(*) FROM junctures").fetchone()[0], 0)
+            finally:
+                mem.close()
+
+    def test_deck_step_never_reads_the_stores_walk_memory(self):
+        # live 2026-12-31: every deck step toward a corpse loaded the facet's whole walk memory, a minute a tick
+        with tempfile.TemporaryDirectory() as td:
+            mem = Memory(os.path.join(td, "test.db"))
+            try:
+                st = _ship_state(240, 240, facing=2)
+                io = ScriptedIO(st)
+                io.link = types.SimpleNamespace(state=lambda: st, events=[])
+                runner = _runner(io, now=[1000.0], mem=mem)
+                runner.own_ship_serial = SHIP
+                reads = []
+                mem.walk_memory = lambda *a, **k: reads.append(a) or lf.nav.WalkMemory()
+                me = st["movement"]["pos"]
+                self.assertEqual(runner._step_on_deck_toward((me[0] + 1, me[1])), (me[0], me[1]))
+                self.assertEqual(reads, [])
             finally:
                 mem.close()
 
