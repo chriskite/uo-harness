@@ -525,8 +525,7 @@ def is_special_fishing_net(world: dict, serial_key: str, item: dict) -> bool:
 
 def is_crafted_leather_net(world: dict, serial_key: str, item: dict) -> bool:
     """True for reusable crafted fishing nets: every 0x0DCA net is_special_fishing_net doesn't take (a single
-    net with no name yet is taken for crafted until its name says otherwise; count_leather_nets counts such a
-    one only where unnamed_loot asks for its name)."""
+    net with no name yet is taken for crafted until its name says otherwise: unnamed_loot asks for it)."""
     if item.get("graphic") != NET_GRAPHIC:
         return False
     return not is_special_fishing_net(world, serial_key, item)
@@ -534,7 +533,9 @@ def is_crafted_leather_net(world: dict, serial_key: str, item: dict) -> bool:
 
 def unnamed_loot(world: dict, me: int, hold_serial: int | None = None) -> list[int]:
     """Serials (sorted) of the items whose class needs a name the world model doesn't have yet: single fishing
-    nets directly in the backpack or the Ship's Hold (special or crafted: is_special_fishing_net), and whatever
+    nets in the backpack at any bag depth or directly in the Ship's Hold (special or crafted:
+    is_special_fishing_net; the world model holds a bag's items only once the bag was opened, and the shelf's
+    resupply puts Logan's nets in a bag in his pack: live 20261231_213615), and whatever
     else lies in the backpack's top level outside the kit and the loot graphics (plan_hold_dump moves it only when
     its name reads 'unidentified'). Send them through actions.item_query, a few at a time as the client does
     (dropoff.NAME_BATCH), and wait for the names before counting nets or planning a Hold dump: until then
@@ -546,6 +547,10 @@ def unnamed_loot(world: dict, me: int, hold_serial: int | None = None) -> list[i
     pk = f"0x{pack:08X}" if pack is not None else None
     hk = f"0x{hold_serial:08X}" if hold_serial is not None else None
     out: list[int] = []
+    if pack is not None:
+        out.extend(combat._serial(k) for k, it in combat.pack_items(items, pack)
+                   if it.get("graphic") == NET_GRAPHIC and it.get("container") != pk
+                   and (it.get("amount") or 1) <= 1 and not (it.get("name") or labels.get(k)))
     for k, it in items.items():
         where = it.get("container")
         if where is None or where not in (pk, hk) or it.get("name") or labels.get(k):
@@ -582,17 +587,14 @@ def count_special_nets(world: dict, me: int, hold_serial: int | None = None) -> 
 
 
 def count_leather_nets(world: dict, me: int) -> int:
-    """Crafted fishing nets in the backpack (is_crafted_leather_net), whatever their leather or hue: the named
-    ones at any bag depth, a single net with no name yet only directly in the pack, where unnamed_loot asks for
-    its name. One inside a bag is never asked about (no client hovers a closed bag's items), so it is not counted:
-    it may as well be a special net."""
+    """Crafted fishing nets in the backpack at any bag depth (is_crafted_leather_net), whatever their leather or
+    hue. A single net with no name yet counts as crafted until unnamed_loot's query names it. Live 20261231: the
+    four nets the shelf had put in a bag were not counted, and the voyage went home for nets with them aboard."""
     items = world.get("items") or {}
     pack = combat.backpack(items, me)
     if pack is None:
         return 0
-    pk = f"0x{pack:08X}"
-    return sum(1 for k, it in combat.pack_items(items, pack)
-               if is_crafted_leather_net(world, k, it) and (it.get("container") == pk or _item_name(world, k, it)))
+    return sum(1 for k, it in combat.pack_items(items, pack) if is_crafted_leather_net(world, k, it))
 
 
 def _is_hold_item(world: dict, serial_key: str, item: dict) -> bool:

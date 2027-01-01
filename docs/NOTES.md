@@ -15742,5 +15742,6 @@ change takes effect at the proxy's next restart.
   starts at 234). Fixture `abilities_fortune_ready_arrows` in `harness/testdata/ship_gumps.json`. What buttons 8 and 9 do
   is not known; the runner presses neither. A press that leaves the status at Ready is repeated at most 3 times, 6 s
   apart, then left for 300 s, so a refused press cannot keep the nets in the pack.
-- **The Seer's note:** the launch-cooldown intent read "(51s)" while the server said "2 minutes 51 seconds"; the wait
-  itself was the full cooldown. Not looked at yet.
+- **The Seer's note** that the launch-cooldown intent read "(51s)" while the server had said "2 minutes 51 seconds" is
+  not a fault: the intent counts the seconds left (54 s at 21:41:20, launch at 21:42:13), and
+  `boat_dock.parse_wait_seconds` reads that line as 171 s.

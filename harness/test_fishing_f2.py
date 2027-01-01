@@ -643,19 +643,21 @@ class TestNetsAndThrows(unittest.TestCase):
         w["items"]["0x40000011"]["name"] = "special fishing net"
         self.assertEqual(fs.count_special_nets(w, ME, HOLD), 4)
 
-    def test_unnamed_net_inside_a_bag_is_not_counted_until_named(self):
-        """V-6: nobody asks for the name of a net inside a bag, so nothing may be made of it without one."""
+    def test_unnamed_net_inside_a_bag_is_asked_about_and_counted(self):
+        """Live 20261231_213615: the shelf's resupply puts the nets in a bag in the pack, unnamed. Not counted,
+        the one net outside it broke and the voyage went home 'out of nets' with four in the bag."""
         w = _base_world()
         pk, bag = f"0x{PACK:08X}", "0x40000040"
-        w["items"][bag] = {"graphic": 0x0E79, "container": pk, "name": "pouch"}
-        w["items"]["0x40000041"] = {"graphic": fs.NET_GRAPHIC, "container": bag, "hue": 2207, "amount": 1}
-        self.assertEqual(fs.unnamed_loot(w, ME, HOLD), [])
-        self.assertEqual((fs.count_leather_nets(w, ME), fs.count_special_nets(w, ME, HOLD)), (0, 0))
+        w["items"][bag] = {"graphic": 0x0E76, "container": pk, "name": "bag"}
+        w["items"]["0x40000041"] = {"graphic": fs.NET_GRAPHIC, "container": bag, "hue": 0, "amount": 1}
+        self.assertEqual(fs.unnamed_loot(w, ME, HOLD), [0x40000041])
+        self.assertEqual((fs.count_leather_nets(w, ME), fs.count_special_nets(w, ME, HOLD)), (1, 0))
         w["items"]["0x40000041"]["name"] = "exceptional leather fishing net"
+        self.assertEqual(fs.unnamed_loot(w, ME, HOLD), [])
         self.assertEqual((fs.count_leather_nets(w, ME), fs.count_special_nets(w, ME, HOLD)), (1, 0))
         w["items"]["0x40000041"]["name"] = "special fishing net"
         self.assertEqual((fs.count_leather_nets(w, ME), fs.count_special_nets(w, ME, HOLD)), (0, 1))
-        # Directly in the pack an unnamed single net is asked about, and counted as crafted meanwhile
+        # Directly in the pack an unnamed single net is asked about too, and counted as crafted meanwhile
         w["items"]["0x40000042"] = {"graphic": fs.NET_GRAPHIC, "container": pk, "hue": 2207, "amount": 1}
         self.assertEqual(fs.unnamed_loot(w, ME, HOLD), [0x40000042])
         self.assertEqual(fs.count_leather_nets(w, ME), 1)
