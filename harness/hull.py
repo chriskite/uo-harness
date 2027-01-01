@@ -78,13 +78,17 @@ class HullRoom:
         # the solid tiles, as offsets from `pos` the short way round the ocean
         self.solid: set[tuple[int, int]] = set()
         for x, y, tiles in hulls:
-            ox, oy = int(wrap_dx(pos[0], x)), int(y - pos[1])
-            if max(abs(ox), abs(oy)) <= NEAR_TILES:
-                self.solid.update((ox + dx, oy + dy) for dx, dy in tiles)
+            self.block(x, y, tiles)
         for x, y in props:
             ox, oy = int(wrap_dx(pos[0], x)), int(y - pos[1])
             if max(abs(ox), abs(oy)) <= NEAR_TILES:
                 self.solid.add((ox, oy))
+
+    def block(self, x: int, y: int, tiles) -> None:
+        """`tiles` round (x, y) are solid too (before the first `fits`)."""
+        ox, oy = int(wrap_dx(self.pos[0], x)), int(y - self.pos[1])
+        if max(abs(ox), abs(oy)) <= NEAR_TILES:
+            self.solid.update((ox + dx, oy + dy) for dx, dy in tiles)
 
     def fits(self, dx: int, dy: int, facing: int) -> bool:
         """Whether the hull, facing `facing`, can lie `(dx, dy)` tiles from `pos`."""

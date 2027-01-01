@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import escape  # noqa: E402
 from agent_link import WalkFailed  # noqa: E402
 import fishing_spot as fs  # noqa: E402
+import hull  # noqa: E402
 import loop_fishing as lf  # noqa: E402
 import loop_ocean  # noqa: E402
 import ocean_nav  # noqa: E402
@@ -29,6 +30,7 @@ from ocean_fields import Chaser, Escape  # noqa: E402
 from ocean_pilot import Foe  # noqa: E402
 from sim import clock as simclock  # noqa: E402
 from sim import ocean, ocean_run  # noqa: E402
+from sim import packets as P  # noqa: E402
 from sim.link import SimLink  # noqa: E402
 
 OPEN = (2800, 2000)               # open sea, 300 tiles of it on every side
@@ -153,6 +155,26 @@ class AtSea(unittest.TestCase):
                 s = v.w.ships[0]
                 self.assertGreater(ocean.cheb(s.x, s.y, v.w.x, v.w.y), 26)
                 self.assertLessEqual(v.w.m["volleys"], 1)
+
+    def test_a_houseboat_before_a_spot_is_sailed_round_and_its_barrel_left_alone(self):
+        """Live 2027-01-01 16:07: she ran up against it and clicked a barrel on its deck for a minute."""
+        v = Voyage(spots=[(0, 0)], start=(0, 60))
+        house, barrel = 0x51C02EF1, 0x50DEEBD1
+        walls, over, clicked, dclick = set(), [], [], v.w._dclick
+        v.w._dclick = lambda ser: (clicked.append(ser), dclick(ser))
+
+        def until(r):
+            at = v.w.x - OPEN[0], v.w.y - OPEN[1]
+            if not walls and r.phase == "to_spot" and max(map(abs, at)) <= 48:
+                x, y = OPEN[0] + at[0] // 2, OPEN[1] + at[1] // 2           # right in her way
+                v.w.send(ocean.multi_packet(house, 0x12A, x, y), P.ground_item(barrel, 0x0E77, 1, x + 1, y + 2, 3))
+                walls.update((x + a, y + b) for a, b in hull.hull_tiles(0x12A))
+            mine = hull.hull_tiles(v.w.sc["ship"]["multi"] + (v.w.facing >> 1))
+            over.extend(t for t in ((v.w.x + a, v.w.y + b) for a, b in mine) if t in walls)
+            return r.stats.spots_fished >= 1
+        run = v.sail(200, until=until)
+        self.assertTrue(walls)
+        self.assertEqual((run.stats.spots_fished, over, barrel in clicked), (1, [], False))
 
     def test_termites_at_a_spot_make_no_enemy_of_the_fisherman_beside_it(self):
         """The Hull is read off a hotbar that comes every 3 s: the last of the loss shows with the termite dead."""
@@ -706,6 +728,11 @@ class Choices(unittest.TestCase):
             rows.append(fs.SpyglassRow(i, "fishing_spot", "a fishing spot", d, way, 28837, 2603, 100 + i, 200 + i))
         r._last_st = {**r._last_st, "world": {**r._last_st["world"], "tracking": {}}}
         return fs.SpyglassParsed(1, True, 97, 194, rows)
+
+    def test_a_barrel_far_from_the_spot_is_none_of_its_props(self):
+        world = {"items": {"0x50DEEBD1": {"graphic": 0x0E77, "x": 4333, "y": 419, "z": 3}}}         # live 20270101 16:07
+        self.assertIsNone(fs.find_spot_target(world, (4345, 420), spot_pos=(4316, 423)))
+        self.assertIsNotNone(fs.find_spot_target(world, (4345, 420), spot_pos=(4331, 421)))
 
     def test_a_spot_that_was_out_of_reach_is_gone_back_to_nearer(self):
         """Seed 404: a tile short of its berth the ship lay 13.6 tiles from the spot, went back to the same berth, had

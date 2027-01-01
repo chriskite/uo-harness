@@ -373,6 +373,9 @@ def pick_fishing_spot(
 
 
 # ---------------------------------------------------------------- Spot throwing
+PROP_R = 8                        # a spot's props lie within 4 tiles of its middle in every capture
+
+
 def find_spot_target(
     world: dict,
     ref_pos: tuple[float, float],
@@ -382,8 +385,9 @@ def find_spot_target(
 ) -> tuple[int, dict] | None:
     """Find the closest clickable Fishing Spot ground item within `max_range` tiles.
 
-    Prefers known `FISHING_SPOT_GRAPHICS` (or items labeled 'fishing spot'), and when `spot_pos`
-    from the Spyglass tracking arrow is known, falls back to any non-ship-passenger, non-corpse
+    Prefers known `FISHING_SPOT_GRAPHICS` (or items labeled 'fishing spot'), with `spot_pos`, from the Spyglass tracking
+    arrow, those within PROP_R of it (live 20270101 16:07: a barrel on a houseboat's deck, 17 tiles from the spot, was clicked
+    18 times, "That is too far away."), and then falls back to any non-ship-passenger, non-corpse
     ground item within 2 tiles of `spot_pos` so unseen prop variants are never skipped."""
     items = world.get("items") or {}
     labels = world.get("labels") or {}
@@ -398,6 +402,8 @@ def find_spot_target(
             continue
         x, y, z = it.get("x"), it.get("y"), it.get("z")
         if x is None or y is None or (z is not None and z > 3):
+            continue
+        if spot_pos is not None and max(abs(x - spot_pos[0]), abs(y - spot_pos[1])) > PROP_R:
             continue
         d = max(abs(x - ref_pos[0]), abs(y - ref_pos[1]))
         if d <= max_range and d < best_d:

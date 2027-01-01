@@ -57,6 +57,7 @@ SPOT_RING_W, SPOT_RING_TILES = 60.0, 60
 SURE_TILES = 4.0
 SHORT_COST_S = 2.0                # a tile nearer a hostile ship than we'd like costs a berth this
 PINNED_TILES = 10.0               # a track with its cloud within this is a place to reckon with, above it a region
+HOUSE_R = 5.0                     # the router keeps this clear of every 4th tile of a house in the water, as of a spot's props
 HULL_R, SLIM_HULL_R = 11.0, 5.0   # another ship's hull as the router sees it, and where that leaves no way
 RING_W = 10.0                     # what a 4-tile step costs more in the middle of it, a quarter of that at its rim
 REGION_W = 5.0
@@ -179,6 +180,7 @@ class OceanLoop(FishingLoop):
         self._deliveries: dict[int, int] = {}    # castaway -> deliveries begun with his dock already beside us
         self._spot_goal: tuple[int, int] | None = None                  # where we lie to fish target_spot
         self._empty: tuple[tuple[int, int] | None, int] = (None, 0)     # (spot, times we lay there with nothing in reach)
+        self._houses: dict[str, tuple[int, int, frozenset]] = {}        # houses seen that stand in the water
         self._waters: Waters | None = None
         self._berths: list[tuple[dict, tuple[int, int]]] = []
         self._flight: Escape | None = None       # the way out we are on, from a player ship
@@ -280,7 +282,7 @@ class OceanLoop(FishingLoop):
         self.threats = self.belief.threats()
         self._note_shots(world, pos, now)
         by_serial = {a.track.serial: a for a in self.threats if a.track.serial is not None}
-        hazards = self._in_view_spot_hazards(world) + self.helm.blocked_hazards(now)
+        hazards = self._in_view_spot_hazards(world) + self.helm.blocked_hazards(now) + self._house_hazards()
         foes, seen = [], []
         for hz in self._in_view_ship_hazards(world, own_ser):
             if hz.kind == "ship_hull":
@@ -323,6 +325,23 @@ class OceanLoop(FishingLoop):
         gump = fs.find_spyglass_gump(world)
         return fs.parse_spyglass_gump(gump) if gump is not None else None, hazards, players
 
+    def _note_houses(self, world: dict) -> None:
+        """Houses stand in the water by the shore, houseboats among them, and the map has none of them. They are as solid as
+        land: in 58,749 live steps our hull never lay over one of their tiles."""
+        water = self._water.tiles
+        for k, it in (world.get("items") or {}).items():
+            g = it.get("graphic")
+            if it.get("data_type") != 2 or g is None or g < hull.SHIP_MULTI_MAX or k in self._houses or it.get("x") is None:
+                continue
+            x, y = it["x"], it["y"]
+            self._houses[k] = x, y, frozenset(
+                (dx, dy) for dx, dy in hull.hull_tiles(g)
+                if 0 <= y + dy < water.shape[0] and 0 <= x + dx < water.shape[1] and water[y + dy, x + dx])
+
+    def _house_hazards(self) -> list[Hazard]:
+        return [Hazard(x + dx, y + dy, radius=HOUSE_R, weight=200.0, hard=True, kind="house")
+                for x, y, tiles in self._houses.values() for dx, dy in tiles if dx % 4 == 0 and dy % 4 == 0]
+
     def _is_hostile(self, a: Threat) -> bool:
         return a.tier == "hostile_npc" or (a.tier == "passive_npc" and a.track.name in self._turned_hostile)
 
@@ -345,6 +364,9 @@ class OceanLoop(FishingLoop):
 
     def _room(self, world, me, own_ser, pos):
         room = super()._room(world, me, own_ser, pos)
+        self._note_houses(world)
+        for x, y, tiles in self._houses.values() if room is not None else ():
+            room.block(x, y, tiles)
         if room is not None and room.multi != self._hull_multi:
             self._hull_multi = room.multi
             self.om = room.om = self._water.for_hull(room.multi, [hull.hull_tiles(room.multi + f) for f in range(4)])
@@ -352,6 +374,8 @@ class OceanLoop(FishingLoop):
 
     # ------------------------------------------------------------ routes
     def _plan_route(self, pos, goal, hazards) -> bool:
+        # (a berth beside a house is come up to all the same: the helm goes by the house's own tiles)
+        hazards = [hz for hz in hazards if hz.kind != "house" or ocean_dist(goal, (hz.x, hz.y)) > hz.radius]
         if self._flight is not None:
             hazards = self._raced(hazards)
         if goal == self._spot_goal:
