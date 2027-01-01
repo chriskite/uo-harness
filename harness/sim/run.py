@@ -52,6 +52,7 @@ import cpu_budget  # noqa: E402
 from sim import cache  # noqa: E402
 from sim import dmg_scan  # noqa: E402
 from sim import governor  # noqa: E402
+from sim import modal_run  # noqa: E402
 from sim import trace as simtrace  # noqa: E402
 
 # game time: after the live-server cut (hunt_return.LIVE_SINCE), so the return rule reads a career's own visits as it
@@ -162,6 +163,20 @@ def read_prior(prior: str, serial: int) -> tuple[list, list, list]:
 
 def seed_prior(db: str, prior: str, serial: int) -> int:
     """Copy read_prior's rows of character `serial` from the store `prior` into `db`. The rows read; 0 when none."""
+    if prior.endswith(".prior.db"):
+        import shutil
+        os.makedirs(os.path.dirname(os.path.abspath(db)), exist_ok=True)
+        for ext in ("-wal", "-shm"):
+            if os.path.exists(db + ext):
+                os.unlink(db + ext)
+        shutil.copyfile(prior, db)
+        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+        try:
+            n_ep = con.execute("SELECT COUNT(*) FROM episodes").fetchone()[0]
+            n_ev = con.execute("SELECT COUNT(*) FROM job_events").fetchone()[0]
+            return int(n_ep + n_ev)
+        finally:
+            con.close()
     import memory
     eps, evs, prices = read_prior(prior, serial)
     store = memory.Memory(db)
@@ -682,14 +697,22 @@ def arg_parser() -> argparse.ArgumentParser:
                          "N (its sessions, one after another), instead of the scenario's ticket.pack")
     ap.add_argument("--no-cache", action="store_true",
                     help="simulate even when this batch's results are cached (sim/cache.py)")
+    ap.add_argument("--local", action="store_true",
+                    help="run on this machine instead of dispatching batches (>2 runs) to Modal")
+    ap.add_argument("--modal", action="store_true",
+                    help="force execution on Modal even for 1-2 runs (cannot be combined with --log or --trace)")
     return ap
 
 
 # run.py's options that pick how a batch runs or prints, not what it simulates: not in the result cache's key
-_UNCACHED = ("jobs", "force_parallel", "json", "compare", "log", "trace", "no_cache", "death_downtime_min")
+_UNCACHED = ("jobs", "force_parallel", "json", "compare", "log", "trace", "no_cache", "death_downtime_min",
+             "local", "modal")
 
 
-def cache_key(a, extra: list[str], careers: int) -> str | None:
+_UNSET = object()
+
+
+def cache_key(a, extra: list[str], careers: int, prior_rows=_UNSET) -> str | None:
     """The result cache's key of this batch (sim/cache.py); None when the cache is off (--no-cache, --log, --trace:
     those want the runs themselves)."""
     if a.no_cache or a.log or a.trace:
@@ -697,7 +720,8 @@ def cache_key(a, extra: list[str], careers: int) -> str | None:
     from sim.scenario import load
     args = {k: v for k, v in vars(a).items() if k not in _UNCACHED}
     args["careers"] = careers
-    rows = read_prior(a.prior, load(a.scenario)["player"]["serial"]) if a.prior else None
+    rows = (read_prior(a.prior, load(a.scenario)["player"]["serial"]) if a.prior else None) \
+        if prior_rows is _UNSET else prior_rows
     return cache.key(args, extra, rows)
 
 
@@ -753,17 +777,31 @@ def main(argv=None):
             pets.select(load(a.scenario), a.team, a.bestiary, a.pet_level)    # refused here, not in every worker
         except (ValueError, OSError) as e:
             ap.error(f"--team/--bestiary/--pet-level: {e}")
+    try:
+        use_modal, strict_modal = modal_run.should_use_modal(
+            runs=a.runs, small_runs=SMALL_RUNS, local=a.local, modal_flag=a.modal, log=a.log, trace=a.trace
+        )
+    except ValueError as e:
+        ap.error(str(e))
     n = a.runs if a.fresh else max(1, min(a.careers or DEFAULT_CAREERS, a.runs))
-    key = cache_key(a, extra, n)
+    prior_rows = None
+    if a.prior and (not (a.no_cache or a.log or a.trace) or use_modal):
+        from sim.scenario import load
+        prior_rows = read_prior(a.prior, load(a.scenario)["player"]["serial"])
+    key = cache_key(a, extra, n, prior_rows=prior_rows)
     results = cache_hit(key)
+    was_cached = results is not None
+    if results is None and use_modal:
+        results = modal_run.dispatch_hunt(build_careers(a, extra, n), prior_rows=prior_rows, strict=strict_modal)
     if results is None:
         batch_guard(a.jobs, a.force_parallel, a.runs)
         results = cache_hit(key)        # the batch it waited for may have been this one
+        was_cached = results is not None
     if results is None:
         results = simulate(a, extra, n)
-        if key and not any(r.get("outcome") == "crashed" for r in results):
-            cache.store(key, argv_all, results)
-            print(f"sim cache: {key[:12]} stored", file=sys.stderr, flush=True)
+    if not was_cached and key and not any(r.get("outcome") == "crashed" for r in results):
+        cache.store(key, argv_all, results)
+        print(f"sim cache: {key[:12]} stored", file=sys.stderr, flush=True)
     results.sort(key=lambda r: r["seed"])
     for w in dict.fromkeys(w for r in results for w in r.get("party_warnings") or ()):
         print(f"warning: {w}", file=sys.stderr)
@@ -793,9 +831,8 @@ def main(argv=None):
     return 0
 
 
-def simulate(a, extra: list[str], n: int) -> list[dict]:
-    """The batch's runs, in `n` careers, on the lag governor's workers."""
-    cpu_budget.confine()
+def build_careers(a, extra: list[str], n: int) -> list[tuple]:
+    """The `n` career work-items for this batch, independent of execution backend (local pool or Modal)."""
     seeds = list(range(a.seed, a.seed + a.runs))
     logdir = a.log if a.runs > 1 else None
     if logdir:
@@ -807,7 +844,13 @@ def simulate(a, extra: list[str], n: int) -> list[dict]:
              {"ar": a.armor, "aspect_tier": a.aspect_tier}, a.instrument, a.team, a.bestiary, tuple(a.pet_level),
              a.links, a.level, a.week)
             for s in seeds]
-    careers = [(None if a.fresh else c, jobs[c::n]) for c in range(n)]
+    return [(None if a.fresh else c, jobs[c::n]) for c in range(n)]
+
+
+def simulate(a, extra: list[str], n: int) -> list[dict]:
+    """The batch's runs, in `n` careers, on the lag governor's workers."""
+    cpu_budget.confine()
+    careers = build_careers(a, extra, n)
     # the pool is --jobs big, live task or not: the governor's `allowed` caps the workers that run, both ways, as a live
     # task starts or ends during the batch
     n_workers = max(1, min(a.jobs, len(careers)))

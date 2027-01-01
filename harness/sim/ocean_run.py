@@ -97,6 +97,7 @@ def walker(world, sleep):
 def run_once(sc: dict, seed: int, minutes: float, *, hunters: float = 0.0, log: str | None = None, sets=(),
              epoch: float = EPOCH, runner: str = "ocean") -> dict:
     """One simulated voyage of `minutes` by the `runner` of RUNNERS; its summary."""
+    import boat_dock
     import escape
     import loop_fishing as lf
     import ocean_nav
@@ -106,6 +107,8 @@ def run_once(sc: dict, seed: int, minutes: float, *, hunters: float = 0.0, log: 
     from sim.link import SimLink
     from sim.ocean import OceanWorld, VoyageOver
 
+    mod, cls = RUNNERS[runner]
+    runner_mod = importlib.import_module(mod)
     om = ocean_nav.OceanMap.load()
     world = OceanWorld(sc, seed=seed, hunters_per_hour=hunters, ocean_map=om, land=runner == "ocean")
     clock = simclock.SimClock(epoch=epoch)
@@ -120,8 +123,8 @@ def run_once(sc: dict, seed: int, minutes: float, *, hunters: float = 0.0, log: 
     olds = []
     for s in sets:
         name, _, val = s.partition("=")
-        mod, _, attr = name.rpartition(".")
-        m = importlib.import_module(mod)
+        mod_name, _, attr = name.rpartition(".")
+        m = importlib.import_module(mod_name)
         olds.append((m, attr, getattr(m, attr)))
         setattr(m, attr, ast.literal_eval(val))
     out = open(log, "w", encoding="utf-8") if log else open(os.devnull, "w")
@@ -129,13 +132,15 @@ def run_once(sc: dict, seed: int, minutes: float, *, hunters: float = 0.0, log: 
     patched = simclock.install(clock)
     state = random.getstate()
     random.seed(seed)
+    human = Human("off", seed=seed)
+    old_bd_human = boat_dock._HUMAN
+    boat_dock._HUMAN = human
     wall0, held0 = _wall.perf_counter(), simclock.PAUSED_S
     error, loop, watch = None, None, None
-    mod, cls = RUNNERS[runner]
     try:
-        loop = getattr(importlib.import_module(mod), cls)(
+        loop = getattr(runner_mod, cls)(
             escape.LinkIO(link), om, lf.FishingConfig(max_min=minutes), clock=clock.monotonic, wall=clock.time,
-            sleep=clock.sleep, human=Human("off", seed=seed), intent_fn=link.intent)
+            sleep=clock.sleep, human=human, intent_fn=link.intent)
         watch = _Watch(world, loop)
         if world.land:
             # going home ends the voyage
@@ -151,6 +156,7 @@ def run_once(sc: dict, seed: int, minutes: float, *, hunters: float = 0.0, log: 
         outcome, error = "crashed", f"{type(e).__name__}: {e}\n{traceback.format_exc()}"
     finally:
         wall = _wall.perf_counter() - wall0 - (simclock.PAUSED_S - held0)
+        boat_dock._HUMAN = old_bd_human
         simclock.uninstall(patched)
         random.setstate(state)
         sys.stdout = stdout
@@ -212,14 +218,19 @@ def _pool_run(job):
         governor.leave()
 
 
+def build_jobs(a, sc: dict) -> list[tuple]:
+    if a.log and a.runs > 1:
+        os.makedirs(a.log, exist_ok=True)
+    return [(sc, s, a.minutes, a.hunters,
+             (os.path.join(a.log, f"ocean_{s}.log") if a.runs > 1 else a.log) if a.log else None,
+             tuple(a.set), a.runner) for s in range(a.seed, a.seed + a.runs)]
+
+
 def simulate(a, sc: dict) -> list[dict]:
     from sim import governor
     from sim.run import SMALL_RUNS, live_db, live_tasks, other_batches
     cpu_budget.confine()
-    if a.log and a.runs > 1:
-        os.makedirs(a.log, exist_ok=True)
-    jobs = [(sc, s, a.minutes, a.hunters, (os.path.join(a.log, f"ocean_{s}.log") if a.runs > 1 else a.log) if a.log else None,
-             tuple(a.set), a.runner) for s in range(a.seed, a.seed + a.runs)]
+    jobs = build_jobs(a, sc)
     workers = max(1, min(a.jobs, len(jobs)))
     db = live_db()
     gov = governor.Governor(workers, lambda: live_tasks(db), others_fn=None if a.runs <= SMALL_RUNS else other_batches)
@@ -255,26 +266,43 @@ def arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--log", default=None, help="the runner's log: a file (one run) or a directory (several)")
     ap.add_argument("--json", action="store_true", help="print the summaries as JSON lines")
     ap.add_argument("--no-cache", action="store_true", help="simulate it even if its result is cached")
+    ap.add_argument("--local", action="store_true",
+                    help="run on this machine instead of dispatching batches (>2 runs) to Modal")
+    ap.add_argument("--modal", action="store_true",
+                    help="force execution on Modal even for 1-2 runs (cannot be combined with --log)")
     return ap
 
 
+_UNCACHED = ("jobs", "log", "json", "no_cache", "local", "modal")
+
+
 def main(argv=None) -> int:
-    from sim import cache
-    from sim.run import batch_guard
+    from sim import cache, modal_run
+    from sim.run import SMALL_RUNS, batch_guard
     argv = sys.argv[1:] if argv is None else argv
     ap = arg_parser()
     a = ap.parse_args(argv)
     try:
         sc = scenario(a)
+        use_modal, strict_modal = modal_run.should_use_modal(
+            runs=a.runs, small_runs=SMALL_RUNS, local=a.local, modal_flag=a.modal, log=a.log
+        )
     except ValueError as e:
         ap.error(str(e))
     key = None if a.no_cache or a.log else cache.key(
-        {"sim": "ocean", **{k: v for k, v in vars(a).items() if k not in ("jobs", "log", "json", "no_cache")}}, [], None)
+        {"sim": "ocean", **{k: v for k, v in vars(a).items() if k not in _UNCACHED}}, [], None)
     hit = cache.load(key) if key else None
     if hit is None:
-        batch_guard(a.jobs, False, a.runs)
-        results = simulate(a, sc)
-        if key and not any(r["outcome"] == "crashed" for r in results):
+        results = modal_run.dispatch_ocean(build_jobs(a, sc), strict=strict_modal) if use_modal else None
+        if results is None:
+            batch_guard(a.jobs, False, a.runs)
+            hit = cache.load(key) if key else None
+            if hit is not None:
+                results = hit["results"]
+                print(f"sim cache: {key[:12]} hit: {len(results)} runs from {hit['created']}", file=sys.stderr)
+            else:
+                results = simulate(a, sc)
+        if hit is None and key and not any(r["outcome"] == "crashed" for r in results):
             cache.store(key, list(argv), results)
     else:
         results = hit["results"]

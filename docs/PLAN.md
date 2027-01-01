@@ -5641,6 +5641,35 @@ at the fight anyway), and a leave that fights its way out regardless of hits (th
 melee is on him, or after 30 s). Simulator: docs/SIM.md "Tidal Tomb level 3: no 'All Follow Me' for the pets, the leave
 held (2026-12-20)".
 
+## Cloud simulator batches on Modal (user 2027-01-01)
+
+- *Problem*: local simulator batches share one 8-core/16-thread chiplet (`cpu_budget.cpus()`) and queue one batch at a
+  time behind `batch_guard` while any live task runs (~5.3–13.1 min per 96/100-run batch, 35–60+ min across parameter
+  sweeps or concurrent agents).
+- *Decided* (user chose Modal default for `> 2` runs with `--local` and automatic offline fallback, wired across both
+  `sim/run.py` and `sim/ocean_run.py`):
+  - Batches of more than `SMALL_RUNS` (2) runs without `--log` or `--trace` dispatch automatically to Modal
+    (`harness/sim/modal_run.py`, `harness/sim/modal_app.py`), fanning out 1 physical core (`cpu=1.0`, 1 GiB RAM) per
+    career (`run.py`) or voyage seed (`ocean_run.py`), bypassing local `batch_guard` with zero local CPU load and
+    storing summaries in the same local `logs/sim_cache` (identical cache key across default, `--local` and `--modal`).
+  - `--local` (`UO_SIM_LOCAL=1`) forces local pool execution; `--modal` (`UO_SIM_MODAL=1`) forces strict Modal dispatch
+    even for 1–2 runs. Automatic dispatch falls back cleanly to local `batch_guard` + `ProcessPoolExecutor` whenever
+    Modal is unconfigured, offline or blocked by a sandbox.
+  - Read-only Outlands client assets (17 `.uoo`/`.mul`/`.idx`/`.enu` files, 566.3 MB) sync incrementally to persistent
+    Modal volume `uo-harness-sim` (`/vol/install`, tracked in `logs/modal_sync.json`) and are staged sequentially onto
+    each container's local NVMe (`/tmp/uo_install`) once on container entry so random 4 KB `mmap` accesses never fault
+    over network FUSE. `--prior` extracts only the scenario character's hunt rows into a content-addressed DELETE-journal
+    `.prior.db` (~1.5 MB for Logan) uploaded on miss to `/vol/priors/<sha>.prior.db`.
+  - Working-tree `harness/` code and JSON data (~25 MB, excluding `.db`, captures, media and `test_*.py`) attach at
+    container startup (`Image.add_local_dir(..., copy=False)`), so uncommitted edits in any worktree execute immediately
+    without rebuilding the container image.
+- *Alternatives rejected*:
+  - DigitalOcean CPU-Optimized Droplets / Hetzner CCX on-demand VMs: vCPUs are ~2.5–3.5 GHz hyperthreads (0.5 physical
+    core each), yielding only ~1.2x–2.5x single-batch speedup over the local 7950X chiplet, plus 45–60 s VM boot latency
+    and idle hourly billing.
+  - Uploading full `harness.db` (14.6 GB) or all 3.16 GB of client files (`anim.uoo` 1.69 GB, `sound.mul` 232 MB are
+    unused by simulation).
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

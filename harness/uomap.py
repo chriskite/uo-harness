@@ -28,7 +28,7 @@ import os
 import struct
 import sys
 
-INSTALL = "C:/Program Files (x86)/Ultima Online Outlands"
+INSTALL = os.environ.get("UO_INSTALL") or "C:/Program Files (x86)/Ultima Online Outlands"
 
 MAP_MAGIC = 0xE532363F   # UOO.TerrainFile.OpenRead @ 0x141062bd0 (-0x1acdc9c1)
 DATA_MAGIC = 0x1E7FAB6D  # landdata/artdata/art/texmaps .uoo (UOOFile.ReadIndex)

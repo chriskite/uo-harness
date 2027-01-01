@@ -94,9 +94,16 @@ def cores() -> list[list[int]]:
     return _cores
 
 
+def _all_cpus() -> bool:
+    """Headless worker (e.g. a remote Modal container): no game client shares this machine."""
+    return os.environ.get("UO_ALL_CPUS") == "1"
+
+
 def _split() -> tuple[list[list[int]], list[list[int]]]:
     """(the game's cores, the harness's): the lower and the upper half; one core is the harness's alone."""
     cs = cores()
+    if _all_cpus():
+        return [], cs
     k = len(cs) - max(1, len(cs) // 2)
     return cs[:k], cs[k:]
 
@@ -137,6 +144,8 @@ def _kernel32():
 
 def set_affinity(cpu_list) -> bool:
     """Confine this process to the logical CPUs `cpu_list` (its children inherit it). True when the mask was set."""
+    if _all_cpus():
+        return False
     cpu_list = sorted(set(cpu_list))
     if not cpu_list:
         return False
@@ -152,6 +161,8 @@ def set_affinity(cpu_list) -> bool:
 def background(idle: bool = True) -> bool:
     """Run this process (and the children it starts) at idle priority (`idle` False: below normal), below the game's.
     Never Windows' background mode (PROCESS_MODE_BACKGROUND_BEGIN), which cuts the I/O and memory priority too."""
+    if _all_cpus():
+        return False
     if os.name == "nt":
         k = _kernel32()
         return bool(k.SetPriorityClass(k.GetCurrentProcess(),

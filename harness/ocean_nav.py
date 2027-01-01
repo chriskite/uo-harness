@@ -42,7 +42,7 @@ CACHE_VERSION = 2                 # 2: adds the routing graph
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-DEFAULT_CACHE = os.path.join(ROOT, "logs", "ocean_grid_f0.npz")
+DEFAULT_CACHE = os.environ.get("UO_OCEAN_GRID") or os.path.join(ROOT, "logs", "ocean_grid_f0.npz")
 DEFAULT_TILES_CACHE = os.path.join(ROOT, "logs", "ocean_tiles_f0.npz")
 
 # 8-way neighbor deltas in compass order (0=N, 1=NE, ..., 7=NW)

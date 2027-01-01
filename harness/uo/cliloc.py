@@ -17,10 +17,14 @@ a BWT-compressed table is rejected instead of misread.
 Cliloc.enu is only read (never written); the install dir is off-limits for
 writes (AGENTS.md).
 """
+import os
 import re
 import struct
 
-CLILOC_PATH = "C:/Program Files (x86)/Ultima Online Outlands/Cliloc.enu"
+CLILOC_PATH = os.path.join(
+    os.environ.get("UO_INSTALL") or "C:/Program Files (x86)/Ultima Online Outlands",
+    "Cliloc.enu",
+)
 
 _CACHE = {}  # path -> dict[int, str]
 _PLACEHOLDER = re.compile(r"~(\d+)[^~]*~")

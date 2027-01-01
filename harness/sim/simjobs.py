@@ -46,7 +46,7 @@ LIMITS = {"seed": [0, 1_000_000], "runs": [1, 288], "minutes": [0.5, 240], "care
 # read, --jobs past the CPU budget), so not among its other options
 RUN_OWN = {"--scenario", "--level", "--seed", "--runs", "--minutes", "--at-hunt", "--others", "--eerie", "--reds",
            "--prior", "--fresh", "--careers", "--trace", "--set", "--team", "--bestiary", "--log", "--json", "--jobs",
-           "-h", "--help"}
+           "--local", "--modal", "-h", "--help"}
 # the runner's options run.py sets itself (--timeout from the minutes), or that mean nothing against the simulator
 RUNNER_OWN = {"--memory", "--seed", "--timeout", "--control-port", "--state-port", "--char", "-h", "--help"}
 RUNNER_MODULE = "loop_hunt"

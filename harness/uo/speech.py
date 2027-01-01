@@ -20,9 +20,13 @@ The Outlands client's own encoder (decompiled Send_UnicodeSpeechRequest
 speech.mul is only read (never written); the install dir is off-limits for
 writes (AGENTS.md).
 """
+import os
 import struct
 
-SPEECH_MUL_PATH = "C:/Program Files (x86)/Ultima Online Outlands/speech.mul"
+SPEECH_MUL_PATH = os.path.join(
+    os.environ.get("UO_INSTALL") or "C:/Program Files (x86)/Ultima Online Outlands",
+    "speech.mul",
+)
 
 _CACHE = {}  # path -> tuple[SpeechEntry, ...]
 _KEYWORDS = {}  # (path, text) -> tuple of keyword ids (get_keywords)
