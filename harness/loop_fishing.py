@@ -994,6 +994,10 @@ class FishingLoop:
         so no deck walk starts meanwhile."""
         return bool(self.repair_clock.working and self.repair_clock.holding(self.clock()))
 
+    def _crate_again(self) -> bool:
+        """A Shipping Crate was refused and the ship is to be docked. True: another try first (loop_ocean)."""
+        return False
+
     def _sail_again(self) -> bool:
         """The ship is docked. True: and launched again, the voyage goes on (loop_ocean); False: home."""
         return False
@@ -4350,6 +4354,10 @@ class FishingLoop:
                 if heavy is not None:
                     must_why = f"{heavy} after unloading"
                     log(f"docking for good: {must_why}")
+
+            if crate_failed is not None and not crate_sent and self._crate_again():
+                self._dock_retry_t = self.clock() + self.human.reaction("between")
+                return self.phase
 
             # Dock + go home, or sail straight back out!
             if self.want_dock_after_crate or must_why is not None:

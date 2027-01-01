@@ -45,7 +45,7 @@ from ocean_belief import SPEED_TPS, OceanBelief, Threat, hull_class
 from ocean_fields import GUN_R, SLOWER, Chaser, Escape, Waters, chase_tps
 from ocean_lure import Lure
 from ocean_nav import Hazard, ocean_cheb, ocean_dist, wrap_dx
-from ocean_pilot import OPEN_TILES, Foe, Pilot, time_to
+from ocean_pilot import HAND_MIN_S, OPEN_TILES, Foe, Pilot, time_to
 
 ENGAGE_R = 24                     # an NPC ship goes for us from here on, and lets go beyond LEASH_R (docs/NOTES.md)
 LEASH_R = 28
@@ -88,6 +88,7 @@ CROWD_R = 36
 TURNBACK_MAX, TURNBACK_S = 4, 150.0       # turned back this often in this time, it is not drawn off: past it then
 BOXED_CALL_S = 20.0
 BOXED_TILES, BOXED_S = 5, 12.0    # a dodge that gets no farther than this in this time
+HAND_JITTER_S = 0.12              # no steering command goes out on the loop's tick itself
 TILE_S = 0.172                    # our ship's seconds a tile, bow on (docs/NOTES.md)
 FIGHT_THROW_HITS = 0.85           # nets are thrown through a fight with Logan's hits and the Hull no lower than this (at
                                   # 0.7 as many throws in 100 voyages, more hits lost, and more went home for potions)
@@ -192,6 +193,7 @@ class OceanLoop(FishingLoop):
         self._relaunched = False                 # this voyage has been ashore from a player ship once
         self._mend_t: float | None = None        # launched again with a broken Hull: at the dock to repair, since when
         self._steps: dict[int, tuple[float, float]] = {}        # track id -> (the fastest it went in view, when)
+        self._said_t = -math.inf                 # when the last steering command went out
         self._tile_s = TILE_S                    # our seconds a tile, bow on: damaged Sails slow the ship
         self._chaser_name = ""
         self._lure: Lure | None = None
@@ -227,6 +229,8 @@ class OceanLoop(FishingLoop):
             if e.get("ev") == "cliloc" and e.get("cliloc") in (ENTER_GUARDS, LEAVE_GUARDS):
                 at = self._char_xy(st or self._last_st or {}, None)
                 self._guards_at = at if e["cliloc"] == ENTER_GUARDS else None
+            if "arrived home!" in (e.get("text") or "").lower() and e.get("serial") is not None:
+                self.skipped_castaways.add(combat._serial(e["serial"]))     # he is a moment longer on the deck: no new delivery
             self._angler.hear(e, t)
             th = self._throw_watch.hear(e, t)
             if th is not None:
@@ -553,6 +557,10 @@ class OceanLoop(FishingLoop):
     def _hull_retreat(self, world, me, now):
         return self._mend_t is None and super()._hull_retreat(world, me, now)       # (at a dock already, repairing)
 
+    def _crate_again(self) -> bool:
+        """Docking empties the Hold: a crate refused, for lying too far off as a rule, is asked for again from nearer."""
+        return self._crate_fails < lf.CRATE_TRIES and self._hull_share() >= LAST_HULL
+
     def _sail_again(self) -> bool:
         """Docked to be rid of a player ship. At the guild house, or where the town guards stand, Logan waits till she is gone
         and launches again: once a voyage, for one who waits for us would keep us at it. Anywhere else he goes home."""
@@ -868,6 +876,20 @@ class OceanLoop(FishingLoop):
             a = (float(b[0]), float(b[1]))
         return n_in * 2 * self._tile_s
 
+    def _steer(self, cmd: str) -> None:
+        """Says a steering command as a hand would: never on the heels of the last one (the helm spaces them, but for a
+        `[Stop`), nor to the loop's beat."""
+        if self.cfg.dry_run:
+            return
+        self.sleep(max(self._said_t + HAND_MIN_S - self.clock(), 0.0) + random.uniform(0.0, HAND_JITTER_S))
+        boat_ctl.send_cmd(self.io, cmd)
+        self._said_t = self.clock()
+
+    def _stop_ship(self, now: float):
+        cmd = self.helm.stop(now)
+        if cmd:
+            self._steer(cmd)
+
     def _sail_along_route(self, pos, boat, hazards, now: float, *, final_arrival_r: float = lf.SPOT_ARRIVAL_R):
         """(arrived, given up): the pilot's command for this tick along `self.route`."""
         if not self.route or self._server_quiet:
@@ -889,8 +911,8 @@ class OceanLoop(FishingLoop):
             self._juncture("stuck_at_sea", "attention", f"{self.cfg.ship_name} is boxed in at {pos[0]},{pos[1]}: no room "
                            "to move a tile; waiting for a gap", pos=list(pos), phase=self.phase)
         self._boxed_told = boxed
-        if act.command and not self.cfg.dry_run:
-            boat_ctl.send_cmd(self.io, act.command)
+        if act.command:
+            self._steer(act.command)
         if self._said is not None and now - self._ai_t >= AI_EVERY_S:
             self._with_ai(*self._said[0], **self._said[1])
         if act.stalled and self.cfg.dry_run:

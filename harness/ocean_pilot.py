@@ -15,6 +15,7 @@ Where no such look ahead gets on (a pocket, a gap between pilings) it follows `H
 from __future__ import annotations
 
 import math
+import random
 from dataclasses import dataclass, field
 
 from boat_ctl import HelmAction, _CMD_TO_REL, _REL_CMD
@@ -25,6 +26,10 @@ CMD_LAG_S = 0.22                  # from a command to its first tile
 TURN_S = 0.55                     # from a turn to the new facing
 TURN_COST_S = 0.7                 # what a quarter turn costs in the time still to go
 HOLDS_S = (0.55, 1.6)             # a first command is held this long before the second: whichever is better
+HAND_GAP_S, HAND_SPREAD = 0.5, 0.45       # the least time between two steering commands is drawn anew for each (log-normal: its
+HAND_MIN_S, HAND_MAX_S = 0.18, 1.3        # middle and spread; HAND_HASTE_S: the middle with a hostile ship near). The user's 1,137 by hand: 1 % within 0.1 s, 5 % 0.26, 10 % 0.47,
+                                  # 25 % 0.8, half 1.5. By the loop's ticks alone a quarter of ours came 0.26 s apart, and some at once
+HAND_HASTE_S, HASTE_R = 0.3, 30.0
 HORIZON_S = 4.5
 ENDS_S = (2.6, 3.5)               # the second command may end here too: played only to the end, a turn sooner than that
                                   # would be worth waiting for
@@ -153,6 +158,8 @@ class Pilot:
         self._as_near = None                    # a goal the hull got no nearer to than NEARLY_TILES short
         self._blocked: list[tuple[float, Hazard]] = []
         self._stall_at: tuple[tuple[int, int], float] | None = None
+        self._haste = False
+        self._hand_t = -math.inf                # no other steering command sooner, but a [Stop
         self.slow = 1.0                         # how many times as long as AHEAD_S a tile takes us: damaged Sails
 
     # ------------------------------------------------------------ what the tick asks of a helm
@@ -182,7 +189,13 @@ class Pilot:
     def is_stationary(self, now: float) -> bool:
         return self._rel is None and now - max(self._moved_t, self.cmd_t) >= STOP_CONFIRM_S
 
-    def _issue(self, cmd: str, now: float) -> str:
+    def _issue(self, cmd: str, now: float) -> str | None:
+        """`cmd` as under way from now on. None, and nothing changed: too soon after the last one for a hand; what is best is
+        looked at again next tick."""
+        if cmd != "[Stop" and now < self._hand_t:
+            return None
+        self._hand_t = now + min(max((HAND_HASTE_S if self._haste else HAND_GAP_S) * math.exp(random.gauss(0.0, HAND_SPREAD)),
+                                     HAND_MIN_S), HAND_MAX_S)
         self.cmd_t = now
         if cmd in TURNS:
             self._turn_t = now                  # the ship sails on meanwhile: what it was told before still holds
@@ -203,6 +216,7 @@ class Pilot:
             self._turn_t, self._plan, self._best, self.boxed_t = None, None, (None, math.inf, now), None
         self._asked_t = now
         self._note(pos, facing, now)
+        self._haste = any(ocean_cheb(pos, (f.x, f.y)) <= HASTE_R for f in foes)
         goal = legs[0]
         gx, gy = wrap_dx(pos[0], goal[0]), goal[1] - pos[1]
         if final and max(abs(gx), abs(gy)) <= arrival_r + (NEARLY_TILES if goal == self._as_near else 0):

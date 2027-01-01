@@ -436,6 +436,18 @@ class AtSea(unittest.TestCase):
         self.assertEqual(end, "docked")
         self.assertGreater(v.w.g["hull"] / v.w.sc["ship"]["max"]["hull"], 0.3)
 
+    def test_steering_commands_come_as_a_hand_gives_them(self):
+        """Live 2027-01-01: a quarter of them 0.26 s apart, the loop's beat, and two within 0.01 s."""
+        v = Voyage(ships=[(40, -20, "orc", "medium")], spots=[(0, 0), (70, 30), (-60, 50)])
+        at, said = [], v.w._command
+        v.w._command = lambda text: (at.append(v.w.t) if text[1:5] in ("Forw", "Back", "Left", "Righ", "Turn", "Stop") else None, said(text))
+        v.sail(240)
+        gaps = np.diff(at)
+        self.assertGreater(len(gaps), 20)
+        self.assertGreaterEqual(gaps.min(), loop_ocean.HAND_MIN_S - 0.01)
+        beat = np.mean(np.abs(gaps / lf.TICK_S - np.round(gaps / lf.TICK_S)) < 0.06)
+        self.assertLess(beat, 0.35)                         # (even odds would be 0.12)
+
     def test_a_crash_leaves_no_ship_sailing_on(self):
         v, moving = Voyage(spots=()), []
         run = v.sail(60, until=lambda r: v.w.rel is not None)
@@ -746,6 +758,11 @@ class Choices(unittest.TestCase):
         with mock.patch.object(run, "_route_to", return_value=True):
             self.assertTrue(run._start_castaway_delivery(ca, "Anchor's Rest", (3767, 447), []))
         self.assertEqual((run.castaway_dest, run.castaway_dock, run.phase), ((3790, 577), None, "castaway"))
+
+    def test_a_castaway_gone_home_is_not_delivered_again(self):
+        """He stands on the deck a moment longer (live 2027-01-01 16:20:23)."""
+        self.run_.observe_events([{"ev": "speech_heard", "serial": "0x0005AC5D", "name": "Benton", "text": "Thank the gods, I've arrived home!"}])
+        self.assertIn(0x5AC5D, self.run_.skipped_castaways)
 
     def test_a_barrel_far_from_the_spot_is_none_of_its_props(self):
         world = {"items": {"0x50DEEBD1": {"graphic": 0x0E77, "x": 4333, "y": 419, "z": 3}}}         # live 20270101 16:07
