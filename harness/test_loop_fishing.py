@@ -817,6 +817,34 @@ class TestLoopFishing(unittest.TestCase):
         npc["x"] = 200                                       # the NPC ship gone: the arrow's spot is not taken up again
         self.assertEqual(drive(8.0), "sail")
 
+    def test_an_escape_from_a_player_ship_does_not_lead_under_an_npc_ships_cannons(self):
+        # live 20270101 00:06:30: a carrack 112 tiles off, an NPC ship at 36: the escape closed to 13 tiles of it
+        H = lf.ocean_nav.Hazard
+        st = _aboard_ready(_ship_state(240, 240, facing=4))
+        now = [1000.0]
+        runner = _runner(ScriptedIO(st), now=now)
+        player = (240.0, 352.0)
+        for npc in ((240.0, 204.0), (214.0, 214.0), (266.0, 214.0)):        # on the way straight out, and either side
+            hazards = [H(*player, radius=100.0, weight=120.0, kind="player_unknown"),
+                       H(*npc, radius=32.0, weight=60.0, kind="npc_ship")]
+            self.assertTrue(runner._plan_escape((240, 240), [player], hazards, now[0], dist=100))
+            pts = [(240, 240)] + runner.route
+            near = min(lf.ocean_nav.ocean_cheb((a[0] + (b[0] - a[0]) * i / 20, a[1] + (b[1] - a[1]) * i / 20), npc)
+                       for a, b in zip(pts, pts[1:]) for i in range(21))
+            self.assertGreater(near, 18.0, (npc, runner.route))
+            self.assertGreater(lf.ocean_nav.ocean_dist(runner.route[-1], player), 112.0 + 30.0, (npc, runner.route))
+
+    def test_the_ship_turns_its_bow_away_from_a_hull_sixteen_tiles_off(self):
+        # live 20270101 00:06:34: facing the NPC ship 14-20 tiles off it fled [Backward at half speed for 33 s
+        for d, cmd in ((18, "[Turn"), (13, "[Backward")):
+            st = _aboard_ready(_ship_state(240, 240, facing=4))
+            runner = _runner(ScriptedIO(st), now=[1000.0])
+            runner.own_ship_serial = SHIP
+            runner.route, runner.route_idx, runner.route_goal = [(240, 140)], 0, (240, 140)
+            hull = lf.ocean_nav.Hazard(240, 240 + d, radius=14.0, weight=250.0, hard=True, kind="ship_hull")
+            runner._sail_along_route((240, 240), st["world"]["boats"][f"0x{SHIP:08X}"], [hull], 1000.0)
+            self.assertTrue(_cmds(runner.io._inner.sent)[-1].startswith(cmd), (d, _cmds(runner.io._inner.sent)))
+
     def test_a_spot_in_a_far_player_ships_sight_is_given_up_at_the_first_evasion(self):
         # live 20270101 00:02:17-00:04:18: a carrack lying 112 tiles south of the spot, seen at 118-126 from beside it
         for spot, kept in (((240, 246), False), ((240, 214), True)):

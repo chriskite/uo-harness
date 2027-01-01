@@ -64,6 +64,9 @@ EVADE_CLEAR_S = 6.0
 PLAYER_EVADE_DIST = 100
 PLAYER_MEMORY_TTL_S = 120.0
 PLAYER_SPOT_AVOID_R = 100.0
+HULL_TURN_R = 16.0                # the ship turns its bow with another ship's origin no nearer than this
+ESCAPE_NPC_R = 45.0               # an escape from one ship heeds the NPC ships this near, and the player ships
+ESCAPE_PLAYER_R = 130.0           # this near (_plan_escape). [INFERENCE]: twice the cannons' reach; a Spyglass scan's
 SPOT_SEEN_MARGIN = 10.0           # a spot this much farther from a sighted player ship than we are is given up too
 SPOT_ARRIVAL_R = 5.5
 CORPSE_LOOT_REACH = 3.5
@@ -1492,7 +1495,12 @@ class FishingLoop:
         cl_tiles = self.om.clearance_tiles(pos[0], pos[1])
         for hz in hazards:
             if hz.hard:
-                hd = int(max(0.0, ocean_nav.ocean_dist(pos, (hz.x, hz.y)) - hz.radius))
+                d_hz = ocean_nav.ocean_dist(pos, (hz.x, hz.y))
+                # another ship's hull: our bow sweeps 6 tiles and its own reaches at most 9 from its origin, so from
+                # 16 tiles on the ship may turn. Its 14-tile zone plus the 12 tiles a shore needs forbade it under 26:
+                # live 20270101 00:06:34-00:07:07 we fled an NPC ship backward at half speed, 13-20 tiles ahead of it
+                hd = int(max(0.0, d_hz - HULL_TURN_R + boat_ctl.TURN_CLEARANCE_TILES if hz.kind == "ship_hull"
+                             else d_hz - hz.radius))
                 if hd < cl_tiles:
                     cl_tiles = hd
         # Port/starboard open-water clearance 8 tiles out (guides lateral unstick if repeatedly bumped)
@@ -1593,11 +1601,22 @@ class FishingLoop:
         """Plan the route away from `threats`: the legs of OceanMap.evasion_route, followed as they are (each
         keeps its distance from every threat; a route of our own to their end point knows the threats only as a
         cost and may pass them), else straight along _escape_heading (`_evade_direct`). False, with the route
-        emptied, when neither is to be had: the caller stops the ship rather than keep its last heading."""
+        emptied, when neither is to be had: the caller stops the ship rather than keep its last heading.
+        The way out keeps its distance from the other ships about as well (NPC ships within ESCAPE_NPC_R, player
+        ships within ESCAPE_PLAYER_R), unless no such way exists. Live 20270101 00:06:30: the escape from a carrack
+        112 tiles off led from 36 to 13 tiles of an NPC ship, which then kept beside us for 40 s."""
         self._evade_plan_t = now
         self._escape_route = True
         self._escape_threats, self._escape_dist = list(threats), dist
-        legs = self.om.evasion_route(pos, threats, hazards=tuple(hazards), dist=dist)
+        # (a player ship fled from is not heeded a second time at the places it was seen at before)
+        players = any(hz.kind.startswith("player_") and (hz.x, hz.y) in threats for hz in hazards)
+        others = [(hz.x, hz.y) for hz in hazards
+                  if (hz.x, hz.y) not in threats and ocean_nav.ocean_cheb(pos, (hz.x, hz.y)) <= (
+                      ESCAPE_NPC_R if hz.kind == "npc_ship"
+                      else ESCAPE_PLAYER_R if hz.kind.startswith("player_") and not players else -1.0)]
+        legs = self.om.evasion_route(pos, list(threats) + others, hazards=tuple(hazards), dist=dist) if others else None
+        if not legs:
+            legs = self.om.evasion_route(pos, threats, hazards=tuple(hazards), dist=dist)
         if legs:
             self.route = [(int(x), int(y)) for x, y in legs]
             # the first point is the start cell's centre: behind us already

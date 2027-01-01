@@ -15845,6 +15845,16 @@ change takes effect at the proxy's next restart.
   was at the spot (the gump's player radius read 97; why rows beyond it are listed is not known), each sighting
   started an evasion, and the spot, farther than 100 tiles from the carrack, was picked again after it. A spot no
   farther from the sighted ship than we are (plus 10 tiles) is now given up when the evasion begins.
+- **Fled an NPC ship backward at half speed** (00:06:30-00:07:07, an ossuarian ship 13-20 tiles behind, Logan
+  120 -> 78 from its casters, hull -47). The dodge had ended, the Castaway leg had turned the bow south toward the
+  ship, then the player-ship evasion began, heeding only the carrack 112 tiles off: three seconds forward at the NPC
+  ship, then `[Backward` / `[BackwardLeft` at 3 tiles/s (forward is 6.2) for 33 s. The helm turns only with 12 tiles
+  of clearance, and another ship's 14-tile hull zone was subtracted first, so no turn within 26 tiles of any ship.
+  Now: a turn is allowed from 16 tiles between the ships' origins (`HULL_TURN_R`), and an escape from one ship keeps
+  its distance from the others near (`ESCAPE_NPC_R`, `ESCAPE_PLAYER_R`).
+- **Nine evasions in seven minutes from one carrack** (00:01-00:08), which moved about 75 tiles in that time and was
+  listed at 98-129 tiles. Whether a player ship that far off and not closing should be evaded is the user's decision
+  (docs/FISHING_LOOP.md section 1: stay outside Spyglass range).
 - **A button press must name the gump open now.** The ship hotbars are re-sent every 3 s and the Spyglass gump every
   6 s, each time under a new serial. At 22:00:51.19 the runner pressed Mariner's Fortune on hotbar `0x090CCFC7`
   (sent 22:00:47.02) 1.17 s after the server had replaced it with `0x090CD1AD`: no answer, and the ability stayed
