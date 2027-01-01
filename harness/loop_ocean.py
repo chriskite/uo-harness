@@ -677,6 +677,11 @@ class OceanLoop(FishingLoop):
         self._attack_again_s = random.uniform(*ATTACK_AGAIN_S)
         super()._attack(w, tser, now)
 
+    def _loot_nearby_corpses(self, world, me, pos):
+        if self.phase == "fight":
+            self._set_intent("Looting what was killed", "loot_corpse")      # (the last monster's name stood there meanwhile)
+        return super()._loot_nearby_corpses(world, me, pos)
+
     def _step_on_deck_toward(self, target_xy, *, own_boat=None, max_steps: int = 12, allow_sidestep: bool = True, stop_dist: int = 2):
         """To loot, only where a free tile of the deck is near enough: a corpse no tile reaches is the ship's business, and
         walking for it used up every tick's time for anything else (live 2027-01-01 17:44: round the mast for 113 s)."""

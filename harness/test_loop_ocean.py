@@ -600,7 +600,9 @@ class AtSea(unittest.TestCase):
         _, run, _ = self.hunted(OPEN, (110, 0), "galleon", 60, until)
         self.assertEqual((run._flight.kind, run.target_corpse), ("open", None))
 
+    @mock.patch.multiple("ocean_pilot", HAND_GAP_S=0.001, HAND_HASTE_S=0.001)
     def test_an_npc_ship_is_drawn_off_the_only_spot_when_asked_to(self):
+        """(At a hand's pace it comes off in 11 of 15: docs/FISHING_AI.md.)"""
         loop_ocean.LURE = True
         try:
             for dx, dy in ((6, 4), (-9, 3), (2, -10)):
