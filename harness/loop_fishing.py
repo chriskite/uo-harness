@@ -77,12 +77,17 @@ STALL_ABORT_LIMIT = 6
 DEAD_LEG_MOVE = 8.0
 DEAD_LEGS_MAX = 4
 IN_VIEW_NPC_RADIUS = 32.0
-NPC_CLOSE_DANGER_R = 22.0
+# NPC cannons reach 21 tiles, Chebyshev, between the ships' origins: of 118 volleys that hit us (two of hull, sails
+# and guns down in one hotbar refresh, captures 20261230_181501 to 20261231_213615) the nearest ship was at most 21
+# off in the 5 s before every one, 20-21 before 14 of them, though ships are seen out to 27-30. The dodge begins at 25
+# (a turn takes ~1 s, two ships close at up to 12 tiles/s). Measured as a straight line, as it was, a ship on the
+# diagonal was let in to 16.
+NPC_CLOSE_DANGER_R = 25.0
 # A dodge, once begun, goes on until every NPC ship is this far off, and a Fishing Spot the ship was driven off
 # SPOT_DODGES_MAX times on the way to it is given up. Live 20261231 22:17:00-22:17:35: four dodges in 35 s on the
 # leg to one spot, each ended the moment the NPC ship was 22 tiles off and the leg went back at it, under its
-# cannons (guns to 59 %). [INFERENCE] 34 tiles: outside the 22-28 tiles the cannons were seen to reach.
-NPC_CLEAR_R = 34.0
+# cannons (guns to 59 %). [INFERENCE] 30 tiles, Chebyshev: 9 beyond the cannons' reach.
+NPC_CLEAR_R = 30.0
 NPC_DODGE_MAX_S = 60.0            # a ship that keeps pace inside NPC_CLEAR_R is not fled from for ever
 SPOT_DODGES_MAX = 2
 NPC_ROUTE_LOOKAHEAD_TILES = 75.0
@@ -351,7 +356,7 @@ class FishingLoop:
         self.evade_target: tuple[int, int] | None = None
         self.player_memory: list[tuple[float, tuple[float, float]]] = []  # [(expires_t, (x, y)), ...]
         self.npc_evade_until: float = 0.0
-        self._npc_dodging = False                # a dodge is under way: it ends at NPC_CLEAR_R, not at 22 tiles
+        self._npc_dodging = False                # a dodge is under way: it ends at NPC_CLEAR_R, not where it began
         self._npc_dodge_t0 = 0.0
         self._spot_dodges: tuple[tuple[int, int] | None, int] = (None, 0)   # (spot, dodges on the way to it)
         self.last_spy_scan_t: float | None = None
@@ -928,7 +933,7 @@ class FishingLoop:
         what = None
         if player_threats:
             what = f"{len(player_threats)} player ship(s) near: evading"
-        elif any(hz.kind == "npc_ship" and ocean_nav.ocean_dist(pos, (hz.x, hz.y)) <= NPC_CLOSE_DANGER_R
+        elif any(hz.kind == "npc_ship" and ocean_nav.ocean_cheb(pos, (hz.x, hz.y)) <= NPC_CLOSE_DANGER_R
                  for hz in hazards):
             what = "an NPC ship within cannon range: steering clear"
         elif hits is not None and c.get("hits") is not None and hits < c["hits"]:
@@ -1210,7 +1215,7 @@ class FishingLoop:
             placed = [(r.name, r.est_pos(origin)) for r in rows if r.distance <= NPC_PLACED_MAX]
             kept = []
             for exp, name, xy in mem:
-                d = max(abs(ocean_nav.wrap_dx(origin[0], xy[0])), abs(xy[1] - origin[1]))   # as a row's distance
+                d = ocean_nav.ocean_cheb(origin, xy)            # as a row's distance
                 if d <= NPC_MEMORY_NEAR or any(
                         n == name and ocean_nav.ocean_dist(p, xy) <= NPC_MEMORY_SAME_R for n, p in placed):
                     continue
@@ -3422,7 +3427,7 @@ class FishingLoop:
         npc_r = (NPC_CLEAR_R if self._npc_dodging and (now - self._npc_dodge_t0) < NPC_DODGE_MAX_S
                  else NPC_CLOSE_DANGER_R)
         for hz in hazards:
-            if hz.kind == "npc_ship" and ocean_nav.ocean_dist(pos, (hz.x, hz.y)) <= npc_r:
+            if hz.kind == "npc_ship" and ocean_nav.ocean_cheb(pos, (hz.x, hz.y)) <= npc_r:
                 close_npcs.append((hz.x, hz.y))
         if not close_npcs or self.phase in ("to_dock", "dock"):
             self._npc_dodging = False

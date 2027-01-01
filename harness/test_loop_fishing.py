@@ -817,6 +817,20 @@ class TestLoopFishing(unittest.TestCase):
         npc["x"] = 200                                       # the NPC ship gone: the arrow's spot is not taken up again
         self.assertEqual(drive(8.0), "sail")
 
+    def test_an_npc_ship_is_dodged_before_its_cannons_reach_us_on_the_diagonal_too(self):
+        # 118 volleys measured: 21 tiles on the larger axis, so a ship 20 off both ways (28 in a line) hits us
+        for dx, dy, dodged in ((20, 20, True), (24, 0, True), (24, 24, True), (28, 0, False)):
+            st = _aboard_ready(_ship_state(300, 240, facing=6))
+            st["world"]["boats"]["0x76B69726"] = {"x": 300 + dx, "y": 240 + dy, "z": -5, "facing": 0, "moving": 0,
+                                                   "speed": 38}
+            now = [1000.0]
+            runner = _runner(ScriptedIO(st), now=now)
+            runner.own_ship_serial = SHIP
+            runner.last_spy_open_t = now[0]
+            runner.phase = "sail"
+            runner.step_once(st, [], now[0])
+            self.assertEqual(runner._npc_dodging, dodged, (dx, dy))
+
     def test_proactive_npc_route_replan_bends_around_ahead_npc_during_sail(self):
         """When an NPC ship sits 45t straight ahead on an active `sail` route (beyond the 22t
         close-evasion radius), proactive route checking must replan a curved detour around it

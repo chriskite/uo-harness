@@ -21,7 +21,7 @@ Status: the runner (`harness/loop_fishing.py` with `ocean_nav.py`, `boat_ctl.py`
 | **Bank triggers** | Special Fishing Nets >= 8, or Ship's Hold >= 100 of 125 items, or an overweight backpack. | `--max-nets 8`, `--hold-cap 100`; a backpack within 200 stones of its cap is first unloaded at sea and is a dock's business only when still heavy (section 9). |
 | **Exotic / aquarium fish** | Cut with scissors (`0x0F9F`) into fillets. | As decided; `--no-cut-exotic` keeps them whole. |
 | **Player ships (orange / red)** | Sail away and stay outside Spyglass range without fleeing across the ocean; friendly (green) ships ignored. | An escape of up to 100 tiles that never closes on a threat, a 100-tile no-go memory of each sighting for 120 s, back to fishing after 6 s clear (section 6.5). |
-| **NPC ships** | Steer around, outside cannon range. | Cost rings of 32 tiles (in view) and 28 tiles (Spyglass estimate); within 22 tiles the runner breaks off and sails clear (section 6.4). |
+| **NPC ships** | Steer around, outside cannon range. | Cost rings of 32 tiles (in view) and 28 tiles (Spyglass estimate); within 25 tiles the runner breaks off and sails clear (section 6.4). Their cannons reach 21. |
 | **Castaways** | Rescue: clear the spot's spawn first (`#4431`), take them aboard, sail them to their town, resume. | As decided, by saying `I will take thee` (`#12655`); Corpse Creek castaways are skipped; `--no-castaways` turns it off (section 11). |
 | **Script ownership** | The runner does everything itself: steering, Spyglass, throws, combat, healing, cutting, Hold, repairs, docking. The user stops the Razor `Minimum Viable Pooner` scripts during a runner shift so cursors and double-clicks do not collide. | The runner does not detect Razor scripts; stopping them is the user's step (the skill's checklist). |
 | **Net throws** (2026-12-31) | "net throwing doesn't need humanized delay since players use razor scripts for that" (`#17470`). | A flat 3.55 s between throws. |
@@ -221,7 +221,7 @@ A launch that cannot complete (no such ship in the menu, every placement tile re
 - A search that the soft zones used up is asked once more with the hard obstacles only: a way through a zone to keep clear of beats no way.
 - The ship is never pointed in a straight line at a goal no route reaches. The exceptions are short moves: the last leg beside a corpse (at most 12 tiles, every tile of its line on sailable water), the close-in of about 3 tiles on a spot, and the sub-second hull nudges toward a Dockmaster, a Castaway or a corpse.
 - A route is planned again on every fresh Spyglass scan (at most every 5 s, goal more than 16 tiles off) and whenever its next 75 tiles pass within 26 tiles of another ship (at most every 1.5 s).
-- A new plan that turns the ship about is logged (`new route to ... turns the ship about`). After one, the next on the way to the same goal is taken only 20 s later, then 40, 80, up to 320 s, unless the route in hand passes within 22 tiles of an NPC ship in its next 45 tiles.
+- A new plan that turns the ship about is logged (`new route to ... turns the ship about`). After one, the next on the way to the same goal is taken only 20 s later, then 40, 80, up to 320 s, unless the route in hand passes within 25 tiles of an NPC ship in its next 45 tiles.
 
 ### 6.3 Hazards
 
@@ -240,9 +240,10 @@ A ship in view is a friend's when a green player (notoriety 2: guild or alliance
 
 ### 6.4 NPC ships
 
-- Beyond 22 tiles the cost rings and the replans of 6.2 curve the route round the ship.
-- Within 22 tiles (in any phase but `to_dock` and `dock`) the runner breaks off: a spot within 24 tiles of the ship is given up, and unless the route already leads away, a 48-tile escape is planned and sailed in `sail`; with no water away from the ship it stops rather than sail on toward it.
-- A dodge, once begun, lasts until every NPC ship is more than 34 tiles off (`NPC_CLEAR_R`; for 60 s at most, then 22 tiles again) and 4 s more. A Fishing Spot the ship is driven off twice, on the way to it or at it, is given up. Live 2026-12-31 the dodge ended at 22 tiles and the leg to the spot went straight back under the cannons, four times in 35 s.
+- NPC cannons reach 21 tiles on the larger axis between the two ships' origins (118 volleys in the captures of 2026-12-30 and 31, none from farther). The distances of this section are measured that way.
+- Beyond 25 tiles the cost rings and the replans of 6.2 curve the route round the ship.
+- Within 25 tiles (in any phase but `to_dock` and `dock`) the runner breaks off: a spot within 24 tiles of the ship is given up, and unless the route already leads away, a 48-tile escape is planned and sailed in `sail`; with no water away from the ship it stops rather than sail on toward it.
+- A dodge, once begun, lasts until every NPC ship is more than 30 tiles off (`NPC_CLEAR_R`; for 60 s at most, then 25 tiles again) and 4 s more. A Fishing Spot the ship is driven off twice, on the way to it or at it, is given up. Live 2026-12-31 the dodge ended at 22 tiles and the leg to the spot went straight back under the cannons, four times in 35 s.
 - NPC ships are never attacked, and their crews are never picked as targets.
 
 ### 6.5 Player ships
@@ -468,7 +469,7 @@ The rail is the lumber and mining runners' (`harness/data/loops/lumber.json`, `A
 - **Over** only on the server's "Captcha successful.". Unsolved for 600 s, the run ends `abort: captcha not solved within 600 s`.
 - **While one is open, stopped:** throws, loot, cuts, the Hold dump, name queries, Spyglass and hotbar upkeep, fights, Dockmaster clicks. The ship is stopped once.
 - **While one is open, still going:** cure and heal potions, `[Holylight`, the refresh potion; the hull's repair (not sails or guns); evasion of player ships and the NPC-ship dodge through the helm; and a critical hull's run for a dock. A bandage only in `auto` mode: its target cursor would come up in the client the user is clicking in.
-- In `human` mode, a player ship near, an NPC ship within 22 tiles, lost hits or a monster in reach raises one more urgent `captcha` juncture that says so.
+- In `human` mode, a player ship near, an NPC ship within 25 tiles, lost hits or a monster in reach raises one more urgent `captcha` juncture that says so.
 
 ### 13.3 Staff
 
