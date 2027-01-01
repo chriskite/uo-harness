@@ -23,7 +23,10 @@ import threading
 import zlib
 
 CHUNK = 256
-DEFAULT_PATH = r"C:/Program Files (x86)/Ultima Online Outlands/facet00.mul"
+DEFAULT_PATH = os.path.join(
+    os.environ.get("UO_INSTALL") or "C:/Program Files (x86)/Ultima Online Outlands",
+    "facet00.mul",
+)
 
 # 5-bit channel -> 8-bit, as the client's table
 _C5 = bytes(v * 255 // 31 for v in range(32))

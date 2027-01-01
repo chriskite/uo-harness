@@ -15918,3 +15918,41 @@ Source: `https://forums.uooutlands.com/index.php?threads/patch-notes-for-january
   `0x00000001` and Storage Shelf `Retrieve Items` `0xBEC6217A`), submitting unformatted digits in `0xB1`. `uo/gumps.py`
   strips `,` thousand separators on untouched default `mode == 2` entries, and `boat_dock.py:startup_ship` skips
   `[ShipHotbars` / `[AbilitiesHotbar` when already auto-reopened on login.
+
+## Cloud simulator batches on Modal (2027-01-01)
+
+- **Setup & workspace:** `modal` v1.7.1 in Python 3.13 (`~/.modal.toml`, profile `chriskite`), app & persistent volume
+  `uo-harness-sim` (`harness/sim/modal_app.py`, `harness/sim/modal_run.py`). Starter plan caps concurrent containers at
+  100 (`cpu=1.0` physical core, `1024` MiB RAM each; Modal queues items 101+ across warm containers via `.map()`).
+- **Portability & container asset staging:**
+  - `uomap.INSTALL`, `uo/speech.SPEECH_MUL_PATH`, `uo/cliloc.CLILOC_PATH` and `facet.DEFAULT_PATH` honour `UO_INSTALL`;
+    `ocean_nav.DEFAULT_CACHE` honours `UO_OCEAN_GRID`; `cpu_budget` honours `UO_ALL_CPUS=1` (disables the 50 % chiplet
+    split and idle priority inside dedicated cloud containers).
+  - 17 read-only Outlands files (`map0.uoo` 482 MB, `texmaps.uoo` 20.1 MB, `facet00.mul` 18.9 MB, `multi.*` 27.9 MB,
+    `artdata.uoo` 5.5 MB, `landtiles.uoo` 5.4 MB, `Cliloc.enu` 2.8 MB, `gumpdata.uoo` 2.0 MB, `landdata.uoo` 0.8 MB,
+    `hues.mul`, `radarcol.mul`, `speech.mul`, `Skills.*` — 566.3 MB total; initial upload 11.2 s) live under
+    `/vol/install` with `.manifest.json` (`{name: [size, mtime_ns]}`) cached locally in `logs/modal_sync.json`.
+  - `_stage_local_assets()` copies `/vol/install/*` sequentially onto container NVMe (`/tmp/uo_install`) once per warm
+    container so `UoMap`'s random 4 KB `mmap` lookups never page-fault across network FUSE.
+  - `--prior` extracts character-filtered rows (`read_prior`) into a standalone `DELETE`-journal `.prior.db` (Logan:
+    4,536 rows, 1.5 MB, 1.3 s upload) at `/vol/priors/<sha256>.prior.db`; `seed_prior` copies `.prior.db` directly.
+- **Gotchas caught & fixed:**
+  - *`import modal` in restricted sandboxes:* `modal.config` reads `~/.modal.toml` at import time and prints a 4-line
+    "Modal installation seems broken" banner before raising `InvalidError` when `~/.modal.toml` is unreadable.
+    `modal_run._load_modal_app()` pre-checks file readability before importing `modal`, falling back cleanly in one
+    stderr line (`modal: unavailable (...); running locally`).
+  - *`boat_dock._HUMAN` determinism leak in `ocean_run.py`:* `boat_dock` holds a module-level `_HUMAN = Human()`
+    (unseeded OS RNG, and `t0 = time.monotonic()` captured at import time from real host uptime — negative `_fatigue()`
+    on a multi-day Windows uptime vs positive on a fresh Linux container), and `import_module(mod)` ran after
+    `simclock.install(clock)`. `ocean_run.run_once` now imports the runner module before `simclock.install(clock)` and
+    binds `boat_dock._HUMAN` to the run's seeded `Human("off", seed=seed)` for the voyage.
+- **Measured parity & benchmarks (2027-01-01):**
+  - *Parity:* Exact byte-for-byte `sha256` match (`diffs=[]` across all summary fields excluding `wall_s`/`speed_x`)
+    between Windows 11 `--local` and Linux `--modal` on multi-run `--prior` Ossuary 3 careers (seeds 17–20) and on
+    hunted ocean voyages including multi-leg relaunches (seeds 901–904).
+  - *96-run Ossuary 3 `--fresh --prior`:* 56.04 game hours across 96 containers finished in **114.5 s** wall time
+    (~1.3 core-hours ≈ \$0.06, 0 % local CPU, vs 5.3–16.7 min locally). Note: non-`--fresh` batches keep
+    `DEFAULT_CAREERS = 31` (31 containers, 3–4 sequential runs/career → ~2.5–3.5 min single-batch floor, while scaling
+    horizontally across concurrent sweeps with no `batch_guard` wait).
+  - *100-run `ocean_run.py --seed 901 --hunters 4`:* 48.7 game hours across 100 containers finished in **142.3 s** wall
+    time (3,644 core-s = 1.01 core-hours ≈ \$0.05, 48.1× real time per container, 0 % local CPU).
