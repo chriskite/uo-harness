@@ -434,10 +434,16 @@ def scan(base: str, windows: list[tuple[float, float]], letters: dict | None = N
                 continue
             if not (rec or mo):
                 continue
-            if ev == "speech_heard":
-                text, s = e["text"] or "", e["serial"]
-                if text[:1] == "-" and text[1:].isdigit():
-                    n = int(text[1:])
+            if ev in ("speech_heard", "damage"):
+                s = e["serial"]
+                if ev == "damage":
+                    n = int(e.get("amount") or 0)
+                    is_dmg = n > 0
+                else:
+                    text = e["text"] or ""
+                    is_dmg = text[:1] == "-" and text[1:].isdigit()
+                    n = int(text[1:]) if is_dmg else 0
+                if is_dmg:
                     if s == me.serial or s in ours:
                         at = (me.x, me.y) if s == me.serial else tuple(pet_at.get(s) or (me.x, me.y))
                         m = st.mobiles.get(s)

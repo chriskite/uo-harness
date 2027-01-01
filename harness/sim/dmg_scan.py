@@ -159,6 +159,9 @@ def scan(tag, keys, specials, area, windows, logs=None, casters=None):
                     pools[e["serial"]] = (t, (it.x, it.y))
             elif ev == "delete":
                 pools.pop(e["serial"], None)
+            elif ev == "damage" and on and e["serial"] == me.serial and int(e.get("amount") or 0) > 0:
+                pending.append((t, (me.x, me.y), bool(me.poisoned), int(e["amount"]),
+                                any(t - at <= POOL_S and tile == (me.x, me.y) for at, tile in pools.values())))
             elif ev == "speech_heard" and on and e["serial"] == me.serial and e["type"] == 0:
                 text = e["text"] or ""
                 if not (text.startswith("-") and text[1:].isdigit()):

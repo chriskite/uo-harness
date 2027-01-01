@@ -81,10 +81,14 @@ def scan(base):
                 if src is not None and key(src.name) == HARPY and e["type"] == 0 and dst is not None \
                         and (dst is me or dst.pet) and src.x is not None and dst.x is not None:
                     bolts[cheb((src.x, src.y), (dst.x, dst.y))] += 1
-            elif ev == "speech_heard" and e["type"] == 0:
-                text = e["text"] or ""
-                if not (text.startswith("-") and text[1:].isdigit()):
-                    continue
+            elif (ev == "damage" and int(e.get("amount") or 0) > 0) or (ev == "speech_heard" and e["type"] == 0):
+                if ev == "damage":
+                    amt = int(e["amount"])
+                else:
+                    text = e["text"] or ""
+                    if not (text.startswith("-") and text[1:].isdigit()):
+                        continue
+                    amt = int(text[1:])
                 s = e["serial"]
                 m = st.mobiles.get(s)
                 if s == me.serial:
@@ -101,7 +105,7 @@ def scan(base):
                 if who is None:
                     continue
                 eff = [f"{x[1]}/{x[2]}/{x[3]}" for x in effects if t - 1.0 <= x[0] <= t and x[5] == s]
-                nums.append({"t": t, "on": on, "v": int(text[1:]), "who": who, "harpies": len({a[1] for a in harp}),
+                nums.append({"t": t, "on": on, "v": amt, "who": who, "harpies": len({a[1] for a in harp}),
                              "d": cheb(harp[-1][4], pos), "effect": eff[-1] if eff else None, "pos": pos,
                              "by": harp[-1][1], "at": harp[-1][4],
                              "team": {**{"Logan": (me.x, me.y)},

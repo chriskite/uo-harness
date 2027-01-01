@@ -325,7 +325,25 @@ def scan(base: str, since: float, until: float) -> tuple[list[dict], dict]:
                 seen.append((t, "fx_to", None, (f["tx"], f["ty"]), (f["graphic"], f["hue"])))
         for e in rt.drain_events():
             ev = e["ev"]
-            if ev == "speech_heard":
+            if ev == "damage":
+                amt = int(e.get("amount") or 0)
+                if amt <= 0:
+                    continue
+                if e["serial"] == me.serial:
+                    if since <= t and place is not None:
+                        incidents.append(_incident(t, amt, me, st, place, seen, trail, hostile, kind_of))
+                        if t - gift_t <= AT_ONCE_S:
+                            incidents[-1]["gift"], gift_t = True, -1e9
+                        if dot_wait[0] is not None and t - dot_wait[0][0] <= AT_ONCE_S:
+                            _dot_on(incidents[-1], dot_wait[0][1])
+                        elif (tick := due(amt, t)) is not None:
+                            _dot_on(incidents[-1], tick)
+                        dot_wait[0] = None
+                else:
+                    m = st.mobiles.get(e["serial"])
+                    if m is not None and m.pet and m.x is not None:
+                        seen.append((t, "pet_hit", f"-{amt}", (m.x, m.y), (e["serial"], m.name or "a pet")))
+            elif ev == "speech_heard":
                 text = e["text"] or ""
                 m = st.mobiles.get(e["serial"])
                 if m is not None and e.get("name") and not m.name:   # its speech names it ('*emerges*')

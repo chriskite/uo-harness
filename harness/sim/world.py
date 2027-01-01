@@ -4771,7 +4771,7 @@ class World:
             self._walk(p)
         elif pid == 0xAD:
             self._speech(p)
-        elif pid == 0x03 and p[8:-1].decode("ascii", "replace").strip().lower() == "[rope":
+        elif pid == 0x03 and p[8:].split(b"\x00", 1)[0].decode("ascii", "replace").strip().lower() == "[rope":
             self._rope()
         elif pid == 0x12 and len(p) > 4 and p[3] == 0x24:
             self._skill(int(p[4:-1].decode("ascii").split()[0]))

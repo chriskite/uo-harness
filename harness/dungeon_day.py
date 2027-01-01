@@ -263,7 +263,9 @@ def scan_capture(logs: str, tag: str, since: float, until: float) -> dict:
         if t < since or t >= until or place is None:
             continue
         for e in events:
-            if e["ev"] == "speech_heard" and e["serial"] == me.serial and e["type"] == 0:
+            if e["ev"] == "damage" and e["serial"] == me.serial and int(e.get("amount") or 0) > 0:
+                out["damage"].append((t, int(e["amount"])))
+            elif e["ev"] == "speech_heard" and e["serial"] == me.serial and e["type"] == 0:
                 num = calibrate.NUMBER.match(e["text"] or "")
                 if num and num.group(1) == "-":
                     out["damage"].append((t, int(num.group(2))))

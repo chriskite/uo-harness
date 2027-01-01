@@ -430,23 +430,56 @@ def _p_compressed_gump(pkt):
     return d
 
 
+def _mobile_equip_v13(pkt: bytes) -> bool:
+    """Detect V13 16-byte item records vs V12 15-byte item records in 0x78 MobileEquip."""
+    rem = len(pkt) - 11
+    if rem <= 0 or pkt[-4:] != b"\x00\x00\x00\x00":
+        return False
+    m16, m15 = (rem % 16 == 0), (rem % 15 == 0)
+    if m16 and not m15:
+        return True
+    if m15 and not m16:
+        return False
+    if not m16:
+        return False
+    # LCM overlap (e.g. 240 B = 15 V13 records vs 16 V12 records): verify V13 record alignment
+    return all(
+        0x40000000 <= int.from_bytes(pkt[o:o + 4], "big") <= 0x7FFFFFFF
+        and int.from_bytes(pkt[o + 4:o + 8], "big") < 0x100000
+        for o in range(7, len(pkt) - 4, 16)
+    )
+
+
 def _p_mobile_equip(pkt):
-    """0x78 MobileEquip (V12 form of MobileIncoming, decomp MobileEquip
+    """0x78 MobileEquip (V12/V13 form of MobileIncoming, decomp MobileEquip
     @ 0x140190e20): serial u32be @3, then records until a 0 item serial:
-    item serial u32be, graphic u32be, layer u8, hue u16be, V12 u32be tail.
-    No graphic/position/notoriety fields (those arrive via 0x20). All 597
-    real 0x78 packets consume exactly under this grammar."""
+    item serial u32be, graphic u32be, layer u8, hue u16be, V12 u32be tail,
+    plus a V13 u8 tail (16 B/item in V13 vs 15 B/item in V12)."""
     r = _Reader(pkt)
     r.take(1)
     r.u16()
+    v13 = _mobile_equip_v13(pkt)
     d = {"serial": r.u32(), "equipment": []}
     while True:
         item = r.u32()
         if item == 0:
             break
-        d["equipment"].append({"serial": item, "graphic": r.u32(),
-                               "layer": r.u8(), "hue": r.u16(),
-                               "v12": r.u32()})
+        rec = {"serial": item, "graphic": r.u32(),
+               "layer": r.u8(), "hue": r.u16(),
+               "v12": r.u32()}
+        if v13:
+            rec["v13"] = r.u8()
+        d["equipment"].append(rec)
+    return d
+
+
+def _p_lift_reject(pkt):
+    """0x27 RejectMoveItemRequest: 2 B in V12 (`27 <reason>`), 6 B in V13 (`27 <reason> <serial u32be>`)."""
+    r = _Reader(pkt)
+    r.take(1)
+    d = {"reason": r.u8()}
+    if r.remaining() >= 4:
+        d["serial"] = r.u32()
     return d
 
 
@@ -607,6 +640,29 @@ def _p_quest_arrow(r, d):
     return d
 
 
+# V13 0xFF sub 0x25 OutlandsDamageNumber type enum (ClassicUO DamageNumberType @ 0x37e5ea,
+# verified live 2027-01-01 across sessions 130710, 132203, 132320).
+DAMAGE_NUMBER_KINDS = {
+    0: "melee",
+    1: "spell",
+    2: "poison",
+    3: "special",
+    4: "follower",
+    5: "provocation",
+    6: "damage_taken",
+    7: "follower_damage_taken",
+    8: "healing_dealt",
+    9: "cannon",
+    10: "crew",
+    11: "crew_damage_taken",
+    12: "rumble_team",
+    13: "rumble_enemy",
+    14: "healing_received",
+    15: "follower_healing",
+}
+HEALING_NUMBER_KINDS = frozenset({8, 14, 15})
+
+
 def _p_dialect(direction, pkt):
     """0xFF frame: <len u16be> <subId u32be> <payload> (doc §5)."""
     r = _Reader(pkt)
@@ -631,6 +687,15 @@ def _p_dialect(direction, pkt):
             _p_name_response(r, d)
         elif sub == 0x1A:
             _p_quest_arrow(r, d)
+        elif sub == 0x24:  # V13 server action-delay start (10 B: kind u8 [0=use/server, 1=lift], delay_ms u16be)
+            d["kind"] = r.u8()
+            d["delay_ms"] = r.u16()
+        elif sub == 0x25:  # V13 OutlandsDamageNumber (21 B)
+            d["amount"] = r.u32()
+            d["kind"] = r.u8()
+            d["flags"] = r.u8()
+            d["source"] = r.u32()
+            d["serial"] = r.u32()
         elif sub == 0xDEAD:  # OutlandsCorpseFlags @ 0x14019a440 (docs/WORLDMODEL.md)
             d["corpse"] = r.u32()
             d["serial"] = r.u32()     # the mobile that died
@@ -641,9 +706,9 @@ def _p_dialect(direction, pkt):
     else:
         if sub == 3:
             pass  # TimeSyncReq keepalive, empty payload
-        elif sub == 4:  # cast spell: u8 flag (0), u16be spell id
+        elif sub == 4:  # cast spell: u8 flag (0 -> u16be spell id; 1 -> 8-byte frame with no spell id)
             d["flag"] = r.u8()
-            d["spell_id"] = r.u16()
+            d["spell_id"] = r.u16() if r.remaining() >= 2 else 0
         elif sub == 9:  # item/object detail query: 01 0001 <serial>
             r.u8()
             r.u16()
@@ -659,7 +724,9 @@ def _p_speech(pkt):
     """0xAD unicode speech: type, hue, font, language, then either UTF-16BE
     text (plain) or, when type & 0xC0 (keyword-encoded, as the client sends
     speech containing speech.mul keywords), packed 12-bit keyword ids (count
-    first) followed by NUL-terminated UTF-8 text."""
+    first) followed by NUL-terminated UTF-8 text. Protocol V13 appends a
+    1-byte speech-origin flag after the NUL terminator (0x01 manual typing,
+    0x03 automated speech)."""
     r = _Reader(pkt)
     r.take(1)
     r.u16()
@@ -674,10 +741,17 @@ def _p_speech(pkt):
         d["keywords"] = [(nib[3 * i] << 8) | (nib[3 * i + 1] << 4) | nib[3 * i + 2]
                          for i in range(1, count + 1)]
         d["type"] &= ~0xC0 & 0xFF
-        d["text"] = r.take(len(pkt) - r.p).split(b"\x00", 1)[0].decode("utf-8", "replace")
+        raw_tail = r.take(len(pkt) - r.p)
+        text_bytes, sep, after = raw_tail.partition(b"\x00")
+        d["text"] = text_bytes.decode("utf-8", "replace")
+        if sep and len(after) == 1 and after[0] != 0:
+            d["origin"] = after[0]
     else:
-        d["text"] = r.take(len(pkt) - r.p).decode(
-            "utf-16-be", "replace").rstrip("\x00")
+        raw_tail = r.take(len(pkt) - r.p)
+        if len(raw_tail) & 1:
+            d["origin"] = raw_tail[-1]
+            raw_tail = raw_tail[:-1]
+        d["text"] = raw_tail.decode("utf-16-be", "replace").split("\x00", 1)[0]
     return d
 
 
@@ -820,12 +894,16 @@ def _p_boat_move(pkt):
 
 
 def _p_ascii_speech(pkt):
-    """C2S 0x03 ASCII speech (e.g. Razor ship hotkeys `[Forward`, `[Stop`):
-    type u8, hue u16, font u16, NUL-terminated ASCII text."""
+    """C2S 0x03 ASCII speech (e.g. Razor ship hotkeys `[Forward`, `[Stop`, `[Rope`):
+    type u8, hue u16, font u16, NUL-terminated ASCII text (+ V13 1-byte origin flag)."""
     r = _Reader(pkt)
     r.take(3)
     d = {"type": r.u8(), "hue": r.u16(), "font": r.u16(), "lang": ""}
-    d["text"] = r.take(r.remaining()).split(b"\x00", 1)[0].decode("ascii", "replace")
+    raw_tail = r.take(r.remaining())
+    text_bytes, sep, after = raw_tail.partition(b"\x00")
+    d["text"] = text_bytes.decode("ascii", "replace")
+    if sep and len(after) == 1 and after[0] != 0:
+        d["origin"] = after[0]
     return d
 
 
@@ -845,6 +923,7 @@ _PROC_S2C = {
     0x89: _p_corpse_equipment,
     0x16: _p_healthbar,
     0x17: _p_healthbar,
+    0x27: _p_lift_reject,
     0xB0: _p_open_gump,
     0xDD: _p_compressed_gump,
     0x78: _p_mobile_equip,

@@ -12,8 +12,8 @@ Field entry: (name, type, offset). Types:
   utf16:N                              fixed-width UTF-16BE, NUL-stripped
   skip:N                               N unread bytes
 
-Protocol version is 12 (confirmed by the session prelude handshake, doc §5),
-so only the V10/V11/V12 layouts are encoded; legacy variants are omitted.
+Protocol versions 12 and 13 (confirmed by the session prelude handshake, doc §5),
+so only the V10/V11/V12/V13 layouts are encoded; legacy variants are omitted.
 
 0xF3 note: the doc's 0xF3 table has an offset typo cascade after the serial
 field (its fields sum to 36, not the wire-proven 38). The table below follows
@@ -44,8 +44,8 @@ LAYOUTS_S2C: dict[int, list[tuple[str, str, int]]] = {
     # 0x2C DeathScreen / RunUO DeathStatus (2): action 0 = dead (sent first in
     # Mobile.OnDeath), 2 = sent after the ghost body; ClassicUO ignores 1
     0x2C: [("action", "u8", 1)],
-    # 0x27 RejectMoveItemRequest (2): the server refused our 0x07 lift (RunUO
-    # LiftRejectReason; 5 = "inspecific", as after a refused corpse in 20261003_125556)
+    # 0x27 RejectMoveItemRequest (2 B in V12; 6 B in V13 with serial u32be @2,
+    # parsed procedurally in parsers._p_lift_reject)
     0x27: [("reason", "u8", 1)],
     # 0xA1 UpdateHitpoints / 0xA2 UpdateMana / 0xA3 UpdateStamina (9)
     0xA1: [("serial", "u32be", 1), ("max", "u16be", 5),
@@ -80,7 +80,7 @@ LAYOUTS_S2C: dict[int, list[tuple[str, str, int]]] = {
            ("x", "u32be", 17), ("y", "u32be", 21), ("z", "i32be", 25),
            ("dir", "u8", 29), ("hue", "u16be", 30),
            ("flags", "u32be", 32), ("tail", "u16be", 36)],
-    # 0x2E EquipItem V12 (20)
+    # 0x2E EquipItem V12 (20) / V13 (21; trailing byte @20 unread here)
     0x2E: [("item", "u32be", 1), ("graphic", "u32be", 5),
            ("inc", "u32be", 9), ("layer", "u8", 13),
            ("parent", "u32be", 14), ("hue", "u16be", 18)],

@@ -115,7 +115,8 @@ def scan(job):
                              "explode": p[43], "hue": _u32(p, 44), "render": _u32(p, 48)}
                         effects.append((t, src, tgt, key, f))
             for e in events:
-                if e["ev"] == "speech_heard" and NUMBER.match(e.get("text") or ""):
+                if (e["ev"] == "damage" and int(e.get("amount") or 0) > 0) or (
+                        e["ev"] == "speech_heard" and NUMBER.match(e.get("text") or "")):
                     _k, pos, ours, _m = info(e["serial"])
                     if pos is not None:
                         numbers[e["serial"]].append((t, pos, ours))

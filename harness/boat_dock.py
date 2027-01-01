@@ -90,6 +90,12 @@ STARTUP_COMMANDS = (
     "[ShipHotbars",
     "[AbilitiesHotbar",
 )
+# Since 2027-01-01 (#17523), server `[command` hotbars open at logout reopen automatically on login.
+# Skip re-sending a hotbar startup command when its gump is already open in world["gumps"].
+_STARTUP_GUMP_BY_CMD = {
+    "[ShipHotbars": 0x492824C5,
+    "[AbilitiesHotbar": 0x69C42589,
+}
 
 LAWLESS_DOCK_IDS = frozenset({"pub_corpse_creek"})
 DTF_DOCK_TOME_TITLES = ("Public Dockmasters", "Alliance Dockmasters 2")
@@ -1080,7 +1086,16 @@ def startup_ship(io, *, gap_s: float = STARTUP_GAP_S, clock=time.monotonic, slee
     apart, with a spread (_script_gap); the Hold's double-click and the Spyglass's an item-use gap apart.
     `hold` in the result is the Hold of the ship we are aboard (find_own_hold), the only one double-clicked;
     None, and no double-click, when that ship or its hatch can't be told yet."""
+    st0, _ = io.poll()
+    open_gids = {
+        combat._serial(g["gump_id"])
+        for g in ((st0.get("world") or {}).get("gumps") or ())
+        if g.get("open") and g.get("gump_id") is not None
+    }
     for cmd in STARTUP_COMMANDS:
+        gid = _STARTUP_GUMP_BY_CMD.get(cmd)
+        if gid is not None and gid in open_gids:
+            continue
         io.send(actions.say_ascii(cmd))
         sleep(_script_gap(gap_s))
     st, _ = io.poll()

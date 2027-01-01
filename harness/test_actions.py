@@ -133,35 +133,42 @@ def test_dclick():
 
 def test_say_unicode():
     print("== say_unicode ==")
-    H = actions.CUO_SPEECH_HUE   # Outland Dan's client, whose speech these captures are
+    H = actions.CUO_SPEECH_HUE   # ClassicUO default speech_hue (0x02B2, verified in V13 session_20270101_130710)
     check("default hue is the placeholder the proxy stamps",
           actions.say_unicode("howdy")[4:6] == bytes(2))
-    # capture: ad 0018 00 02b2 0003 "ENU\0" <utf16be "howdy"> 0000
-    expect = bytes.fromhex("ad00180002b20003454e55000068006f0077006400790000")
+    # V13 manual typing: ad <len> 00 02b2 0003 "ENU\0" <utf16be> 0000 01
+    expect = bytes.fromhex("ad00190002b20003454e55000068006f007700640079000001")
     got = actions.say_unicode("howdy", hue=H)
-    check('say "howdy" matches capture byte-for-byte', got == expect,
+    check('say "howdy" matches V13 manual format', got == expect,
           got.hex())
-    # second captured sample: "[aspect" (28 bytes)
-    expect2 = bytes.fromhex("ad001c0002b20003454e5500005b0061007300700065006300740000")
-    check('say "[aspect" matches capture',
-          actions.say_unicode("[aspect", hue=H) == expect2)
-    # "[pouch" as sent by the stock client (session_20260929_161433, src=client)
-    expect3 = bytes.fromhex("ad001a0002b20003454e5500005b0070006f0075006300680000")
-    check('say "[pouch" matches capture',
+    # V13 live capture (session_20270101_130710, src=client): "hello world" (37 B) and "[Aspect" (29 B)
+    expect_hw = bytes.fromhex("ad00250002b20003454e550000680065006c006c006f00200077006f0072006c0064000001")
+    check('say "hello world" matches V13 capture byte-for-byte',
+          actions.say_unicode("hello world", hue=H) == expect_hw,
+          actions.say_unicode("hello world", hue=H).hex())
+    expect2 = bytes.fromhex("ad001d0002b20003454e5500005b004100730070006500630074000001")
+    check('say "[Aspect" matches V13 capture byte-for-byte',
+          actions.say_unicode("[Aspect", hue=H) == expect2)
+    expect3 = bytes.fromhex("ad001b0002b20003454e5500005b0070006f007500630068000001")
+    check('say "[pouch" matches V13 manual format',
           actions.say_unicode("[pouch", hue=H) == expect3)
+    # V13 automated unencoded speech (Razor script `[Embark` in session_20270101_130710, hue 0x0044)
+    expect_auto = bytes.fromhex("ad001d0000440003454e5500005b0045006d006200610072006b000003")
+    check('automated say_unicode "[Embark" matches V13 Razor script capture',
+          actions.say_unicode("[Embark", hue=0x0044, automated=True) == expect_auto)
+    # V13 ASCII speech (`[Rope` in session_20270101_130710)
+    check('say_ascii "[Rope" matches V13 capture byte-for-byte',
+          actions.say_ascii("[Rope") == bytes.fromhex("03000f00003300005b526f70650003"),
+          actions.say_ascii("[Rope").hex())
     # the stock client sent these UNENCODED, so no speech.mul keyword matches
     for t in ("howdy", "[aspect", "[pouch"):
         kw = speech.get_keywords(t)
         check(f'no keywords for "{t}"', kw == [], str(kw))
-    # "hello" is speech.mul entry 59 (exact-match keyword, no '*'). The
-    # unencoded "hello" in session_20260928_211622 was a harness injection by
-    # the pre-keyword say_unicode, NOT stock output: the Outlands client's
-    # IsMatch (@ 0x1401bba40) is the upstream algorithm, so it would encode it.
-    # count 1 -> 00 | (1<<4 | 0x03B>>8)=10 | 3b; then utf8 "hello" 00
+    # "hello" is speech.mul entry 59 (exact-match keyword, no '*').
     check('"hello" keywords == [59]', speech.get_keywords("hello") == [59])
-    check('say "hello" is encoded',
+    check('say "hello" is encoded with V13 manual origin 0x01',
           actions.say_unicode("hello", hue=H) == bytes.fromhex(
-              "ad0015c002b20003454e550000103b") + b"hello\x00",
+              "ad0016c002b20003454e550000103b") + b"hello\x00\x01",
           actions.say_unicode("hello", hue=H).hex())
     check('"hello there" does not match exact-only entry 59',
           59 not in speech.get_keywords("hello there"))
@@ -211,16 +218,15 @@ def test_speech_keywords():
     pkt = actions.say_unicode("bank", hue=actions.CUO_SPEECH_HUE)
     print(f"    'bank' -> {pkt.hex()}")
     check("bank: length field == len(pkt)",
-          int.from_bytes(pkt[1:3], "big") == len(pkt) == 0x16, pkt.hex())
+          int.from_bytes(pkt[1:3], "big") == len(pkt) == 0x17, pkt.hex())
     check("bank: type 0xC0 (encoded)", pkt[3] == 0xC0)
     check("bank: hue/font/lang",
           pkt[4:12] == bytes.fromhex("02b20003") + b"ENU\x00")
     check("bank: keyword bytes 00 20 02 00 20 (count 2, ids 2, 2)",
           pkt[12:17] == bytes.fromhex("0020020020"))
-    check("bank: utf8 text + NUL", pkt[17:] == b"bank\x00")
-    # stock client capture (logs/session_20260929_161433.c2s.raw)
-    check('say "bank" matches stock-client capture byte-for-byte',
-          pkt == bytes.fromhex("ad0016c002b20003454e5500002002002062616e6b00"))
+    check("bank: utf8 text + NUL + V13 manual origin", pkt[17:] == b"bank\x00\x01")
+    check('say "bank" matches V13 stock-client format byte-for-byte',
+          pkt == bytes.fromhex("ad0017c002b20003454e5500002002002062616e6b0001"))
     # type/hue parameters flow into the encoded form (type |= 0xC0)
     yell = actions.say_unicode("bank", hue=0x0035, msg_type=0x09)
     check("encoded yell keeps base type bits", yell[3] == 0xC9 and
@@ -228,13 +234,13 @@ def test_speech_keywords():
 
 
 def test_razor_say():
-    print("== razor_say (pet commands as Logan Wolf's Razor hotkeys sent them) ==")
-    # session 20261012_210013, src=client: hue 0x03B1, keyword-encoded, double NUL
-    for text, cap in (("All Guard Me", "ad0020c003b10003454e550000300716b199416c6c204775617264204d650000"),
-                      ("All Kill", "ad001bc003b10003454e550000215d1680416c6c204b696c6c0000"),
-                      ("All Follow Me", "ad0021c003b10003454e55000030e816316c416c6c20466f6c6c6f77204d650000")):
+    print("== razor_say (pet commands as Logan Wolf's V13 Razor hotkeys sent them) ==")
+    # V13 live capture (session 20270101_130710, src=client): hue 0x03B1, keyword-encoded, trailing 0x00 0x03
+    for text, cap in (("All Guard Me", "ad0020c003b10003454e550000300716b199416c6c204775617264204d650003"),
+                      ("All Kill", "ad001bc003b10003454e550000215d1680416c6c204b696c6c0003"),
+                      ("All Follow Me", "ad0021c003b10003454e55000030e816316c416c6c20466f6c6c6f77204d650003")):
         got = actions.razor_say(text)
-        check(f"razor_say {text!r} matches capture", got == bytes.fromhex(cap), got.hex())
+        check(f"razor_say {text!r} matches V13 capture", got == bytes.fromhex(cap), got.hex())
     try:
         actions.razor_say("howdy")
         check("no keyword: refused (no captured Razor shape)", False)
@@ -274,9 +280,10 @@ def test_speech_hue_stamp():
             out = t.inject_c2s(room, "agent")
             check("before the client speaks: the profile's speech_hue (Logan Wolf 0x0170)",
                   out == actions.say_unicode("room", hue=0x0170), out.hex())
-            # Razor's pet hotkeys (0x03B1, double NUL) are not the character's typing
+            # Razor's pet hotkeys (0x03B1, 0x03 automated) and automated client macros teach nothing
             t.inject_c2s(actions.razor_say("All Guard Me"), "client")
-            check("a Razor pet command from the client teaches nothing",
+            t.inject_c2s(actions.say_unicode("[ShipMenu", hue=0x0199, automated=True), "client")
+            check("automated client/Razor speech teaches nothing",
                   hue(t.inject_c2s(room, "agent")) == 0x0170)
             t.inject_c2s(actions.say_unicode("vendor buy", hue=0x0239), "client")
             check("the client's typed (encoded, one NUL) hue wins over the profile",
@@ -751,9 +758,9 @@ async def injection_test():
         check("logged walk is the relayed plaintext",
               walk_logs == [relayed[0].hex()], str(walk_logs))
         speech = [e for e in c2s if e["id"] == "0xAD"]
-        check("logged speech matches capture format",
+        check("logged speech matches V13 capture format",
               speech and speech[0]["hex"]
-              == "ad00180002b20003454e55000068006f0077006400790000")
+              == "ad00190002b20003454e55000068006f007700640079000001")
     finally:
         proxy.terminate()
         server_task.cancel()

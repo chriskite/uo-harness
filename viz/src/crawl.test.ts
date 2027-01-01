@@ -22,6 +22,8 @@ const GOLD = 0x429a63d9;
 let seq = 0;
 const ev = (t: number, data: EventData, origin: Origin = "world"): EventEnvelope => ({ seq: seq++, t, origin, data });
 const hit = (t: number, serial: number, n: number) => ev(t, { ev: "speech_heard", serial, text: `-${n}`, type: 0 });
+const hitV13 = (t: number, serial: number, n: number) =>
+  ev(t, { ev: "damage", serial, amount: n, kind: "damage_taken", kind_id: 6, source: WORM });
 const prune = (t: number, serial: number) => ev(t, { ev: "prune", serial, why: "dead" });
 const death = (t: number, serial: number, corpse: number, notoriety = 3, name = "a bloodworm corpse") =>
   ev(t, { ev: "mobile_death", serial, corpse, name, notoriety });
@@ -49,6 +51,11 @@ describe("foldCrawl kills", () => {
     expect(fold(c, kill(1000))).toBe(true);
     expect(c.session?.start).toBe(990);
     expect(c.session?.kills).toEqual([{ t: 1000, name: "bloodworm" }]);
+    // V13 `damage` event starts a fight and tallies self damage taken identically
+    const c2 = emptyCrawl(SELF);
+    expect(fold(c2, [hitV13(990, WORM, 25), prune(1000, WORM), death(1000, WORM, CORPSE), hitV13(1005, 0x00104a60, 12)])).toBe(true);
+    expect(c2.session?.start).toBe(990);
+    expect(c2.session?.taken).toBe(12);
   });
   test("someone else's kill (blue), a corpse sent alone, a pet's or a player's death are not kills", () => {
     const c = emptyCrawl(SELF);

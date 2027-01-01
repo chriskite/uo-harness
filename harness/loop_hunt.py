@@ -3042,7 +3042,7 @@ class HuntLoop:
             elif kind == "speech_heard" and (ev.get("text") or "").startswith(AMULET_TEXT) \
                     and serial_of(ev.get("serial") or 0) in (self.me(st), 0xFFFFFFFF):
                 self.on_amulet(st, ev["text"])   # over our head or the system's; a player saying it is not ours
-            elif kind == "damage" or (kind == "speech_heard" and DAMAGE_TEXT.match(ev.get("text") or "")):
+            elif combat.damage_amount(ev) is not None and ev.get("serial") is not None:
                 self.hurt_t[serial_of(ev["serial"])] = time.monotonic()
         if self.oxy is not None and (pos := self.pos(st)) is not None:
             self.oxy.update(tuple(pos[:2]), new, time.monotonic(), st["world"]["self"].get("map") or 0)
@@ -3941,7 +3941,9 @@ class HuntLoop:
                 self.link.act(pkt)
             st2 = self.wait_for(lambda st2: rejected() or landed(st2), CONTAINER_WAIT_S)
             if not rejected():
-                self.lift_ok_t = sent
+                # Anchor lift pacing to completion time when the server confirms landing (under the V13
+                # 200 ms holdback window a lift sent slightly early executes when the prior delay ends).
+                self.lift_ok_t = time.monotonic() if st2 is not None else sent
                 return "taken" if st2 is not None else "unseen"
             if not combat.lift_wait_refused(self.link.events[lift_mark:]) or attempt == combat.LIFT_TRIES:
                 log(f"lift of 0x{s:08X} rejected: not taken")
@@ -5203,6 +5205,7 @@ class HuntLoop:
         a = self.watch.update(st, recall_s=0.0, margin_s=0.0)
         players = [t for t in a.threats if t.player]
         names = {(t.name or "").lower() for t in players}
+        hostile_sers = {t.serial for t in players if hostile_player(t)}
         red_near = any(hostile_player(t) and 0 <= t.distance <= self.watch.params.player_strike_range for t in players)
         for text in self.lines_over_us(st, ROPE_CALM_S):
             if text.endswith(ATTACKED_BY) and (text[: -len(ATTACKED_BY)].lower() in names
@@ -5210,6 +5213,16 @@ class HuntLoop:
                 return False
             if red_near and DAMAGE_TEXT.match(text):
                 return False
+        if red_near or hostile_sers:
+            me, now = self.me(st), time.time()
+            ev, et = self.link.events, self.link.event_t
+            for i in range(len(ev) - 1, -1, -1):
+                if now - et[i] > ROPE_CALM_S:
+                    break
+                e = ev[i]
+                if e.get("ev") == "damage" and serial_of(e.get("serial") or 0) == me and combat.damage_amount(e):
+                    if red_near or (e.get("source") and serial_of(e["source"]) in hostile_sers):
+                        return False
         return True
 
     def lines_over_us(self, st, within_s: float) -> list[str]:

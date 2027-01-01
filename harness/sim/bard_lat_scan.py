@@ -72,7 +72,8 @@ def scan(base, lines):
                 pending[1] -= 1
                 if pending[1] <= 0:
                     pending = None
-            elif e["ev"] == "speech_heard" and NUMBER.match(e.get("text") or ""):
+            elif (e["ev"] == "damage" and int(e.get("amount") or 0) > 0) or (
+                    e["ev"] == "speech_heard" and NUMBER.match(e.get("text") or "")):
                 aggro.setdefault(e["serial"], t)
             elif e["ev"] == "mobile_death":
                 dead.setdefault(e["serial"], t)

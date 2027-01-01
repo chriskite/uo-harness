@@ -15879,43 +15879,42 @@ change takes effect at the proxy's next restart.
   as a bandage's cursor wait]. The ability press and the Spyglass click now read the state again right before
   sending (`FishingLoop._live_gump`); the Spyglass click waits for a later tick when the gump it was chosen from is gone.
 
-## Patch Notes for January 1, 2027 (thread 6432, ingested `#17498`–`#17534`): protocol & harness watch-items
+## Patch Notes for January 1, 2027 (thread 6432, `#17498`–`#17534`): Protocol V13 wire verification & implementation
 
 Source: `https://forums.uooutlands.com/index.php?threads/patch-notes-for-january-1-2027.6432/` (staff post `34078` by
 `tranq_`, 2027-01-01; ingested into `outlands_web.db` as `forum:6432` and synced via `web_kb.py` into `harness.db`
-`#17498`–`#17534`, superseding the duplicate `2026-07-14` beta `Thief's target (1/2)` chunk). Full codebase impact audit,
-affected file/line inventory and post-patch verification runbook: `docs/PATCH_2027_01_01_AUDIT.md`. Nothing below is
-verified on the wire yet — verify on the first post-patch capture:
+`#17498`–`#17534`). Full codebase audit: `docs/PATCH_2027_01_01_AUDIT.md`. Verified live on 2027-01-01 across patched
+`ClassicUO.exe` (`71,791,280` B, `sha256: 4b2c0202ec2de12b…`) and four post-patch captures (`session_20270101_130710`,
+`132203`, `132311`, `132320`):
 
-- **Overhead damage & healing numbers have their own packet (`#17520`).** Previously mobs/players showed damage and
-  heals as type-0 overhead speech (`"-57"`, `"+34"`). Now: *"Overhead damage and healing numbers are now sent through
-  their own packet and drawn by the client"*, categorized into 15 types (melee, spell, poison, special, follower,
-  provocation, damage taken, follower damage taken, healing dealt/received, follower healing, cannon damage, crew
-  damage/taken). `uo/s2c.py` frames per Huffman flush segment so unknown S2C packets will not desync the proxy, **but**
-  every consumer reading `"-N"` from `speech_heard` (`damage_review.py`, `play_review.py`, `tamer.py`, `loop_hunt.py`,
-  `fishing_combat.py`) will stop seeing overhead numbers once this packet replaces type-0 speech until the new packet is
-  identified in a post-patch capture and decoded in `world/`.
-- **Server-side action pacing & lift-reject serial (`#17505`).**
-  - Uses, lifts and bandage targets arriving up to **200 ms** before action delay ends (and spell casts up to **200 ms**
-    before spell recovery ends) are held by the server and executed when the delay expires instead of being rejected
-    with `"You must wait to perform another action"`.
-  - *"The server now lets the client know whenever an action delay starts, including the ones the client didn't start
-    itself (e.g. stealing, the adventurer's rope or commands like [Rope)."* Watch for a new S2C packet or `0xFF` sub.
-  - *"When the server rejects a lift, it now tells the client which item it rejected, so the correct item gets bounced
-    back."* Check whether S2C `0x27` (`LAYOUTS_S2C[0x27]`, currently 2 B: `reason: u8`) was widened with an item serial
-    or replaced by an extended packet.
-- **Journal `"Manually typing"` vs `"Automated speech"` (`#17529`).** Journal tabs can filter player messages by
-  `"Manually typing"` vs `"Automated speech"` (*"everything players send with client hotkeys, scripts and Razor
-  macros"*). Check on the first post-patch capture whether C2S `0xAD` (or S2C `0xAE`/`0x1C` / an `0xFF` extension) now
-  carries a flag distinguishing chat-bar `Enter` speech from hotkey/macro/Razor speech (see `ANTICHEAT.md` §10 A15).
-- **Loot bag vs grab bag (`#17511`–`#17512`).** Grab bag split into `lootbag` (grid loot + dclick loot; valid inside
-  backpack **or when set to a ship's hold within 2 tiles**) and `grabbag`; new option `"Reset loot bag on death"`. The
-  harness manages its own `ctl lootbag` drop container (`pouch.py`) and explicit `0x07`/`0x08` drops.
-- **Server gumps & codex hotbars (`#17523`).** Server gumps opened via `[command` (including ship, chivalry, necromancy
-  and codex hotbars) reopen automatically on next login, and each codex now has its own hotbar (`[CodexHotbar <skill>`).
-- **Client-side targeting & auto-open corpses (`#17518`–`#17519`, `#17534`).** Optional client-side range-ring and LOS
-  checks under `Options => Combat & Spells => Targeting` block out-of-range / no-LOS ground targets in the client UI
-  (off unless enabled; agent `0x6C` packets bypass the client UI, so keep agent range/LOS checks aligned). Client
-  `Auto open corpses` no longer spams repeated open requests while waiting or after a server refusal (cf. `ANTICHEAT.md`
-  §10 A14; harness still keeps client Auto Open Corpses off). Ships no longer move unevenly or lose their hull on
-  screen, and Razor no longer loses track of items aboard a moving ship (`#17534`).
+- **Protocol version `13` (`0x0D`) & framing:** S2C login prelude is `ff 000d 00000000 0000000d <s2c_key> <c2s_key>`
+  (`uo/s2c.py` `prelude_keys` accepts `0x0C` and `0x0D`). `_deltaV12ToV13` in `BuildPacketTable` (`@0x1b341d`) makes **0 C2S
+  packet-length changes** (`0` `c2s_desync` across all captures) and widens two fixed S2C packets:
+  - **S2C `0x27` (`LiftReject`, `2 → 6` B):** `27 <reason:u8> <serial:u32be>` (`27 05 4456f8e2`). Parsed in
+    `world/parsers._p_lift_reject` (backwards-compatible with 2 B V12); `proxy.SessionTap` clears `agent_held` on match.
+  - **S2C `0x2E` (`EquipItem`, `20 → 21` B) & S2C `0x78` (`MobileEquip`, `15 → 16` B/item):** Both append a trailing V13
+    `u8` byte (`0x2B` / `0x3A` / `0x1D`) per equipped item after `hue`/`v12`. `world/parsers._p_mobile_equip` auto-detects
+    16-byte V13 vs 15-byte V12 item stride (`0` parse failures across both V12 and V13 sessions; `0x3C` stays `26` B/item).
+- **Overhead damage & healing packet — S2C `0xFF` sub `0x25` (`OutlandsDamageNumber`, 21 B, `#17520`):**
+  `ff 0015 00000025 <amount:u32be> <kind:u8> <flags:u8> <source:u32be> <serial:u32be>`, replacing type-0 `"-N"`/`"+N"`
+  speech. Exact 16-entry `DamageNumberType` enum (`ClassicUO.exe` `@0x37e5ea`, matching `profile.json`
+  `damage_number_hues`): `0=melee`, `1=spell`, `2=poison`, `3=special`, `4=follower`, `5=provocation`, `6=damage_taken`,
+  `7=follower_damage_taken`, `8=healing_dealt`, `9=cannon`, `10=crew`, `11=crew_damage_taken`, `12=rumble_team`,
+  `13=rumble_enemy`, `14=healing_received`, `15=follower_healing`. `WorldRuntime` emits `"heal"` for `{8, 14, 15}` and
+  `"damage"` for all other kinds (`source=None` when wire `source == 0`, e.g. trapped pouch / fall damage). Dual-read
+  helpers (`world.runtime.damage_amount` / `combat.damage_amount`, `viz` `damageAmount`) keep all historical `"-N"`
+  `speech_heard` replays and V13 `damage` events working across `tamer.py`, `loop_hunt.py`, `threats.py`, `damage_review.py`,
+  `play_review.py`, `dungeon_day.py`, `crawl.py`, `sim/*`, and `viz/`.
+- **Server action-delay start — S2C `0xFF` sub `0x24` (10 B, `#17505`):**
+  `ff 000a 00000024 <kind:u8> <delay_ms:u16be>` (`kind=0` use/server command including `[Rope`, `kind=1` accepted `0x07`
+  lift; `delay_ms=500` or `1000`). Stored in `state.action_delay` and emitted as `action_delay`; `loop_hunt.py:grab`
+  anchors `lift_ok_t` to completion time under the server's 200 ms holdback window (`#17501`).
+- **C2S speech-origin trailer (`"Manually typing"` vs `"Automated speech"`, `#17525`, `#17529`):**
+  Both C2S `0xAD` and C2S `0x03` append a 1-byte origin flag after the string NUL terminator: `0x01` (`SPEECH_MANUAL`,
+  chat-bar `Enter`) vs `0x03` (`SPEECH_AUTOMATED`, hotkeys, scripts, Razor macros; `ANTICHEAT.md` §10 A15). `profile.json`
+  still stores own `[Say]` hue under `"speech_hue"`. Updated in `actions.py`, `proxy.py`, `world/parsers.py`, and `sim/world.py`.
+- **Server gumps & `[command` hotbars (`#17523`):**
+  V13 numeric fields use `{ textentrylimited x y w h hue id line limit 2 enter_btn }` (confirmed on harvest captcha
+  `0x00000001` and Storage Shelf `Retrieve Items` `0xBEC6217A`), submitting unformatted digits in `0xB1`. `uo/gumps.py`
+  strips `,` thousand separators on untouched default `mode == 2` entries, and `boat_dock.py:startup_ship` skips
+  `[ShipHotbars` / `[AbilitiesHotbar` when already auto-reopened on login.

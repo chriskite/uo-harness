@@ -103,7 +103,7 @@ def replay_session(c2s_path, s2c_path, on_s2c=None):
 
     # S2C: one flush segment == one packet
     for pkt in s2c_pkts:
-        if outlands_length(pkt) != len(pkt):
+        if outlands_length(pkt, version=rt.state.protocol_version) != len(pkt):
             stats["s2c_length_mismatch"] += 1
         rt.feed_packet(S2C, pkt)
         if on_s2c is not None:

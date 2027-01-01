@@ -119,6 +119,15 @@ class EffScan(ws.CaptureScan):
             elif pid == 0x1B:
                 d = parse_packet("s2c", p)
                 self.me_pos.append((t, d["x"], d["y"]))
+            elif pid == 0xFF and self._where is not None and len(p) >= 21 and int.from_bytes(p[3:7], "big") == 0x25:
+                d = parse_packet("s2c", p)
+                s, amount = d["serial"], d["amount"]
+                if d["kind"] not in (8, 14, 15) and amount > 0 and s != self.me and s not in wl.SYSTEM \
+                        and self._noto.get(s) not in ws.FRIENDLY:
+                    self.dmg.append((t, s, amount))
+                    m = self._mob(s, t)
+                    if m["dmg_first"] is None:
+                        m["dmg_first"] = t
             elif pid in (0x1C, 0xAE) and self._where is not None:
                 d = parse_packet("s2c", p)
                 s, text = d["serial"], d["text"] or ""

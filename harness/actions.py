@@ -136,14 +136,17 @@ SPEECH_HUE_OWN = 0x0000
 CUO_SPEECH_HUE = 0x02B2   # ClassicUO's default profile speech_hue (690)
 SPEECH_FONT = 0x0003
 SPEECH_LANG = b"ENU\x00"
-# Razor's built-in "Say" hotkeys (the pet commands) differ from the client's typed speech: Razor's
-# own speech hue (default 0x03B1; Logan Wolf's profiles set none) instead of the client
-# profile's, and the keyword-encoded body ends in two NULs, not one. Every pet command in Logan
-# Wolf's captures (56: sessions 20261010_204420, 20261011_115828, 20261012_210013) is
-# `ad <len> c0 03b1 0003 "ENU\0" <keywords> <utf8> 00 00`, while his typed speech in the same
-# sessions is hue 0x0170 with one NUL (docs/NOTES.md "Pet commands are Razor-shaped speech").
+# Protocol V13 trailing 1-byte speech-origin flag appended after the NUL terminator on both
+# 0xAD (Send_UnicodeSpeechRequest) and 0x03 (Send_AsciiSpeechRequest):
+#   0x01 = manually typed in the ClassicUO chat bar ("hello world", "[Eject", "[Aspect")
+#   0x03 = automated speech (Razor Say hotkeys, Razor scripts, client Say macros; bit 0x02 =
+#          FLAG_BLOCK_AUTOMATED_SPEECH). Verified live 2027-01-01 (session 20270101_130710).
+SPEECH_MANUAL = 0x01
+SPEECH_AUTOMATED = 0x03
+# Razor's built-in "Say" hotkeys (the pet commands) use Razor's own speech hue (default 0x03B1)
+# and the automated speech origin byte (0x03 in V13; replacing V12's trailing 0x00).
 RAZOR_SPEECH_HUE = 0x03B1
-RAZOR_SYS_HUE = 0x0044    # Razor's SysColor: a Razor script's `say` (upstream source, never captured)
+RAZOR_SYS_HUE = 0x0044    # Razor's SysColor: a Razor script's `say` (session 20270101_130710)
 
 
 class WalkSequencer:
@@ -211,10 +214,12 @@ def dclick(serial: int) -> bytes:
 
 
 def say_unicode(text: str, hue: int = SPEECH_HUE_OWN, font: int = SPEECH_FONT,
-                lang: bytes = SPEECH_LANG, msg_type: int = SPEECH_TYPE) -> bytes:
-    """0xAD unicode speech, byte-identical to the stock client's
+                lang: bytes = SPEECH_LANG, msg_type: int = SPEECH_TYPE, *,
+                automated: bool = False) -> bytes:
+    """0xAD unicode speech, byte-identical to the V13 stock client's
     Send_UnicodeSpeechRequest: if speech.mul keywords match `text`, the
-    encoded form (type|0xC0, keyword ids, UTF-8 + NUL); else UTF-16BE + NUL16.
+    encoded form (type|0xC0, keyword ids, UTF-8 + NUL + origin); else
+    UTF-16BE + NUL16 + origin (0x01 manual typing, 0x03 automated speech).
     The default hue is the SPEECH_HUE_OWN placeholder, stamped by the proxy.
     """
     _check_u8(msg_type, "msg_type")
@@ -222,37 +227,37 @@ def say_unicode(text: str, hue: int = SPEECH_HUE_OWN, font: int = SPEECH_FONT,
     _check_u16(font, "font")
     if len(lang) != 4:
         raise ValueError("lang must be exactly 4 bytes (e.g. b'ENU\\x00')")
+    origin = bytes([SPEECH_AUTOMATED if automated else SPEECH_MANUAL])
     ids = speech.get_keywords(text)
     if ids:
         msg_type |= SPEECH_ENCODED
-        body = speech.encode_keywords(ids) + text.encode("utf-8") + b"\x00"
+        body = speech.encode_keywords(ids) + text.encode("utf-8") + b"\x00" + origin
     else:
-        body = text.encode("utf-16-be") + b"\x00\x00"
+        body = text.encode("utf-16-be") + b"\x00\x00" + origin
     length = 1 + 2 + 1 + 2 + 2 + 4 + len(body)
     return (struct.pack(">BHBHH", 0xAD, length, msg_type, hue, font)
             + lang + body)
 
 
 def razor_say(text: str, hue: int = RAZOR_SPEECH_HUE) -> bytes:
-    """0xAD as Razor's hotkey "Say" sends a keyword phrase (RAZOR_SPEECH_HUE note): the stock
-    encoded form with Razor's hue and a second trailing NUL. Only phrases with speech.mul
-    keywords (the pet commands): Razor's unencoded shape was never captured (ValueError)."""
+    """0xAD as Razor's hotkey "Say" sends a keyword phrase in V13: the stock encoded form with
+    Razor's hue and the automated origin trailer (0x03). Only phrases with speech.mul keywords
+    (the pet commands): Razor's hotkey Say is only used for keyword pet commands here."""
     if not speech.get_keywords(text):
         raise ValueError(f"{text!r} has no speech.mul keyword: no captured Razor shape for it")
-    pkt = say_unicode(text, hue=hue) + b"\x00"
-    return pkt[:1] + struct.pack(">H", len(pkt)) + pkt[3:]
+    return say_unicode(text, hue=hue, automated=True)
 
 
-ASCII_SPEECH_HUE = 0x0033      # 0x03 as Logan Wolf's client sent "[Rope" (20261013_173449, 20261014_173858)
+ASCII_SPEECH_HUE = 0x0033      # 0x03 as Logan Wolf's client sent "[Rope" (20261013_173449, 20270101_130710)
 
 
 def say_ascii(text: str, hue: int = ASCII_SPEECH_HUE, font: int = 0, msg_type: int = 0) -> bytes:
-    """0x03 ASCII speech: `03 <len u16> <type u8> <hue u16> <font u16> <text> 00`. Live ground truth:
-    "[Rope" (an Adventurer's Rope, the server's "[" command) as `03 000e 00 0033 0000 5b526f706500`."""
+    """0x03 ASCII speech (V13): `03 <len u16> <type u8> <hue u16> <font u16> <text> 00 03`.
+    Live V13 ground truth (session 20270101_130710): "[Rope" as `03 000f 00 0033 0000 5b526f70650003`."""
     _check_u8(msg_type, "msg_type")
     _check_u16(hue, "hue")
     _check_u16(font, "font")
-    return _var(0x03, struct.pack(">BHH", msg_type, hue, font) + _ascii(text, "text") + b"\x00")
+    return _var(0x03, struct.pack(">BHH", msg_type, hue, font) + _ascii(text, "text") + b"\x00" + bytes([SPEECH_AUTOMATED]))
 
 
 def single_click(serial: int) -> bytes:

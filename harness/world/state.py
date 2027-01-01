@@ -304,6 +304,8 @@ class StateStore:
         self.buffs: dict[int, dict[int, dict]] = {}  # serial -> icon id -> info
         # latest S2C 0xFF sub 3 TimeSync: the server's ms clock ("ms") at our time "t"
         self.server_time: dict | None = None
+        # latest S2C 0xFF sub 0x24 V13 action-delay start: {"kind": 0|1, "delay_ms": int, "t": float}
+        self.action_delay: dict | None = None
         self.containers: set[int] = set()
         self.protocol_version: int | None = None
         self.characters: list[str] = []  # 0xA9 character-list slot names
@@ -601,6 +603,7 @@ class StateStore:
             "buffs": {_h(s): {str(i): {**b, "ends_t": self.buff_ends_t(b)} for i, b in sorted(v.items())}
                       for s, v in sorted(self.buffs.items()) if s in live},
             "server_time": self.server_time,
+            "action_delay": self.action_delay,
             "containers": [_h(s) for s in sorted(self.containers)],
             "status_requested": [_h(s) for s in sorted(self.status_requested)],
             "worn_layers": {_h(s): layer for s, layer in sorted(self.worn_layers.items())},

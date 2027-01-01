@@ -277,14 +277,19 @@ def _scan(job) -> list[dict]:
                     continue                  # a player
                 w["met"][k] = w["met"].get(k, 0) + 1
         for e in evs:
-            if e["ev"] != "speech_heard":
+            if e["ev"] == "damage":
+                if not on_level or int(e.get("amount") or 0) <= 0:
+                    continue
+                s, n = e["serial"], int(e["amount"])
+            elif e["ev"] != "speech_heard":
                 continue
-            if e.get("text") == WL_GIFT_LINES["trap"] and e["serial"] == me_serial:
+            elif e.get("text") == WL_GIFT_LINES["trap"] and e["serial"] == me_serial:
                 gift_t = t
                 continue
-            if not on_level or not (m := NUM.match(e.get("text") or "")) or m.group(1) != "-":
+            elif not on_level or not (m := NUM.match(e.get("text") or "")) or m.group(1) != "-":
                 continue
-            s, n = e["serial"], int(m.group(2))
+            else:
+                s, n = e["serial"], int(m.group(2))
             if s in pets:
                 w["pets"][pets[s]] += n
             elif s == me_serial:

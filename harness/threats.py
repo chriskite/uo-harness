@@ -713,7 +713,10 @@ def damage_signal(state, *, now: float, params: Params, hits_history=(), since: 
             continue
         kind = ev.get("ev")
         if kind == "damage" and me_serial is not None and ev.get("serial") == me_serial:
-            dmg += 1
+            # Classic 0x0B has no `kind`; V13 0xFF sub 0x25 carries `kind` and `source` (None on
+            # unattributed environmental / fall / own-pouch damage, mobile serial on attacks).
+            if "kind" not in ev or ev.get("source"):
+                dmg += 1
         elif kind == "swing" and me_serial is not None and ev.get("defender") == me_serial:
             swings += 1
         elif spell_on_us(ev, me_serial)[0]:

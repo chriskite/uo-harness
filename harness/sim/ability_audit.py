@@ -180,6 +180,13 @@ def scan(job) -> tuple[str, list[dict]]:
             if not calibrate.in_region(me.x, me.y, me.map):
                 continue
             for e in events:
+                if e["ev"] == "damage":
+                    if e["serial"] == me.serial and int(e.get("amount") or 0) > 0:
+                        while recent and t - recent[0]["t"] > AFTER_S:
+                            recent.popleft()
+                        for r in recent:
+                            r["after"].append([round(t - r["t"], 2), int(e["amount"])])
+                    continue
                 if e["ev"] != "speech_heard":
                     continue
                 text = e["text"] or ""

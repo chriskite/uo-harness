@@ -158,7 +158,9 @@ def collect(packets):
             last_self = (me.x, me.y, me.z)
             pos[LOGAN].append((t, me.x, me.y, me.z, me.direction))
         for e in events:
-            if e["ev"] == "speech_heard" and (mm := NUMBER.match(e.get("text") or "")):
+            if e["ev"] == "damage" and int(e.get("amount") or 0) > 0:
+                numbers.append((t, e["serial"], int(e["amount"])))
+            elif e["ev"] == "speech_heard" and (mm := NUMBER.match(e.get("text") or "")):
                 numbers.append((t, e["serial"], int(mm.group(1))))
             elif e["ev"] == "speech" and d == "c2s":
                 says.append((t, src, e.get("text") or ""))
