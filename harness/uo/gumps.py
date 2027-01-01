@@ -15,7 +15,8 @@ fixed position, not the last number):
   htmlgump                 x y w h line bg scroll
   xmfhtmlgump[color]       x y w h cliloc bg scroll [color]
   xmfhtmltok               x y w h bg scroll color cliloc [args]
-  textentry[limited]       x y w h hue id line [limit]
+  textentry                x y w h hue id line [mode [enter_button]]
+  textentrylimited         x y w h hue id line limit [mode [enter_button]]
   page                     n
 """
 import re
@@ -56,18 +57,31 @@ def parse_layout(layout: str) -> dict:
     return out
 
 
+def _is_numeric_entry(cmd: str, n: list[int]) -> bool:
+    """V13 numeric gump field flag (`mode == 2`, e.g. `{ textentrylimited x y w h hue id line limit 2 btn }`)."""
+    if cmd == "textentrylimited":
+        return len(n) >= 9 and n[8] == 2
+    if cmd == "textentry":
+        return len(n) >= 8 and n[7] == 2
+    return False
+
+
 def reply_fields(layout: str, lines=()) -> tuple[list, list]:
     """(text entries [(id, value)], switches [ids]) a stock client sends when a
     button is pressed without the player touching anything: every text entry in
-    layout order with its current (default) text, and every checkbox/radio that
-    starts checked (ClassicUO Gump.OnButtonClick: all StbTextBox children, all
-    checked Checkbox children). `checkbox|radio x y off on state id`."""
+    layout order with its current (default) text (stripping display thousand
+    separators on V13 numeric fields), and every checkbox/radio that starts
+    checked (ClassicUO Gump.OnButtonClick: all StbTextBox children, all checked
+    Checkbox children). `checkbox|radio x y off on state id`."""
     lines = list(lines or ())
     entries, switches = [], []
     for cmd, rest in _ENTRY.findall(layout or ""):
         cmd, n = cmd.lower(), _ints(rest)
         if cmd in ("textentry", "textentrylimited") and len(n) >= 7:
-            entries.append((n[5], lines[n[6]] if 0 <= n[6] < len(lines) else ""))
+            val = lines[n[6]] if 0 <= n[6] < len(lines) else ""
+            if _is_numeric_entry(cmd, n):
+                val = val.replace(",", "")
+            entries.append((n[5], val))
         elif cmd in ("checkbox", "radio") and len(n) >= 6 and n[4]:
             switches.append(n[5])
     return entries, switches

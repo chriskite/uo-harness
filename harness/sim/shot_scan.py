@@ -148,22 +148,26 @@ def scan(base, kind, action, graphic, hue, reach=RANGE):
                 anims.append((t, e["serial"], k, e["action"], (m.x, m.y)))
                 if k == kind and e["action"] == action:
                     casts[e["serial"]].append(t)
-            elif ev == "speech_heard" and e["type"] == 0:
-                text = e["text"] or ""
-                if text == SHOCKED:
-                    shocked.append(t)
-                    continue
-                if not (text.startswith("-") and text[1:].isdigit()):
-                    continue
+            elif (ev == "damage" and int(e.get("amount") or 0) > 0) or (ev == "speech_heard" and e["type"] == 0):
+                if ev == "damage":
+                    amt = int(e["amount"])
+                else:
+                    text = e["text"] or ""
+                    if text == SHOCKED:
+                        shocked.append(t)
+                        continue
+                    if not (text.startswith("-") and text[1:].isdigit()):
+                        continue
+                    amt = int(text[1:])
                 who = ours(e["serial"])
                 if who is None:
                     continue
                 for s in shots[-6:]:
                     dt = t - s["t"]
                     if -SHOCK_S <= dt <= SHOCK_S and who not in s["shock"]:
-                        s["shock"][who] = int(text[1:])
+                        s["shock"][who] = amt
                     elif LAND_LO_S <= dt <= LAND_HI_S and who not in s["land"]:
-                        s["land"][who] = int(text[1:])
+                        s["land"][who] = amt
     for s in shots:
         s["shocked_line"] = any(abs(x - s["t"]) <= SHOCK_S for x in shocked)
     return casts, shots, exposure[0]

@@ -84,14 +84,18 @@ def scan(base, kind, action, reach, land):
                         rows.append({"t": round(t, 2), "caster": e["serial"], "src": list(src[:2]), "serial": serial,
                                      "who": name, "at": list(at[:2]), "d": cheb(src, at), "sees": sees(src, at),
                                      "nums": []})
-            elif ev == "speech_heard" and e["type"] == 0:
-                text = e["text"] or ""
-                if not (text.startswith("-") and text[1:].isdigit()):
-                    continue
+            elif (ev == "damage" and int(e.get("amount") or 0) > 0) or (ev == "speech_heard" and e["type"] == 0):
+                if ev == "damage":
+                    amt = int(e["amount"])
+                else:
+                    text = e["text"] or ""
+                    if not (text.startswith("-") and text[1:].isdigit()):
+                        continue
+                    amt = int(text[1:])
                 # the latest cast whose landing window holds this number, one cast a number
                 for r in reversed(rows[-40:]):
                     if r["serial"] == e["serial"] and land[0] <= t - r["t"] <= land[1]:
-                        r["nums"].append(int(text[1:]))
+                        r["nums"].append(amt)
                         break
     return rows
 

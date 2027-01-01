@@ -642,24 +642,40 @@ refused corpse was blue in its `0xDEAD`, so the runner can skip them before walk
 sends repeated open requests while waiting or after a refusal; keeping it off in the client still
 avoids client/agent action-delay collisions.)*
 
-**A15 (watch-item from 2027-01-01 patch notes, thread 6432 / `#17529` & `#17518`–`#17519`, unverified on wire): "Manually typing" vs "Automated speech" and client-side target gating.**
-1. The 2027-01-01 patch added a journal tab filter separating player messages sent by **"Manually
-   typing"** from **"Automated speech"** (*"everything players send with client hotkeys, scripts and
-   Razor macros"*). **[UNVERIFIED ON WIRE / INFERENCE, medium]:** For another player's client (or
-   even the local client after a server echo) to classify speech this way, C2S speech (`0xAD` /
-   `0x03`, or a new packet/flag) likely marks whether a line came from the interactive chat bar vs a
-   hotkey/macro/script. Until verified on a post-patch capture:
-   - Pet commands (`All Kill`, `All Guard Me`, `All Follow Me`) and `[`-commands (`[Forward`,
-     `[Embark`, …) are legitimately sent via Razor/client hotkeys by human players, whereas conversational
-     replies during a `speech_nearby` / GM check (`ctl act say`) represent manual typing.
-   - Audit the first post-patch capture comparing a manually typed chat-bar line against a Razor `say`
-     hotkey and a client `Say` macro to ensure `actions.say_unicode` / `tamer.py` set the exact byte
-     shape for each context.
-2. The same patch added optional client-side targeting checks (`Options => Combat & Spells =>
-   Targeting`): when enabled, the client refuses to send `0x6C` for out-of-range tiles or no-LOS
-   ground targets. Because those options are opt-in ("Each of the options needs to be enabled"),
-   server-visible out-of-range/no-LOS targets remain possible from stock clients with the options off,
-   but agent targeting should continue checking range and LOS first.
+**A15 (verified live & fixed 2027-01-01, sessions `20270101_130710` and `20270101_132203`): Protocol V13 speech-origin trailer (`"Manually typing"` vs `"Automated speech"`) and client-side target gating.**
+1. The 2027-01-01 patch (`#17529`) added a journal tab filter separating player messages sent by
+   **"Manually typing"** from **"Automated speech"** (*"everything players send with client hotkeys,
+   scripts and Razor macros"*), enforced via `FLAG_BLOCK_AUTOMATED_SPEECH` (`0x02`).
+   - **Verified V13 wire encoding (`session_20270101_130710`, `Logan Wolf`):** Both C2S `0xAD`
+     (`Send_UnicodeSpeechRequest`) and C2S `0x03` (`Send_AsciiSpeechRequest`) append a **1-byte
+     origin trailer immediately after the NUL terminator** (`00 00` for unencoded UTF-16BE `0xAD`;
+     `00` for keyword-encoded UTF-8 `0xAD` and ASCII `0x03`):
+     - **`0x01` (`actions.SPEECH_MANUAL`) — manual chat-bar `Enter`:**
+       `ad 0025 00 02b2 0003 454e5500 <UTF-16BE "hello world"> 0000 01` (and `"[Eject"`, `"[Aspect"`
+       typed manually in the chat bar).
+     - **`0x03` (`actions.SPEECH_AUTOMATED`, `0x01 | 0x02`) — automated speech:**
+       - Razor `"Say"` hotkey (`"All Follow Me"`, hue `0x03B1`, keyword-encoded):
+         `ad 0021 c0 03b1 0003 454e5500 0030e816316c <"All Follow Me"> 00 03` (replaces V12's second
+         `0x00` byte, keeping packet length 33 B).
+       - Razor script `say` (`"[Embark"`, hue `0x0044`, unencoded):
+         `ad 001d 00 0044 0003 454e5500 <UTF-16BE "[Embark"> 0000 03`.
+       - Client/Razor ASCII command macro (`"[Rope"`, hue `0x0033`):
+         `03 000f 00 0033 0000 5b526f7065 00 03` (15 B vs 14 B in V12).
+   - **Profile own-speech hue (`#17525`):** `profile.json` continues to store `[Say]` own-message
+     color under top-level `"speech_hue"` (e.g. `690` = `0x02B2`), so `cuo_profile.speech_hue()`
+     remains compatible.
+   - **Fix (2027-01-01):** `actions.say_unicode` appends `SPEECH_MANUAL` (`0x01`) by default (for
+     conversational replies via `ctl act say`, `"bank"`, `"room"`, `"guards"`, etc.) and
+     `SPEECH_AUTOMATED` (`0x03`) when `automated=True`; `actions.razor_say` (pet commands) and
+     `actions.say_ascii` (ship steering/hotbars, `[Rope`, `[Holylight`) emit `0x03`;
+     `proxy.SessionTap._learn_speech_hue` ignores automated `0x03` speech so macro hues never
+     pollute `client_speech_hue`; and `world.parsers._p_speech` / `_p_ascii_speech` strip the odd
+     origin trailer cleanly without corrupting UTF-16BE text.
+2. The same patch (`#17518`–`#17519`) added optional client-side targeting checks (`Options =>
+   Combat & Spells => Targeting`): when enabled, the client refuses to send `0x6C` for out-of-range
+   tiles or no-LOS ground targets. Because those options are opt-in (*"Each of the options needs to
+   be enabled"*), server-visible out-of-range/no-LOS targets remain possible from stock clients with
+   the options off, and agent targeting continues checking range and LOS first.
 
 ---
 

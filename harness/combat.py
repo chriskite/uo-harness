@@ -31,6 +31,7 @@ import re
 
 import actions
 import threats
+from world.runtime import damage_amount, heal_amount  # noqa: F401
 
 # RunUO Notoriety constants (Innocent 1 .. Invulnerable 7) [INFERENCE: not in the
 # local ClassicUO tree; the client only switches on the named enum].

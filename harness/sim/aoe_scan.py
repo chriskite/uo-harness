@@ -98,7 +98,13 @@ def main():
                      ours=ours())
         for e in evs:
             ev = e["ev"]
-            if ev == "speech_heard" and e["type"] == 0:
+            if ev == "damage" and int(e.get("amount") or 0) > 0:
+                w = who(e["serial"])
+                if w:
+                    emit(t, "num", who=w, v=int(e["amount"]), at=ours().get(w),
+                         casters={key(m.name): [m.x, m.y] for s, m in ((s, st.mobiles.get(s)) for s, te in
+                                  emoted.items() if t - te <= 12) if m is not None and m.x is not None})
+            elif ev == "speech_heard" and e["type"] == 0:
                 text = e["text"] or ""
                 w = who(e["serial"])
                 if text.startswith("-") and text[1:].isdigit() and w:

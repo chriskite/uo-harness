@@ -582,8 +582,16 @@ def test_c2s_procedural():
     # ground truth: the stock client's keyword-encoded "bank" (session
     # 20260929_161433): type|0xC0, ids [2, 2] (speech.mul lists *bank* twice), UTF-8
     f = parse_packet("c2s", bytes.fromhex("ad0016c002b20003454e5500002002002062616e6b00"))
-    eq("AD bank keyword-encoded", f, {"type": 0, "hue": 0x02B2, "font": 3, "lang": "ENU\x00",
-                                      "keywords": [2, 2], "text": "bank"})
+    eq("AD bank keyword-encoded (V12)", f, {"type": 0, "hue": 0x02B2, "font": 3, "lang": "ENU\x00",
+                                            "keywords": [2, 2], "text": "bank"})
+    # V13 speech-origin trailer (session_20270101_130710): unencoded manual (0x01), encoded Razor (0x03), 0x03 ASCII (0x03)
+    f = parse_packet("c2s", bytes.fromhex("ad00250002b20003454e550000680065006c006c006f00200077006f0072006c0064000001"))
+    eq("AD hello world V13 manual", f, {"type": 0, "hue": 0x02B2, "font": 3, "lang": "ENU\x00",
+                                        "text": "hello world", "origin": 1})
+    f = parse_packet("c2s", bytes.fromhex("ad0021c003b10003454e55000030e816316c416c6c20466f6c6c6f77204d650003"))
+    eq("AD All Follow Me V13 automated", (f["text"], f["origin"], f["hue"]), ("All Follow Me", 3, 0x03B1))
+    f = parse_packet("c2s", bytes.fromhex("03000f00003300005b526f70650003"))
+    eq("03 [Rope V13 automated", f, {"type": 0, "hue": 0x0033, "font": 0, "lang": "", "text": "[Rope", "origin": 3})
     # ground truth: gump response, button 3, no switches/text
     f = parse_packet("c2s", GUMPRESP)
     eq("B1 ground", f, {"serial": 0x00215A42, "gump_id": 0xC16E0192,
@@ -1176,7 +1184,30 @@ def test_corpse_notoriety():
     eq("an item update keeps it", rt.state.items[CORPSE].notoriety, 3)
     rt.drain_events()
     rt.feed_packet("s2c", bytes.fromhex("2705"))
-    eq("0x27: lift_reject with its reason", rt.drain_events(), [{"ev": "lift_reject", "reason": 5}])
+    eq("0x27 V12: lift_reject with its reason", rt.drain_events(), [{"ev": "lift_reject", "reason": 5}])
+    # V13 live (session_20270101_130710): 6-byte 0x27 naming the rejected item serial, 0xFF:0x24 action delay,
+    # 0xFF:0x25 damage & heal numbers, and 16-byte-per-item 0x78 MobileEquip.
+    rt.feed_packet("s2c", bytes.fromhex("27054456f8e2"))
+    eq("0x27 V13: lift_reject with reason + serial", rt.drain_events(),
+       [{"ev": "lift_reject", "reason": 5, "serial": 0x4456F8E2}])
+    rt.feed_packet("s2c", bytes.fromhex("ff000a000000240101f4"))
+    eq("0xFF:0x24 V13: action_delay", rt.drain_events(),
+       [{"ev": "action_delay", "kind": 1, "delay_ms": 500}])
+    rt.feed_packet("s2c", bytes.fromhex("ff00150000002500000001060000104a600014683f"))
+    rt.feed_packet("s2c", bytes.fromhex("ff00150000002500000001080000104a6000104a60"))
+    eq("0xFF:0x25 V13: typed damage and heal events", rt.drain_events(), [
+        {"ev": "damage", "serial": 0x0014683F, "amount": 1, "kind": "damage_taken", "kind_id": 6,
+         "flags": 0, "source": 0x00104A60},
+        {"ev": "heal", "serial": 0x00104A60, "amount": 1, "kind": "healing_dealt", "kind_id": 8,
+         "flags": 0, "source": 0x00104A60},
+    ])
+    p78_v13 = parse_packet("s2c", bytes.fromhex(
+        "78002b0010e852"
+        "44ca878300000e75150803000002002b"
+        "45168efc000013d30d06fe000000202b"
+        "00000000"
+    ))
+    eq("0x78 V13: 16-byte item records", [e["serial"] for e in p78_v13["equipment"]], [0x44CA8783, 0x45168EFC])
 
 
 # live 2026-10-03 22:17:35 (session 20261003_213125): the TimeSync before the gazer larva's

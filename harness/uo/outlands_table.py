@@ -21,16 +21,20 @@ import os
 
 _base_path = os.path.join(os.path.dirname(__file__), "..", "..", "outlands_packet_table.json")
 with open(_base_path, encoding="utf-8") as _f:
-    _raw = json.load(_f)["base"]
+    _doc = json.load(_f)
+    _raw = _doc["base"]
+    _v13 = (_doc.get("tiers") or {}).get("13") or {}
 
 OUTLANDS_BASE: dict[int, int] = {int(k, 16): v for k, v in _raw.items()}
+OUTLANDS_V13: dict[int, int] = {**OUTLANDS_BASE, **{int(k, 16): v for k, v in _v13.items()}}
 
 
-def outlands_length(buf, off=0):
-    """Packet length at buf[off] under the authoritative table, or 0/-1 as packet_length()."""
+def outlands_length(buf, off=0, *, version: int | None = 12):
+    """Packet length at buf[off] under the authoritative table (V12 or V13), or 0/-1 as packet_length()."""
     if off >= len(buf):
         return 0
-    fixed = OUTLANDS_BASE.get(buf[off])
+    table = OUTLANDS_V13 if (version or 12) >= 13 else OUTLANDS_BASE
+    fixed = table.get(buf[off])
     if fixed is not None and fixed > 0:
         return fixed if off + fixed <= len(buf) else 0
     if off + 3 > len(buf):

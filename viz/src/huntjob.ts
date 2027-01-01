@@ -43,8 +43,22 @@ export const HUNT_ACTIVITY: Record<string, HuntActivity> = {
   store: "banking",
 };
 
-/** Outlands' overhead damage number ("-25"); it sends no 0x0B (loop_hunt DAMAGE_TEXT). */
+/** Outlands' overhead damage number: pre-V13 "-25" speech_heard, or V13 `damage` (0xFF sub 0x25). */
 export const DAMAGE_TEXT = /^-(\d+)$/;
+
+export function damageAmount(d: Record<string, unknown>): number | null {
+  if (d.ev === "damage") {
+    return typeof d.amount === "number" && d.amount > 0 ? d.amount : null;
+  }
+  if (d.ev === "speech_heard" && typeof d.text === "string") {
+    const m = DAMAGE_TEXT.exec(d.text);
+    if (m) {
+      const n = Number(m[1]);
+      return n > 0 ? n : null;
+    }
+  }
+  return null;
+}
 
 export interface DamageHit {
   t: number;
@@ -76,11 +90,11 @@ export const TALLY_KEEP_S = 900;
 export function foldHunt(h: HuntStream, env: EventEnvelope): void {
   const d = env.data;
   h.from ??= env.t;
-  if (env.origin === "world" && d.ev === "speech_heard") {
-    const m = typeof d.text === "string" ? DAMAGE_TEXT.exec(d.text) : null;
-    const serial = m ? toHex(d.serial) : null;
-    if (!m || serial === null) return;
-    h.damage.push({ t: env.t, serial, amount: Number(m[1]) });
+  if (env.origin === "world" && (d.ev === "damage" || d.ev === "speech_heard")) {
+    const amount = damageAmount(d);
+    const serial = amount !== null ? toHex(d.serial) : null;
+    if (amount === null || serial === null) return;
+    h.damage.push({ t: env.t, serial, amount });
     while (h.damage.length && h.damage[0]!.t < env.t - DAMAGE_KEEP_S) h.damage.shift();
     return;
   }

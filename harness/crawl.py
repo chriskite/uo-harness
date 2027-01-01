@@ -607,10 +607,19 @@ def fights_from_events(con, windows, skip=frozenset(), loot=None) -> list:
             spans.append([a, b])
     hurt = []
     for a, b in spans:
-        for t, d in con.execute("SELECT t, data FROM events WHERE ev='speech_heard' AND t BETWEEN ? AND ? "
-                                "AND data LIKE '%\"text\": \"-%' ORDER BY t", (a, b)):
+        for t, d in con.execute(
+            "SELECT t, data FROM events WHERE t BETWEEN ? AND ? "
+            "AND (ev='damage' OR (ev='speech_heard' AND data LIKE '%\"text\": \"-%')) ORDER BY t",
+            (a, b),
+        ):
             e = json.loads(d)
-            if e.get("serial") in selfs and (e.get("text") or "")[1:].isdigit():
+            if e.get("serial") not in selfs:
+                continue
+            if e.get("ev") == "damage":
+                amt = int(e.get("amount") or 0)
+                if amt > 0:
+                    hurt.append((t, amt))
+            elif (e.get("text") or "")[1:].isdigit():
                 hurt.append((t, int(e["text"][1:])))
     hurt_t = [t for t, _ in hurt]
     loot = loot if loot is not None else kill_loot(con)

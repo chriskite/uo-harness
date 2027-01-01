@@ -145,7 +145,7 @@ def _cmds(sent: list[bytes]) -> list[str]:
     out = []
     for p in sent:
         if p[0] == 0x03 and b"[" in p:
-            out.append(p[p.index(b"["):].rstrip(b"\x00").decode("ascii"))
+            out.append(p[p.index(b"["):].split(b"\x00", 1)[0].decode("ascii"))
     return out
 
 

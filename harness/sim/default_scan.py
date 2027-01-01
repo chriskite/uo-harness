@@ -168,6 +168,19 @@ def replay(base: str) -> dict:
                 out["art"].append(row)
                 live.append(row)
                 lying[s] = row
+            elif ev == "damage" and int(e.get("amount") or 0) > 0:
+                m = st.mobiles.get(e["serial"])
+                n = int(e["amount"])
+                if where is not None and m is not None and m.x is not None and e["serial"] != me.serial \
+                        and cheb((m.x, m.y), at) <= EMOTE_LOOK_R:
+                    out["hits"].append((round(t, 2), m.x, m.y, "p" if m.pet else "m" if hostile(m) else "o"))
+                elif e["serial"] == me.serial and where is not None:
+                    out["hits"].append((round(t, 2), me.x, me.y, "s"))
+                    out["numbers"].append({"t": t, "where": where, "level": level, "n": n})
+                    for row in live:
+                        who = st.mobiles.get(row["serial"]) if "serial" in row else None
+                        to = (who.x, who.y) if who is not None and who.x is not None else row["to"]
+                        row["after"].append([round(t - row["t"], 2), n, cheb(to, at)])
             elif ev == "speech_heard":
                 text = e["text"] or ""
                 m = st.mobiles.get(e["serial"])

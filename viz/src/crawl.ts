@@ -4,7 +4,7 @@
 // the state's backpack gold (a rise right after a lift out of one of the crawl's corpses), XP (est.) from the
 // gold a kill's corpse holds, as the hunt runner estimates it. The store folds it (store.ts) and keeps it in
 // localStorage per character in live mode, so a page reload keeps the crawl.
-import { ALLY, DAMAGE_TEXT, RATE_MIN_S, RATE_WINDOW_S, isPlayer } from "./huntjob.ts";
+import { ALLY, RATE_MIN_S, RATE_WINDOW_S, damageAmount, isPlayer } from "./huntjob.ts";
 import { toHex } from "./serial.ts";
 import type { AgentIntent, EventEnvelope, HexSerial, Snapshot, StateResponse } from "./types.ts";
 
@@ -145,16 +145,17 @@ export function foldCrawl(c: CrawlStream, env: EventEnvelope, world: Snapshot | 
   if (env.origin !== "world") return false;
   const d = env.data;
   switch (d.ev) {
+    case "damage":
     case "speech_heard": {
-      const m = typeof d.text === "string" ? DAMAGE_TEXT.exec(d.text) : null;
-      const serial = m ? toHex(d.serial) : null;
-      if (!m || serial === null) return false;
+      const amount = damageAmount(d);
+      const serial = amount !== null ? toHex(d.serial) : null;
+      if (amount === null || serial === null) return false;
       if (c.hitFrom[serial] === undefined) {
         if (Object.keys(c.hitFrom).length >= 256) trim(c.hitFrom, t - HIT_KEEP_S);
         c.hitFrom[serial] = t;
       }
       const s = openAt(c, t);
-      if (s && serial === world?.self.serial) s.taken += Number(m[1]);
+      if (s && serial === world?.self.serial) s.taken += amount;
       return false;
     }
     case "prune": {

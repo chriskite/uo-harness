@@ -108,6 +108,13 @@ RESPAWN_R = 3
 BARD_TIMEOUT_S = 10.0
 OUR_HUE = 89                       # '-N' over a creature in this hue: damage from our side [INFERENCE]
 OTHER_HUE = 2417                   # ...in this hue: provoked creatures / poison ticks [INFERENCE]
+# V13 0xFF sub 0x25 DamageNumberType -> equivalent pre-V13 hue for calibrate's follower/provoke attribution:
+# 0..4 (melee/spell/poison/special/follower) dealt by our side -> OUR_HUE (except poison=63/provocation=2417);
+# 6..7 (damage_taken / follower_damage_taken) -> 946.
+_V13_CALIBRATE_HUE = {
+    0: OUR_HUE, 1: OUR_HUE, 2: OTHER_HUE, 3: OUR_HUE, 4: OUR_HUE,
+    5: OTHER_HUE, 6: 946, 7: 946, 9: OUR_HUE, 10: OUR_HUE, 11: 946,
+}
 GOLD = 0x0EED
 
 NUMBER = re.compile(r"^([+-])(\d+)$")
@@ -301,6 +308,35 @@ class Session:
                 next_sample += SAMPLE_S
             for e in events:
                 ev = e["ev"]
+                if ev == "heal":
+                    s, amount = e["serial"], int(e.get("amount") or 0)
+                    if amount > 0 and (s == self.self_serial or s in self.pets):
+                        self.heals.append((t, s, amount))
+                    continue
+                if ev == "damage":
+                    s, amount = e["serial"], int(e.get("amount") or 0)
+                    if amount <= 0:
+                        continue
+                    hue = _V13_CALIBRATE_HUE.get(e.get("kind_id"), 946)
+                    m = st.mobiles.get(s)
+                    if m is not None and s != self.self_serial:
+                        self._note_mobile(s, m, t)
+                    if s == self.self_serial or s in self.pets:
+                        vx, vy = (me.x, me.y) if s == self.self_serial else (m.x, m.y) if m else (None, None)
+                        if vx is not None:
+                            self.victim_hits.append({
+                                "t": t, "victim": s, "amount": amount, "hue": hue,
+                                "ar": st.self.stats.get("physical_resist") if s == self.self_serial else None,
+                                "melee": self._war_monsters_near(rt, vx, vy, MELEE_R),
+                                "ranged": self._war_monsters_near(rt, vx, vy, RANGED_R)})
+                    elif m is not None and self._monster(s, m) and m.x is not None:
+                        others = sum(1 for o in self.players_seen
+                                     if o in st.mobiles and st.mobiles[o].x is not None
+                                     and cheb(st.mobiles[o].x, st.mobiles[o].y, m.x, m.y) <= 18)
+                        self.mob_hits[s].append((t, amount, hue, {
+                            "pets": self._pet_distances(rt, m.x, m.y), "d_self": cheb(m.x, m.y, me.x, me.y),
+                            "other_players_18": others}))
+                    continue
                 if ev == "speech_heard":
                     text, s = e["text"], e["serial"]
                     if s == 0xFFFFFFFF:

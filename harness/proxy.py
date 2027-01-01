@@ -893,12 +893,15 @@ class SessionTap:
 
     # ---- client -> server ----
     def _learn_speech_hue(self, pkt: bytearray):
-        """Remember the hue of the client's own say. Skipped: other message types (own hues),
-        Razor's encoded shape (double NUL: its Say hotkeys in Razor's hue, or a macro already in
-        the learned hue) and Razor's default hues (its unencoded Say hotkeys / script `say`)."""
+        """Remember the hue of the client's own manually typed say. Skipped: other message types
+        (own hues), V13 automated speech (origin trailer != SPEECH_MANUAL, e.g. 0x03 from hotkeys,
+        scripts, or Razor), V12 Razor encoded double-NUL shape, and Razor's default hues."""
         if pkt[3] & ~actions.SPEECH_ENCODED & 0xFF:
             return
-        if pkt[3] & actions.SPEECH_ENCODED and pkt.endswith(b"\x00\x00"):
+        if pkt[3] & actions.SPEECH_ENCODED:
+            if pkt.endswith(b"\x00\x00") or pkt.endswith(b"\x00\x03"):
+                return
+        elif len(pkt) >= 15 and ((len(pkt) - 12) & 1) and pkt[-1] != actions.SPEECH_MANUAL:
             return
         hue = int.from_bytes(pkt[4:6], "big")
         if hue in (actions.SPEECH_HUE_OWN, actions.RAZOR_SPEECH_HUE, actions.RAZOR_SYS_HUE):
@@ -1117,6 +1120,9 @@ class SessionTap:
                 self._log(ev="s2c_fastwalk_push", note=f"token {token}")
         elif pid == 0xFF and len(pkt) == 15 and pkt[:7] == lag.PONG_HEAD:
             self.lag.ping_back(now)
+        elif pid == 0x27 and len(pkt) >= 2:
+            if len(pkt) == 2 or (len(pkt) >= 6 and _u32(pkt, 2) == self.agent_held):
+                self.agent_held = None
         elif pid == 0x6C and len(pkt) >= 7:
             cursor = _u32(pkt, 2)
             if pkt[6] < CURSOR_CANCEL:          # a new cursor: the client shows it

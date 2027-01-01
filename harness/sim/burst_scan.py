@@ -112,7 +112,10 @@ def main():
                  buffs=sorted(str(b) for b in (st.buffs.get(me.serial) or {})), view=view(me))
         for e in evs:
             ev = e["ev"]
-            if ev == "speech_heard":
+            if ev == "damage" and e["serial"] == me.serial and int(e.get("amount") or 0) > 0:
+                emit(t, "DAMAGE", amount=f"-{int(e['amount'])}", hits=f"{me.hits}/{me.hits_max}", me=list(mp),
+                     poisoned=me.poisoned, view=view(me))
+            elif ev == "speech_heard":
                 if e["serial"] == me.serial and e["type"] == 0 and (e["text"] or "").startswith("-"):
                     emit(t, "DAMAGE", amount=e["text"], hits=f"{me.hits}/{me.hits_max}", me=list(mp),
                          poisoned=me.poisoned, view=view(me))

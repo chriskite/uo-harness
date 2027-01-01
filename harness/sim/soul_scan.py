@@ -120,7 +120,9 @@ def collect(packets):
             pos[LOGAN].append((t, me.x, me.y))
         for e in events:
             ev = e["ev"]
-            if ev == "speech_heard" and (mm := NUMBER.match(e.get("text") or "")):
+            if ev == "damage" and int(e.get("amount") or 0) > 0:
+                numbers[e["serial"]].append((t, int(e["amount"])))
+            elif ev == "speech_heard" and (mm := NUMBER.match(e.get("text") or "")):
                 numbers[e["serial"]].append((t, int(mm.group(1))))
             elif ev == "mobile_death":
                 gone[e["serial"]].append((t, "dead"))

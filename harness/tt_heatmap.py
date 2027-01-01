@@ -150,6 +150,16 @@ def scan_capture(path: str, windows: list[tuple[float, float]], pet_serials: set
             elif b'"id": "0x1B"' in head and b'"dir": "s2c"' in head:
                 r = json.loads(ln)
                 me = int(r["hex"][2:10], 16)
+            elif b'"id": "0xFF"' in head and b'"dir": "s2c"' in head and b'ff001500000025' in ln:
+                r = json.loads(ln)
+                if not inside(r["t"]):
+                    continue
+                h = bytes.fromhex(r["hex"])
+                if len(h) >= 21 and h[11] not in (8, 14, 15):
+                    serial = int.from_bytes(h[17:21], "big")
+                    amt = int.from_bytes(h[7:11], "big")
+                    if amt > 0 and (serial == me or serial in pet_serials):
+                        numbers.append((r["t"], serial if serial in pet_serials else 0, amt))
             elif b'"id": "0xAE"' in head and b'"dir": "s2c"' in head:
                 i = ln.find(b'"hex": "')
                 if i < 0:

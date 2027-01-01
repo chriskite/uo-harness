@@ -85,6 +85,36 @@ def title_tags(text: str, hue: int | None) -> dict:
     return {"guild": m.group(1).strip()} if m and hue != SYSTEM_HUE else {}
 
 
+def damage_amount(ev: dict) -> int | None:
+    """Positive damage magnitude from either a `damage` event (V13 0xFF sub 0x25 / classic 0x0B)
+    or a pre-V13 `speech_heard` '-N' overhead number. Returns None for heals and non-damage."""
+    kind = ev.get("ev")
+    if kind == "damage":
+        amt = ev.get("amount")
+        return int(amt) if amt is not None and int(amt) > 0 else None
+    if kind == "speech_heard":
+        text = ev.get("text") or ""
+        if len(text) >= 2 and text[0] == "-" and text[1:].isdigit():
+            amt = int(text[1:])
+            return amt if amt > 0 else None
+    return None
+
+
+def heal_amount(ev: dict) -> int | None:
+    """Positive healing magnitude from either a V13 `heal` event (0xFF sub 0x25 kind in {8,14,15})
+    or a pre-V13 `speech_heard` '+N' overhead number."""
+    kind = ev.get("ev")
+    if kind == "heal":
+        amt = ev.get("amount")
+        return int(amt) if amt is not None and int(amt) > 0 else None
+    if kind == "speech_heard":
+        text = ev.get("text") or ""
+        if len(text) >= 2 and text[0] == "+" and text[1:].isdigit():
+            amt = int(text[1:])
+            return amt if amt > 0 else None
+    return None
+
+
 class WorldRuntime:
     def __init__(self, clock=time.time):
         self.clock = clock               # wall time of the packet being fed (replay: the row's t)
@@ -790,6 +820,16 @@ def _d_s2c(rt, f):
     elif sub == 0x1A and f.get("mode") == 2:
         rt.state.tracking.on_arrow_cancel()
         rt._emit("quest_arrow_clear")
+    elif sub == 0x24:
+        rt.state.action_delay = {"kind": f["kind"], "delay_ms": f["delay_ms"], "t": rt.state.now}
+        rt._emit("action_delay", kind=f["kind"], delay_ms=f["delay_ms"])
+    elif sub == 0x25:
+        kind_id = f["kind"]
+        kind_name = parsers.DAMAGE_NUMBER_KINDS.get(kind_id, kind_id)
+        ev_name = "heal" if kind_id in parsers.HEALING_NUMBER_KINDS else "damage"
+        rt._emit(ev_name, serial=f["serial"], amount=f["amount"],
+                 kind=kind_name, kind_id=kind_id, flags=f["flags"],
+                 source=f["source"] or None)
     else:
         rt.dialect_unhandled[(S2C, sub)] += 1
 
@@ -861,8 +901,9 @@ def _h_login(rt, f):
 
 
 def _h_speech(rt, f):
+    extra = {"origin": f["origin"]} if "origin" in f else {}
     rt._emit("speech", type=f["type"], hue=f["hue"], font=f["font"],
-             lang=f["lang"], text=f["text"])
+             lang=f["lang"], text=f["text"], **extra)
 
 
 def _h_gump_response(rt, f):
@@ -890,9 +931,10 @@ def _h_lift(rt, f):
 
 
 def _h_lift_reject(rt, f):
-    """S2C 0x27: the server refused the latest 0x07 lift (no serial on the wire);
+    """S2C 0x27: the server refused a 0x07 lift (V13 includes the rejected item serial);
     the item goes back where it was (0x25 follows)."""
-    rt._emit("lift_reject", reason=f["reason"])
+    extra = {"serial": f["serial"]} if "serial" in f else {}
+    rt._emit("lift_reject", reason=f["reason"], **extra)
 
 
 def _h_drop(rt, f):

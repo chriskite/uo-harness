@@ -3320,13 +3320,13 @@ class Team:
                 if e.get("type") == 0:
                     self.h.shot_from[serial_of(e["source"])] = now - heard_age(ets[i])
                 self.shot_watch(st, serial_of(e["source"]), ets[i])
-            elif kind == "speech_heard" and s == self.h.me(st) and text.startswith("-") and text[1:].isdigit():
-                if DIVER_STRUCK and int(text[1:]) >= DIVER_HIT:
+            elif s == self.h.me(st) and (dmg := combat.damage_amount(e)) is not None:
+                if DIVER_STRUCK and dmg >= DIVER_HIT:
                     self.diver_hit(st, now - heard_age(ets[i]))
                 if 0 <= now - heard_age(ets[i]) - self.shock_pet_t <= SHOCK_NEAR_S:
                     self.shock = (self.shock_pet_t, tuple(self.h.pos(st)[:2]))
                 if self.cues:
-                    self.reach_watch(st, ets[i], int(text[1:]))
+                    self.reach_watch(st, ets[i], dmg)
                 self.far_watch(st)
             elif kind == "speech_heard" and s == self.h.me(st) and text.strip().lower() in COMMANDS:
                 self.heard_command(text.strip().lower(), now - heard_age(ets[i]))
@@ -7743,16 +7743,16 @@ class Team:
             return
         if ev in ("delete", "prune"):
             self.ground_known.discard(s)
+        elif combat.damage_amount(e) is not None:
+            m = world["mobiles"].get(f"0x{s:08X}")
+            tile = tuple(self.h.pos(st)[:2]) if s == self.h.me(st) else \
+                (m["x"], m["y"]) if m is not None and m.get("x") is not None else None
+            if tile is not None:
+                self.ground_numbers.append((et, tile))
+                if len(self.ground_numbers) > 128:
+                    del self.ground_numbers[:64]
         elif ev == "speech_heard":
-            text = e.get("text") or ""
-            if text.startswith("-") and text[1:].isdigit():
-                m = world["mobiles"].get(f"0x{s:08X}")
-                tile = tuple(self.h.pos(st)[:2]) if s == self.h.me(st) else \
-                    (m["x"], m["y"]) if m is not None and m.get("x") is not None else None
-                if tile is not None:
-                    self.ground_numbers.append((et, tile))
-                    if len(self.ground_numbers) > 128:
-                        del self.ground_numbers[:64]
+            pass
         elif e.get("container") is None and s not in self.ground_known:
             self.ground_known.add(s)
             it = world["items"].get(f"0x{s:08X}")
@@ -7765,11 +7765,11 @@ class Team:
         DEFAULT_P24_LAG_S after it) with an awake REPEAT_BURSTS monster within its reach makes that tile a ground mark of
         its radius for the rest of its repeats (mark_t: the stand-off steps off it first)."""
         world, pos = st["world"], tuple(self.h.pos(st)[:2])
-        if e["ev"] == "speech_heard":
-            text = e.get("text") or ""
-            if s != self.h.me(st) or not (text.startswith("-") and text[1:].isdigit()):
+        if e["ev"] in ("speech_heard", "damage"):
+            dmg = combat.damage_amount(e)
+            if s != self.h.me(st) or dmg is None:
                 return
-            self.p24_hits = [h for h in self.p24_hits if et - h[0] <= DEFAULT_P24_ART_S] + [(et, pos, int(text[1:]))]
+            self.p24_hits = [h for h in self.p24_hits if et - h[0] <= DEFAULT_P24_ART_S] + [(et, pos, dmg)]
         else:
             it = world["items"].get(f"0x{s:08X}")
             if e.get("container") is not None or it is None or it.get("x") is None or it.get("container") is not None \
@@ -8149,9 +8149,9 @@ class Team:
             if DIG_MARK and e.get("ev") == "speech_heard" and s is not None and s not in self.roster \
                     and e.get("text") in DIG_MARKS:
                 self.dig_heard(st, s, e["text"], self.h.link.event_t[i], now)
-            if DEFAULT_P24 and e.get("ev") in ("item_seen", "speech_heard") and s is not None:
+            if DEFAULT_P24 and e.get("ev") in ("item_seen", "speech_heard", "damage") and s is not None:
                 self.p24_event(st, e, s, self.h.link.event_t[i], now)
-            if DEFAULT_GROUND and e.get("ev") in ("item_seen", "delete", "prune", "speech_heard"):
+            if DEFAULT_GROUND and e.get("ev") in ("item_seen", "delete", "prune", "speech_heard", "damage"):
                 self.ground_event(st, e, s, self.h.link.event_t[i], now)
             elif e.get("ev") == "animation" and s is not None and s not in self.roster:
                 m = st["world"]["mobiles"].get(f"0x{s:08X}") or {}
@@ -11465,13 +11465,12 @@ class Team:
         for i in range(min(len(evs), len(ets)) - 1, -1, -1):
             if ets[i] < ends - 27.0:                      # the longest bleed: 8 ticks (winterlands.TRAPS)
                 break
-            text = evs[i].get("text") or ""
-            if evs[i].get("ev") != "speech_heard" or not loop_hunt.DAMAGE_TEXT.match(text) \
-                    or serial_of(evs[i].get("serial") or 0) != me:
+            dmg = combat.damage_amount(evs[i])
+            if dmg is None or serial_of(evs[i].get("serial") or 0) != me:
                 continue
             beat = (ends - ets[i]) / 3.0
             if abs(beat - round(beat)) <= 0.15:
-                got.append(int(text[1:]))
+                got.append(dmg)
         return max(got[:-1]) if len(got) >= 2 else APPROACH_BLEED_TICK
 
     def approach_unsafe(self, st, patrol: bool = False) -> str | None:

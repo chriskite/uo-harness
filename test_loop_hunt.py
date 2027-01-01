@@ -2367,7 +2367,7 @@ class TamerLink(RightsLink):
         self.sent.append(p)
         self.rt.feed_packet("c2s", p)
         if p[0] == 0xAD:
-            text = p[12:].rstrip(b"\x00").decode("utf-8", "replace")
+            text = parse_packet("c2s", p).get("text") or ""
             text = next((c for c in tamer.COMMANDS.values() if text.endswith(c)), text)
             self.note("say", text, p)
             if text == "All Guard Me" and self.phase == "idle":
@@ -2483,8 +2483,8 @@ def pets_run():
     t_of = {e[1]: e[0] for e in reversed(log) if e[1] in ("w1 engages", "w2 joins", "w1 w2 die", "w3 on us", "w3 dies")}
     says_ = [(x[0], x[2], x[3]) for x in log if x[1] == "say"]
     first_c2s = next((p for p in link.sent if p[0] in (0xAD, 0x12, 0x06, 0x05, 0x72)), None)
-    check("the first act is 'All Guard Me', Razor-shaped (hue 0x03B1, double NUL) as the capture",
-          first_c2s == bytes.fromhex("ad0020c003b10003454e550000300716b199416c6c204775617264204d650000"),
+    check("the first act is 'All Guard Me', V13 Razor-shaped (hue 0x03B1, trailing 0x03) as the capture",
+          first_c2s == bytes.fromhex("ad0020c003b10003454e550000300716b199416c6c204775617264204d650003"),
           first_c2s.hex() if first_c2s else None)
     aggressive = [x for x in log if (x[1] == "skill" or (x[1] == "say" and x[2] == "All Kill"))]
     check("nothing aggressive before the pets engaged W1 (no skill, no 'All Kill'): W1 waited for, not pulled",

@@ -826,6 +826,26 @@ type 3 and v16 0 every time. A new target cancels the old arrow (mode 1) and set
 until the next hit. Tracking never used 0xBA or 0x7C.
 Details and the Tracking gump: docs/NOTES.md "Tracking"; pinned in `harness/test_world_units.py`.
 
+#### Protocol V13 Additions (`0xFF` Subs `0x24` & `0x25`, `0x27` / `0x2E` / `0x78`, and C2S Speech Origin — verified live 2027-01-01)
+Handshake prelude (`sub 0`): `ff 000d 00000000 0000000d <s2c_key> <c2s_key>` (`version = 13`, `0x0D`).
+
+- **S2C `0xFF` sub `0x24` — Server Action-Delay Start (fixed 10 B):**
+  `ff 000a 00000024 <kind u8> <delay_ms u16be>`. `kind = 0` for use/server-initiated action delays (e.g. healing potion,
+  container/gump double-click, `[Rope`); `kind = 1` for accepted `0x07` lifts (`delay_ms = 500` or `1000`). Stored in
+  `state.action_delay` (`{kind, delay_ms, t}`) and emitted as `action_delay`.
+- **S2C `0xFF` sub `0x25` — `OutlandsDamageNumber` (fixed 21 B):**
+  `ff 0015 00000025 <amount u32be> <kind u8> <flags u8> <source u32be> <serial u32be>` (replaces type-0 `"-N"`/`"+N"`
+  overhead speech). `DamageNumberType` (`0..15`, `ClassicUO.exe` `@0x37e5ea`): `0=melee`, `1=spell`, `2=poison`,
+  `3=special`, `4=follower`, `5=provocation`, `6=damage_taken`, `7=follower_damage_taken`, `8=healing_dealt`, `9=cannon`,
+  `10=crew`, `11=crew_damage_taken`, `12=rumble_team`, `13=rumble_enemy`, `14=healing_received`, `15=follower_healing`.
+  `WorldRuntime` emits `"heal"` for `{8, 14, 15}` and `"damage"` for all other kinds (`source = None` when wire `source == 0`).
+- **S2C `0x27` `LiftReject` (`2 → 6` B in V13):** `27 <reason u8> <serial u32be>` (`lift_reject` includes `serial` when
+  6 B).
+- **S2C `0x2E` `EquipItem` (`20 → 21` B) & `0x78` `MobileEquip` (`15 → 16` B/item):** Both append a 1-byte V13 field
+  after `hue`/`v12`; `_p_mobile_equip` auto-detects 16 B V13 vs 15 B V12 records (`0x3C` stays `26` B/item).
+- **C2S `0xAD` & `0x03` Speech-Origin Trailer:** Both append 1 byte after the string NUL terminator (`0x01` = manual
+  chat-bar typing, `0x03` = automated hotkey/macro/Razor speech; `ANTICHEAT.md` §10 A15).
+
 ### 0xD6 EncodedPacket (S2C) / 0xD7 ClientEncodedPacket (C2S)
 Razor registers S2C 0xD6 → `EncodedPacket` (mega-cliloc viewer; not in priority set)
 and C2S 0xD7 → `Assistant.PacketHandlers.ClientEncodedPacket` @ 0x140066760.

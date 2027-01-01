@@ -97,7 +97,18 @@ def scan(base, kind, text):
                                          "to": name_of(f["target"]) if f["target"] else [f["tx"], f["ty"]]})
         for e in rt.drain_events():
             ev = e["ev"]
-            if ev == "speech_heard" and e["type"] == 0:
+            if ev == "damage" and live and int(e.get("amount") or 0) > 0:
+                ours = team()
+                if e["serial"] in ours:
+                    name, at = ours[e["serial"]]
+                    for c in live:
+                        m = st.mobiles.get(c["serial"])
+                        src = (m.x, m.y, m.z) if m is not None and m.x is not None else tuple(c["src"]) + (0,)
+                        c["nums"].append({"dt": round(t - c["t"], 2), "who": name, "v": int(e["amount"]),
+                                          "at": list(at[:2]), "d": cheb(src, at), "sees": sees(src, at),
+                                          "src": list(src[:2]), "facing": ((m.direction or 0) & 7) if m else None,
+                                          "team": {n: list(a[:2]) for n, a in ours.values()}})
+            elif ev == "speech_heard" and e["type"] == 0:
                 txt = e["text"] or ""
                 if txt == text:
                     m = st.mobiles.get(e["serial"])
