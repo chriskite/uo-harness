@@ -334,6 +334,16 @@ def main():
                                              h(0x4B6BBA01): {"graphic": 0x0F86, "container": h(BANK)}}},
                                   ME, light) == ["mandrake root", "sulfurous ash"])
 
+    print("== potions in a worn satchel ==")
+    w = world(50)
+    bag, pot, chest = 0x41961543, 0x419AD366, 0x40000001
+    w["items"].update({h(bag): {"graphic": healing.POTION_SATCHEL_GRAPHIC, "container": h(ME)},
+                       h(pot): {"graphic": healing.HEAL_POTION_GRAPHIC, "amount": 50, "container": h(bag)},
+                       h(pot + 1): {"graphic": healing.HEAL_POTION_GRAPHIC, "amount": 9, "container": h(chest)}})
+    check("in_pack finds them, and not a chest's", pot in [k for k, _ in healing.in_pack(w, ME, healing.HEAL_POTION_GRAPHIC)]
+          and pot + 1 not in [k for k, _ in healing.in_pack(w, ME, healing.HEAL_POTION_GRAPHIC)])
+    check("heal_potions too", h(pot) in [k for k, _ in healing.heal_potions(w, ME)])
+
     print("== potion clock ==")
     clock = healing.PotionClock()
     check("never drunk: ready", clock.ready(100.0))
