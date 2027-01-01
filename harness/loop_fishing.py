@@ -49,6 +49,7 @@ import escape as escape_mod  # noqa: E402
 import fishing_combat as fc  # noqa: E402
 import fishing_spot as fs  # noqa: E402
 import healing  # noqa: E402
+import hull as hull_mod  # noqa: E402
 import home as home_mod  # noqa: E402
 from memory import DEFAULT_DB, Memory  # noqa: E402
 import nav  # noqa: E402
@@ -84,6 +85,12 @@ NPC_CLOSE_DANGER_R = 22.0
 # cannons (guns to 59 %). [INFERENCE] 34 tiles: outside the 22-28 tiles the cannons were seen to reach.
 NPC_CLEAR_R = 34.0
 NPC_DODGE_MAX_S = 60.0            # a ship that keeps pace inside NPC_CLEAR_R is not fled from for ever
+# A breakout: past an NPC ship that has us against the shore. An escape must end this far from every NPC ship or it
+# is none (they follow to about 28 tiles: docs/NOTES.md "The ocean simulator: what its numbers come from")
+NPC_LEASH_R = 30.0
+BREAKOUT_DISTS = (56, 80, 112)    # how far off its ends are looked for
+BREAKOUT_REPLAN_S = 4.0           # the NPC ships follow, so the way past them is planned again this often
+BREAKOUT_HULL_R = 9.0             # centre to centre, two medium hulls side by side with room between them
 SPOT_DODGES_MAX = 2
 NPC_ROUTE_LOOKAHEAD_TILES = 75.0
 ROUTE_REVERSAL_GAP_S = 20.0       # a replan turns the ship about once in this long, unless its route runs at a ship
@@ -346,6 +353,10 @@ class FishingLoop:
         self.npc_evade_until: float = 0.0
         self._npc_dodging = False                # a dodge is under way: it ends at NPC_CLEAR_R, not at 22 tiles
         self._npc_dodge_t0 = 0.0
+        self._breakout_goal: tuple[int, int] | None = None   # where we are breaking out to, past the NPC ships
+        self._breakout_t = 0.0
+        self._breakout_failed_t = -math.inf
+        self._hull_room: hull_mod.HullRoom | None = None     # the room round our ship, this tick's
         self._spot_dodges: tuple[tuple[int, int] | None, int] = (None, 0)   # (spot, dodges on the way to it)
         self.last_spy_scan_t: float | None = None
         self.last_replan_t: float = 0.0
@@ -1154,9 +1165,9 @@ class FishingLoop:
                     return True
         return False
 
-    def _in_view_spot_hazards(self, world: dict) -> list[ocean_nav.Hazard]:
-        """Cluster in-view Fishing Spot water props (`FISHING_SPOT_GRAPHICS`, z <= 3) into hard
-        navigation obstacles so the ship routes AROUND Fishing Spots instead of running aground on them."""
+    @staticmethod
+    def _spot_prop_tiles(world: dict) -> list[tuple[int, int]]:
+        """The tiles of the Fishing Spot props in view (`FISHING_SPOT_GRAPHICS`, z <= 3): solid to a hull."""
         pts: list[tuple[int, int]] = []
         for it in (world.get("items") or {}).values():
             if it.get("container") is not None or it.get("data_type") == 2:
@@ -1166,6 +1177,12 @@ class FishingLoop:
             x, y, z = it.get("x"), it.get("y"), it.get("z")
             if x is not None and y is not None and (z is None or z <= 3):
                 pts.append((int(x), int(y)))
+        return pts
+
+    def _in_view_spot_hazards(self, world: dict) -> list[ocean_nav.Hazard]:
+        """Cluster in-view Fishing Spot water props into hard navigation obstacles so the ship routes
+        AROUND Fishing Spots instead of running aground on them."""
+        pts = self._spot_prop_tiles(world)
         clusters: list[list[tuple[int, int]]] = []
         for p in pts:
             placed = False
@@ -1416,7 +1433,8 @@ class FishingLoop:
             # the server is silent (a hitch: 36 s seen live): what the helm sent is neither refused nor confirmed,
             # so nothing is sent into it and no stall is counted; the tick that hears it again resets the helm
             return False, False
-        if (self._escape_route and self._escape_threats and (now - self._evade_plan_t) >= EVADE_DIRECT_REPLAN_S
+        if (self._escape_route and self._breakout_goal is None and self._escape_threats
+                and (now - self._evade_plan_t) >= EVADE_DIRECT_REPLAN_S
                 and self._legs_covered(pos, self.route[self.route_idx:], hazards)):
             # a hull has come to lie on the escape's legs (any hull: a friend's is as solid): the escape is
             # planned again with it known, since these legs are not replanned like an ordinary route's
@@ -1450,6 +1468,8 @@ class FishingLoop:
             shore_clearance_tiles=cl_tiles,
             side_clearances=(left_cl, right_cl),
             is_final=is_last,
+            hull=self._hull_room,
+            legs=self.route[self.route_idx:],
             now=now,
         )
         if act.command and not self.cfg.dry_run:
@@ -1555,6 +1575,58 @@ class FishingLoop:
             self.route, self.route_idx, self.route_goal = [], 0, None
             return False
         self.route, self.route_idx, self.route_goal = [wp], 0, wp
+        return True
+
+    def _room(self, world: dict, me: int, own_ser: int | None, pos: tuple[int, int]) -> hull_mod.HullRoom | None:
+        """The room round our ship, or None while its multi isn't in the world model."""
+        g = ((world.get("items") or {}).get(f"0x{own_ser:08X}") or {}).get("graphic") if own_ser is not None else None
+        if g is None:
+            return None
+        return hull_mod.HullRoom(self.om, int(g), pos, hull_mod.other_ship_hulls(world, me, own_ser),
+                                 self._spot_prop_tiles(world))
+
+    def _plan_breakout(self, pos: tuple[int, int], npcs: list[tuple[float, float]],
+                       hazards: list[ocean_nav.Hazard], now: float) -> bool:
+        """The route out past NPC ships that have us boxed in: to open water beyond their leash, with their hulls
+        as the only walls. Their guns reach us wherever we lie in the box, so going past costs a volley or two and
+        staying costs the ship (13 of 50 simulated voyages ended so). The goal is kept while it can be reached."""
+        if now - self._breakout_failed_t < BREAKOUT_REPLAN_S:
+            self.route, self.route_idx, self.route_goal = [], 0, None
+            return False
+        self._breakout_t = now
+        walls = [replace(hz, radius=BREAKOUT_HULL_R) if hz.kind == "ship_hull" else hz
+                 for hz in hazards if hz.hard and hz.kind != "blocked"]
+        if self._breakout_goal is not None and ocean_nav.ocean_dist(pos, self._breakout_goal) > 16.0 \
+                and self._plan_route(pos, self._breakout_goal, walls):
+            self._escape_route = True
+            return True
+        best, best_len = None, math.inf
+        for dist in BREAKOUT_DISTS:
+            for a in range(16):
+                gx = pos[0] + dist * math.cos(a * math.pi / 8)
+                gy = pos[1] + dist * math.sin(a * math.pi / 8)
+                if self.om.wraps:
+                    gx = (gx - ocean_nav.WRAP_WEST_X) % ocean_nav.WRAP_WIDTH + ocean_nav.WRAP_WEST_X
+                if not self.om.is_sailable(gx, gy, 3) or any(ocean_nav.ocean_dist((gx, gy), n) < NPC_LEASH_R + 10 for n in npcs):
+                    continue
+                goal = (int(gx), int(gy))
+                if not self._route_to(pos, goal, walls):
+                    continue
+                track = [pos] + self.route[self.route_idx:]
+                length = sum(ocean_nav.ocean_dist(p, q) for p, q in zip(track, track[1:]))
+                if length < best_len:
+                    best, best_len = (self.route, self.route_idx, goal), length
+            if best is not None:
+                break
+        if best is None:
+            self._breakout_failed_t = now
+            self.route, self.route_idx, self.route_goal = [], 0, None
+            return False
+        self.route, self.route_idx, self.route_goal = best
+        if self._breakout_goal is None:
+            log(f"boxed in by {len(npcs)} NPC ship(s) at {pos[0]},{pos[1]}: breaking out to {best[2][0]},{best[2][1]}")
+        self._breakout_goal = best[2]
+        self._escape_route = True
         return True
 
     # ------------------------------------------------------------ a spot out of reach
@@ -3203,6 +3275,7 @@ class FishingLoop:
             self._item_used = True
 
         spy, hazards, player_threats = self._collect_hazards_and_threats(w, pos, own_ser, now)
+        self._hull_room = self._room(w, me, own_ser, pos)
         self._note_hold(w, me)
         if captcha_up:
             self._captcha_threat(w, me, own_ser, pos, hazards, player_threats, now)
@@ -3375,6 +3448,7 @@ class FishingLoop:
                 close_npcs.append((hz.x, hz.y))
         if not close_npcs or self.phase in ("to_dock", "dock"):
             self._npc_dodging = False
+            self._breakout_goal = None
         if close_npcs and self.phase not in ("to_dock", "dock"):
             self.npc_evade_until = now + 4.0
             if not self._npc_dodging:
@@ -3397,6 +3471,20 @@ class FishingLoop:
             # Check whether our current route actually heads away from `close_npcs`; if not (e.g. an active
             # long patrol or to_spot leg pointing straight into them!), immediately replace it with a fresh
             # evasion route long enough (>= 18t) for BoatHelm to turn the bow and sprint away at full speed!
+            if self._breakout_goal is not None:
+                if (not self.route or now - self._breakout_t >= BREAKOUT_REPLAN_S
+                        or ocean_nav.ocean_dist(pos, self._breakout_goal) <= 16.0):
+                    if ocean_nav.ocean_dist(pos, self._breakout_goal) <= 16.0:
+                        self._breakout_goal = None          # out, and still followed: on from here
+                    if not self._plan_breakout(pos, close_npcs, hazards, now):
+                        self._breakout_goal = None
+                        self._stop_ship(now)
+                self._set_intent(f"Breaking out past NPC ship ({len(close_npcs)})", "sail", target=self.route_goal)
+                _, stall_abort = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=10.0)
+                if stall_abort:
+                    self.helm.reset()
+                    self._breakout_goal, self.route = None, []
+                return self.phase
             need_fresh_evade = (
                 self.phase == "fish"
                 or not self.route
@@ -3416,7 +3504,10 @@ class FishingLoop:
                     need_fresh_evade = True
             if need_fresh_evade:
                 self._closing_in = False
-                if self._plan_escape(pos, close_npcs, hazards, now, dist=48):
+                # an escape that ends within their leash (a few tiles deeper into a cove) is none
+                away = self._plan_escape(pos, close_npcs, hazards, now, dist=48) and all(
+                    ocean_nav.ocean_dist(self.route[-1], n) >= NPC_LEASH_R for n in close_npcs)
+                if away or self._plan_breakout(pos, close_npcs, hazards, now):
                     self.phase = "sail"
                 else:
                     self._stop_ship(now)       # no water away from it: at least not on toward it

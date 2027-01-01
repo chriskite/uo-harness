@@ -561,14 +561,33 @@ class TestStandoffAndImpactHelm(unittest.TestCase):
         self.assertEqual(a1.command, "[Stop")
         a2 = helm.step((100, 98), 0, (100, 60), side_clearances=(4, 24), now=10.5)
         self.assertEqual(a2.command, "[Backward")
-        # After backoff ends (11.5s), resume and bump a 2nd time -> strafes [Right (starboard clearance 24 > port 4)!
-        helm.step((100, 101), 0, (100, 60), side_clearances=(4, 24), now=11.5)
-        helm.step((100, 101), 0, (100, 60), side_clearances=(4, 24), now=11.6)
-        helm.observe([{"ev": "speech_heard", "text": "Ar, we've stopped"}], (100, 100), 0, now=11.8)
-        a3 = helm.step((100, 100), 0, (100, 60), side_clearances=(4, 24), now=11.8)
+        # After backoff ends (11.6s), resume and bump a 2nd time -> strafes [Right (starboard clearance 24 > port 4)!
+        helm.step((100, 101), 0, (100, 60), side_clearances=(4, 24), now=11.7)
+        helm.step((100, 101), 0, (100, 60), side_clearances=(4, 24), now=11.8)
+        helm.observe([{"ev": "speech_heard", "text": "Ar, we've stopped"}], (100, 100), 0, now=12.0)
+        a3 = helm.step((100, 100), 0, (100, 60), side_clearances=(4, 24), now=12.0)
         self.assertTrue(a3.stalled)
-        a4 = helm.step((100, 100), 0, (100, 60), side_clearances=(4, 24), now=12.0)
+        a4 = helm.step((100, 100), 0, (100, 60), side_clearances=(4, 24), now=12.2)
         self.assertEqual(a4.command, "[Right")
+
+    def test_a_wedged_hull_finds_the_one_way_out(self):
+        """Seed 3 of the simulated baseline lay 14 minutes between dock posts and an NPC ship, swapping [Left and
+        [BackwardRight, with open water to the east all along."""
+        for facing in (0, 2, 4, 6):
+            for way in range(8):
+                for goal in ((500, 400), (600, 500), (500, 600), (400, 500)):
+                    with self.subTest(facing=facing, way=way, goal=goal):
+                        helm, pos, t, cmd_t, rel = boat_ctl.BoatHelm(), (500, 500), 0.0, 0.0, None
+                        while pos == (500, 500) and t < 40.0:
+                            act = helm.step(pos, facing, goal, now=t, shore_clearance_tiles=0, side_clearances=(4, 24))
+                            if act.command:
+                                cmd_t, rel = t, boat_ctl._CMD_TO_REL.get(act.command)
+                            t += 0.1
+                            if rel is not None and (facing + rel) % 8 == way and t - cmd_t >= 0.5:
+                                dx, dy = ocean_nav.DIR_DELTAS[way]
+                                pos = (500 + dx, 500 + dy)
+                        self.assertNotEqual(pos, (500, 500))
+                        self.assertLess(t, 20.0)
 
 
 if __name__ == "__main__":

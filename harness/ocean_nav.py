@@ -42,6 +42,7 @@ CACHE_VERSION = 2                 # 2: adds the routing graph
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 DEFAULT_CACHE = os.path.join(ROOT, "logs", "ocean_grid_f0.npz")
+DEFAULT_TILES_CACHE = os.path.join(ROOT, "logs", "ocean_tiles_f0.npz")
 
 # 8-way neighbor deltas in compass order (0=N, 1=NE, ..., 7=NW)
 DIR_DELTAS = (
@@ -330,17 +331,43 @@ def _load_grids(root: str | None, cache_path: str | None) -> tuple[np.ndarray, _
 
 
 def _save_cache(cache_path: str, clearance: np.ndarray, graph: _Graph, sig: tuple) -> None:
-    """Write the grid cache through a temp file. A cache that cannot be written (folder
-    read-only, file held open by another process) is rebuilt next time; nothing is left behind."""
+    _write_npz(cache_path, clearance=clearance, sig=np.array(sig, dtype=np.int64),
+               **{name: getattr(graph, name) for name in _Graph.FIELDS})
+
+
+def _write_npz(cache_path: str, **arrays) -> None:
+    """Write a cache through a temp file. A cache that cannot be written (folder read-only,
+    file held open by another process) is rebuilt next time; nothing is left behind."""
     tmp = cache_path + f".tmp.{os.getpid()}.npz"
     try:
         os.makedirs(os.path.dirname(os.path.abspath(cache_path)), exist_ok=True)
-        np.savez_compressed(tmp, clearance=clearance, sig=np.array(sig, dtype=np.int64),
-                            **{name: getattr(graph, name) for name in _Graph.FIELDS})
+        np.savez_compressed(tmp, **arrays)
         os.replace(tmp, cache_path)
     except OSError:
         with contextlib.suppress(OSError):
             os.remove(tmp)
+
+
+def load_tiles(root: str | None = None, cache_path: str | None = DEFAULT_TILES_CACHE) -> np.ndarray:
+    """`water_tiles` of the install's map, from the cache (bit-packed, ~20 ms) or built (~1.3 s)."""
+    root = root or uomap.INSTALL
+    st = os.stat(os.path.join(root, "map0.uoo"))
+    sig = np.array((CACHE_VERSION, int(st.st_size), int(st.st_mtime), OCEAN_X_MAX, OCEAN_Y_MAX), dtype=np.int64)
+    if cache_path and os.path.exists(cache_path):
+        try:
+            with np.load(cache_path) as z:
+                if np.array_equal(z["sig"], sig):
+                    return np.unpackbits(z["bits"], axis=1).astype(np.bool_)
+        except Exception:
+            pass
+    m = uomap.UoMap(0, root)
+    try:
+        water = water_tiles(m)
+    finally:
+        m.close()
+    if cache_path:
+        _write_npz(cache_path, bits=np.packbits(water, axis=1), sig=sig)
+    return water
 
 
 class OceanMap:
@@ -362,11 +389,24 @@ class OceanMap:
         self._fields: dict[tuple, tuple[np.ndarray, float, np.ndarray]] = {}   # goal -> (cost-to-goal, settled-up-to, node cost)
         self._dead: dict[tuple, None] = {}       # searches known to fail (see `route`)
         self._escape: tuple | None = None        # last `evasion_route` question and its answer
+        self._tiles: np.ndarray | None = None
+        self._tiles_root: str | None = None      # the install whose map `tiles` reads; None: a synthetic grid
+        self.wraps = wrap_east_x == WRAP_EAST_X
 
     @classmethod
     def load(cls, root: str | None = None, cache_path: str | None = DEFAULT_CACHE) -> "OceanMap":
         clearance, graph = _load_grids(root, cache_path)
-        return cls(clearance, graph=graph)
+        om = cls(clearance, graph=graph)
+        om._tiles_root = root or uomap.INSTALL
+        return om
+
+    @property
+    def tiles(self) -> np.ndarray:
+        """Open water by tile, `[y, x]` (`water_tiles`), read on first use."""
+        if self._tiles is None:
+            self._tiles = (load_tiles(self._tiles_root) if self._tiles_root is not None
+                           else np.kron(self.clearance > 0, np.ones((self.cell, self.cell), dtype=np.bool_)))
+        return self._tiles
 
     @classmethod
     def from_sailable(cls, sailable: np.ndarray, *, cell: int = CELL,

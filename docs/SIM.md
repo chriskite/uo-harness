@@ -8894,7 +8894,7 @@ seeds, not at the absolute numbers. 50 voyages give special nets an hour to abou
 
 **Not known, and it matters:** how far NPC cannons reach, whether an NPC ship ever tires of a ship it holds against the shore, and
 what its crew does to Logan (`crew_dps`, which causes most of the simulated deaths). The count of lost voyages rests on these
-three. That the helm stays stuck does not.
+three. What lost them in the legacy runner, and what it loses since: `docs/FISHING_AI.md` Phase 1.
 
 ## Hunting Grounds simulator (2026-11-22)
 

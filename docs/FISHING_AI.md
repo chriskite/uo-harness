@@ -1,6 +1,8 @@
 # FISHING_AI.md — State-of-the-Art Game AI, Viz Live Telemetry, & Phased Implementation Plan for Ocean Fishing
 
-Status: **confirmed architecture & phased implementation plan (2026-12-31)** — no runtime code changed yet. Companion to `docs/FISHING_LOOP.md` (the runner as currently built) and `docs/BOATING.md` (wire protocol, game systems, world model, and visualizer).
+Status: **confirmed architecture & phased implementation plan (2026-12-31)**; Phase 1 is done.
+
+**This is a new runner** (user 2026-12-31). The phases build `harness/loop_ocean.py` and its parts on a branch. `harness/loop_fishing.py`, called the legacy runner here, is left as it is: it goes on fishing live, and it is the yardstick each phase is measured against in the simulator. Parts of it that work (Dockmaster, Hold, supplies, home, captcha, the gate) are imported, not rewritten. When the new runner beats it in the simulator and live (Phase 7), it takes over `ctl run fishing` and the branch replaces main; the legacy loop is deleted then. Companion to `docs/FISHING_LOOP.md` (the runner as currently built) and `docs/BOATING.md` (wire protocol, game systems, world model, and visualizer).
 
 ---
 
@@ -217,7 +219,7 @@ Every new AI capability must be directly inspectable on the **Live** page (both 
 1. **Pure Client/Shared Sensor Intelligence (`viz/src/boating.ts`):**
    * Hull-class speed/wake lookup table (`#11871`), `infamyMin(distance, playerRadius, hullWake)` (`#12535`), passive vs. hostile NPC ship classifier (section 2.0), and scan-to-scan range-rate / CBDR tracking run directly in `boating.ts` on `/api/state`—so **manual sailing and capture replays (`--replay 20261230_181501`) immediately show Inferred Infamy and closing vectors** even without `loop_fishing.py` running!
 2. **Runner AI Telemetry (`AgentIntent.ai` via `Link.intent`, with `fisher`: the spot skill, its parts and the age of each):**
-   * Extend `AgentIntent` (`viz/src/types.ts`) with an optional `ai?: FishingAiTelemetry` payload published by `loop_fishing.py` on plan updates / `1 Hz`:
+   * Extend `AgentIntent` (`viz/src/types.ts`) with an optional `ai?: FishingAiTelemetry` payload published by `loop_ocean.py` on plan updates / `1 Hz`:
      * `tracks`: particle-filter ship tracks `[{id, kind, name, tier, infamy_min, mean: [x, y], vel: [vx, vy], cpa_tiles, t_cpa_s, cloud: [[x, y, w], ...]}]` (top-24 weighted particles quantized to ints, `< 1.5 KB` JSON).
      * `utilities`: top-4 scored Utility AI candidates `[{action, label, score_gps, active, blocked_why?}]`.
      * `risk`: `{v_hold_gp, v_salvage_gp, v_star_crate_gp, h_sink_hr, nearest_safe_dock, dock_eta_s, dock_margin_s?}`.
@@ -244,7 +246,17 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
 ### Phase 1: Fast Ocean Digital-Twin Simulator (`harness/sim/ocean.py`) — done 2026-12-31
 * **Result:** 50 voyages of 60 minutes in about 85 s (163x real time a worker) with the unmodified runner. How it works and how close it is to live: `docs/SIM.md` "The ocean".
 * **Baseline, an hour at sea:** 13.2 special nets caught (12.0 banked), 14,400 gold and as many doubloons, 19.6 spots, Hull 2,574 lost, 112 helm stalls, 6.5 evasions, all of them false (no player ship in these voyages is hostile). **13 of 50 voyages ended badly:** 5 deaths, 2 sinkings, 6 given up as stalled.
-* **What loses voyages is the helm.** All the stalled endings looked at had free directions round the ship, and the runner never tried them: it goes on swapping two blocked commands, such as `[Left` and `[BackwardRight`, for up to 14 minutes. Against an NPC ship's hull that is fatal. Phase 3's helm must score every command against the hulls, props and land round it. A small fix, trying each free direction after two blocked ones, can come before it.
+* **What lost those voyages,** found by fixing it in the legacy runner (the last change it gets), each step on the same 50 seeds:
+
+  | Legacy runner | Lost | Stalls an hour | Nets banked an hour | Hull lost an hour |
+  |---|---|---|---|---|
+  | as it was | 13 | 115 | 12.0 | 2,639 |
+  | + remembers refused directions | 13 | 23 | 12.1 | 2,753 |
+  | + knows its exact room, turns beside ships, breaks out past a ship that pins it | 4 | 246 | 15.2 | 1,527 |
+  | + threads tight water with the exact hull | 3 | 1 | 15.3 | 1,273 |
+
+  Being stuck alone was not it: curing the stalls saved no voyage. **Lying still under fire was.** With shore behind it and an NPC ship in front, the escape planner found no way out, or one a few tiles deep, and the ship waited there to be shot. Lessons for the new runner: an escape that ends within an NPC ship's reach is none; going past costs a volley or two; a bow never turned means half speed. **The last row is the number to beat.**
+* **Ready for the new runner:** `harness/hull.py`: our hull's exact room to move and turn against land, hulls and props (`HullRoom`), and the quickest way through tight water (`thread`).
 * **Goal:** Offline maritime testbed, at least `100x` real time per worker (the dungeon simulator runs at 75-115x), confined via `cpu_budget.confine()` (`AGENTS.md`) and calibrated from captures `20261230_173243`, `_181501`, `_205751`, `_215327`, `_233551`.
 * **Files:**
   * New `harness/sim/ocean.py` & `harness/sim/ocean_run.py` (or `--scenario ocean` integration): simulates `map0.uoo` coastlines + `x = 4699 <-> 31` wrap, `0xF6` ship kinematics (`16 cs` fwd / `32 cs` strafe, Sail-damage speed scaling), `0x1D + 0xF3` 90-degree turns, `6.0 s` `0xAC42384C` Spyglass gumps (with exact Wake Scalar `#11871` and `+10t/Infamy` `#12535` detection rules!), Fishing Spot net throws (`3.55 s`), sea-monster spawns (termites, serpents, leapers, Castaways), roaming passive & hostile NPC ships (classes, speeds and fire as measured in section 2.0, cannon range a swept parameter, `#7229` ramming), and scripted PK hunter archetypes (stealth 0-Infamy Small ship, 15-Infamy Medium hunter, harmless 0-Infamy PvM Galleon).
@@ -255,26 +267,27 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
 * **Goal:** Turn quantized 6 s Spyglass wedges into tracked velocity vectors, inferred Infamy, tiered Orange threat posture (`Evade` vs `Bow-Ready Watch`), passive NPC ship filtering, and negative-coverage sweep memory—and render all of it on the Live page.
 * **Files:**
   * New `harness/ocean_belief.py`: `ShipParticleFilter` ($K = 48$ water-constrained particles, JPDA association, negative visual culling, CBDR/CPA calculation), `infer_min_infamy`, `hull_kinematics_table`, `is_passive_npc_ship`, and `CoverageGrid` (`16x16`-tile `last_swept_t` array + online Spyglass hue learner).
-  * `harness/fishing_spot.py` & `harness/loop_fishing.py`: replace point-midpoint `spyglass_hazards` with `OceanBelief`; wire Tier-1 Evade vs. Tier-2 Bow-Ready Watch; drop cannon rings on passive NPC ships; bias `patrol_waypoint` by unswept water.
+  * Nothing in the legacy runner uses it. Until the new runner sails (Phase 3) the belief is fed from captures and from the simulator, whose ships' true places grade it, and by the viz server while anyone sails.
   * `viz/src/boating.ts`, `viz/src/types.ts`, `viz/src/components/ShipPanel.tsx`, `viz/src/components/MapGrid.tsx`: add shared hull/wake/Infamy math, `INF >= N` + `CBDR` + `PASSIVE` chips in `ShipPanel`, and particle cloud + velocity vector + passive/hostile NPC ring rendering on `MapGrid`.
   * Parity fixture update in `harness/testdata/boating_gumps.json` (= `viz/src/fixtures/boating_gumps.json`) + `harness/test_ocean_belief.py` + `viz/src/boating.test.ts`.
-* **Also here, because every later phase learns from it:** `harness/fisher.py` (`FisherProfile`, the spot-skill formula, the outcome fit), the `fishing_throws` table, the throw rows written by `loop_fishing.py`, and the spot-skill bar. A backfill script reads the five captures into the table.
-* **Acceptance Gate:** The backfill gives 1,675 throws and the small-fish rates of section 2.0. `FisherProfile` gives `181.8` / `191.8` on the last capture. Replaying the 29 sightings of section 2.0, every galleon and carrack row infers Infamy 0, the large dragonship infers above 0 under both wake tables, and the number of evasions (29 today) is reported per rule. No tradesman ship is ever classed passive. In the simulator, simulated Small/Medium hunters or `Infamy_min > 0` contacts trigger evasion 6+ seconds earlier than static thresholds.
+* **Also here, because every later phase learns from it:** `harness/fisher.py` (`FisherProfile`, the spot-skill formula, the outcome fit), the `fishing_throws` table, and the spot-skill bar. The new runner writes the throw rows once it fishes. A backfill script reads the five captures into the table.
+* **Acceptance Gate:** The backfill gives 1,675 throws and the small-fish rates of section 2.0. `FisherProfile` gives `181.8` / `191.8` on the last capture. Replaying the 29 sightings of section 2.0, every galleon and carrack row infers Infamy 0, the large dragonship infers above 0 under both wake tables, and the number of evasions (29 today) is reported per rule. No tradesman ship is ever classed passive. In the simulator, against the ships' true places: the track's error against the wedge midpoint's, how soon a hunter is told from a passer-by, and how many harmless ships are called dangerous.
 
 ### Phase 3: 4-Heading Kinodynamic Lattice A\*, Rail-Aware Goal Poses, & 11-Action Discrete MPC Helm
 * **Goal:** Time-optimal routing in $(cx, cy, \text{facing}, t)$ with `5x13` directional clearances, lawless-water cost, predicted NPC broadside/wake tubes, opposite-side spot standoffs (**Layer B**), proactive polygon-sweep MPC steering, and Live route/MPC visualization.
 * **Files:**
   * `harness/ocean_nav.py`: bump cache to `v3` (`clearance_ns`, `clearance_ew`, `clearance_rot`, `lawless_cost`); add `route_kinodynamic` over `(cx, cy, facing)` with true `6.23 / 3.05 t/s` + `1.1 s` turn costs, time-projected NPC broadside/wake costs, and `rail_goal_poses` (for spots, corpses, Castaways, and Dockmasters, maximizing hull distance from nearby hostile NPCs).
-  * `harness/boat_ctl.py`: upgrade `BoatHelm` with `mpc_step` (33 short-horizon rollouts over `4.5 s` with `multi.mul` footprint collision pruning and Velocity-Obstacle CPA scoring, retaining stall backoff as a safety fallback).
+  * New `harness/ocean_pilot.py`: the new runner's helm, 33 short-horizon rollouts over `4.5 s` with `hull.HullRoom` for collisions and Velocity-Obstacle CPA scoring. The legacy `BoatHelm` stays as it is.
+  * New `harness/loop_ocean.py`: the new runner's first version, which sails, fishes, fights, loots, crates and docks with the legacy's working parts behind the new belief and pilot. `harness/sim/ocean_run.py --runner ocean|legacy` runs either on the same seeds.
   * `viz/src/components/MapGrid.tsx` & `viz/src/components/FishingJobPanel.tsx`: render target `5x13` ghost hull pose and chosen/rejected MPC rollout trajectories under the `ai` overlay.
-  * `harness/test_ocean_nav.py` & `harness/test_boat_ctl.py`.
-* **Acceptance Gate:** In `ocean_sim`, helm stalls/impacts drop by `> 85%`, NPC cannon damage taken while transiting drops by `> 60%`, corpse/Dockmaster close-in retries drop near zero, and spots with a hostile NPC ship `16-24t` to one side are safely fished from the opposite rail without luring or skipping.
+  * `harness/test_ocean_nav.py`, `harness/test_ocean_pilot.py` & `harness/test_loop_ocean.py`.
+* **Acceptance Gate:** In the simulator, on the same seeds as the legacy runner's last row above: no more voyages lost, no more stalls, less Hull lost, and at least as many nets banked; corpse/Dockmaster close-in retries near zero; and spots with a hostile NPC ship `16-24t` to one side are safely fished from the opposite rail without luring or skipping.
 
 ### Phase 4: Pursuit-Evasion Safe-Harbor Dominance, Dead-End-Free Escape, & `LureAndReturn` Camped-Spot Kiting
 * **Goal:** Intelligent enemy handling—sprint to crate/dock when our time-margin to a friendly Dockmaster beats a PK, avoid coastal bays/cul-de-sacs and exploit the world-wrap seam when fleeing open water, and decoy-kite hostile NPC ships off valuable camped spots (**Layer C**).
 * **Files:**
   * `harness/ocean_nav.py`: precompute coarse-block `dock_time` fields (to all friendly non-lawless Dockmasters) and topological `openness` (dead-end penalty) field; add `plan_safe_harbor_or_evade` (Voronoi time-margin dominance check + open-water/wrap escape + Sails-first emergency repair priority).
-  * `harness/loop_fishing.py`: add `LureAndReturn` HTN controller (bow-out `21t` aggro graze -> draw off within `24t` -> opposite-side spot return, with `4 s` non-chase abort) and Safe-Harbor crate sprint.
+  * `harness/loop_ocean.py`: add `LureAndReturn` HTN controller (bow-out `21t` aggro graze -> draw off within `24t` -> opposite-side spot return, with `4 s` non-chase abort) and Safe-Harbor crate sprint.
   * `viz/src/components/MapGrid.tsx` & `viz/src/components/FishingJobPanel.tsx`: render Safe-Harbor time-margin sprint line (`+Ns margin`) and `LureAndReturn` graze/kite/return loop arcs.
   * `harness/test_fishing_evasion_and_lure.py`.
 * **Acceptance Gate:** Zero coastal dead-end traps across 200 simulated PK chases; higher banked loot retention under PK pressure via Safe-Harbor crating; `LureAndReturn` recovers camped mid-progress spots with `< 15%` average hull chip and aborts cleanly on anchored/fast ships.
@@ -283,7 +296,7 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
 * **Goal:** Replace rigid FSM cliff thresholds and boolean flags with continuous Dual-Utility scoring (`gp/s`), exact `N <= 8` multi-spot Orienteering tours, renewal-reward banking for `V_hold` vs. `V_salvage`, and the Live Utility Inspector.
 * **Files:**
   * New `harness/fishing_brain.py`: Dual-Utility scorer (`FishSpot`, `LureAndReturn`, `LootCorpse`, `BoardCastaway`, `DeliverCastaway`, `CrateAtDock`, `FullDock`, `BowReadyWatch`, `Evade`, `Patrol`), bitmask DP Orienteering solver (`solve_spot_tour`), and renewal-reward `V*_hold` / `V*_salvage` evaluator (parsing `"added to pending salvage"` & `0xFB541B76`).
-  * `harness/loop_fishing.py`: cut over tick decision dispatch to `FishingBrain` + reactive HTN leaf procedures while keeping all hard safety rails (death, hard stop, ship lost, staff, agent gate, captcha) untouched at priorities 1–6.
+  * `harness/loop_ocean.py`: cut over tick decision dispatch to `FishingBrain` + reactive HTN leaf procedures while keeping all hard safety rails (death, hard stop, ship lost, staff, agent gate, captcha) untouched at priorities 1–6.
   * `viz/src/components/FishingJobPanel.tsx`, `viz/src/components/ShipPanel.tsx`, `viz/src/components/MapGrid.tsx`: add Top-3 Utility Scoreboard bars, `V_hold / V*_crate` + `V_salvage` risk meter, and numbered `1 -> 2 -> 3` Orienteering tour overlay.
   * `harness/test_fishing_brain.py` & `viz/src/fishingjob.test.ts`.
 * **Acceptance Gate:** Sim batch shows measurably higher `banked (nets + gp) / hr` at equal or lower sink rate than Phase 4, zero goal-oscillation thrashing, and clean multi-spot chaining en route to Castaway towns and Crate docks.

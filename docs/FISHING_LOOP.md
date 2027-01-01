@@ -240,6 +240,7 @@ A ship in view is a friend's when a green player (notoriety 2: guild or alliance
 
 - Beyond 22 tiles the cost rings and the replans of 6.2 curve the route round the ship.
 - Within 22 tiles (in any phase but `to_dock` and `dock`) the runner breaks off: a spot within 24 tiles of the ship is given up, and unless the route already leads away, a 48-tile escape is planned and sailed in `sail`; with no water away from the ship it stops rather than sail on toward it.
+- An escape that ends within 30 tiles of an NPC ship (`NPC_LEASH_R`: a few tiles deeper into a cove) is none. The ship then breaks out past the NPC ships to open water instead (`_plan_breakout`), their hulls the only walls, planned again every 4 s as they follow.
 - A dodge, once begun, lasts until every NPC ship is more than 34 tiles off (`NPC_CLEAR_R`; for 60 s at most, then 22 tiles again) and 4 s more. A Fishing Spot the ship is driven off twice, on the way to it or at it, is given up. Live 2026-12-31 the dodge ended at 22 tiles and the leg to the spot went straight back under the cannons, four times in 35 s.
 - NPC ships are never attacked, and their crews are never picked as targets.
 
@@ -258,7 +259,7 @@ With no Fishing Spot to track, the runner picks one waypoint at a time: 180 to 4
 
 ### 6.7 Stalls and `stuck_at_sea`
 
-- **A helm stall** is a move command with no tile of progress for 1.6 s, a server impact line ("You impact", "run aground", "Ar, we've stopped", "cannot move", "something is blocking"), or a turn the server does not confirm within 1.1 s. The helm stops, marks the water ahead blocked, backs off (first opposite to the move for 1.1 s, then sideways toward the more open side for 1.4 s), and the route is planned again.
+- **A helm stall** is a move command with no tile of progress for 1.6 s, a server impact line ("You impact", "run aground", "Ar, we've stopped", "cannot move", "something is blocking"), or a turn the server does not confirm within 1.1 s. The helm stops, marks the water ahead blocked, backs off (first opposite to the move for 1.1 s, then sideways toward the more open side for 1.4 s, 0.6 s longer each time; a direction refused here, or shut, is passed over for one with room), and the route is planned again.
 - **Six stalls without the ship getting clear** (`STALL_ABORT_LIMIT`; the count starts again once the ship has moved 8 tiles from the last stall, or moved at all 8 s after it) give the leg up. What follows depends on the phase: a spot is given up; a corpse is left; an escape is planned afresh; a Castaway delivery is planned once more and called off the second time; on the way to a dock the runner docks if the Dockmaster is in view and otherwise ends the run.
 - **The run ends `stalled`** (exit 1) with a `stuck_at_sea` juncture, the ship stopped, when: four patrol legs in a row are given up with the ship less than 8 tiles from where each began; a leg to a dock is given up with no Dockmaster in view; or no friendly dock can be sailed to (at once when no water connects to one; after 60 s of asking every 5 s when water connects but no route is found).
 - The agent gate's daily budget running out at sea also posts `stuck_at_sea` (section 13.1).
@@ -268,7 +269,8 @@ With no Fishing Spot to track, the runner picks one waypoint at a time: 180 to 4
 ## 7. The helm (`harness/boat_ctl.py`)
 
 - The helm turns a waypoint into the stock ship commands, said as ASCII speech like the Razor hotkeys: `[Forward`, `[ForwardLeft`, `[ForwardRight`, `[Left`, `[Right`, `[Backward`, `[BackwardLeft`, `[BackwardRight`, `[TurnLeft`, `[TurnRight`, `[Stop`. It reads the ship's position, facing and speed from `world.boats` (`0xF6`), with the facing of a stationary turn from the multi's graphic (`0xF3`).
-- Prom Night sails about 6.23 tiles/s forward and 3.05 tiles/s sideways or astern (`docs/BOATING.md`). The bow is turned toward the waypoint on legs of 18 tiles or more when the nearest shore and the nearest hard hazard are both at least 12 tiles off (`TURN_CLEARANCE_TILES`) and no stall is counted; otherwise the ship strafes or backs toward it without turning.
+- Prom Night sails about 6.23 tiles/s forward and 3.05 tiles/s sideways or astern (`docs/BOATING.md`). The bow is turned toward the waypoint on legs of 18 tiles or more when the nearest shore and the nearest hard hazard are both at least 12 tiles off (`TURN_CLEARANCE_TILES`) and no stall is counted; otherwise the ship strafes or backs toward it without turning. With our ship's hull known (`harness/hull.py`) the turn is instead checked tile by tile against land, other hulls and spot props.
+- The same check goes before every move. A direction with no room is slid past at 45 degrees; where that is shut too, the hull is threaded through by single tiles and turns to a point 12 to 42 tiles along the route (`HullRoom.thread`); only when no thread is found does it count as a stall.
 - A command is sent once and not repeated while the ship moves as asked; it is said again after 8 s when the ship has not moved for 1 s.
 - `[Stop` is said only at a route's last waypoint, 2 tiles early when running `[Forward` at 4.5 tiles/s or more; waypoints on the way are passed within 8 tiles without stopping. The ship counts as stationary after 0.6 s without movement.
 - During a server silence nothing is sent and no stall is counted (section 13.4).

@@ -25,7 +25,7 @@ import dockmasters
 import fishing_combat as fc
 import fishing_spot as fs
 import ocean_nav
-import uomap
+from hull import hull_tiles
 from ocean_nav import DIR_DELTAS, WRAP_EAST_X, WRAP_WEST_X, WRAP_WIDTH, wrap_dx
 from sim import packets as P
 
@@ -61,20 +61,10 @@ def load(path: str = DATA) -> dict:
         return json.load(f)
 
 
-@functools.lru_cache(maxsize=1)
-def water() -> np.ndarray:
-    """The ocean's water by tile, [y, x] (ocean_nav.water_tiles), one copy a process."""
-    m = uomap.UoMap(0)
-    try:
-        return ocean_nav.water_tiles(m)
-    finally:
-        m.close()
-
-
 @functools.lru_cache(maxsize=None)
 def hull(multi: int) -> tuple[np.ndarray, np.ndarray, frozenset]:
     """A ship multi's hull tiles round its origin: (dx, dy, {(dx, dy)})."""
-    tiles = frozenset((dx, dy) for dx, dy, _dz, _g in uomap.multi_components(multi))
+    tiles = hull_tiles(multi)
     a = np.array(sorted(tiles), dtype=np.int64)
     return a[:, 0], a[:, 1], tiles
 
@@ -193,7 +183,7 @@ class OceanWorld:
                  ocean_map=None):
         self.sc, self.seed, self.rng = sc, seed, random.Random(seed)
         self.om = ocean_map or ocean_nav.OceanMap.load()
-        self.water = water()
+        self.water = self.om.tiles
         self.t = 0.0
         self.out: list[bytes] = []
         self.heap: list = []

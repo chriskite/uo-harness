@@ -15859,7 +15859,8 @@ Five captures, `20261230_181501`, `_205751`, `_215327`, `_233551`, `20261231_213
 - **The seam:** eastbound 4699 -> 31, westbound 30 -> 4698. A crossing gains no tile (12 of 12).
 - **Hulls, spot props and land are solid:** 49,731 steps, no overlap with a hull or a prop, 2 with land. A gap of one tile was
   seen 40 times with hulls and 32 with props. `ocean_nav.water_tiles` with the client's `multi.mul` is therefore an exact
-  collision map. A blocked ship gets **no message**.
+  collision map (`harness/hull.py`; its drawn pieces leave holes for the mast, hatch and planks, which are filled). A
+  blocked ship gets **no message**.
 - **No ramming seen:** no single Hull fall was over 355 of 3,860, except one gap after Logan's death.
 - **Density,** from 268 searches 120 tiles apart, counting only out to the eighth row when the page was full: 2.02 Fishing
   Spots and 4.61 NPC ships per 100,000 tiles of water, so about 233 and 534 in the ocean.

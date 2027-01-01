@@ -12,7 +12,7 @@ import actions
 import combat
 import fishing_spot
 import healing
-import uomap
+import hull as hull_mod
 
 # Ship hotbar & repair gump IDs (docs/BOATING.md §3.2)
 GUMP_SHIP_STATUS = 0x492824C5
@@ -95,7 +95,7 @@ HOTBAR_REFRESH_S = 3.0
 REPAIR_HOLD_S = REPAIR_WORK_S + HOTBAR_REFRESH_S   # no kit this long after a repair's button: its work, then the hotbar's word
 # Ship multis are the 0xF3 multi graphics below this (stilt houses start there: loop_fishing._in_view_ship_hazards);
 # a ship's deck stands 3 above its multi's z -5 (every crewman and boarder in the captures at z -2).
-SHIP_MULTI_MAX = 0x60
+SHIP_MULTI_MAX = hull_mod.SHIP_MULTI_MAX
 DECK_Z = -2
 
 
@@ -133,42 +133,6 @@ def _ship_passengers(world: dict, me: int, own_ship_serial: int | None) -> tuple
     return ours, others - ours
 
 
-_HULLS: dict[int, frozenset] = {}
-
-
-def _hull_tiles(multi_id: int) -> frozenset:
-    """The (dx, dy) tiles ship multi `multi_id` covers around its own tile (the client's multi.mul, read once)."""
-    hull = _HULLS.get(multi_id)
-    if hull is None:
-        hull = _HULLS[multi_id] = frozenset((dx, dy) for dx, dy, _dz, _g in uomap.multi_components(multi_id))
-    return hull
-
-
-def _other_ship_hulls(world: dict, me: int, own_ship_serial: int | None) -> list[tuple[int, int, frozenset]]:
-    """(x, y, hull tiles) of every ship in the world model but ours: the 0xF3 multis, also one that has sent no
-    0xF6 yet and so has no passenger list. Ours is `own_ship_serial`, else the ship that carries `me`, else the
-    one whose hull is under us. One pass over the world's items."""
-    boats = world.get("boats") or {}
-    s = world.get("self") or {}
-    mk = f"0x{me:08X}"
-    ok = f"0x{own_ship_serial:08X}" if own_ship_serial is not None else None
-    out: list[tuple[int, int, frozenset]] = []
-    for k, it in (world.get("items") or {}).items():
-        g = it.get("graphic")
-        if it.get("data_type") != 2 or g is None or g >= SHIP_MULTI_MAX:
-            continue
-        b = boats.get(k)
-        x, y = (b or it).get("x"), (b or it).get("y")
-        if x is None or y is None:
-            continue
-        hull = _hull_tiles(g)
-        if k == ok or (ok is None and ((b is not None and mk in (b.get("passengers") or ()))
-                                       or ((s.get("x") or 0) - x, (s.get("y") or 0) - y) in hull)):
-            continue
-        out.append((x, y, hull))
-    return out
-
-
 def pick_sea_target(
     world: dict,
     me: int,
@@ -181,7 +145,7 @@ def pick_sea_target(
     Returns `(serial, mobile_dict, label)` or None. Never targets players, own crew, Castaways, or anything riding
     another ship: an NPC ship's crew is monster-bodied as often as human (live 20261230_233551: 'a jackal spirit'
     0x0187 and 'a blood daemon' 0x0009 among another ship's 0xF6 passengers). A ship that hasn't moved in view
-    has no passenger list: whoever stands at deck height on its hull's tiles rides it (_other_ship_hulls)."""
+    has no passenger list: whoever stands at deck height on its hull's tiles rides it (hull.other_ship_hulls)."""
     s = world.get("self") or {}
     sx, sy = s.get("x"), s.get("y")
     if sx is None or sy is None:
@@ -221,7 +185,7 @@ def pick_sea_target(
             continue
         if k not in own_passengers and z is not None and int(z) == DECK_Z:
             if other_hulls is None:
-                other_hulls = _other_ship_hulls(world, me, own_ship_serial)
+                other_hulls = hull_mod.other_ship_hulls(world, me, own_ship_serial)
             if any((x - hx, y - hy) in hull for hx, hy, hull in other_hulls):
                 continue
         ok_atk, _ = combat.attackable(world, k)
