@@ -30,7 +30,7 @@ import loop_fishing as lf
 import ocean_nav
 from loop_fishing import FishingLoop, log
 from ocean_belief import SPEED_TPS, OceanBelief, Threat, hull_class
-from ocean_fields import GUN_R, Chaser, Escape, Waters, chase_tps
+from ocean_fields import GUN_R, SLOWER, Chaser, Escape, Waters, chase_tps
 from ocean_lure import Lure
 from ocean_nav import Hazard, ocean_cheb, ocean_dist, wrap_dx
 from ocean_pilot import OPEN_TILES, Foe, Pilot, time_to
@@ -65,6 +65,7 @@ PATROL_DISTS = (90, 180, 280, 400)
 PATROL_START_S = 15.0             # a leg costs this on top of its sailing: a turn, and the searches that see it
 ESCAPE_DISTS = (40, 56, 76, 110, 160)
 ESCAPE_TRIES = 6
+DODGE_KEEP_S, DODGE_SAME_R = 5.0, 40.0    # another way out has to be this much quicker than one to about where we are bound
 BERTH_R, BERTH_W = 20.0, 30.0     # an escape gives each hostile hull this wide a berth where there is room
 ESCAPE_PLAN_S = 3.0
 ESCAPE_RETRY_S = 1.0              # with no way out found it is looked for again this soon: a plan takes up to 0.4 s
@@ -86,6 +87,9 @@ ALONGSIDE_TILES = 3.0             # a hull this near a chaser's place is hers
 LEAD_SPARE_S = 1.0                # the router's own way is as good when it keeps the lead to within this
 LAST_HULL = 0.2                   # under her guns at the dock with less Hull than this the ship is docked with what she
                                   # holds: a crate first costs two seconds
+WAIT_R, WAIT_MAX_S = 30.0, 180.0  # a slow ship that cannot be nearer than this yet may pass by: we lie at the dock and see,
+                                  # this long. From here she needs 3 s to her guns, and a ship that has lain still is docked
+                                  # in two
 WORTH_A_CRATE = 20                # things in the Hold, or a single special net, that a Shipping Crate is sent for in passing
 LURE = False                      # draw an NPC ship off a spot (--lure)
 HARBOUR_IN_R = 30                 # this near its dock a flight is a docking like any other
@@ -128,6 +132,7 @@ class OceanLoop(FishingLoop):
         self._hunters: dict[int, float] = {}     # track id -> when it was last after us
         self._hunted_t = -math.inf               # when any ship was
         self._after_us: list[Chaser] = []        # the ships after us this tick
+        self._wait: tuple[dict, float] | None = None    # (the dock we lie at till a slow ship is gone, since when)
         self._steps: dict[int, tuple[float, float]] = {}        # track id -> (the fastest it went in view, when)
         self._tile_s = TILE_S                    # our seconds a tile, bow on: damaged Sails slow the ship
         self._chaser_name = ""
@@ -272,7 +277,7 @@ class OceanLoop(FishingLoop):
             tps = chase_tps(tr.name, 0.0 if step is None else step[0])
             d = ocean_cheb(pos, at)
             if tr.serial is None and d > 0:
-                on = min(1.0, tps * min(max(0.0, self.wall() - tr.t), SEARCH_S) / d)
+                on = min(1.0, (1 - tr.still_share()) * tps * min(max(0.0, self.wall() - tr.t), SEARCH_S) / d)
                 at = at[0] + on * wrap_dx(at[0], pos[0]), at[1] + on * (pos[1] - at[1])
             out.append(Chaser(at[0], at[1], tps))
         # (one of her crew says no more than her ship does)
@@ -315,11 +320,17 @@ class OceanLoop(FishingLoop):
         self._after_us = chasers
         if chasers:
             self._hunted_t = now
+        if self._wait is not None and self._wait_at_dock(pos, chasers, now):
+            return True
         if self.phase == "dock":
             # lying at the Dockmaster: done sooner than she is out of reach
             if not chasers and fl is not None:
                 log("nobody after us any more: a Shipping Crate, and the voyage goes on")
                 self._flight, self.want_dock_after_crate = None, False
+            elif fl is not None and self._wait is None and self._passes_by(pos, chasers):
+                log(f"{self._chaser_name} {min(ocean_cheb(pos, (c.x, c.y)) for c in chasers):.0f} tiles off may pass by: "
+                    f"a Shipping Crate, and to see at {fl.dock['name']}")
+                self._wait, self._flight, self.want_dock_after_crate = (fl.dock, now), None, False
             elif fl is not None and self._hull_share() < LAST_HULL and any(
                     ocean_cheb(pos, (c.x, c.y)) <= GUN_R for c in chasers):
                 self._dock_crated = True
@@ -372,6 +383,30 @@ class OceanLoop(FishingLoop):
         if given_up:
             self.helm.reset()
             self.route = []                         # planned again on the next tick
+        return True
+
+    def _passes_by(self, pos, chasers) -> bool:
+        """None of them is so near or so fast that we could not see her come and be docked in time."""
+        return all(c.tps * self._tile_s <= SLOWER and ocean_cheb(pos, (c.x, c.y)) > WAIT_R for c in chasers) and not any(
+            ocean_cheb(pos, (f.x, f.y)) <= ENGAGE_R for f in self.foes)
+
+    def _wait_at_dock(self, pos, chasers, now: float) -> bool:
+        """Lying at a dock, the crate sent, with a slow ship about: most only pass by, and docked for good the voyage would
+        be over for nothing. True: still waiting. When she comes after all, or stays, the ship is docked."""
+        dock, since = self._wait
+        if chasers and (now - since > WAIT_MAX_S or not self._passes_by(pos, chasers)):
+            log(f"{self._chaser_name or 'a player ship'} {'stays' if self._passes_by(pos, chasers) else 'comes'}: docking at {dock['name']}")
+            self._wait, self._flight = None, Escape("dock", [pos], 0.0, 0.0, dock=dock)
+            self.target_dock, self.want_dock_after_crate, self.phase = dock, True, "dock"
+            return False
+        if self.phase == "dock":
+            return False                            # the crate first
+        if not chasers and now - self._hunted_t >= self.cfg.evade_clear_s:
+            log("nobody after us any more: the voyage goes on")
+            self._wait = None
+            return False
+        self._set_intent(f"Lying at {dock['name']} till {self._chaser_name or 'a player ship'} is gone", "dock", spot=dock["name"])
+        self._stop_ship(now)
         return True
 
     def _flee(self, pos, chasers, hazards, now: float, *, new: bool) -> None:
@@ -898,6 +933,12 @@ class OceanLoop(FishingLoop):
     def _plan_dodge(self, pos, hazards, now: float) -> bool:
         """The soonest way out of every hostile ship's leash, past them where there is no other."""
         self._dodge_plan_t = now
+        was = self._dodge_goal
+
+        def kept(goal) -> float:
+            # (the ends move on with the ship: one near the last is the same way out. Going about in a pocket, now for this
+            # end, now for that, is how a ship is shut in there)
+            return DODGE_KEEP_S if was is not None and ocean_cheb(goal, was) <= DODGE_SAME_R else 0.0
         hard = [hz for hz in hazards if hz.hard] + [
             Hazard(f.x, f.y, radius=BERTH_R, weight=BERTH_W, hard=False, kind="npc_ship") for f in self.foes]
         ends = []
@@ -915,9 +956,7 @@ class OceanLoop(FishingLoop):
                 # the straight way there, and how long it lies in reach
                 s = 0.17 * dist + 2.0 * PASS_COST_S * self._reach_s(pos, goal)
                 s += 30.0 * any(ocean_dist(goal, (hz.x, hz.y)) < hz.radius for hz in hazards if hz.kind.startswith("player_"))
-                if goal == self._dodge_goal:
-                    s -= 3.0
-                ends.append((s, goal))
+                ends.append((s - kept(goal), goal))
         ends.sort()
         best, best_s = None, math.inf
         for s, goal in ends[:ESCAPE_TRIES]:
@@ -925,7 +964,7 @@ class OceanLoop(FishingLoop):
                 continue
             legs = self.route[self.route_idx:]
             track = [pos, *legs]
-            s = sum(0.17 * ocean_cheb(a, b) + PASS_COST_S * self._reach_s(a, b) for a, b in zip(track, track[1:]))
+            s = sum(0.17 * ocean_cheb(a, b) + PASS_COST_S * self._reach_s(a, b) for a, b in zip(track, track[1:])) - kept(goal)
             if s < best_s:
                 best, best_s = (self.route, self.route_idx, goal), s
         if best is None:

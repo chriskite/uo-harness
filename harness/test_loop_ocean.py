@@ -245,6 +245,31 @@ class AtSea(unittest.TestCase):
         self.assertNotIsInstance(run, str)
         self.assertLess(v.clock.monotonic() - lost[0], 3)
 
+    def test_a_slow_ship_that_only_lies_there_ends_no_voyage(self):
+        """In the bay by Terran there is no outlasting her: the ship lies at the dock till she is no danger any more. One
+        that comes after all finds it docked."""
+        for comes in (False, True):
+            with self.subTest(comes=comes):
+                v, waited = Voyage(start=(914 - OPEN[0], 1622 - OPEN[1])), []
+                her = ocean.Ship(v.w.serial(), "a carrack", "player", 24, 898, 1682, 0, 21)
+                her.radius, her.hue, her.crew = 146, v.w.sc["player_ships"]["hue"], [(v.w.serial(), "Corvin")]
+                v.w.players.append(her)
+
+                def until(r):
+                    if r._wait is not None and not waited:
+                        waited.append(v.clock.monotonic())
+                        if comes:
+                            her.hunter = v.w.t
+                            v.w._hunt(her)
+                    return bool(waited) and r._wait is None and r._flight is None and r.phase != "dock"
+                try:
+                    run = v.sail(260, until)
+                except ocean.VoyageOver as e:
+                    run = str(e)
+                self.assertTrue(waited)
+                self.assertEqual(run == "docked", comes)
+                self.assertEqual(v.w.m["hunter_volleys"], 0)
+
     def test_a_corpse_bound_for_is_forgotten_in_a_flight(self):
         """Kept, no other corpse was ever looked for again."""
         def until(_v, r, _her):
