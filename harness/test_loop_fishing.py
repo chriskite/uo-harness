@@ -1123,6 +1123,28 @@ class TestMustBeCloser(unittest.TestCase):
         runner.last_spy_open_t = now[0]         # the Spyglass was opened on the way here
         return st, io, now, runner
 
+    def test_mariners_fortune_press_answers_the_hotbar_open_now(self):
+        # live 20261231: the hotbar is re-sent every 3 s under a new serial; a press built from a tick state
+        # older than the last refresh named the replaced gump and the server dropped it
+        import copy
+        import json
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "testdata", "ship_gumps.json"),
+                  encoding="utf-8") as f:
+            g = json.load(f)["abilities_fortune_ready_arrows"]
+        st, io, now, runner = self._at_spot()
+
+        def hotbar(serial):
+            return {"serial": serial, "gump_id": g["gump_id"], "open": True, "layout": g["layout"], "lines": g["lines"]}
+
+        status = st["world"]["gumps"][0]
+        st["world"]["gumps"] = [status, hotbar("0x090CD5A7")]           # what the server shows now
+        tick_state = copy.deepcopy(st)
+        tick_state["world"]["gumps"] = [status, hotbar("0x090CCFC7")]    # what this tick read a moment ago
+        runner.step_once(tick_state, [], now[0])
+        presses = [p for p in io.sent if p[0] == 0xB1]
+        self.assertEqual([(int.from_bytes(p[3:7], "big"), int.from_bytes(p[11:15], "big")) for p in presses],
+                         [(0x090CD5A7, 7)])
+
     def test_three_refusals_abandon_the_spot_with_bounded_sends(self):
         st, io, now, runner = self._at_spot()
         throws = []

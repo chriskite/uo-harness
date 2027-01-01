@@ -1232,11 +1232,25 @@ class FishingLoop:
             return False
         self._spy_pending = None
         if not self.cfg.dry_run:
+            # the Spyglass gump is re-sent every 6 s under a new serial, and this tick's state may be older than
+            # the last one (a bandage's cursor wait, a name query): a reply to a replaced gump is one the server
+            # drops and no client sends, so the click waits for a tick that sees the gump it is for
+            live = self._live_gump(fs.GUMP_SPYGLASS)
+            if live is None or combat._serial(live.get("serial") or 0) != spy.serial:
+                return False
             self.io.send(actions.gump_reply(
                 spy.serial, fs.GUMP_SPYGLASS, btn,
                 spy_g.get("layout") or "", spy_g.get("lines") or (),
             ))
         return True
+
+    def _live_gump(self, gump_id: int) -> dict | None:
+        """The open gump `gump_id` in a state read now (its events go to the sink like any poll's)."""
+        st, _ = self.io.poll()
+        for g in reversed(st["world"].get("gumps") or ()):
+            if g.get("open") and fs.gump_id_int(g) == gump_id:
+                return g
+        return None
 
     # ------------------------------------------------------------ routing & helm execution
     def _plan_route(self, pos: tuple[int, int], goal: tuple[int, int], hazards: list[ocean_nav.Hazard]) -> bool:
@@ -4006,6 +4020,11 @@ class FishingLoop:
             # the server does not take never keeps the nets in the pack.
             if not self.cfg.dry_run and now >= self.last_ability_t:
                 mf = fc.find_ready_ship_ability(w, "mariner's fortune")
+                if mf is not None:
+                    # the hotbar is re-sent every 3 s under a new serial: the press answers the one open now, not
+                    # this tick's (live 20261231: a press 1.2 s after a refresh named the old serial and was dropped)
+                    st_now, _ = self.io.poll()
+                    mf = fc.find_ready_ship_ability(st_now["world"], "mariner's fortune")
                 if mf is None:
                     self._ability_presses = 0
                 elif self._ability_presses >= ABILITY_PRESS_MAX:

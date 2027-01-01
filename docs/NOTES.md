@@ -15755,3 +15755,10 @@ change takes effect at the proxy's next restart.
   the fix: 5 nets, supplies ok.
 - The lifts and drops of the run (session `20261231_213615`, 23 drops into the Hold, 19 into the pack, 2 onto the safe)
   moved only items created at sea: no kit went into the Hold.
+- **A button press must name the gump open now.** The ship hotbars are re-sent every 3 s and the Spyglass gump every
+  6 s, each time under a new serial. At 22:00:51.19 the runner pressed Mariner's Fortune on hotbar `0x090CCFC7`
+  (sent 22:00:47.02) 1.17 s after the server had replaced it with `0x090CD1AD`: no answer, and the ability stayed
+  Ready. The press 5 s later on the current serial got `Using mariner's fortune!` and the hotbar read `3m 30s` 43 ms
+  after it. The tick's state was older than the refresh [INFERENCE: a blocking step earlier in the same tick, such
+  as a bandage's cursor wait]. The ability press and the Spyglass click now read the state again right before
+  sending (`FishingLoop._live_gump`); the Spyglass click waits for a later tick when the gump it was chosen from is gone.
