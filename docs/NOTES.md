@@ -15796,6 +15796,13 @@ change takes effect at the proxy's next restart.
   while the runner sent nothing [INFERENCE: the user was at the helm]. Logan took 15 hits of 1-11 in 15 s and no heal
   went out; the pet died 16 s later. The run ended `dead`. Open design question for the user: whether a pause made
   while the ship is under way should let one `[Stop` through first.
+- **Prom Night was sunk at 22:54:49**, 115 s after Logan died, lying stopped under the NPC ship's guns: hull 60 % at
+  22:53:10, `*reloads cannons*` at 22:53:48 and 22:54:17, `ship's hold [10/125 items]` at 22:54:01, then `You are
+  now under the protection of the town guards.`, `You may visit a salvage foreman in town to recover your ship.`,
+  `Your ship has been sunk.`, `36,800 doubloons have been deposited in your bank box from the insurance refund of
+  your lost ship.` The ghost was moved by the server to (1713, 1487, 60), a guarded town. No task was running (the
+  run had ended `dead`), so no `ship_sunk` juncture was posted. What became of the Hold's 10 items and of the
+  corpse's kit is not known. A dead Logan ends the run with the ship where it lies: nothing sails it off.
 - **A button press must name the gump open now.** The ship hotbars are re-sent every 3 s and the Spyglass gump every
   6 s, each time under a new serial. At 22:00:51.19 the runner pressed Mariner's Fortune on hotbar `0x090CCFC7`
   (sent 22:00:47.02) 1.17 s after the server had replaced it with `0x090CD1AD`: no answer, and the ability stayed
