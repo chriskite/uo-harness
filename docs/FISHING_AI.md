@@ -376,7 +376,7 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
 | They aim at Guns | 73 | 73 | 71 |
 | All 1,200 | 202 | 189 | 185 |
 
-    * Seed by seed `line` saved 41 ships and lost 24 others against `today` (p 0.05), `sails` 31 and 18 (p 0.09); the two are alike (p 0.7). `today` stays the default till real player ships have shown what they shoot at (user: "we'd need real data on PvP encounters").
+    * Seed by seed `line` saved 41 ships and lost 24 others against `today` (p 0.05), `sails` 31 and 18 (p 0.09); the two are alike (p 0.7). **`line` is the default** (user 2027-01-01: "worth switching to now"). What it rests on is guessed, so real encounters may still change it: against a hunter that aims at Hull the old order lost fewer.
   * *No bonus for crossing the seam:* to the flood it is water like any other, and no capture shows that a pursuer loses us there.
   * *No fields worked out once on load:* a dock's distances are kept from the first flight that asks for them.
   * *The bow is not turned ahead of time* (section 2, tier 2): a turn costs 0.7 s, and which way to run is known only when she comes.
@@ -461,7 +461,7 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
      * Whether NPC ships follow a lure, how far, and how far away their cannons still hit (Hull drops with no cannonball in view).
      * Whether a boarder on deck keeps after Logan when he stays 3 tiles from it (most reach 1-2), and what the shots lost to walking cost.
      * Whether the ship still moves with Sails at 0 % (user: he believes not), and whether the Tillerman announces Sails or Guns below 33 %.
-     * From any meeting with a player ship that fires, the user's own sailing too: how fast Hull, Sails and Guns fall (the Status hotbar every 3 s is in every capture), whether she boards, and at what percent. Then choose `HUNTED_REPAIR`.
+     * From any meeting with a player ship that fires, the user's own sailing too: how fast Hull, Sails and Guns fall (the Status hotbar every 3 s is in every capture), whether she boards, and at what percent. Then look at `HUNTED_REPAIR` again.
      * Whether a repair fired just before the fray ends also loses its cooldown [INFERENCE from `#17464`].
      * Whether higher spot skill brings more monsters, and so more Special Fishing Nets. To see a rise from 9 % to 12 % takes roughly 1,500 throws on each side, about 8 hours of fishing in all.
      * Capture any live green/red Spyglass rows into `boating_gumps.json`.

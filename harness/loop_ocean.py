@@ -108,8 +108,8 @@ WORTH_A_CRATE = 20                # things in the Hold, or a single special net,
 KEEP_LOG_WAIT_MS = 200            # another process writing to the store is waited for no longer under way: nothing steers meanwhile
 HUNT_S, HUNT_GAP_S = 35.0, 10.0   # a flight this long was from a ship that hunts us: a passer-by's ended within 30 s (34 flights
                                   # in the simulator), a hunter's went on for 41 and more, all but one. A gap under the second: the same
-HUNTED_REPAIR = "today"           # which gauge a chase's repair goes to: "line" (brain.repair_first), "sails" (the Hull only
-                                  # below HULL_LOW), "today" (the Hull first below 85 %)
+HUNTED_REPAIR = "line"            # which gauge a chase's repair goes to: "line" (brain.repair_first; user 2027-01-01), "sails"
+                                  # (the Hull only below HULL_LOW), "today" (the base's order: the Hull first below 85 %)
 HULL_LOW = 45.0
 FALLS_S = 30.0                    # how fast a gauge falls is read over this long
 DOCKING_S = 10.0                  # lying still till a ship in combat is docked (know 11892)
