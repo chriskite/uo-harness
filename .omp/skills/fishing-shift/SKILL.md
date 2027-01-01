@@ -37,7 +37,7 @@ after its one Dock Ship. A shift is a series of runs: the Seer starts the next o
 ## 2. Runner command translation
 
 Map the user's shift instructions to `loop_fishing.py` flags (the full list: `python harness/loop_fishing.py --help`):
-- Default: `./ctl.cmd --char "Logan Wolf" run fishing -- --dock dtf --ship "Prom Night" --max-nets 8 --hold-cap 100`
+- Default: `./ctl.cmd --char "Logan Wolf" run fishing -- --dock dtf --ship "Prom Night" --hold-cap 100`
   (these four are the defaults; a bare `run fishing` is the same run).
 - Specific launch dock (e.g. "launch from Winter Harbor"): `--dock "Winter Harbor"`. The dock needs a rune in DTF's
   `Public Dockmasters` or `Alliance Dockmasters 2` tome.

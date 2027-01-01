@@ -179,7 +179,7 @@ Built in Phase 2 (`harness/ocean_belief.py`), and better than first planned: a r
   * `clearance_rot[cy, cx]`: `13x13` clearance required to execute an in-place 90-degree `[TurnLeft` / `[TurnRight`.
   * `lawless_cost[cy, cx]`: static penalty mask over Corpse Creek lawless waters.
 * **State & Edge Costs:** Search over $(cx, cy, f \in \{0, 2, 4, 6\})$ inside the 16-tile coarse corridor. Edge cost is **travel seconds + risk cost**:
-  * Forward / ForwardLeft / ForwardRight: $\Delta d / v_{\text{fwd}}$ (`6.23 t/s`, dynamically scaled if Sails damaged).
+  * Forward / ForwardLeft / ForwardRight: $\Delta d / v_{\text{fwd}}$ (`6.23 t/s`, scaled by the speed of our last step if Sails are damaged).
   * Left / Right / Backward*: $\Delta d / v_{\text{strafe}}$ (`3.05 t/s`).
   * TurnLeft / TurnRight (`f -> (f +- 2) % 8` at same cell, allowed iff `clearance_rot` & no hard hazard within `7t`): `1.1 s`.
   * Dynamic NPC Threat Tube: evaluate moving `0xF6` NPC ship broadside cones (port/starboard perpendicular sectors `r = 28t`) and ramming box (`#7229` adjacent hull footprint) at predicted arrival time $t_0 + g(\text{state})$, leaving low cost astern in the NPC ship's wake.
@@ -317,7 +317,10 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
   * **No facing in the goals.** A berth 8-12 tiles from a spot reaches it whichever way the ship lies. Only its place is chosen, by how soon it is reached and how far it is from hostile ships (`_lie_at`). Corpses and Castaways are still approached the legacy way, docks by the legacy's approach point, reached to 2 tiles.
   * **No broadside cones.** No capture shows that NPC ships fire only abeam; their reach is a square of 21 tiles.
   * **The helm weighs the ten moving commands,** each held for 0.55 or 1.6 s and then followed by any of the ten. `[Stop` is given only at the end of the way or where no tile is free. A tick of it takes 3 ms (99 of 100 under 10 ms), the whole tick 4-5 ms (99 of 100 under 70 ms, the longest 0.2 s). Its cost to go is sailing time over the waypoints, as there is no lattice to ask.
-  * **Damaged Sails are not reckoned with:** they slow every command alike (by 30 % at most in the simulator), so the choice between them hardly changes.
+  * **Damaged Sails:** the helm and every sailing time use our own speed, read from the last step bow on (`_note_step`, `Pilot.slow`); going sideways or astern is taken to slow by the same share, turns not at all (user 2027-01-01; until then only flights and the lure used it).
+    * *How much:* a player ship loses up to 25 % of her speed as Sails near 0 (patch of 2020-05-12, know #8401). Live, a step took 15 hundredths of a second down to 92 % Sails, 16 from there to 77 %; on 2026-12-30 17 at 76-62 %. The simulator does the same (it had 30 %, a guess).
+    * *At exactly 0 %* the user believes the ship is dead in the water. No source found says so or denies it, and no capture shows it: on Phase 7's list.
+    * *Below 33 % Sails or Guns* a player ship may board us (know #11885), the likelier the lower. Neither the runner nor the simulator reckons with it.
   * **Lawless water has no extra cost yet:** it comes with the sector data in Phase 6.
 * **What a short look ahead gets wrong,** each found by a voyage that lay or circled somewhere for half an hour (`harness/test_ocean_pilot.py` keeps them):
   * Risk priced above a second's progress makes the ship wait for ever where its route passes a hostile ship. The router decides whether to pass, the pilot only how. The same goes for two ships' risks added up, and for a cost paid once (waking a ship) that waiting puts beyond the horizon: what the rest of the way will wake is part of the cost to go.
@@ -445,6 +448,7 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
      * Whether the ship can move at all with a hostile aboard: `#8425` says it should not. Evasion, strafing and sailing for a dock with a boarder all depend on it.
      * Whether NPC ships follow a lure, how far, and how far away their cannons still hit (Hull drops with no cannonball in view).
      * Whether a boarder on deck keeps after Logan when he stays 3 tiles from it (most reach 1-2), and what the shots lost to walking cost.
+     * Whether the ship still moves with Sails at 0 % (user: he believes not), and whether the Tillerman announces Sails or Guns below 33 %.
      * Whether a repair fired just before the fray ends also loses its cooldown [INFERENCE from `#17464`].
      * Whether higher spot skill brings more monsters, and so more Special Fishing Nets. To see a rise from 9 % to 12 % takes roughly 1,500 throws on each side, about 8 hours of fishing in all.
      * Capture any live green/red Spyglass rows into `boating_gumps.json`.

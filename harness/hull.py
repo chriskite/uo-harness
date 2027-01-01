@@ -142,19 +142,21 @@ class HullRoom:
         assert n == m + 2 * reach
         return out
 
-    def thread(self, facing: int, goal: tuple[float, float], reach: float = 3.0) -> list[tuple[int, int, int]] | None:
+    def thread(self, facing: int, goal: tuple[float, float], reach: float = 3.0, *,
+               slow: float = 1.0) -> list[tuple[int, int, int]] | None:
         """The quickest way for the hull to within `reach` tiles of `goal`, a tile or a quarter turn a step: the
         (x, y, facing) after each, or None. For water too tight for the 4-tile route alone: between pilings, past a
-        ship in a cove's mouth."""
+        ship in a cove's mouth. `slow`: how many times as long as AHEAD_S and ASTERN_S a tile takes."""
         gx, gy = wrap_dx(self.pos[0], goal[0]), goal[1] - self.pos[1]
         if max(abs(gx), abs(gy)) > NEAR_TILES - 2:
             return None
         free = self.free()
+        ahead_s, astern_s = AHEAD_S * slow, ASTERN_S * slow
         o, size = NEAR_TILES, 2 * NEAR_TILES + 1
         start = (0, 0, (facing & 6) >> 1)
         cost = {start: 0.0}
         came: dict[tuple, tuple] = {}
-        heap = [(math.hypot(gx, gy) * AHEAD_S, 0.0, start)]
+        heap = [(math.hypot(gx, gy) * ahead_s, 0.0, start)]
         end = None
         while heap and len(came) < THREAD_MAX:
             _, c, s = heapq.heappop(heap)
@@ -164,7 +166,7 @@ class HullRoom:
             if math.hypot(gx - x, gy - y) <= reach:
                 end = s
                 break
-            steps = [((x + DIR_DELTAS[d][0], y + DIR_DELTAS[d][1], f), AHEAD_S if (d - 2 * f) % 8 in (0, 1, 7) else ASTERN_S)
+            steps = [((x + DIR_DELTAS[d][0], y + DIR_DELTAS[d][1], f), ahead_s if (d - 2 * f) % 8 in (0, 1, 7) else astern_s)
                      for d in range(8)]
             steps += [((x, y, (f + 1) % 4), TURN_S), ((x, y, (f - 1) % 4), TURN_S)]
             for t, dc in steps:
@@ -173,7 +175,7 @@ class HullRoom:
                 nc = c + dc
                 if nc < cost.get(t, math.inf):
                     cost[t], came[t] = nc, s
-                    heapq.heappush(heap, (nc + math.hypot(gx - t[0], gy - t[1]) * AHEAD_S, nc, t))
+                    heapq.heappush(heap, (nc + math.hypot(gx - t[0], gy - t[1]) * ahead_s, nc, t))
         if end is None:
             return None
         path = []

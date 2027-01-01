@@ -398,6 +398,7 @@ class OceanLoop(FishingLoop):
         cs, way = b.get("speed"), b.get("moving")
         if cs and way is not None and (int(way) - int(b.get("facing") or 0)) % 8 in (0, 1, 7):
             self._tile_s = cs / 100 + 0.02
+            self.helm.slow = self._tile_s / TILE_S
 
     def _sea(self) -> tuple[Waters, list[tuple[dict, tuple[int, int]]]]:
         """(the floods for our hull's map, every friendly Dockmaster who answers with his berth)."""
@@ -611,7 +612,7 @@ class OceanLoop(FishingLoop):
             self._bank_t = now
             pos = self._me_and_boat(self._last_st)[1]
             waters, docks = self._sea()
-            way = min((waters.sail_s(pos, at, TILE_S) for _, at in docks), default=math.inf)
+            way = min((waters.sail_s(pos, at, self._tile_s) for _, at in docks), default=math.inf)
             left = self.cfg.max_min * 60.0 - (now - self.started_mono) if self.cfg.max_min > 0 else math.inf
             at = brain.bank_at(1.5 * way + HOME_S, self._loss_per_s(now), left)
             self._bank = {"aboard": round(self._aboard_gp(world, me)), "dock_s": round(way) if way < math.inf else None,
@@ -668,7 +669,7 @@ class OceanLoop(FishingLoop):
                 p = a[0] + dx * i / n, a[1] + dy * i / n
                 n_in += any(ocean_cheb(p, (f.x, f.y)) <= ENGAGE_R - 1 for f in foes)
             a = (float(b[0]), float(b[1]))
-        return n_in * 2 * 0.17
+        return n_in * 2 * self._tile_s
 
     def _sail_along_route(self, pos, boat, hazards, now: float, *, final_arrival_r: float = lf.SPOT_ARRIVAL_R):
         """(arrived, given up): the pilot's command for this tick along `self.route`."""
@@ -761,10 +762,10 @@ class OceanLoop(FishingLoop):
         """Seconds `spot` costs on the way from `pos` to `toward`, all by water: a spot over a headland is not on the way,
         and where the way leads round one the spots along it are."""
         waters, _ = self._sea()
-        straight = waters.sail_s(pos, toward, TILE_S)
+        straight = waters.sail_s(pos, toward, self._tile_s)
         if straight == math.inf:
             return math.inf
-        return max(0.0, waters.sail_s(pos, spot, TILE_S) + waters.sail_s(spot, toward, TILE_S) - straight) + LIE_TO_S
+        return max(0.0, waters.sail_s(pos, spot, self._tile_s) + waters.sail_s(spot, toward, self._tile_s) - straight) + LIE_TO_S
 
     def _detour_pays(self, stop: brain.Stop, detour_s: float) -> bool:
         st, now = self._last_st, self.clock()
@@ -817,7 +818,7 @@ class OceanLoop(FishingLoop):
                 continue
             if spread <= PINNED_TILES and self._lie_at(origin, at, ()) is None:
                 continue
-            s = time_to(wrap_dx(origin[0], at[0]), at[1] - origin[1], self._helm_facing & 6)
+            s = time_to(wrap_dx(origin[0], at[0]), at[1] - origin[1], self._helm_facing & 6, self.helm.slow)
             s += 4.0 * sum(ocean_dist(at, (hz.x, hz.y)) < hz.radius for hz in ship_hazards if hz.kind in ("npc_ship", "npc_region"))
             place = int(at[0]), int(at[1])
             stop = brain.spot_stop(place, brain.SPOT_THROWS, brain.THROW_S)
@@ -838,8 +839,8 @@ class OceanLoop(FishingLoop):
         if toward is not None:
             self._tour, self._options = [places[0]], []
             return rows[0]
-        first = [max(s, waters.sail_s(origin, at, TILE_S)) for s, at in zip(first, places)]
-        between = [[0.0 if i == j else waters.sail_s(places[i], places[j], TILE_S) + LIE_TO_S for j in range(len(rows))]
+        first = [max(s, waters.sail_s(origin, at, self._tile_s)) for s, at in zip(first, places)]
+        between = [[0.0 if i == j else waters.sail_s(places[i], places[j], self._tile_s) + LIE_TO_S for j in range(len(rows))]
                    for i in range(len(rows))]
         bound = None
         if self.phase == "to_spot" and self.target_spot is not None:
@@ -884,7 +885,7 @@ class OceanLoop(FishingLoop):
         if not ok.any():
             return None
         px, py = wrap_dx(sx, pos[0]), pos[1] - sy
-        way = np.maximum(np.abs(dx - px), np.abs(dy - py)) * 0.17
+        way = np.maximum(np.abs(dx - px), np.abs(dy - py)) * self._tile_s
         score = np.where(ok, way + 0.35 * (d - near) + SHORT_COST_S * short - 0.3 * np.minimum(self.om.clearance[cy, cx], 4), np.inf)
         i = int(np.argmin(score))
         return int(x[i]), int(y[i])
@@ -923,7 +924,7 @@ class OceanLoop(FishingLoop):
                 if any(ocean_dist((x, y), v) < 20 for v in self.visited_patrol[-3:]):
                     continue                # one we were at, or had no route to
                 new = self.belief.coverage.fresh((x, y), radius, t, worth=self._rich)
-                s = new / (dist * 0.17 + PATROL_START_S)
+                s = new / (dist * self._tile_s + PATROL_START_S)
                 if any(ocean_dist((x, y), (hz.x, hz.y)) < hz.radius for hz in hazards):
                     s -= 1.0
                 if s > best_s:
@@ -966,11 +967,11 @@ class OceanLoop(FishingLoop):
         if self.phase == "fish" and self._spawned_spot_xy == self.target_spot and not all(c.aboard for c in riders):
             return                              # another one to take aboard here first
         waters, docks = self._sea()
-        nearest = min((waters.sail_s(pos, at, TILE_S) for _, at in docks), default=math.inf)
+        nearest = min((waters.sail_s(pos, at, self._tile_s) for _, at in docks), default=math.inf)
         ways = []
         for c in riders:
             if c.aboard and not self._castaway_stops.get(c.serial):
-                ways += [(waters.sail_s(pos, at, TILE_S), d, at) for d, at in self._town_docks(c)]
+                ways += [(waters.sail_s(pos, at, self._tile_s), d, at) for d, at in self._town_docks(c)]
         for way, dock, at in sorted(ways, key=lambda v: v[0]):
             if way - nearest > brain.CASTAWAY_GP / brain.RATE:
                 return
@@ -1018,7 +1019,7 @@ class OceanLoop(FishingLoop):
         return [(d, at) for d, at in self._sea()[1] if town and town in d["name"].lower()]
 
     def _town_s(self, ca, pos) -> float:
-        return min((self._sea()[0].sail_s(pos, at, TILE_S) for _, at in self._town_docks(ca)), default=math.inf)
+        return min((self._sea()[0].sail_s(pos, at, self._tile_s) for _, at in self._town_docks(ca)), default=math.inf)
 
     def _start_castaway_delivery(self, ca, town, pos, hazards) -> bool:
         if not super()._start_castaway_delivery(ca, town, pos, hazards):
@@ -1241,7 +1242,7 @@ class OceanLoop(FishingLoop):
                     continue
                 goal = int(gx), int(gy)
                 # the straight way there, and how long it lies in reach
-                s = 0.17 * dist + 2.0 * PASS_COST_S * self._reach_s(pos, goal)
+                s = self._tile_s * dist + 2.0 * PASS_COST_S * self._reach_s(pos, goal)
                 s += 30.0 * any(ocean_dist(goal, (hz.x, hz.y)) < hz.radius for hz in hazards if hz.kind.startswith("player_"))
                 ends.append((s - kept(goal), goal))
         ends.sort()
@@ -1251,7 +1252,7 @@ class OceanLoop(FishingLoop):
                 continue
             legs = self.route[self.route_idx:]
             track = [pos, *legs]
-            s = sum(0.17 * ocean_cheb(a, b) + PASS_COST_S * self._reach_s(a, b) for a, b in zip(track, track[1:])) - kept(goal)
+            s = sum(self._tile_s * ocean_cheb(a, b) + PASS_COST_S * self._reach_s(a, b) for a, b in zip(track, track[1:])) - kept(goal)
             if s < best_s:
                 best, best_s = (self.route, self.route_idx, goal), s
         if best is None:
@@ -1273,7 +1274,7 @@ class OceanLoop(FishingLoop):
                 d = ocean_cheb(p, (f.x, f.y))
                 if d <= ENGAGE_R:
                     total += 1.0 + (ENGAGE_R - d) / 12.0
-        return total * 0.17 * max(abs(dx), abs(dy)) / n
+        return total * self._tile_s * max(abs(dx), abs(dy)) / n
 
     def _find_distant_corpse(self, world, pos):
         """Not one that lies within a hostile ship's reach."""

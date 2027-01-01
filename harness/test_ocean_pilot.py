@@ -234,6 +234,10 @@ class TimeTo(unittest.TestCase):
         self.assertGreater(time_to(0, 20, 0), 20 * AHEAD_S)
         self.assertLess(time_to(0, 60, 0), 60 * 0.332)      # far astern: turning beats going backward
         self.assertAlmostEqual(time_to(0, 2, 0), 2 * 0.332)  # two tiles: backing does
+        # with a quarter of the speed gone the tiles take longer and the turns don't: it turns sooner
+        self.assertAlmostEqual(time_to(0, -20, 0, 4 / 3), 20 * AHEAD_S * 4 / 3)
+        backs = [next(n for n in range(1, 60) if time_to(0, n, 0, slow) < n * 0.332 * slow - 1e-9) for slow in (1.0, 4 / 3)]
+        self.assertLess(backs[1], backs[0])
 
 
 class ThreadOverTheSeam(unittest.TestCase):

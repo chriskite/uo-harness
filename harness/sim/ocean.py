@@ -478,7 +478,7 @@ class OceanWorld:
     def _speed_cs(self) -> int:
         sh = self.sc["ship"]
         cs = sh["fwd_cs"] if self.rel in (0, 1, 7) else sh["strafe_cs"]
-        return round(cs * (1 + sh["sail_damage_slow"] * (1 - self.g["sails"] / sh["max"]["sails"])))
+        return round(cs / (1 - sh["sail_damage_slow"] * (1 - self.g["sails"] / sh["max"]["sails"])))
 
     def _command(self, text: str):
         self.m["commands"] += 1

@@ -1,9 +1,9 @@
 {
  "_doc": "The ocean simulator's numbers (harness/sim/ocean.py, docs/SIM.md 'The ocean'). 'src' says where each block comes from: 'captures' = measured 2026-12-31 over 20261230_181501, _205751, _215327, _233551 and 20261231_213615 (docs/NOTES.md 'The ocean simulator: what its numbers come from'); 'know N' = the memory store; [INFERENCE] = a guess no capture settles.",
  "ship": {
-  "src": "captures: gaps between 0xF6 steps are the speed byte x 10 ms + 20 ms (n=46,000); a turn takes 0.55 s and the ship sails on; [Stop takes effect at once. Gauges and repair amounts: Ship Menu 20261230_233551",
+  "src": "captures: gaps between 0xF6 steps are the speed byte x 10 ms + 20 ms (n=46,000); a turn takes 0.55 s and the ship sails on; [Stop takes effect at once. sail_damage_slow: the share of her speed lost as Sails near 0 (patch 2020-05-12, know 8401); live the step grew from 15 to 16 at 92 % Sails and was 16 still at 77. Gauges and repair amounts: Ship Menu 20261230_233551",
   "serial": 1981888017, "hold": 1981888018, "name": "Prom Night", "multi": 12,
-  "fwd_cs": 15, "strafe_cs": 31, "step_extra_s": 0.02, "sail_damage_slow": 0.3,
+  "fwd_cs": 15, "strafe_cs": 31, "step_extra_s": 0.02, "sail_damage_slow": 0.25,
   "cmd_lag_s": [0.20, 0.25], "turn_s": [0.54, 0.57],
   "max": {"hull": 3860, "sails": 3889, "guns": 2869},
   "repair_pct": {"hull": 0.1123, "sails": 0.3119, "guns": 0.2196},

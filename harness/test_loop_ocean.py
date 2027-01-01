@@ -170,6 +170,20 @@ class AtSea(unittest.TestCase):
         self.assertTrue(died)
         self.assertEqual(run._turned_hostile, set())
 
+    def test_damaged_sails_are_reckoned_with_and_their_repair_too(self):
+        v, seen = Voyage(spots=()), []
+        v.w.g["sails"] = 0.1 * v.w.sc["ship"]["max"]["sails"]
+
+        def until(r):
+            if r._tile_s > loop_ocean.TILE_S and not seen:
+                seen.append((r.helm.slow, r._tile_s))
+                v.w.g["sails"] = v.w.sc["ship"]["max"]["sails"]
+            return bool(seen) and r.helm.slow < 1.0
+        run = v.sail(60, until=until)
+        self.assertAlmostEqual(seen[0][1], 0.19 + 0.02, delta=0.011)        # 15 cs at 77.5 % of the speed
+        self.assertAlmostEqual(seen[0][0], seen[0][1] / loop_ocean.TILE_S)
+        self.assertLess(run.helm.slow, 1.0)
+
     def test_the_nets_fly_on_through_a_fight(self):
         """One monster up, Logan and the ship well: a throw costs him no shot. With a second up the nets wait."""
         for kinds, more in ((("husk crab",), True), (("husk crab", "lost soul"), False)):

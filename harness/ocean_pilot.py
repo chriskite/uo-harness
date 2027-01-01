@@ -77,8 +77,9 @@ class Look:
     rejected: list = field(default_factory=list)        # the same of the first commands that lost
 
 
-def time_to(dx: float, dy: float, facing: int) -> float:
-    """Seconds to sail (dx, dy) tiles in open water from facing `facing`, turning where that is quicker."""
+def time_to(dx: float, dy: float, facing: int, slow: float = 1.0) -> float:
+    """Seconds to sail (dx, dy) tiles in open water from facing `facing`, turning where that is quicker. `slow`: how many
+    times as long as AHEAD_S and ASTERN_S a tile takes; a turn takes as long as ever."""
     best = math.inf
     for quarter in range(4):
         f = (facing + 2 * quarter) & 6
@@ -90,7 +91,7 @@ def time_to(dx: float, dy: float, facing: int) -> float:
             t = ahead * AHEAD_S + (side - ahead) * ASTERN_S
         else:
             t = max(-ahead, side) * ASTERN_S
-        best = min(best, t + TURN_COST_S * min(quarter, 4 - quarter))
+        best = min(best, t * slow + TURN_COST_S * min(quarter, 4 - quarter))
     return best
 
 
@@ -152,6 +153,7 @@ class Pilot:
         self._as_near = None                    # a goal the hull got no nearer to than NEARLY_TILES short
         self._blocked: list[tuple[float, Hazard]] = []
         self._stall_at: tuple[tuple[int, int], float] | None = None
+        self.slow = 1.0                         # how many times as long as AHEAD_S a tile takes us: damaged Sails
 
     # ------------------------------------------------------------ what the tick asks of a helm
     def reset(self):
@@ -291,7 +293,7 @@ class Pilot:
         near = arrival_r if len(way) == len(legs) else 0.0      # the last of them is where the ship stops
         rest = [0.0] * len(way)
         for i in range(len(way) - 2, -1, -1):
-            rest[i] = rest[i + 1] + AHEAD_S * max(abs(way[i + 1][0] - way[i][0]), abs(way[i + 1][1] - way[i][1]))
+            rest[i] = rest[i + 1] + AHEAD_S * self.slow * max(abs(way[i + 1][0] - way[i][0]), abs(way[i + 1][1] - way[i][1]))
         ahead = [(x, y, r) for (x, y), r in zip(way, rest)]
         if beset and free is not None and self._plan_thread(pos, facing, legs, arrival_r, room, now):
             cmd = self._along_thread(pos, facing, legs, arrival_r, room, now)
@@ -321,8 +323,9 @@ class Pilot:
             if best is None or c < best[0]:
                 best = c, cmd, hold, then
         cost, cmd, hold, then = best or (math.inf, None, 0.0, None)
-        still = max(0.0, time_to(*way[0], facing) + rest[0] - near * AHEAD_S)
-        idle = self._idle(legs, time_to(*way[0], facing), now)
+        first_s = time_to(*way[0], facing, self.slow)
+        still = max(0.0, first_s + rest[0] - near * AHEAD_S * self.slow)
+        idle = self._idle(legs, first_s, now)
         if idle and room is not None:
             free = room.free()
         wakes = WAKE_S * sum(_enters(0, 0, ahead, fx, fy, r) for fx, fy, _, _, r in foes if r)     # (no pocket's fault)
@@ -336,7 +339,7 @@ class Pilot:
         if cost == math.inf:
             return "[Stop"                          # not one tile to go: lie still, and look again next tick
         if idle and free is not None and len(legs) == 1:
-            near_by = room.thread(facing, legs[0], arrival_r + NEARLY_TILES)
+            near_by = room.thread(facing, legs[0], arrival_r + NEARLY_TILES, slow=self.slow)
             if near_by is not None:                 # as near as the hull gets: that is there, as far as sailing goes
                 self._as_near, self._thread = legs[0], [(*pos, facing), *near_by]
                 return self._along_thread(pos, facing, legs, arrival_r, room, now) or "[Stop"
@@ -357,7 +360,7 @@ class Pilot:
 
     def _idle(self, legs, first_s: float, now: float) -> bool:
         """Whether the ship has come no nearer to the end of its way for IDLE_S than it once was."""
-        left = first_s + sum(AHEAD_S * ocean_cheb(a, b) for a, b in zip(legs, legs[1:]))
+        left = first_s + AHEAD_S * self.slow * sum(ocean_cheb(a, b) for a, b in zip(legs, legs[1:]))
         goal, best, since = self._best
         if goal != legs[-1] or left <= best - IDLE_GAIN_S or left > best + NEW_WAY_S:
             self._best = legs[-1], left, now
@@ -372,6 +375,7 @@ class Pilot:
         """`cmd`, held for one of `holds` seconds, and the best command after it (or `only` that one): the seconds to
         the last of the waypoints `ahead`, the hold, the second command, the way the first takes."""
         last = len(ahead) - 1
+        slow, ahead_s, astern_s = self.slow, AHEAD_S * self.slow, ASTERN_S * self.slow
         best = math.inf
         track = [(0, 0)]
         asleep = [(fx, fy, r) for fx, fy, _, _, r in foes if r]
@@ -380,13 +384,13 @@ class Pilot:
             gx, gy, rest = ahead[k]
             # (a ship the way still leads to will wake too, or putting that off would seem to save it)
             wakes = sum(_enters(x, y, ahead[k:], fx, fy, r) for fx, fy, r in asleep) if asleep else 0
-            return time_to(gx - x, gy - y, f) + rest + WAKE_S * wakes
+            return time_to(gx - x, gy - y, f, slow) + rest + WAKE_S * wakes
 
         def sail(x, y, f, rel, t, until, risk, k, track):
             """The ship on in `rel` until the time is up or something is in the way."""
             nonlocal best
             dx, dy = DIR_DELTAS[(f + rel) & 7]
-            dt = AHEAD_S if rel in (0, 1, 7) else ASTERN_S
+            dt = ahead_s if rel in (0, 1, 7) else astern_s
             ends = [e for e in ENDS_S if e >= t] if track is None else []
             while t + dt <= until:
                 if free is not None and not free[f >> 1, y + dy + NEAR_TILES, x + dx + NEAR_TILES]:
@@ -413,7 +417,7 @@ class Pilot:
                     if off <= near:
                         best = min(best, t + risk)
                     elif off <= PASS_R:             # (farther off it would be a way round the risks still ahead)
-                        best = min(best, t + risk + CMD_LAG_S + max(0.0, to_go(x, y, f, k) - near * AHEAD_S))
+                        best = min(best, t + risk + CMD_LAG_S + max(0.0, to_go(x, y, f, k) - near * ahead_s))
             return x, y, t, risk, k, False
 
         x = y = k = 0
@@ -489,7 +493,7 @@ class Pilot:
                 continue
             tried.add(key)
             last = key == (round(legs[-1][0]), round(legs[-1][1]))
-            path = room.thread(facing, goal, max(1.0, min(3.0, arrival_r)) if last else 3.0)
+            path = room.thread(facing, goal, max(1.0, min(3.0, arrival_r)) if last else 3.0, slow=self.slow)
             if path:
                 self._thread = [(*pos, facing), *path]
                 return True
