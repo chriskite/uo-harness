@@ -702,6 +702,29 @@ class TestBoatDock(unittest.TestCase):
             bd.dock_ship(io2, clock=clock, sleep=sleep)
         self.assertEqual(io2.buttons, [bd.BTN_DOCK_SHIP])
 
+    def test_launch_reads_the_state_before_reporting_a_failure(self):
+        """The server's line never reaches us, but the ship lies where it was asked for: given up, it would be left there."""
+        clock, sleep = _fake_time(900.0)
+
+        class LaunchIO(DockIO):
+            """A launch without a word; `at(tile)`: where a ship shows up for the tile asked for."""
+
+            def __init__(self, at):
+                super().__init__(_land_state([REAL_DOCKED_GUMP]), gump=REAL_DOCKED_GUMP, on_button=lambda _b: self.st["world"].update(
+                    target={"active": True, "cursor_id": 7, "cursor_type": 0}))
+                self.at = at
+
+            def send(self, pkt):
+                super().send(pkt)
+                if pkt[0] == 0x6C:
+                    x, y = self.at((int.from_bytes(pkt[11:15], "big"), int.from_bytes(pkt[15:19], "big")))
+                    self.st["world"]["items"]["0x753A1A16"] = {"graphic": 0x0C, "x": x, "y": y, "z": -5, "data_type": 2}
+                    self.st["world"]["target"] = {}
+        self.assertTrue(bd.launch_ship(LaunchIO(lambda t: t), "Prom Night", clock=clock, sleep=sleep)["ok"])
+        # Another's ship come in beside it is not ours
+        with self.assertRaises(bd.DockError):
+            bd.launch_ship(LaunchIO(lambda t: (t[0] + 6, t[1])), "Prom Night", clock=clock, sleep=sleep)
+
     def test_open_dockmaster_in_war_mode_never_double_clicks(self):
         clock, sleep = _fake_time(350.0)
         st = _land_state()                            # 2 tiles from the Dockmaster: the double-click's range

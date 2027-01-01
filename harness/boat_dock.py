@@ -932,12 +932,23 @@ def launch_ship(
     """Open the nearby Dockmaster and launch `ship_name`, waiting out the 3-minute post-travel
     cooldown if required and answering the `0x6C` water-placement cursor (cliloc 502482).
     The server closes the gump itself with "You launch the ship." (every launch of 20261230_*); a launch given up
-    (DockError) closes the gump the server sent back with its last answer."""
+    (DockError) closes the gump the server sent back with its last answer. Before giving up, the state is read once
+    more: a ship on the very tile asked for that was not there before is ours (18 of 18 launches of 20261230_* to
+    20270101_140933), whatever became of the line. Logan stands on the shore yet: `[Embark` (startup_ship) boards it."""
     want = ship_name.strip().lower()
+    asked: list[tuple[int, int]] = []             # the tiles asked for so far
+    moored: set[str] = set()                      # the ships that lay there before
 
-    def gave_up(why: str) -> DockError:
-        _close_dockmaster_gump(io, clock=clock, sleep=sleep)
-        return DockError(why)
+    def ships(world: dict) -> dict[str, tuple]:
+        return {k: (it.get("x"), it.get("y")) for k, it in (world.get("items") or {}).items()
+                if it.get("data_type") == 2 and it.get("container") is None and (it.get("graphic") or 0) < fc.SHIP_MULTI_MAX}
+
+    def gave_up(why: str) -> dict:
+        """The result when the ship lies there after all; else DockError(why), the gump closed."""
+        st_now = _close_dockmaster_gump(io, clock=clock, sleep=sleep)
+        if any(at in asked and k not in moored for k, at in ships(st_now["world"]).items()):
+            return {"ok": True, "ship": ship_name, "state": st_now}
+        raise DockError(why)
 
     t_start = clock()
     candidates: list[tuple[int, int]] | None = None
@@ -949,7 +960,7 @@ def launch_ship(
         ship = next((s for s in dm_gump.ships if want in s.name.lower()), None)
         if ship is None:
             names = [s.name for s in dm_gump.ships]
-            raise gave_up(f"ship {ship_name!r} not in Dockmaster list (found: {names})")
+            return gave_up(f"ship {ship_name!r} not in Dockmaster list (found: {names})")
 
         prev_cur = (st["world"].get("target") or {}).get("cursor_id") if (st["world"].get("target") or {}).get("active") else None
         io.send(actions.gump_reply(
@@ -998,11 +1009,14 @@ def launch_ship(
                     candidates = launch_water_candidates(ref, ocean_map, world=st["world"], dm_pos=dm_xy)
                     cand_targets = _water_targets(candidates) if ocean_map is not None else [(-5, 0)] * len(candidates)
                 if cand_idx >= len(candidates):
-                    raise gave_up(f"all {len(candidates)} water placement tiles rejected for {ship.name!r}")
+                    return gave_up(f"all {len(candidates)} water placement tiles rejected for {ship.name!r}")
                 wx, wy = candidates[cand_idx]
                 wz, wgr = cand_targets[cand_idx]
                 cand_idx += 1
                 targeted_cursor = cur["cursor_id"]
+                if not asked:
+                    moored.update(ships(st["world"]))
+                asked.append((wx, wy))
                 io.send(actions.target_xyz(targeted_cursor, wx, wy, wz, wgr, cur.get("cursor_type") or 0))
                 wait.end = max(wait.end, clock() + 3.5)
 
@@ -1011,9 +1025,9 @@ def launch_ship(
             continue
 
         if cooldown_s is None:
-            raise gave_up(f"no launch confirmation or cooldown after clicking Launch ({ship.launch_button})")
+            return gave_up(f"no launch confirmation or cooldown after clicking Launch ({ship.launch_button})")
         if (clock() - t_start) + cooldown_s > max_cooldown_wait_s:
-            raise gave_up(f"launch cooldown ({cooldown_s:.0f}s) exceeds budget ({max_cooldown_wait_s:.0f}s)")
+            return gave_up(f"launch cooldown ({cooldown_s:.0f}s) exceeds budget ({max_cooldown_wait_s:.0f}s)")
 
         # Wait out cooldown in short slices so caller can run speech_guard / stop checks
         until = clock() + cooldown_s + 1.0
