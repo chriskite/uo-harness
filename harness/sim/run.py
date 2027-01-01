@@ -195,15 +195,16 @@ def live_tasks(db: str) -> list[dict]:
 
 
 def is_batch(cmdline: str | None) -> bool:
-    """A command line running this script: `<python> [options] [...]sim/run.py ...` or `<python> -m sim.run ...`."""
+    """A command line running this script or the ocean's (ocean_run.py): `<python> [options] [...]sim/run.py ...` or
+    `<python> -m sim.run ...`."""
     toks = [a or b for a, b in _TOKEN.findall(cmdline or "")][1:]
     while toks and toks[0].startswith("-") and toks[0] not in ("-m", "-c"):
         toks = toks[2:] if toks[0] in _OPT_ARG else toks[1:]
     if not toks:
         return False
     if toks[0] == "-m":
-        return toks[1:2] in (["sim.run"], ["harness.sim.run"])
-    return re.search(r"(^|[\\/])sim[\\/]run\.py$", toks[0]) is not None
+        return toks[1:2] in (["sim.run"], ["harness.sim.run"], ["sim.ocean_run"], ["harness.sim.ocean_run"])
+    return re.search(r"(^|[\\/])sim[\\/](ocean_)?run\.py$", toks[0]) is not None
 
 
 def count_batches(rows: list[dict], me: int) -> int:

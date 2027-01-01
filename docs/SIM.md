@@ -243,6 +243,7 @@ python harness/sim/run.py --scenario tidal_tomb --level 2 --runs 96 --reds 1.2 -
 | `data/sim/time.json`, `_kb.json`, `_observed.json` | Time Dungeon level 1 ("Time Dungeon" below): the level box, the east part's four crawl boxes, 50 spawns, the slams' knockbacks, the corpser's fumes, the scouts' spike traps; the wiki's 204 Time Dungeon rows, 13 rows' hits by hand; the user's seven trips of 2026-12-17 (calibrate). |
 | `data/sim/tamer/logan_wolf.json`, `_observed.json` | Logan the tamer: skills, species, the 8 pets, 5 team presets, the live anchors, the perk tables (hand-authored, each block with its evidence); the scan's codex, loadouts and Guide values (generated, committed). |
 | `sim/hgworld.py`, `sim/hgscenario.py`, `sim/run_hg.py`, `data/sim/hunting_grounds.json` | The Hunting Grounds deer event (a separate world for `loop_hg.HGLoop`, "Hunting Grounds simulator" below): `HGWorld`, its calibration loader, the batch CLI, the measured numbers and live gump templates. |
+| `sim/ocean.py`, `sim/ocean_run.py`, `sim/ocean_scan.py`, `data/sim/ocean.json` | The ocean for the fishing runner (a separate world for `loop_fishing.FishingLoop`, "The ocean" below): `OceanWorld`, the batch CLI, a capture's rates an hour for the parity check, the measured numbers. |
 
 ## Calibration (2026-10-13)
 
@@ -8840,6 +8841,60 @@ runs that much behind ours after it), our packets held and answered in order at 
 flight until the proxy's 3 s rejection (`proxy.CONFIRM_TIMEOUT_S`), its confirm after the end. On the live layout the
 first cover walk arrived 9.8 s in (median, live 10.3 s) on the runner of the day and 6.8 s with `Deadline` counting a
 mid-save wait's part only.
+
+## The ocean (2026-12-31)
+
+An in-process server for ocean fishing (`docs/FISHING_AI.md` Phase 1), so the fishing runner (`loop_fishing.FishingLoop`,
+unchanged) can be scored offline. Like `HGWorld` it is a sibling of `World` and sits behind `SimLink`, so the runner reads
+live-shaped packets through the real client model.
+
+```
+python harness/sim/ocean_run.py --runs 50                          # 50 voyages of 60 minutes: about 85 s
+python harness/sim/ocean_run.py --seed 7 --log run.log             # one voyage with the runner's log
+python harness/sim/ocean_run.py --runs 50 --spyglass avarite --net copperhide --tier 6     # another build
+python harness/sim/ocean_run.py --runs 50 --cannon-range 30        # how far NPC ships fire: unknown live
+python harness/sim/ocean_run.py --runs 50 --hunters 2              # player ships that hunt us, 2 an hour: a stress test
+python harness/sim/ocean_run.py --runs 50 --set loop_fishing.NPC_CLEAR_R=40
+python harness/sim/ocean_scan.py logs/session_20261231_213615 --from 22:04:45 --to 22:21:19    # live, in the same rates
+python harness/test_ocean_sim.py
+```
+
+Batches follow `run.py`'s rules: the same guard (each kind counts the other), lag governor and result cache.
+
+**A voyage** starts aboard Prom Night off DTF's dock and ends when the runner docks, the ship is sunk, or the runner gives
+up. Launching, recalling and home are not simulated.
+
+**What it has:** the map's water by tile with the east-west seam; our ship's steps, turns, collisions, gauges, hotbars, repair
+kits and crew repairs; the Spyglass (reach by material, 8 rows, wear, tracking arrow); Fishing Spots and castaways; catches by
+spot skill; monsters in the water and aboard, with loot; Logan's hits, potions, bandages and deck walking; NPC ships that wake
+near us, chase and fire; passing player ships; Dockmasters. Every number is in `harness/data/sim/ocean.json` with its source,
+guesses marked [INFERENCE].
+
+**What it lacks:** world saves, captchas, lag, guards, other fishers taking spots, bosses, shore monsters, ramming (never seen).
+NPC ships may overlap each other.
+
+**Against live,** an hour at sea:
+
+| | User, 4 captures | Live runner, 4 voyages | Simulated, docked voyages |
+|---|---|---|---|
+| Hours | 5.97 | 0.86 | 37.9 |
+| Spots fished out | 23.6 | 31 | 21.9 |
+| Throws | 235 | 309 | 227 |
+| Monster spawns | 21.9 | 30 | 21.8 |
+| Sea serpents | 15.7 | 23 | 14.9 |
+| Hits lost by Logan | 1,480 | 1,780 | 1,550 |
+| Hull lost | 2,312 | 2,020 | 1,997 |
+| Sails lost | 1,395 | 1,340 | 1,237 |
+| Guns lost | 1,570 | 1,680 | 1,293 |
+| Spyglass searches | 581 | 598 | 597 |
+
+The simulated column leaves out the 13 of 50 voyages that ended badly. The live runner's spots come faster, from 27 spots in all
+and with its launches and most dock trips left out, so that gap isn't settled. Look at differences between two batches on the same
+seeds, not at the absolute numbers. 50 voyages give special nets an hour to about 6 %.
+
+**Not known, and it matters:** how far NPC cannons reach, whether an NPC ship ever tires of a ship it holds against the shore, and
+what its crew does to Logan (`crew_dps`, which causes most of the simulated deaths). The count of lost voyages rests on these
+three. That the helm stays stuck does not.
 
 ## Hunting Grounds simulator (2026-11-22)
 

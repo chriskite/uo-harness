@@ -58,8 +58,9 @@ Measured 2026-12-31 over captures `20261230_181501`, `_205751`, `_215327`, `_233
    * **Layer A — Passive NPC Ship Filtering:** All NPC ships share Spyglass Grey `hue 2102` (`#4688`), so the name decides. Only **fisherman** ships are passive (section 2.0); tradesman ships fire on us and merchant ships are unjudged. The list is data, extended by evidence. Any shot from a passive class makes it hostile for the rest of the run. Passive ships carry a `14t` hard hull-collision footprint and **`0` cannon-threat ring**, eliminating false "camped spot" skips.
    * **Layer B — Opposite-Side Standoff Masking (Zero-Lure Geometry):** Because spot props span `~3t`, Logan throws `12t` Chebyshev from the rail (`docs/BOATING.md` §3.4), and `Prom Night`'s rail sits `1-4t` from ship origin, the hull can park `12-14t` on the **far side** of a spot relative to a nearby hostile NPC ship (putting `26-30t` between hulls). Whether that is out of cannon range is not known (section 2.0), so a hit taken there ends the attempt.
    * **Layer C — `LureAndReturn` (Decoy-Kite HTN Tactic scored by Utility AI):** When a **hostile** NPC ship whose `0xF6` speed byte is at least 3 slower than ours sits `< 14t` on top of a spot so no safe standoff exists:
-     * **Maneuver:** Perform a **bow-out tangential aggro graze** at `~20-22t` (never stopping, never adjacent where `#7229` `-20%` Max Hull ramming triggers), confirm pursuit via `0xF6`, drag the NPC ship `50-65t` away, break wake leash at `6.23 t/s` (`#8426`), and loop back to the spot's far-side standoff. Abort in `4 s` if the NPC ship does not chase.
-     * **Untested:** no capture shows an NPC ship following us off a spot, and the graze is probably inside cannon range. The distances and times here are starting guesses [INFERENCE]. Lures stay off by default until Phase 7 has watched some.
+     * **Maneuver:** Perform a **bow-out tangential aggro graze** at `~20-22t` (never stopping, never adjacent where `#7229` `-20%` Max Hull ramming triggers), confirm pursuit via `0xF6`, draw the NPC ship off the spot while staying **within `24t` of it**, and loop back to the spot's far-side standoff. Abort in `4 s` if the NPC ship does not chase.
+     * **The leash is short** (measured 2026-12-31). NPC ships sit still until we come near: no movement in 92-95 % of the 6 s gaps between searches. Inside about `24t`, 80-97 % of their steps came closer; at `24-27t` 61 %; beyond `28t` 33 %, which is no pursuit. So a long drag of `50-65t` won't work, and the whole lure runs inside the `18t`+ their cannons reach. It pays only when the chip damage is worth the spot.
+     * **Untested:** no capture shows an NPC ship drawn off a spot on purpose. Lures stay off by default until Phase 7 has watched some.
      * **Economic Gate:** Utility AI compares `Utility(LureAndReturn)` (`~30-40 s` loop + small chip-damage cost) against `Utility(NextBestSpot)`. It **skips** unstarted camped spots when another clean spot is nearby on Spyglass, and **lures** when throws/spawns/Castaways are already invested in the spot OR when the ocean sector has no alternative spots and `Hull >= 85%` with repair ready/kits available.
 
 3. **Separate Pricing of Hold Loot (`V_hold`) vs. Pending Salvage (`V_salvage`):**
@@ -101,6 +102,17 @@ Measured 2026-12-31 over captures `20261230_181501`, `_205751`, `_215327`, `_233
      | Avarhide | 199.8 / 209.8 | 213 | 29.58 | 4.1 | 717 |
 
      **Copperhide is the best buy on these numbers.** The fit puts the end of small fish near `196` (194-198), below the documented 205; if 205 is right, the dearer leathers gain a little. Each Harvest tier shrinks what any leather can add. The prices are the site's defaults, not market prices, and the cost of mastercrafting is left out because it is the same for all.
+   * **The Spyglass is a material choice too** (user 2026-12-31: Spyglasses come in different qualities; Logan uses agapite). Its reach for spots and NPC ships is
+     $$R = 130 + \text{material} + 10\,[\text{exceptional}] + 10\,[\text{mastercrafted}] + \text{ship}$$
+     which gives all four radii seen, to the tile: 164, 169, 189 and 194. `130` is at Cartography 120. Half of `R` is the reach for player ships, before their wake and Infamy. The material also sets how many searches a glass lasts, and the runner makes 600 an hour:
+
+     | Material (exceptional, mastercrafted) | Reach | Searches | gp an hour | Special nets an hour, simulated |
+     |---|---|---|---|---|
+     | Copper | 179 | 138 | 543 | 12.3 |
+     | **Agapite** (now) | 194 | 175 | 2,400 | 13.2 |
+     | Avarite | 209 | 213 | 7,324 | 13.7 |
+
+     Costs are 5 ingots a glass (`#13175`) at the calculator's default prices. The simulated nets are 50 voyages each, give or take 0.6-0.8, so **the three can't be told apart yet**. Today's runner goes to the nearest good spot and has little use for a longer view. The comparison is run again once Phase 5 plans tours.
    * **A full Harvest tier earns nothing** until it is upgraded (`#13296`). Logan's filled at 22:25 on 2026-12-31 and was still full when the capture ended at 22:43. The runner says so in its log and on the Live page; upgrading stays with the user.
 
 ---
@@ -177,7 +189,7 @@ flowchart TB
   * `dock_time[dock_idx, by, bx]`: exact travel seconds from every 16-tile ocean block to each friendly non-lawless Dockmaster (across the East-West seam).
   * `openness[by, bx]`: multi-directional reachable ocean area within `360t` minus bridge/articulation-point dead-end penalties (zeroing out single-mouth bays and fjords).
 * **Safe-Harbor Dominance Rule:** Under Tier-1 evasion, if any friendly Dockmaster $d$ satisfies $\min_k (D(\text{threat}_k, w)/7.5) - T_{\text{us}}(\text{pos} \to w) > 10\text{ s}$ along route $\pi_d$ and $V_{\text{hold}} > 0$ (or `must_dock`), sprint to $d$ and fire `Shipping Crate` (plus `Dock Ship` if margin `> 20 s` and $V_{\text{salvage}} > 0$). The `7.5 t/s` is the `6.5` cap with a speed ability (`#11872`). That a Shipping Crate can be sent while under attack is not confirmed: `#8392` says only that a Dockmaster counts as relatively safe. Otherwise maximize `range_gain + w_open * openness + w_wrap * seam_cross`, prioritizing **Sails** repair if speed is degraded.
-* **`LureAndReturn` HTN:** `AlignBowOut(graze_pt) -> GrazeAggro(r=21t, timeout=4s) -> KiteAway(55t) -> ArcToOppositeStandoff(spot)`.
+* **`LureAndReturn` HTN:** `AlignBowOut(graze_pt) -> GrazeAggro(r=21t, timeout=4s) -> DrawOff(stay within 24t) -> ArcToOppositeStandoff(spot)`.
 
 ### 4.5 Dual-Utility AI, Multi-Spot Orienteering, Combat Micro, & Sector Bandit
 * **Candidate Actions Scored in Risk-Adjusted `gp/s`:**
@@ -229,7 +241,10 @@ Every new AI capability must be directly inspectable on the **Live** page (both 
 
 Every phase is self-contained, ships with its own deterministic tests + **matching Viz Live UI slice**, and is gated by simulator/replay metrics before moving to the next phase.
 
-### Phase 1: Fast Ocean Digital-Twin Simulator (`harness/sim/ocean.py`)
+### Phase 1: Fast Ocean Digital-Twin Simulator (`harness/sim/ocean.py`) — done 2026-12-31
+* **Result:** 50 voyages of 60 minutes in about 85 s (163x real time a worker) with the unmodified runner. How it works and how close it is to live: `docs/SIM.md` "The ocean".
+* **Baseline, an hour at sea:** 13.2 special nets caught (12.0 banked), 14,400 gold and as many doubloons, 19.6 spots, Hull 2,574 lost, 112 helm stalls, 6.5 evasions, all of them false (no player ship in these voyages is hostile). **13 of 50 voyages ended badly:** 5 deaths, 2 sinkings, 6 given up as stalled.
+* **What loses voyages is the helm.** All the stalled endings looked at had free directions round the ship, and the runner never tried them: it goes on swapping two blocked commands, such as `[Left` and `[BackwardRight`, for up to 14 minutes. Against an NPC ship's hull that is fatal. Phase 3's helm must score every command against the hulls, props and land round it. A small fix, trying each free direction after two blocked ones, can come before it.
 * **Goal:** Offline maritime testbed, at least `100x` real time per worker (the dungeon simulator runs at 75-115x), confined via `cpu_budget.confine()` (`AGENTS.md`) and calibrated from captures `20261230_173243`, `_181501`, `_205751`, `_215327`, `_233551`.
 * **Files:**
   * New `harness/sim/ocean.py` & `harness/sim/ocean_run.py` (or `--scenario ocean` integration): simulates `map0.uoo` coastlines + `x = 4699 <-> 31` wrap, `0xF6` ship kinematics (`16 cs` fwd / `32 cs` strafe, Sail-damage speed scaling), `0x1D + 0xF3` 90-degree turns, `6.0 s` `0xAC42384C` Spyglass gumps (with exact Wake Scalar `#11871` and `+10t/Infamy` `#12535` detection rules!), Fishing Spot net throws (`3.55 s`), sea-monster spawns (termites, serpents, leapers, Castaways), roaming passive & hostile NPC ships (classes, speeds and fire as measured in section 2.0, cannon range a swept parameter, `#7229` ramming), and scripted PK hunter archetypes (stealth 0-Infamy Small ship, 15-Infamy Medium hunter, harmless 0-Infamy PvM Galleon).
@@ -259,7 +274,7 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
 * **Goal:** Intelligent enemy handling—sprint to crate/dock when our time-margin to a friendly Dockmaster beats a PK, avoid coastal bays/cul-de-sacs and exploit the world-wrap seam when fleeing open water, and decoy-kite hostile NPC ships off valuable camped spots (**Layer C**).
 * **Files:**
   * `harness/ocean_nav.py`: precompute coarse-block `dock_time` fields (to all friendly non-lawless Dockmasters) and topological `openness` (dead-end penalty) field; add `plan_safe_harbor_or_evade` (Voronoi time-margin dominance check + open-water/wrap escape + Sails-first emergency repair priority).
-  * `harness/loop_fishing.py`: add `LureAndReturn` HTN controller (bow-out `21t` aggro graze -> `55t` kite -> wake break -> opposite-side spot return, with `4 s` non-chase abort) and Safe-Harbor crate sprint.
+  * `harness/loop_fishing.py`: add `LureAndReturn` HTN controller (bow-out `21t` aggro graze -> draw off within `24t` -> opposite-side spot return, with `4 s` non-chase abort) and Safe-Harbor crate sprint.
   * `viz/src/components/MapGrid.tsx` & `viz/src/components/FishingJobPanel.tsx`: render Safe-Harbor time-margin sprint line (`+Ns margin`) and `LureAndReturn` graze/kite/return loop arcs.
   * `harness/test_fishing_evasion_and_lure.py`.
 * **Acceptance Gate:** Zero coastal dead-end traps across 200 simulated PK chases; higher banked loot retention under PK pressure via Safe-Harbor crating; `LureAndReturn` recovers camped mid-progress spots with `< 15%` average hull chip and aborts cleanly on anchored/fast ships.

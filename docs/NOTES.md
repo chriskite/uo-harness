@@ -15835,6 +15835,25 @@ and `20261231_213615`: 4,176 Spyglass scans, about 7.0 h. The plan built on it i
   (162 tiles out at a 97-tile player radius) exceeded its limit under either.
 - **The Spyglass radii grew** from 82/164 to 97/194 over the captures: read them from the gump, never hard-code them.
 
+### The ocean simulator: what its numbers come from (measured 2026-12-31)
+
+Five captures, `20261230_181501`, `_205751`, `_215327`, `_233551`, `20261231_213615`. The numbers are in
+`harness/data/sim/ocean.json`; `harness/sim/ocean_scan.py` measures a capture's rates.
+
+- **Ship steps:** the gap between two `0xF6` steps is the speed byte x 10 ms + 20 ms (15 -> 0.172 s, 31 -> 0.332 s). The first
+  step comes 0.225 s after the command, `[Stop` works at once, and a turn takes 0.55 s, the ship sailing on meanwhile.
+- **The seam:** eastbound 4699 -> 31, westbound 30 -> 4698. A crossing gains no tile (12 of 12).
+- **Hulls, spot props and land are solid:** 49,731 steps, no overlap with a hull or a prop, 2 with land. A gap of one tile was
+  seen 40 times with hulls and 32 with props. `ocean_nav.water_tiles` with the client's `multi.mul` is therefore an exact
+  collision map. A blocked ship gets **no message**.
+- **No ramming seen:** no single Hull fall was over 355 of 3,860, except one gap after Logan's death.
+- **Density,** from 268 searches 120 tiles apart, counting only out to the eighth row when the page was full: 2.02 Fishing
+  Spots and 4.61 NPC ships per 100,000 tiles of water, so about 233 and 534 in the ocean.
+- **Dockmaster's reach:** Shipping Crates went from as far as 16 tiles at DTF and 14 at Time Island; one refusal came at 14.
+- **A castaway's town is ordinary speech** (`0xAE` type 0), sent after his type-6 label. Sent as a label, it would replace "the
+  castaway" and the runner would lose him.
+- **Hotbar gumps** come again every 3.0 s and the Spyglass's every 6.01 s, each under a new serial. A reply to an older one is lost.
+
 ### Spot skill and what the nets bring up (measured 2026-12-31 for docs/FISHING_AI.md, policy 5)
 
 - **The formula** is in the script of `outlandsbutler.com/fishing` (a Nuxt page: `read` shows only its menu, so fetch its

@@ -1,0 +1,77 @@
+{
+ "_doc": "The ocean simulator's numbers (harness/sim/ocean.py, docs/SIM.md 'The ocean'). 'src' says where each block comes from: 'captures' = measured 2026-12-31 over 20261230_181501, _205751, _215327, _233551 and 20261231_213615 (docs/NOTES.md 'The ocean simulator: what its numbers come from'); 'know N' = the memory store; [INFERENCE] = a guess no capture settles.",
+ "ship": {
+  "src": "captures: gaps between 0xF6 steps are the speed byte x 10 ms + 20 ms (n=46,000); a turn takes 0.55 s and the ship sails on; [Stop takes effect at once. Gauges and repair amounts: Ship Menu 20261230_233551",
+  "serial": 1981888017, "hold": 1981888018, "name": "Prom Night", "multi": 12,
+  "fwd_cs": 15, "strafe_cs": 31, "step_extra_s": 0.02, "sail_damage_slow": 0.3,
+  "cmd_lag_s": [0.20, 0.25], "turn_s": [0.54, 0.57],
+  "max": {"hull": 3860, "sails": 3889, "guns": 2869},
+  "repair_pct": {"hull": 0.1123, "sails": 0.3119, "guns": 0.2196},
+  "repair_work_s": [10.3, 11.1], "repair_cooldown_s": 131, "fray_s": 60,
+  "crew_repair": {"every_s": [30, 60], "hull": 0.02, "sails": 0.04, "guns": 0.04},
+  "crew": [["Yenene", 8757997, 0, 2], ["Bess", 8757998, -1, 1], ["Cyrano", 8757999, 1, 1]],
+  "hold_cap": 125, "stationary_s": 5.0, "stationary_combat_s": 10.0
+ },
+ "fisher": {
+  "src": "captures and outlandsbutler.com/fishing (docs/FISHING_AI.md policy 5); radius = 130 + spyglass + ship, matching all four radii seen (164, 169, 189, 194)",
+  "fishing": 120.0, "links": 10.0, "harvest_tier": 3, "ship_skill": 33.8, "fortune_skill": 10.0,
+  "fortune_s": 180, "fortune_cooldown_s": 210,
+  "net": {"leather": "leather", "exceptional": true, "mastercrafted": true, "count": 5},
+  "leathers": {"leather": [0, 0], "dullhide": [2, 13], "shadowhide": [4, 25], "copperhide": [6, 38], "bronzehide": [8, 50], "goldenhide": [10, 63], "rosehide": [12, 75], "verehide": [14, 88], "valehide": [16, 100], "avarhide": [18, 113]},
+  "spyglass": {"metal": "agapite", "exceptional": true, "mastercrafted": true, "count": 5},
+  "metals": {"iron": [0, 0], "dull copper": [5, 13], "shadow iron": [10, 25], "copper": [15, 38], "bronze": [20, 50], "gold": [25, 63], "agapite": [30, 75], "verite": [35, 88], "valorite": [40, 100], "avarite": [45, 113]},
+  "spy_base": 130.0, "spy_ship": 13.8
+ },
+ "spots": {
+  "src": "captures: 2.02 spots per 100,000 tiles of water over 268 scans 120 tiles apart (the page's 8 rows allowed for); 149 of 168 spots gave exactly 10 throws; outcome 3.06-3.24 s after the click; refused until 3.51 s; castaways about 19 in 190 spots",
+  "count": 233, "throws": 10, "outcome_s": [3.06, 3.24], "refuse_s": 3.51, "range": 12,
+  "respawn_s": [60, 600], "castaway_p": 0.10, "castaway_spawn_by": 5,
+  "small_zero": 196.0, "small_slope": 0.006, "spawn_p": 0.09, "unique_p": 0.076, "unique_at": 165.0,
+  "props": [[[-1, 1, 2646, -3], [0, 0, 28857, -3]], [[-1, 2, 26687, -3], [0, -1, 26686, -6], [1, 1, 26683, -5]], [[0, 1, 13350, -5], [1, 0, 27637, -5]], [[1, 1, 13488, -2], [3, 2, 13484, 0], [4, -2, 13446, -3]], [[0, 1, 28820, -5]], [[-1, 0, 13345, -5], [0, 0, 13350, -4]], [[-1, 1, 2646, -7], [2, 1, 28857, -3], [3, 0, 28865, -1]]],
+  "catch_graphics": {"small": 7710, "large": 2508, "crab": 17617, "lobster": 17619}, "catch_weight": {"small": 1, "large": 2, "crab": 1, "lobster": 1},
+  "unique_graphics": [47236, 47263, 47237, 28845, 28828, 15106, 44260, 28842], "unique_weight": [5, 200]
+ },
+ "spawns": {
+  "src": "captures: 152 spawns; first-seen mobiles within 1 s. hits: wiki (know). dps: hits Logan lost a second while each kind was up. chew: Hull lost a bite",
+  "table": [["sea serpent", 1, 108], ["drowned dead", 3, 7], ["sea hag", 1, 6], ["giant termite", 2, 6], ["tidal mantis", 1, 6], ["deep crawler", 1, 5], ["termite", 5, 4], ["lost soul", 3, 3], ["colossal termite", 1, 3], ["sunken sorcerer", 1, 3], ["husk crab", 2, 1]],
+  "kinds": {
+   "sea serpent": {"body": 150, "hits": 4000, "dps": 1.7, "water": true, "gold": 750, "net_p": 1.0},
+   "drowned dead": {"body": 3, "hits": 1500, "dps": 0.55, "gold": 187},
+   "sea hag": {"body": 30, "hits": 6000, "dps": 1.7, "gold": 1420},
+   "giant termite": {"body": 787, "hits": 2000, "dps": 0.9, "gold": 243, "chew": [68, 5.0]},
+   "tidal mantis": {"body": 11, "hits": 6000, "dps": 1.5, "gold": 900},
+   "deep crawler": {"body": 48, "hits": 6500, "dps": 0.8, "gold": 580},
+   "termite": {"body": 787, "hits": 1000, "dps": 0.2, "gold": 106, "chew": [24, 5.0]},
+   "lost soul": {"body": 26, "hits": 1500, "dps": 0.2, "gold": 213},
+   "colossal termite": {"body": 787, "hits": 5000, "dps": 0.8, "gold": 592, "chew": [177, 5.0]},
+   "sunken sorcerer": {"body": 24, "hits": 8000, "dps": 2.0, "gold": 1370},
+   "husk crab": {"body": 1510, "hits": 3000, "dps": 0.1, "gold": 300}
+  }
+ },
+ "logan": {
+  "src": "captures: swings 2.18 s apart (n=1,562), 346 a hit; the crew's share fitted to the kill times (sea serpent 22.7 s, sunken sorcerer 33 s). Heals [INFERENCE] but the bandage's 10.0 s",
+  "serial": 1067616, "pack": 1147051922, "hits": 120, "swing_s": 2.18, "reach": 10, "hit": [346, 85], "hit_p": 0.93,
+  "crew_dps_deck": 75, "crew_dps_water": 15, "regen_s": 4.0,
+  "bandage_s": 10.0, "bandage_heal": [35, 50], "potion_heal": [30, 40], "potion_s": 10.0, "holylight_heal": [30, 45], "holylight_s": 31.0,
+  "weight_max": 450, "kit_weight": 110,
+  "supplies": {"bandage": 200, "heal": 30, "cure": 20, "refresh": 20, "strength": 10, "agility": 10, "resist": 10, "repair_kits": 8, "food": 3}
+ },
+ "npc_ships": {
+  "src": "captures: 4.61 ships per 100,000 tiles of water; names by their count over 268 scans. Idle until we come near (95 % of scans unmoved); engaged, 80-97 % of their steps came closer. 8 balls the usual volley, 185 points of damage a volley over Hull, Sails and Guns. Fisherman ships never fired (213 s within 26 tiles). fire_range is unknown: no shot was seen from beyond the client's 18 tiles [INFERENCE 20]. crew_dps [INFERENCE] (Logan lost hits beside a tradesman ship, 2026-12-31 22:52). No ramming: hulls touched in 40 steps and no Hull fall was over 355 (know 7229 says 20 % of it)",
+  "count": 534, "engage_r": 24, "leash_r": 28, "fire_range": 20, "keep_r": 7, "reload_s": [9.0, 13.0], "closer_p": 0.85, "duty": 0.75, "ball_damage": 23.0, "ball_hit_p": 0.85,
+  "crew_range": 11, "crew_dps": 2.0,
+  "sizes": {"small": {"multi": 0, "cs": [15, 17], "balls": 4}, "medium": {"multi": 8, "cs": [16, 21], "balls": 7}, "large": {"multi": 16, "cs": [18, 19], "balls": 8}, "carrack": {"multi": 24, "cs": [22, 26], "balls": 10}, "galleon": {"multi": 28, "cs": [22, 27], "balls": 12}, "longship": {"multi": 76, "cs": [20, 25], "balls": 14}},
+  "passive": ["fishing"],
+  "names": [["orc reaver", "small", 48], ["norse", "medium", 46], ["tradesman", "large", 36], ["ossuarian", "small", 31], ["tradesman", "small", 29], ["pirate", "small", 29], ["orc reaver", "medium", 29], ["tradesman", "medium", 27], ["fishing", "small", 24], ["orc reaver", "large", 22], ["daemon", "small", 21], ["tradesman", "longship", 21], ["orc reaver", "galleon", 21], ["tidecaller", "large", 21], ["tidecaller", "small", 20], ["norse", "small", 19], ["raider", "longship", 19], ["explorer", "small", 18], ["ghost", "small", 18], ["orc reaver", "carrack", 18], ["lizardman", "carrack", 17], ["fishing", "medium", 17], ["explorer", "medium", 16], ["submerged", "longship", 16], ["submerged", "small", 15], ["raider", "small", 15], ["drow", "large", 15], ["hive", "large", 14], ["ghost", "medium", 14], ["merchant", "large", 14], ["ossuarian", "galleon", 12], ["merchant", "small", 10], ["merchant", "medium", 10], ["vile", "small", 10], ["daemon", "large", 10], ["drow", "longship", 8]]
+ },
+ "player_ships": {
+  "src": "captures: 29 sightings in 7.0 h, all Orange (hue 1256): galleon, carrack, large dragonship. Wake multiplies our player radius (know 11871), Infamy adds 10 tiles a point (know 12535), never under 50 (know 4863). In view at 21 cs a tile",
+  "per_hour": 4.0, "still_p": 0.35, "stay_s": [60, 240], "hue": 1256, "infamous_hue": 38,
+  "types": [["a galleon", "galleon", 2.0, 21, 70], ["a carrack", "carrack", 1.5, 21, 25], ["a large dragon ship", "large", 1.0, 20, 5]]
+ },
+ "hunters": {
+  "src": "[INFERENCE] no player ship has attacked in a capture: a stress test, off unless --hunters asks for it. Speeds: the 6.5 tiles/s cap (know 11872)",
+  "types": [["a small dragon ship", "small", 0.5, 15, 0], ["a medium dragon ship", "medium", 0.75, 15, 15], ["a galleon", "galleon", 2.0, 20, 35]],
+  "sight": 97, "fire_range": 12, "reload_s": 6.0, "volley": 420, "give_up_s": 240, "logan_dps": 6.0
+ }
+}

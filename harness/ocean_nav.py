@@ -258,6 +258,45 @@ def build_clearance_grid(root: str | None = None, cache_path: str | None = DEFAU
     return _load_grids(root, cache_path)[0]
 
 
+def water_tiles(m: uomap.UoMap) -> np.ndarray:
+    """Facet 0's open water by tile, `[y, x]` over OCEAN_Y_MAX x OCEAN_X_MAX: wet land or wet statics at z -5 with
+    nothing solid at ship height."""
+    td = m.tiledata
+    wet_land = np.zeros(max(16384, td.land_count), dtype=np.bool_)
+    for lid in range(td.land_count):
+        lt = td.land(lid)
+        if lt is not None and (lt.flags & uomap.WET):
+            wet_land[lid] = True
+
+    h_blk = OCEAN_Y_MAX // 8
+    ids, zs = m.land_rows(0, h_blk)
+    ids = ids[:, :OCEAN_X_MAX]
+    zs = zs[:, :OCEAN_X_MAX]
+    water = (zs == -5) & wet_land[np.minimum(ids, len(wet_land) - 1)]
+
+    sx, sy, sz, sg, _ = m.statics_rows(0, h_blk)
+    in_x = sx < OCEAN_X_MAX
+    sx, sy, sz, sg = sx[in_x], sy[in_x], sz[in_x], sg[in_x]
+    g_wet = []
+    g_block = []
+    for g in np.unique(sg):
+        gi = int(g)
+        it = td.item(gi)
+        if it is None:
+            continue
+        if it.flags & uomap.WET:
+            g_wet.append(gi)
+        elif it.flags & (uomap.IMPASSABLE | uomap.SURFACE | uomap.WALL | uomap.BRIDGE):
+            g_block.append(gi)
+    if g_wet:
+        is_wet = np.isin(sg, g_wet) & (sz == -5)
+        water[sy[is_wet], sx[is_wet]] = True
+    if g_block:
+        is_blk = np.isin(sg, g_block) & (sz >= -10) & (sz <= 20)
+        water[sy[is_blk], sx[is_blk]] = False
+    return water
+
+
 def _load_grids(root: str | None, cache_path: str | None) -> tuple[np.ndarray, _Graph]:
     """The shore-clearance grid and its routing graph, from the cache or built from the map."""
     root = root or uomap.INSTALL
@@ -276,41 +315,7 @@ def _load_grids(root: str | None, cache_path: str | None) -> tuple[np.ndarray, _
 
     m = uomap.UoMap(0, root)
     try:
-        td = m.tiledata
-        wet_land = np.zeros(max(16384, td.land_count), dtype=np.bool_)
-        for lid in range(td.land_count):
-            lt = td.land(lid)
-            if lt is not None and (lt.flags & uomap.WET):
-                wet_land[lid] = True
-
-        w_blk = OCEAN_X_MAX // 8
-        h_blk = OCEAN_Y_MAX // 8
-        ids, zs = m.land_rows(0, h_blk)
-        ids = ids[:, :OCEAN_X_MAX]
-        zs = zs[:, :OCEAN_X_MAX]
-        water = (zs == -5) & wet_land[np.minimum(ids, len(wet_land) - 1)]
-
-        sx, sy, sz, sg, _ = m.statics_rows(0, h_blk)
-        in_x = sx < OCEAN_X_MAX
-        sx, sy, sz, sg = sx[in_x], sy[in_x], sz[in_x], sg[in_x]
-        g_wet = []
-        g_block = []
-        for g in np.unique(sg):
-            gi = int(g)
-            it = td.item(gi)
-            if it is None:
-                continue
-            if it.flags & uomap.WET:
-                g_wet.append(gi)
-            elif it.flags & (uomap.IMPASSABLE | uomap.SURFACE | uomap.WALL | uomap.BRIDGE):
-                g_block.append(gi)
-        if g_wet:
-            is_wet = np.isin(sg, g_wet) & (sz == -5)
-            water[sy[is_wet], sx[is_wet]] = True
-        if g_block:
-            is_blk = np.isin(sg, g_block) & (sz >= -10) & (sz <= 20)
-            water[sy[is_blk], sx[is_blk]] = False
-
+        water = water_tiles(m)
         cell_h = OCEAN_Y_MAX // CELL
         cell_w = OCEAN_X_MAX // CELL
         sailable = water.reshape(cell_h, CELL, cell_w, CELL).all(axis=(1, 3))
