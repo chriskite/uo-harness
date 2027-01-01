@@ -15745,3 +15745,13 @@ change takes effect at the proxy's next restart.
 - **The Seer's note** that the launch-cooldown intent read "(51s)" while the server had said "2 minutes 51 seconds" is
   not a fault: the intent counts the seconds left (54 s at 21:41:20, launch at 21:42:13), and
   `boat_dock.parse_wait_seconds` reads that line as 171 s.
+- **The voyage went home "out of nets" after ten minutes with four nets aboard** (third process, 21:52:06:
+  `low supplies: leather_nets (0<1)`). The Storage Shelf's Resupply restocks the pack into the shelf and hands the
+  loadout out again (`restocked=['24 items were added.']`, then 5 nets, 5 spyglasses, ...), and it puts the nets in a
+  **bag in the pack** (`0x65DF2585`, graphic `0x0E76`), unnamed. `count_leather_nets` counted an unnamed net only directly
+  in the pack and `unnamed_loot` never asked about one in a bag, so only the one worn net outside the bag counted, and
+  when it broke (`Your fishing net has broken.`, 21:52:06) the count was 0. Now nets are asked about and counted at any
+  bag depth under the pack (the world model holds a bag's items only once the bag was opened). On the live state after
+  the fix: 5 nets, supplies ok.
+- The lifts and drops of the run (session `20261231_213615`, 23 drops into the Hold, 19 into the pack, 2 onto the safe)
+  moved only items created at sea: no kit went into the Hold.
