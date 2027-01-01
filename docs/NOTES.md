@@ -15774,6 +15774,14 @@ change takes effect at the proxy's next restart.
   Dockmaster is in view on arrival is left out for the run (`_dock_without_dockmaster`, job event
   `dock_without_dockmaster`) and another is picked. The other seed rows are unchecked: a Dockmaster seen at a dock is
   learned by `dockmaster_used`; one found empty shows as that job event.
+- **First Shipping Crate live** (22:45:54, Winter Harbor, Baul the dockmaster): `The ship has not been stationary long
+  enough to use this feature. You must wait 3 seconds.` was waited out, then `You pay 250 gold to have your ship's
+  hold contents transported to your house. The shipping crate is now at your house's shipping crate tile location
+  (3574, 3251, 6).` The tile differs from the `3573, 3249` of 20261230_205751 by (1, 2); the home unpack's 3-tile
+  search covers both. The run carried on to the Castaway's town.
+- **The looted-nets tally jumped by 11** when a run started aboard first read its Hold (22:43, `3 nets` to `14 nets`):
+  the Hold's nets were counted as gained. `_track_special_nets_delta` now takes a first reading of the Hold (or a
+  change of Hold) as a new baseline. The log now has a line for a Hold dump and for each Shipping Crate.
 - **A button press must name the gump open now.** The ship hotbars are re-sent every 3 s and the Spyglass gump every
   6 s, each time under a new serial. At 22:00:51.19 the runner pressed Mariner's Fortune on hotbar `0x090CCFC7`
   (sent 22:00:47.02) 1.17 s after the server had replaced it with `0x090CD1AD`: no answer, and the ability stayed

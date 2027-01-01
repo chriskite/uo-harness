@@ -369,6 +369,8 @@ class FishingLoop:
         self.last_intent_key = None
         self._logged_plan = None          # what the log last said the runner is doing (_set_intent)
         self._prev_special_nets: int | None = None
+        self._nets_hold_known: tuple | None = None   # (Hold serial, its contents loaded) the net count was last read with
+        self._dumped = 0                             # items put in the Hold since the last "Hold dump" log line
         # the event sink (observe_events) and the staff check it feeds
         self.speech = speech_guard.SpeechGuard(now=wall)
         self.speech.upto = 0                 # the sink only ever holds events polled by this run: none is history
@@ -2671,15 +2673,25 @@ class FishingLoop:
                                                  events=self._event_feed, clock=self.clock, sleep=self.sleep):
                         self.looted_items.discard(iser)
                         self._lift_fails.pop(iser, None)
+                        self._dumped += 1
                     else:
                         fails = self._lift_fails[iser] = self._lift_fails.get(iser, 0) + 1
                         again += fails < LIFT_FAILS_MAX
+                if pending + again == 0 and self._dumped:
+                    log(f"Hold dump: {self._dumped} items into the Hold")
+                    self._dumped = 0
                 return pending + again
         return pending
 
     def _track_special_nets_delta(self, world: dict, me: int):
+        """Special Fishing Nets gained: the rise of the count in pack plus Hold. When the Hold's contents first
+        become known (or stop being known) the count jumps by what was in it all along, which is no gain: live
+        20261231 22:43 a run started aboard read its Hold for the first time and counted its 11 nets as looted."""
         cur = fs.count_special_nets(world, me, self.hold_serial)
-        if self._prev_special_nets is not None and cur > self._prev_special_nets:
+        known = (self.hold_serial, self._hold_loaded(world))
+        if known != self._nets_hold_known:
+            self._nets_hold_known = known
+        elif self._prev_special_nets is not None and cur > self._prev_special_nets:
             self.stats.special_nets_looted += (cur - self._prev_special_nets)
         self._prev_special_nets = cur
 
@@ -3933,6 +3945,7 @@ class FishingLoop:
                 self._dock_crated = True
                 self._crate_fails = 0
                 self.stats.crates_sent += 1
+                log(f"Shipping Crate sent at {dock_name} (crate {self.stats.crates_sent} of this run)")
                 self._job_event("shipping_crate", pos, dock=dock_name,
                                 crates=self.stats.crates_sent, special_nets=self.stats.special_nets_looted)
                 # what the full Hold refused goes in now that the crate has emptied it, before the pack's

@@ -4215,6 +4215,27 @@ class TestDumpBeforeCrate(unittest.TestCase):
         self.assertEqual(left, [[]])
         self.assertEqual(runner.stats.special_nets_looted, looted)          # shipped nets are not new loot
 
+    def test_nets_already_in_a_hold_read_for_the_first_time_are_not_counted_as_looted(self):
+        # live 20261231 22:43: a run started aboard read its Hold for the first time and its tally jumped by 11
+        st = _ship_state(240, 240, facing=2, hold_opened=False)
+        hk, pk = f"0x{HOLD:08X}", f"0x{PACK:08X}"
+        st["world"]["items"]["0x40000902"] = {"graphic": fs.NET_GRAPHIC, "container": pk, "amount": 3,
+                                               "name": "special fishing net : 3"}
+        runner = _runner(ScriptedIO(st), now=[1000.0])
+        runner.own_ship_serial, runner.hold_serial = SHIP, HOLD
+        st["world"]["containers"] = []
+        runner._track_special_nets_delta(st["world"], ME)
+        runner._track_special_nets_delta(st["world"], ME)
+        # the Hold is opened: the server sends what was in it all along
+        st["world"]["items"]["0x40000901"] = {"graphic": fs.NET_GRAPHIC, "container": hk, "amount": 11,
+                                               "name": "special fishing net : 11"}
+        st["world"]["containers"] = [hk]
+        runner._track_special_nets_delta(st["world"], ME)
+        self.assertEqual(runner.stats.special_nets_looted, 0)
+        st["world"]["items"]["0x40000902"].update(amount=4, name="special fishing net : 4")    # one looted
+        runner._track_special_nets_delta(st["world"], ME)
+        self.assertEqual(runner.stats.special_nets_looted, 1)
+
     def test_fish_the_scissors_never_cut_go_to_the_hold_uncut(self):
         st, io, now, runner = _fishing_at_spot()
         st["world"]["self"].update(weight=300, stats={"weight_max": 450})
