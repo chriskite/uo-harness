@@ -54,7 +54,7 @@ import {
   type ReaperMap,
   type ReaperMode,
 } from "../reapers.ts";
-import { fetchSectors, sectorColor, type SectorMap, sectorText } from "../sectors.ts";
+import { fetchSectors, sectorColor, type SectorMap, sectorSpans, sectorText } from "../sectors.ts";
 import { screenDeltaToWorld, toScreen, toWorld, worldBounds, type Projection } from "../projection.ts";
 import { hpColor, hpFraction, intentGoal } from "../intent.ts";
 import { vizStore, type VizSnapshot } from "../store.ts";
@@ -291,7 +291,7 @@ function buildScene(
     ore: ore?.spot && (ore.spot.facet ?? 0) === (self?.map ?? 0) ? ore : null,
     mainFacet: (self?.map ?? 0) === 0,
     reapers,
-    sectors: boatOverlay ? sectors : null,
+    sectors: boatOverlay && (self?.map ?? 0) === 0 ? sectors : null,
     grounds,
   };
 }
@@ -736,24 +736,27 @@ export function MapGrid({
     // rim where a player ship came for us.
     if (s.sectors) {
       const n = s.sectors.size;
+      const refX = s.truth ? s.truth[0] : v.camX;
       for (const [sx, sy, worth, , , hunted] of s.sectors.sectors) {
-        const [x, y] = [sx * n, sy * n];
-        if (x + n < x0 || x > x1 || y + n < y0 || y > y1) continue;
-        ctx.beginPath();
-        ctx.moveTo(...P(x, y));
-        ctx.lineTo(...P(x + n, y));
-        ctx.lineTo(...P(x + n, y + n));
-        ctx.lineTo(...P(x, y + n));
-        ctx.closePath();
-        const col = sectorColor(worth);
-        if (col) {
-          ctx.fillStyle = col;
-          ctx.fill();
-        }
-        if (hunted >= 0.2) {
-          ctx.strokeStyle = "rgba(248, 113, 113, 0.7)";
-          ctx.lineWidth = 2;
-          ctx.stroke();
+        const y = sy * n;
+        for (const [a, b] of sectorSpans(n, sx, refX)) {
+          if (b < x0 || a > x1 || y + n < y0 || y > y1) continue;
+          ctx.beginPath();
+          ctx.moveTo(...P(a, y));
+          ctx.lineTo(...P(b, y));
+          ctx.lineTo(...P(b, y + n));
+          ctx.lineTo(...P(a, y + n));
+          ctx.closePath();
+          const col = sectorColor(worth);
+          if (col) {
+            ctx.fillStyle = col;
+            ctx.fill();
+          }
+          if (hunted >= 0.2) {
+            ctx.strokeStyle = "rgba(248, 113, 113, 0.7)";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
         }
       }
     }
@@ -1774,7 +1777,7 @@ export function MapGrid({
       if (s.ore) extra.push(...oreText(s.ore, Math.floor(hx), Math.floor(hy), Date.now() / 1000));
       const r = s.reapers ? cellText(s.reapers.map, Math.floor(hx), Math.floor(hy)) : null;
       if (r) extra.push(r);
-      const sea = s.sectors ? sectorText(s.sectors, hx, hy) : null;
+      const sea = s.sectors ? sectorText(s.sectors, hx, hy, s.truth ? s.truth[0] : v.camX) : null;
       if (sea) extra.push(sea);
     }
     if (hoveredDock) {

@@ -42,7 +42,8 @@ SPEED_TPS = {"small": 6.25, "medium": 5.56, "large": 5.0, "carrack": 4.55, "gall
 MIN_PLAYER_RADIUS = 50                  # know 4863
 INFAMY_TILES = 10                       # know 12535: each point of Infamy shows a ship this much farther off
 RED_INFAMY = 30
-RENEW_S = 600.0                         # the same water shows new spots about this much later, [INFERENCE]
+RENEW_S = 2400.0                        # searched water shows other spots this much later: in five captures 0.1 new ones a
+                                        # sector up to 20 min after, 0.5 from then on, and half the spots left alone were gone
 
 # Crews that never fired on us (5 ships, 213 s within 26 tiles: docs/NOTES.md "Who fires on us at sea"). Every other
 # crew is taken for hostile, tradesmen too: 47 of their shots landed on us.
@@ -195,13 +196,18 @@ class Coverage:
         cx, cy = int(_wrap(np.array(x)) // self.CELL), int(y // self.CELL)
         return now - float(self.swept[cy, cx]) if 0 <= cy < self.h and 0 <= cx < self.w else math.inf
 
-    def fresh(self, origin, radius: float, now: float, stale_s: float = 300.0) -> float:
-        """The share of the squares a search from `origin` would show that were not searched within `stale_s`."""
+    def fresh(self, origin, radius: float, now: float, stale_s: float = 300.0, worth: np.ndarray | None = None) -> float:
+        """The share of the squares a search from `origin` would show that were not searched within `stale_s`, each counted
+        by its `worth` when given."""
         c = self.CELL
         n = int(radius // c)
         ys = np.arange(max(0, int(origin[1] // c) - n), min(self.h, int(origin[1] // c) + n + 1))
         xs = np.unique(_wrap((np.arange(int(origin[0] // c) - n, int(origin[0] // c) + n + 1)) * c + c // 2) // c)
-        return float(np.mean(now - self.swept[np.ix_(ys, xs)] > stale_s)) if len(ys) else 0.0
+        if not len(ys):
+            return 0.0
+        at = np.ix_(ys, xs)
+        new = now - self.swept[at] > stale_s
+        return float(np.mean(new if worth is None else new * worth[at]))
 
 
 class OceanBelief:

@@ -3593,6 +3593,8 @@ def cmd_fishing(a, mem):
     import dockmasters
     import fishing_opt
     home = next(((d["x"], d["y"]) for d in dockmasters.load_dockmasters(mem.con) if d.get("id") == a.dock), None)
+    if home is None:
+        raise CtlError(f"no dockmaster {a.dock!r}")
     out = fishing_opt.plan(mem.con, time.time(), home)
     return {**out, "text": fishing_opt.plan_text(out).splitlines()}
 
