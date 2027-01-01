@@ -340,14 +340,28 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
   * `harness/test_ocean_nav.py`, `harness/test_ocean_pilot.py` & `harness/test_loop_ocean.py`.
 * **Acceptance Gate:** In the simulator, on the same seeds as the legacy runner's last row above: no more voyages lost, no more stalls, less Hull lost, and at least as many nets banked; corpse/Dockmaster close-in retries near zero; and spots with a hostile NPC ship `16-24t` to one side are safely fished from the opposite rail without luring or skipping.
 
-### Phase 4: Pursuit-Evasion Safe-Harbor Dominance, Dead-End-Free Escape, & `LureAndReturn` Camped-Spot Kiting
-* **Goal:** Intelligent enemy handling—sprint to crate/dock when our time-margin to a friendly Dockmaster beats a PK, avoid coastal bays/cul-de-sacs and exploit the world-wrap seam when fleeing open water, and decoy-kite hostile NPC ships off valuable camped spots (**Layer C**).
-* **Files:**
-  * `harness/ocean_nav.py`: precompute coarse-block `dock_time` fields (to all friendly non-lawless Dockmasters) and topological `openness` (dead-end penalty) field; add `plan_safe_harbor_or_evade` (Voronoi time-margin dominance check + open-water/wrap escape + Sails-first emergency repair priority).
-  * `harness/loop_ocean.py`: add `LureAndReturn` HTN controller (bow-out `21t` aggro graze -> draw off within `24t` -> opposite-side spot return, with `4 s` non-chase abort) and Safe-Harbor crate sprint.
-  * `viz/src/components/MapGrid.tsx` & `viz/src/components/FishingJobPanel.tsx`: render Safe-Harbor time-margin sprint line (`+Ns margin`) and `LureAndReturn` graze/kite/return loop arcs.
-  * `harness/test_fishing_evasion_and_lure.py`.
-* **Acceptance Gate:** Zero coastal dead-end traps across 200 simulated PK chases; higher banked loot retention under PK pressure via Safe-Harbor crating; `LureAndReturn` recovers camped mid-progress spots with `< 15%` average hull chip and aborts cleanly on anchored/fast ships.
+### Phase 4: Pursuit-Evasion Safe-Harbor Dominance, Dead-End-Free Escape, & `LureAndReturn` Camped-Spot Kiting — done 2027-01-01
+* **Goal:** get away from a player ship, by open water or into a dock, never into a bay; and draw a hostile NPC ship off a spot it lies on.
+* **Files:** `harness/ocean_fields.py` (`Waters`: who is where first), `harness/ocean_lure.py` (`Lure`), `harness/loop_ocean.py` (`_evade_players`, `_flee`, `_run_for_dock`, `_start_lure`, `_draw_off`), `harness/test_ocean_fields.py`, staged hunts and lures in `harness/test_loop_ocean.py`, the map's way-out and drawn-off lines and the panel's sentence (`viz/src/fishingjob.ts`).
+* **The race (`ocean_fields.py`).** On the router's graph of 16-tile blocks a flood gives the seconds from us, and from every ship after us, to each block of the ocean, round the land and over the seam (15 ms a plan). Each chaser goes at its hull's own top speed with 15 % for upgrades, 6.5 tiles/s at most. Where we are first by more than its guns' reach is our water.
+  * *Open water:* each block is worth the time it keeps us out of their guns if we sail on and on, passed back layer by layer from the farthest. A bay ends and scores low by itself: no separate `openness` field is needed.
+  * *A dock:* the way with the fewest seconds under fire; the ship is docked there, which ends the voyage with ship and loot safe.
+* **The rule:** open water where we outlast them for 240 s (a galleon, a carrack); else the dock with the least fire on the way, however far; else the best open water. A dock once run for is kept. 30 s after the last of them is lost the run ends in a Shipping Crate and the voyage goes on. A chaser that keeps its distance is a chaser for 60 s more, though it no longer closes.
+
+| Four hunters an hour, sim | Legacy | Phase 3 | Phase 4 |
+|---|---|---|---|
+| Voyages | 50 | 50 | 200 |
+| Ship lost or Logan dead | 43 (and 1 crash) | 46 | 19 |
+| Special nets banked an hour at sea | 6.5 | 8.7 | 16.1 |
+
+  Without hunters nothing changes: 50 of 50 docked, 18.4 nets banked an hour, none cut short by a flight into port. What is still lost are mostly hunts by small, fast ships met 90 s and more from any dock. They show on the Spyglass only inside 50 tiles.
+* **How it differs from the plan, and why:**
+  * *No head start of 10 s asked for before running to a dock.* A small hunter is never outrun and sinks us in about 110 s. Of 200 hunted voyages 19 lost the ship when it always ran for a dock, 30 when the Hull had to be good for the fire on the way.
+  * *The ship is docked, not only crated,* whenever a hunter is still about: beside the dock she is lost a minute later.
+  * *No Sails-first repair.* Tried on the same 200 voyages: the same 19 lost, 16.14 nets either way. A hunt leaves time for one repair at most.
+  * *Hunters are not learned from* (which waters they come from): that is Phase 6's sector table.
+* **The lure** (`--lure`, off by default, never tried at sea): round to the side away from the spot, to the edge of the ship's sight at 24 tiles, back off as it comes, out of its 28-tile leash, and to the spot's far side. It gives up when the ship does not come within 4 s (at anchor), is less than 0.7 tiles/s slower than we are, another ship is near, or Hull is under 85 %. It is thought of only when no other spot is known: it takes as long as most spots lie apart. Staged, a galleon 6-10 tiles from the spot's middle is drawn off in about 15 s and the spot fished with more than 85 % Hull left. In 50 ordinary voyages it was considered 5 times and refused each time (too fast, or not alone).
+* **Simulator fixes it led to:** nothing is seen across the seam any more (a ship that crossed it behind us had no hull in the runner's picture), and the map's north and south ends stop a ship.
 
 ### Phase 5: Dual-Utility AI, Multi-Spot Orienteering (PCTSP), & Separate `V_hold` / `V_salvage` Economics
 * **Goal:** Replace rigid FSM cliff thresholds and boolean flags with continuous Dual-Utility scoring (`gp/s`), exact `N <= 8` multi-spot Orienteering tours, renewal-reward banking for `V_hold` vs. `V_salvage`, and the Live Utility Inspector.

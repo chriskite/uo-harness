@@ -165,6 +165,49 @@ class AtSea(unittest.TestCase):
         self.assertTrue(died)
         self.assertEqual(run._turned_hostile, set())
 
+    def hunted(self, at, off, kind, seconds):
+        """A voyage from `at` with a player ship `off` from it, after us at once; (voyage, runner, her)."""
+        v = Voyage(start=(at[0] - OPEN[0], at[1] - OPEN[1]))
+        name, size, wake, cs, infamy = next(t for t in v.w.sc["hunters"]["types"] if t[1] == kind)
+        her = v.w.add_hunter(name, size, wake, cs, infamy)
+        her.x, her.y = at[0] + off[0], at[1] + off[1]
+        try:
+            run = v.sail(seconds)
+        except ocean.VoyageOver as e:
+            return v, str(e), her
+        return v, run, her
+
+    def test_a_fast_hunter_is_answered_by_docking_at_the_nearest_dock(self):
+        """A ship as fast as ours is not outrun: 40 tiles behind us, 200 from a Dockmaster."""
+        v, end, _ = self.hunted((4150, 1610), (0, 40), "small", 200)
+        self.assertEqual(end, "docked")
+        self.assertGreater(v.w.g["hull"] / v.w.sc["ship"]["max"]["hull"], 0.3)
+        said = [kw["ai"]["escape"] for _, kw in v.intents if "escape" in kw["ai"]]
+        self.assertTrue(said and all(e["kind"] == "dock" and e["dock"] for e in said))
+
+    def test_a_slow_hunter_is_outrun_and_the_voyage_goes_on(self):
+        v, run, her = self.hunted(OPEN, (60, 0), "galleon", 100)
+        self.assertNotEqual(run, "ship_sunk")
+        self.assertEqual(v.w.m["hunter_volleys"], 0)
+        self.assertEqual(run.stats.player_evasions, 1)
+        self.assertGreater(ocean.cheb(her.x, her.y, v.w.x, v.w.y), 80)
+
+    def test_an_npc_ship_is_drawn_off_the_only_spot_when_asked_to(self):
+        loop_ocean.LURE = True
+        try:
+            for dx, dy in ((6, 4), (-9, 3), (2, -10)):
+                with self.subTest(ship=(dx, dy)):
+                    v = Voyage(ships=[(dx, dy, "orc", "galleon")], spots=[(0, 0)])
+                    run = v.sail(400, until=lambda r: r.stats.spots_fished >= 1)
+                    self.assertEqual(run.stats.spots_fished, 1)
+                    self.assertGreater(v.w.g["hull"] / v.w.sc["ship"]["max"]["hull"], 0.85)
+            # one as fast as we are would catch us at it: its spot is left
+            v = Voyage(ships=[(6, 4, "orc", "medium")], spots=[(0, 0)])
+            v.sail(200)
+            self.assertEqual((v.w.m["throws"], v.w.m["volleys"]), (0, 0))
+        finally:
+            loop_ocean.LURE = False
+
     def test_the_intent_carries_the_helm_for_the_live_page(self):
         v = Voyage(spots=[(0, 0)])
         v.sail(12)

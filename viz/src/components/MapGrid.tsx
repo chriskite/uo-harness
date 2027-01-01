@@ -37,6 +37,7 @@ import {
   type ShipMulti,
   type SpyglassKind,
 } from "../boating.ts";
+import { escapeColor, escapeLabel } from "../fishingjob.ts";
 import { fieldTimer } from "../fieldtimer.ts";
 import { VERDICT_COLORS, buckCaption, groundsView, type GroundsStatus } from "../grounds.ts";
 import { hex } from "../serial.ts";
@@ -159,6 +160,9 @@ interface Scene {
   intentRoute: Tile[];
   /** The ocean runner's helm: its target pose and the courses it weighs (boat overlay only). */
   helm: NonNullable<FishingAi["helm"]> | null;
+  /** Its way out from a player ship, and an NPC ship it draws off a spot (boat overlay only). */
+  escape: NonNullable<FishingAi["escape"]> | null;
+  lure: NonNullable<FishingAi["lure"]> | null;
   /** The running lumber job's grove (/api/lumber/grove) when on this facet, else null. */
   grove: GroveResponse | null;
   /** The running mining job's spot (/api/mining/ore) when on this facet, else null. */
@@ -272,6 +276,8 @@ function buildScene(
     goalKind: st?.intent && intentGoal(st.intent, world) ? (st.intent.kind ?? "target") : null,
     intentRoute: Array.isArray(st?.intent?.route) ? st.intent.route : [],
     helm: boatOverlay ? (st?.intent?.ai?.helm ?? null) : null,
+    escape: boatOverlay ? (st?.intent?.ai?.escape ?? null) : null,
+    lure: boatOverlay ? (st?.intent?.ai?.lure ?? null) : null,
     grove: grove?.spot && (grove.spot.facet ?? 0) === (self?.map ?? 0) ? grove : null,
     ore: ore?.spot && (ore.spot.facet ?? 0) === (self?.map ?? 0) ? ore : null,
     mainFacet: (self?.map ?? 0) === 0,
@@ -1604,6 +1610,40 @@ export function MapGrid({
       ctx.restore();
     }
 
+    // Its way out from a player ship, labelled with what it gains, and an NPC ship being drawn off a spot.
+    if ((s.escape || s.lure) && s.truth) {
+      const refX = s.truth[0];
+      const line = (way: Tile[]) => {
+        ctx.beginPath();
+        way.forEach((p, i) => {
+          const [wx, wy] = C(seamX(p[0], refX), p[1]);
+          if (i === 0) ctx.moveTo(wx, wy);
+          else ctx.lineTo(wx, wy);
+        });
+        ctx.stroke();
+      };
+      ctx.save();
+      ctx.lineWidth = 2.5;
+      if (s.escape) {
+        const col = escapeColor(s.escape);
+        ctx.strokeStyle = col;
+        line([[s.truth[0], s.truth[1]], ...s.escape.way]);
+        const [ex, ey] = C(seamX(s.escape.to[0], refX), s.escape.to[1]);
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 5, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.font = "12px system-ui, sans-serif";
+        ctx.fillText(escapeLabel(s.escape), ex + 8, ey - 6);
+      }
+      if (s.lure) {
+        ctx.setLineDash([3, 4]);
+        ctx.strokeStyle = "#a78bfa";
+        line([s.lure.spot, ...s.lure.drawn, s.lure.foe]);
+      }
+      ctx.restore();
+    }
+
     // Agent intent: where it's heading / what it's working on.
     if (s.goal && visible(s.goal[0], s.goal[1])) {
       const col = GOAL_COLORS[s.goalKind ?? ""] ?? DEFAULT_GOAL_COLOR;
@@ -2048,6 +2088,16 @@ export function MapGrid({
           {scene.helm && (
             <span title="the fishing runner's helm: the course it chose, faintly the ones it weighed, and the ship as it will lie at the end of its way">
               <span className="lg lg-helm" /> course and berth
+            </span>
+          )}
+          {scene.escape && (
+            <span title="the way out from the player ship after us, and by how long we are ahead of her guns on it (red: caught on the way)">
+              <span className="lg lg-helm" style={{ borderColor: escapeColor(scene.escape), background: "none" }} /> way out
+            </span>
+          )}
+          {scene.lure && (
+            <span title="an NPC ship being drawn off the Fishing Spot it lies on">
+              <span className="lg lg-helm" style={{ borderColor: "#a78bfa", background: "none" }} /> drawn off
             </span>
           )}
         </div>

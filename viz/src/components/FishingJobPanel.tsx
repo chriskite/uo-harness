@@ -1,7 +1,7 @@
 // Left-column Fishing job pane: auto-shown while a fishing runner (`loop_fishing.py`) is active.
 import { useEffect, useState } from "react";
 import { fmtDuration } from "../format.ts";
-import { fishingPhase, type FishingPhase } from "../fishingjob.ts";
+import { escapeText, fishingPhase, type FishingPhase } from "../fishingjob.ts";
 import type { Tone } from "../jobs.ts";
 import type { AgentIntent } from "../types.ts";
 import { Badge, Panel } from "./common.tsx";
@@ -53,6 +53,11 @@ export function FishingJobPanel({ intent }: { intent: AgentIntent }) {
         {intent.ai?.helm?.cmd && (
           <div className="small" style={{ marginTop: 4 }} title="the pilot's steering command">
             helm <span className="mono">{intent.ai.helm.cmd}</span>
+          </div>
+        )}
+        {intent.ai?.escape && (
+          <div className="small" style={{ marginTop: 4 }} title="the way out from a player ship">
+            {escapeText(intent.ai.escape)}
           </div>
         )}
         <div className="kv-grid" style={{ marginTop: 8 }}>

@@ -83,6 +83,11 @@ def cheb(ax, ay, bx, by) -> float:
     return max(abs(wrap_dx(ax, bx)), abs(by - ay))
 
 
+def view_dist(ax, ay, bx, by) -> float:
+    """How far off a thing is as the server shows things: nothing is seen across the seam."""
+    return max(abs(bx - ax), abs(by - ay))
+
+
 def compass(ax, ay, bx, by) -> int:
     return int((math.degrees(math.atan2(wrap_dx(ax, bx), ay - by)) % 360 + 22.5) // 45) % 8
 
@@ -400,7 +405,9 @@ class OceanWorld:
         dx, dy, tiles = hull(self.sc["ship"]["multi"] + (facing >> 1))
         xs, ys = x + dx, y + dy
         seam = (xs >= WRAP_EAST_X) | (xs < WRAP_WEST_X - 1)
-        ok = self.water[np.clip(ys, 0, self.water.shape[0] - 1), np.clip(xs, 0, self.water.shape[1] - 1)] | seam
+        if ys.min() < 0 or ys.max() >= self.water.shape[0]:
+            return False                    # the map's north and south ends
+        ok = self.water[ys, np.clip(xs, 0, self.water.shape[1] - 1)] | seam
         if not ok.all():
             return False
         for s in getattr(self, "near", ()):
@@ -1082,7 +1089,7 @@ class OceanWorld:
         self.after(0.25, self._look)
         pl = self.player
         for s in self.near:
-            r = cheb(s.x, s.y, pl.x, pl.y)
+            r = view_dist(s.x, s.y, pl.x, pl.y)
             if r <= SHIP_VIEW_R and not s.seen:
                 s.seen = True
                 self.send(multi_packet(s.serial, s.graphic, s.x, s.y))
@@ -1092,7 +1099,7 @@ class OceanWorld:
             elif r > SHIP_VIEW_R + 6 and s.seen:
                 self._unsee(s)
         for sp in self.near_spots:
-            r = cheb(sp.x, sp.y, pl.x, pl.y)
+            r = view_dist(sp.x, sp.y, pl.x, pl.y)
             if r <= VIEW_R and not sp.seen:
                 sp.seen = True
                 for ser, x, y, g, z in sp.props:
@@ -1110,7 +1117,7 @@ class OceanWorld:
             self._rot(s)
         k = self.dock
         if k is not None:
-            r = cheb(k["x"], k["y"], pl.x, pl.y)
+            r = view_dist(k["x"], k["y"], pl.x, pl.y)
             if r <= VIEW_R and not k["seen"]:
                 k["seen"] = True
                 self.send(P.mobile(k["serial"], 400, k["x"], k["y"], 0, noto=7), P.name(k["serial"], "Marlow"),

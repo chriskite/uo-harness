@@ -357,6 +357,22 @@ export interface FishingAi {
     chosen: Tile[];
     rejected: Tile[][];
   };
+  /** The way out from a player ship it is on (harness/ocean_fields.py Escape). */
+  escape?: {
+    kind: "dock" | "open";
+    to: Tile;
+    dock: string | null;
+    /** Seconds ahead of her guns where it is closest; negative: caught on the way. */
+    margin_s: number;
+    /** Seconds of the way in reach of her guns. */
+    fire_s: number;
+    eta_s: number;
+    /** Open water: how long it keeps the ship out of her guns. */
+    lasts_s: number;
+    way: Tile[];
+  };
+  /** An NPC ship being drawn off a Fishing Spot (harness/ocean_lure.py). */
+  lure?: { stage: string; foe: Tile; spot: Tile; drawn: Tile[] };
 }
 
 /** An agent runner's current intent (harness/proxy.py SessionTap.set_intent).
