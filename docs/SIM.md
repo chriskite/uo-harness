@@ -8864,7 +8864,8 @@ Batches follow `run.py`'s rules: the same guard (each kind counts the other), la
 
 **A voyage** starts aboard Prom Night off DTF's dock and ends when the ship is sunk or boarded, Logan dies or goes home from a
 dock, or the runner gives up. For the new runner docking puts him ashore beside the Dockmaster, who launches the ship again after
-60 s: damaged as she was, the Hold empty. Walking on land, recalling and home are not simulated, and nobody attacks him ashore.
+60 s: damaged as she was, the Hold empty. At the guild house he is indoors and has to eject first, and a launched ship waits for his
+`[Embark`. A walk on land is a jump that takes its time; recalling and home are not simulated, and nobody attacks him ashore.
 
 **What it has:** the map's water by tile with the east-west seam; our ship's steps, turns, collisions, gauges, hotbars, repair
 kits and crew repairs; the Spyglass (reach by material, 8 rows, wear, tracking arrow); Fishing Spots and castaways; catches by

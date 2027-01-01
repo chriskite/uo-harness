@@ -7,8 +7,9 @@ under test is the unmodified `loop_fishing.FishingLoop` on the client's own worl
 ocean.json. Time is virtual (sim/clock.py); the world runs on a heap of timed events, so open water costs little.
 
 The voyage starts aboard at sea off a dock and ends with `VoyageOver` when the ship is docked, sunk or boarded. With `land`
-docking puts Logan ashore beside the Dockmaster, who launches the ship again after `relaunch_s`; anything else he does on land
-is not simulated (ocean_run ends the voyage when he goes home).
+docking puts Logan ashore beside the Dockmaster (at the guild house inside it, to be left by Eject), who launches the ship again
+after `relaunch_s`. His walks are jumps (`walk_ashore`); anything else he does on land is not simulated (ocean_run ends the
+voyage when he goes home).
 """
 from __future__ import annotations
 
@@ -36,6 +37,7 @@ VIEW_R = 18                 # the client's view range (S2C 0xC8)
 SHIP_VIEW_R = 24            # ship multis show from farther out (captures: first seen 20-29 tiles off)
 DOCK_GUMP = 0xC3F338D5
 DOCK_MENU_CLILOC = 3006328
+GUILD_STEPS = (4140, 1453)  # where Eject puts him, out of the guild house
 DOCK_BUTTON_R = 16          # "That dockmaster is too far away." beyond it: crates went from 10-16 tiles (one refusal at 14)
 NET, CORPSE, GOLD, DOUBLOON = 0x0DCA, 0x2006, 0x0EED, 0x0F33
 FILLET = 0x1E1C
@@ -190,6 +192,8 @@ class OceanWorld:
                  ocean_map=None, land: bool = False):
         self.sc, self.seed, self.rng = sc, seed, random.Random(seed)
         self.land, self.ashore, self.docked_t = land, None, -1e9     # the dock whose Dockmaster keeps the ship, since when
+        self.indoors = False                # in the guild house
+        self.launched = False               # the ship is, and he has not embarked yet
         self.om = ocean_map or ocean_nav.OceanMap.load()
         self.water = self.om.tiles
         self.t = 0.0
@@ -486,6 +490,8 @@ class OceanWorld:
 
     def _command(self, text: str):
         self.m["commands"] += 1
+        if text == "[Embark" and self.launched:
+            self._embark()
         if self.ashore is not None:
             return
         if text == "[Stop":
@@ -661,6 +667,9 @@ class OceanWorld:
             sub = int.from_bytes(p[3:5], "big")
             if sub == 0x13:
                 self._popup(int.from_bytes(p[5:9], "big"))
+            elif sub == 0x15 and int.from_bytes(p[5:9], "big") == self.player.serial and self.indoors:
+                self.indoors = False
+                self.walk_ashore(GUILD_STEPS)
             elif sub == 0x15 and self._dock_by(int.from_bytes(p[5:9], "big")):
                 self.after(0.05, self._dock_gump)
         elif pid == 0xFF and p[3:7] == b"\0\0\0\x09":
@@ -1439,6 +1448,8 @@ class OceanWorld:
     def _popup(self, ser: int):
         if self._dock_by(ser):
             self.after(0.08, self.send, popup(ser, [(3006123, 0), (DOCK_MENU_CLILOC, 1)]))
+        elif ser == self.player.serial and self.ashore is not None:
+            self.after(0.08, self.send, popup(ser, [(3006123, 0), (3006145, 1)] + [(boat_dock.CLILOC_EJECT, 2)] * self.indoors))
 
     def _dock_gump(self):
         if self.ashore is not None:
@@ -1495,14 +1506,14 @@ class OceanWorld:
 
     def _go_ashore(self, k: dict):
         """The ship is docked: what was aboard is gone, the Hold's things with it (user's test 2027-01-01), and Logan stands by
-        the Dockmaster, where a ship can be launched from."""
+        the Dockmaster. The server closes the ship's hotbars and the Spyglass with it (15 of 15 dockings in the captures)."""
         sh, pl = self.sc["ship"], self.player
         self._halt()
         self.ashore, self.docked_t = k, self.t
         self.m["castaways_home"] = self.m["castaways"]      # their contracts are out of the sea's reach
         self.repair, self.spying = None, False
-        self.hotbars = set()                                # (the client's stay open and are sent no more: 20261230_233551 12:00:14)
-        self.send(P.close_gump(DOCK_GUMP), P.close_gump(fs.GUMP_SPYGLASS))
+        self.hotbars = set()
+        self.send(*map(P.close_gump, (fc.GUMP_SHIP_STATUS, fc.GUMP_SHIP_ABILITIES, fs.GUMP_SPYGLASS)))
         gone = [sh["serial"], self.hold, *(ser for _n, ser, _dx, _dy in sh["crew"]), *self.mobs,
                 *(s for s, c in self.castaways.items() if c["aboard"]), *(s for s, c in self.corpses.items() if c["off"] is not None),
                 *(s for s, it in self.items.items() if it["c"] == self.hold)]
@@ -1513,16 +1524,31 @@ class OceanWorld:
         for s in self.near:
             s.engaged = False
             s.token += 1
-        pl.x, pl.y = boat_dock.DTF_LAUNCH_STAND if k["id"] == "allied_dtf_gh" else (k["x"], k["y"])
-        pl.z = 0
+        self.indoors = k["id"] == "allied_dtf_gh"
+        pl.x, pl.y, pl.z = k["x"], k["y"], 6 if self.indoors else 0
         self.send(*map(P.delete, gone), P.mobile(pl.serial, pl.body, pl.x, pl.y, pl.z, noto=1, d=pl.d))
         if k["id"] in self.sc["docks"]["guarded"]:
             self.send(P.cliloc(500112))
         self._sys("You dock the ship at the dockmaster. You may now access this ship in the future at any dockmaster.")
+        self._dock_gump()
+
+    def walk_ashore(self, to: tuple[int, int]):
+        """Logan on land is at `to`. What his client drops for it is sent again when he is back (_look)."""
+        pl = self.player
+        pl.x, pl.y, pl.z = int(to[0]), int(to[1]), 0
+        self.send(P.mobile(pl.serial, pl.body, pl.x, pl.y, pl.z, noto=1, d=pl.d))
+        k = self.dock
+        if k is not None and view_dist(k["x"], k["y"], pl.x, pl.y) > VIEW_R:
+            k["seen"] = False
+        for s in self.near:
+            if view_dist(s.x, s.y, pl.x, pl.y) > SHIP_VIEW_R:
+                self._unsee(s)
 
     def _launch(self, at: tuple[int, int]):
-        """The ship lies where it was asked for, or by the nearest water with room for it, as it was docked."""
-        was = self.x, self.y
+        """The ship lies where it was asked for, or by the nearest water with room for it, as it was docked. Logan stays where he
+        is till he embarks (live: every launch)."""
+        was, pl = (self.x, self.y), self.player
+        shore = pl.x, pl.y
         for spot in (self.om.approach_point(at, min_clearance=3, max_radius=30), was):
             try:
                 self._place(spot or was)
@@ -1532,11 +1558,18 @@ class OceanWorld:
         else:
             self._sys("You cannot place the ship at that location.")
             return
-        self.ashore, self.still_since, self.player.z = None, self.t, -2
+        self.launched, self.still_since = True, self.t
         self.m["docked"] = False
         self.m["relaunches"] += 1
+        pl.x, pl.y = shore
         self._show_ship()
         self._sys("You launch the ship.")
+
+    def _embark(self):
+        pl = self.player
+        self.launched, self.ashore, pl.z = False, None, -2
+        self._carry()
+        self.send(P.mobile(pl.serial, pl.body, pl.x, pl.y, pl.z, noto=1, d=pl.d))
 
     def _new_castaway(self, sp: Spot) -> int:
         s = self.serial()

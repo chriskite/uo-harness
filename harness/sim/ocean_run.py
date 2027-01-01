@@ -80,6 +80,20 @@ def _gone_home(*_a, **_kw):
     raise VoyageOver("docked")
 
 
+def walker(world, sleep):
+    """FishingLoop._walk_land in the simulator: no land but the tile he ends on, a fifth of a second a tile off. In the guild
+    house he gets nowhere (the way out is Eject)."""
+    from agent_link import WalkFailed
+
+    def walk(goal, radius, label):
+        if world.indoors:
+            raise WalkFailed(f"{label}: no route")
+        far = max(abs(world.player.x - goal[0]), abs(world.player.y - goal[1]))
+        world.walk_ashore(goal)
+        sleep(0.5 + 0.2 * far)
+    return walk
+
+
 def run_once(sc: dict, seed: int, minutes: float, *, hunters: float = 0.0, log: str | None = None, sets=(),
              epoch: float = EPOCH, runner: str = "ocean") -> dict:
     """One simulated voyage of `minutes` by the `runner` of RUNNERS; its summary."""
@@ -124,8 +138,8 @@ def run_once(sc: dict, seed: int, minutes: float, *, hunters: float = 0.0, log: 
             sleep=clock.sleep, human=Human("off", seed=seed), intent_fn=link.intent)
         watch = _Watch(world, loop)
         if world.land:
-            # no land is simulated but the tile he is put ashore on: he launches from there, and going home ends the voyage
-            loop._walk_land = lambda *_a, **_kw: None
+            # going home ends the voyage
+            loop._walk_land = walker(world, clock.sleep)
             loop._recall_own_rune = _gone_home
         outcome = str(loop.run().get("end_reason"))
     except VoyageOver as e:

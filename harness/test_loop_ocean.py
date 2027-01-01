@@ -16,6 +16,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import escape  # noqa: E402
+from agent_link import WalkFailed  # noqa: E402
 import fishing_spot as fs  # noqa: E402
 import loop_fishing as lf  # noqa: E402
 import loop_ocean  # noqa: E402
@@ -77,7 +78,7 @@ class Voyage:
         random.seed(3)
         out, sys.stdout = sys.stdout, open(os.devnull, "w")
         try:
-            run = loop_ocean.OceanLoop(escape.LinkIO(self.link), OM, lf.FishingConfig(max_min=0, **cfg), clock=c.monotonic,
+            run = loop_ocean.OceanLoop(escape.LinkIO(self.link), OM, lf.FishingConfig(**{"max_min": 0, **cfg}), clock=c.monotonic,
                                        wall=c.time, sleep=c.sleep, human=Human("off", seed=3), mem=self.mem,
                                        intent_fn=lambda text, **kw: self.intents.append((text, kw)))
             st, evs = run.io.poll()
@@ -502,17 +503,19 @@ class Ashore(unittest.TestCase):
     """Docked from a player ship: where Logan may wait, and out again."""
     DTF, SHELTER = (4150, 1610), (1961, 2637)
 
-    def chased(self, start, seconds, until=None, setup=None):
-        """(voyage, its end, or None) with a fast hunter 40 tiles behind us, who leaves a while after we have docked."""
+    def chased(self, start, seconds, until=None, setup=None, walk=None, **cfg):
+        """(voyage, its end, or None) with a fast hunter 40 tiles behind us, who leaves a while after we have docked. `walk`:
+        his walks ashore instead of the simulator's."""
         v = Voyage(start=(start[0] - OPEN[0], start[1] - OPEN[1]))
         v.w.land = True
         self.hunter(v)
         if setup:
             setup(v)
+        walk = walk or ocean_run.walker(v.w, v.clock.sleep)
         try:
-            with mock.patch.object(loop_ocean.OceanLoop, "_walk_land", lambda *_a, **_kw: None), \
+            with mock.patch.object(loop_ocean.OceanLoop, "_walk_land", lambda _r, *a: walk(*a)), \
                     mock.patch.object(loop_ocean.OceanLoop, "_recall_own_rune", ocean_run._gone_home):
-                v.sail(seconds, until and (lambda r: until(v, r)))
+                v.run = v.sail(seconds, until and (lambda r: until(v, r)), **cfg)
         except ocean.VoyageOver as e:
             return v, str(e)
         return v, None
@@ -551,6 +554,59 @@ class Ashore(unittest.TestCase):
                     v.w.sc["docks"]["guarded"] = ["pub_shelter_island"] if guarded else []
                 v, end = self.chased(start, 500, lambda v, r: v.w.m["relaunches"] and v.w.ashore is None, setup)
                 self.assertEqual((end, v.w.m["relaunches"]), (None, 1) if guarded else ("docked", 0))
+
+    def test_guards_met_on_the_way_in_are_none_at_a_dock_beyond_them(self):
+        """Sailing in to Snake's Eye (20261230_233551) the ship crossed their border 26 tiles from where Logan then stood,
+        and left again. Of leaving the server does not always tell."""
+        r = Voyage().sail(1)
+        dock = {"id": "pub_snakes_eye", "name": "Snake's Eye", "x": 1943, "y": 2886}
+
+        def st(x, y):
+            return {**r._last_st, "movement": {}, "world": {**r._last_st["world"], "self": {**r._last_st["world"]["self"], "x": x, "y": y}}}
+        r.observe_events([{"ev": "cliloc", "cliloc": 500112}], None, st(1921, 2907))
+        self.assertEqual(r._no_second_leg(st(1947, 2885), dock), "no town guards here")
+        # Prevalia South (20261230_215327): under them from 17 tiles before the dock on, and no second word at the docking
+        r.observe_events([{"ev": "cliloc", "cliloc": 500112}], None, st(2029, 1635))
+        self.assertIsNone(r._no_second_leg(st(2012, 1646), {**dock, "id": "pub_prevalia_south"}))
+        r.observe_events([{"ev": "cliloc", "cliloc": 500113}], None, st(2012, 1646))
+        self.assertEqual(r._no_second_leg(st(2012, 1646), {**dock, "id": "pub_prevalia_south"}), "no town guards here")
+
+    def test_where_no_ship_is_to_be_had_he_goes_home(self):
+        """The way to the shore cut, or a launch refused for longer than it is waited for."""
+        def no_way(_goal, _radius, label):
+            raise WalkFailed(f"{label}: too many blocked moves")
+        for why, walk, refused_s in (("walk", no_way, 60), ("launch", None, 2000)):
+            with self.subTest(why=why):
+                v, end = self.chased(self.DTF, 900, walk=walk, setup=lambda v, s=refused_s: v.w.sc["ship"].update(relaunch_s=s))
+                self.assertEqual((end, v.w.m["relaunches"]), ("docked", 0))
+                self.assertGreater(v.w.t - v.w.docked_t, loop_ocean.ASHORE_S)
+
+    def test_a_voyage_with_nothing_left_to_do_is_not_gone_on_with(self):
+        """Its spots fished, or its time eaten up by the ship that stays."""
+        for what, cfg, leave_s, waits in (("spots", {"max_spots": 1}, 20, False), ("time", {"max_min": 17.0}, 400, True)):
+            with self.subTest(what=what):
+                def setup(v, leave_s=leave_s):
+                    v.w.sc["hunters"].update(leave_s=[leave_s, leave_s], give_up_s=5000)
+
+                def until(_v, r):
+                    r.stats.spots_fished = int(r._flight is not None)
+                    return False
+                v, end = self.chased(self.DTF, 1200, until, setup, **cfg)
+                self.assertEqual((end, v.w.m["relaunches"]), ("docked", 0))
+                self.assertEqual(v.w.t - v.w.docked_t > 60, waits)
+
+    def test_dead_ashore_the_run_ends_as_a_death(self):
+        """On the walk to the shore; he was sent home, which a ghost can't go."""
+        def killed(_goal, _radius, label):
+            pl = v_at[0].w.player
+            pl.hits, pl.dead, pl.body = 0.0, True, 0x192
+            v_at[0].w.send(b"\x2c\x00", ocean.P.mobile(pl.serial, pl.body, pl.x, pl.y, pl.z, noto=1))
+            v_at[0].clock.sleep(0.5)
+            raise WalkFailed(f"{label}: too many blocked moves")
+        v_at = []
+        v, end = self.chased(self.DTF, 900, setup=v_at.append, walk=killed)
+        self.assertIsNone(end)
+        self.assertEqual(v.run.end_reason, "dead")
 
     def test_hurt_ashore_he_goes_home(self):
         def setup(v):
