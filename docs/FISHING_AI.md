@@ -357,7 +357,7 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
 | Special nets banked an hour at sea | 6.5 | 8.7 | 16.0 | 15.5 |
 | Special nets banked a voyage | | | 5.5 | 6.3 |
 
-  (Seeds 301-350 for the first two, 301-700 for the others; on 301-500 alone 19 and 16 lost. The net rates an hour are the same within their error of 0.4; a voyage lasts longer, as fewer flights end in port for good.) Without hunters nothing changes: 50 of 50 docked, 18.4 nets banked an hour, none cut short by a flight into port. What is still lost are hunts by ships as fast as ours met 100 s and more from any dock: she sinks us in about 120 s, one repair counted. They show on the Spyglass only inside 50 tiles.
+  (Seeds 301-700 for the last two columns; on 301-500 alone 19 and 16 lost. The net rates an hour are the same within their error of 0.4; a voyage lasts longer, as fewer flights end in port for good.) Without hunters nothing changes: 50 of 50 docked, 18.4 nets banked an hour, none cut short by a flight into port. What is still lost are hunts by ships as fast as ours met 100 s and more from any dock: she sinks us in about 120 s, one repair counted. They show on the Spyglass only inside 50 tiles.
 * **How it differs from the plan, and why:**
   * *No head start of 10 s asked for before running to a dock.* A small hunter is never outrun and sinks us in about 110 s. Of 200 hunted voyages 19 lost the ship when it always ran for a dock, 30 when the Hull had to be good for the fire on the way.
   * *The ship is docked, not only crated,* whenever a hunter is still about: beside the dock she is lost a minute later. Under 20 % Hull the crate is left out.
