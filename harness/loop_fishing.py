@@ -92,6 +92,7 @@ NPC_CLOSE_DANGER_R = 25.0
 # leg to one spot, each ended the moment the NPC ship was 22 tiles off and the leg went back at it, under its
 # cannons (guns to 59 %). [INFERENCE] 30 tiles, Chebyshev: 9 beyond the cannons' reach.
 NPC_CLEAR_R = 30.0
+DOCK_RUN_R = 45.0                 # this near its dock a run for it goes on past an NPC ship. [INFERENCE] ~7 s of sailing
 NPC_DODGE_MAX_S = 60.0            # a ship that keeps pace inside NPC_CLEAR_R is not fled from for ever
 SPOT_DODGES_MAX = 2
 NPC_ROUTE_LOOKAHEAD_TILES = 75.0
@@ -3447,17 +3448,22 @@ class FishingLoop:
             elif self._spy_pending is not None and self._spy_pending[1] >= 100:
                 self._spy_pending = None
 
-        # 1c. Break off & steer cleanly away if any hostile NPC ship is within close danger (<= 22t);
-        #     beyond 22t, proactive A* replanning (1b) curves smoothly around them without fleeing backward.
+        # 1c. Break off & steer cleanly away if any hostile NPC ship is within close danger (NPC_CLOSE_DANGER_R);
+        #     beyond it, proactive A* replanning (1b) curves smoothly around them without fleeing backward. On a run
+        #     for a dock too, until the dock is near: there the crate and Dock Ship end the danger sooner. Live
+        #     20270101 00:25:29-00:25:54 the run for Saltshore sailed beside a tradesman ship: hull 100 -> 85 %.
+        docking_now = self.phase == "dock" or (
+            self.phase == "to_dock" and self.target_dock is not None
+            and ocean_nav.ocean_cheb(pos, (self.target_dock["x"], self.target_dock["y"])) <= DOCK_RUN_R)
         close_npcs: list[tuple[float, float]] = []
         npc_r = (NPC_CLEAR_R if self._npc_dodging and (now - self._npc_dodge_t0) < NPC_DODGE_MAX_S
                  else NPC_CLOSE_DANGER_R)
         for hz in hazards:
             if hz.kind == "npc_ship" and ocean_nav.ocean_cheb(pos, (hz.x, hz.y)) <= npc_r:
                 close_npcs.append((hz.x, hz.y))
-        if not close_npcs or self.phase in ("to_dock", "dock"):
+        if not close_npcs or docking_now:
             self._npc_dodging = False
-        if close_npcs and self.phase not in ("to_dock", "dock"):
+        if close_npcs and not docking_now:
             self.npc_evade_until = now + 4.0
             if not self._npc_dodging:
                 self._npc_dodging = True
