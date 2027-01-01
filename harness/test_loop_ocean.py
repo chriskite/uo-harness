@@ -448,6 +448,23 @@ class AtSea(unittest.TestCase):
         beat = np.mean(np.abs(gaps / lf.TICK_S - np.round(gaps / lf.TICK_S)) < 0.06)
         self.assertLess(beat, 0.35)                         # (even odds would be 0.12)
 
+    def test_a_strangers_dockmaster_on_the_way_is_passed_by(self):
+        """Live 2027-01-01 16:31: 180 tiles short of the guild house she stopped at one and the run ended there."""
+        v, seen = Voyage(spots=(), start=(4150 - OPEN[0], 1610 - OPEN[1])), []
+
+        def until(r):
+            if r.phase == "to_dock" and not seen:
+                seen.append((v.w.x, v.w.y))
+                v.w.send(P.mobile(0xBABBB, 400, v.w.x + 4, v.w.y - 6, 0, noto=7), P.name(0xBABBB, "VoidDockma"),
+                         P.says(0xBABBB, "VoidDockma", "VoidDockma the dockmaster", kind=6))
+            return False
+        try:
+            v.sail(200, until=until, max_min=0.05)
+        except ocean.VoyageOver as e:
+            self.assertEqual(str(e), "docked")
+        self.assertTrue(seen and v.w.m["docked"])
+        self.assertLess(ocean.cheb(v.w.x, v.w.y, 4156, 1425), 20)
+
     def test_a_crash_leaves_no_ship_sailing_on(self):
         v, moving = Voyage(spots=()), []
         run = v.sail(60, until=lambda r: v.w.rel is not None)
