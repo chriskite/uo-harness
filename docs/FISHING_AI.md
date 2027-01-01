@@ -365,6 +365,18 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
   * *No head start of 10 s asked for before running to a dock.* A small hunter is never outrun and sinks us in about 110 s. Of 200 hunted voyages 19 lost the ship when it always ran for a dock, 30 when the Hull had to be good for the fire on the way.
   * *The ship is docked, not only crated,* whenever a hunter is still about: beside the dock she is lost a minute later. Under 20 % Hull the crate is left out.
   * *No Sails-first repair.* Tried on the same 200 voyages: the same 19 lost, 16.14 nets either way. A hunt leaves time for one repair at most.
+    * *Looked at again with boarding* (user 2027-01-01: being boarded is the end of a fishing run). The simulator's hunters now aim at Hull, Sails, Guns or evenly (shares of a volley, a guess) and board from 4 tiles below 33 % Sails or Guns (know #11885, #13941). All hunted figures above are from before that.
+    * *Three rules for the one or two repairs of a chase,* `loop_ocean.HUNTED_REPAIR`. `today`: Hull below 85 %, then Sails and Guns below 75 %. `sails`: Hull only below 45 %, as players are said to do. `line` (`brain.repair_first`): Hull if it won't last till the ship is docked, else Sails or Guns, whichever is sooner at 33 %.
+
+| Ships lost of 300, 10 hunters an hour (seeds 1001-1300) | `today` | `sails` | `line` |
+|---|---|---|---|
+| They hit everything evenly | 42 | 28 | 29 |
+| They aim at Hull | 42 | 49 | 47 |
+| They aim at Sails | 45 | 39 | 38 |
+| They aim at Guns | 73 | 73 | 71 |
+| All 1,200 | 202 | 189 | 185 |
+
+    * Seed by seed `line` saved 41 ships and lost 24 others against `today` (p 0.05), `sails` 31 and 18 (p 0.09); the two are alike (p 0.7). `today` stays the default till real player ships have shown what they shoot at (user: "we'd need real data on PvP encounters").
   * *No bonus for crossing the seam:* to the flood it is water like any other, and no capture shows that a pursuer loses us there.
   * *No fields worked out once on load:* a dock's distances are kept from the first flight that asks for them.
   * *The bow is not turned ahead of time* (section 2, tier 2): a turn costs 0.7 s, and which way to run is known only when she comes.
@@ -449,6 +461,7 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
      * Whether NPC ships follow a lure, how far, and how far away their cannons still hit (Hull drops with no cannonball in view).
      * Whether a boarder on deck keeps after Logan when he stays 3 tiles from it (most reach 1-2), and what the shots lost to walking cost.
      * Whether the ship still moves with Sails at 0 % (user: he believes not), and whether the Tillerman announces Sails or Guns below 33 %.
+     * From any meeting with a player ship that fires, the user's own sailing too: how fast Hull, Sails and Guns fall (the Status hotbar every 3 s is in every capture), whether she boards, and at what percent. Then choose `HUNTED_REPAIR`.
      * Whether a repair fired just before the fray ends also loses its cooldown [INFERENCE from `#17464`].
      * Whether higher spot skill brings more monsters, and so more Special Fishing Nets. To see a rise from 9 % to 12 % takes roughly 1,500 throws on each side, about 8 hours of fishing in all.
      * Capture any live green/red Spyglass rows into `boating_gumps.json`.
