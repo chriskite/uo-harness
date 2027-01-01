@@ -15840,6 +15840,11 @@ change takes effect at the proxy's next restart.
   (20-21 before 14 of them), while ships stood in view out to 27-30. The runner's dodge began at 22 in a straight line,
   which lets a ship on the diagonal in to 16: two encounters at 23:49 and 23:55 cost 8 % and 9 % of the hull. It now
   begins at 25 and ends at 30, both on the larger axis.
+- **Five evasions in two minutes round one Fishing Spot** (2027-01-01 00:02:17-00:04:18, spot 4223,1738). An unknown
+  player's carrack lay still about 112 tiles south of it. The Spyglass listed it at 118-126 tiles whenever our ship
+  was at the spot (the gump's player radius read 97; why rows beyond it are listed is not known), each sighting
+  started an evasion, and the spot, farther than 100 tiles from the carrack, was picked again after it. A spot no
+  farther from the sighted ship than we are (plus 10 tiles) is now given up when the evasion begins.
 - **A button press must name the gump open now.** The ship hotbars are re-sent every 3 s and the Spyglass gump every
   6 s, each time under a new serial. At 22:00:51.19 the runner pressed Mariner's Fortune on hotbar `0x090CCFC7`
   (sent 22:00:47.02) 1.17 s after the server had replaced it with `0x090CD1AD`: no answer, and the ability stayed

@@ -817,6 +817,22 @@ class TestLoopFishing(unittest.TestCase):
         npc["x"] = 200                                       # the NPC ship gone: the arrow's spot is not taken up again
         self.assertEqual(drive(8.0), "sail")
 
+    def test_a_spot_in_a_far_player_ships_sight_is_given_up_at_the_first_evasion(self):
+        # live 20270101 00:02:17-00:04:18: a carrack lying 112 tiles south of the spot, seen at 118-126 from beside it
+        for spot, kept in (((240, 246), False), ((240, 214), True)):
+            st = _aboard_ready(_ship_state(240, 240, facing=4))
+            now = [1000.0]
+            runner = _runner(ScriptedIO(st), now=now)
+            runner.own_ship_serial = SHIP
+            runner.last_spy_open_t = now[0]
+            runner.phase, runner.target_spot = "to_spot", spot
+            threat = (240.0, 359.0)
+            hz = lf.ocean_nav.Hazard(*threat, radius=100.0, weight=120.0, kind="player_unknown")
+            with mock.patch.object(runner, "_collect_hazards_and_threats", return_value=(None, [hz], [threat])):
+                self.assertEqual(runner.step_once(st, [], now[0]), "evade")
+            self.assertEqual(runner.target_spot, spot if kept else None)
+            self.assertEqual(spot in runner.recent_spots, not kept)
+
     def test_an_npc_ship_is_dodged_before_its_cannons_reach_us_on_the_diagonal_too(self):
         # 118 volleys measured: 21 tiles on the larger axis, so a ship 20 off both ways (28 in a line) hits us
         for dx, dy, dodged in ((20, 20, True), (24, 0, True), (24, 24, True), (28, 0, False)):

@@ -64,6 +64,7 @@ EVADE_CLEAR_S = 6.0
 PLAYER_EVADE_DIST = 100
 PLAYER_MEMORY_TTL_S = 120.0
 PLAYER_SPOT_AVOID_R = 100.0
+SPOT_SEEN_MARGIN = 10.0           # a spot this much farther from a sighted player ship than we are is given up too
 SPOT_ARRIVAL_R = 5.5
 CORPSE_LOOT_REACH = 3.5
 DOCK_ARRIVAL_R = 5.0
@@ -3319,7 +3320,13 @@ class FishingLoop:
                 self.evade_target = None
                 self._evade_direct = False
                 self._closing_in = False
-            if self.target_spot is not None and self._near_player_hazard(self.target_spot, hazards):
+            # a spot no farther from the player ship than we are is in its sight from there as from here: sailed
+            # back to, it only starts the next evasion. Live 20270101 00:02:17-00:04:18: five evasions in two
+            # minutes round one spot 112 tiles from a carrack that lay still, each seen at 118-126 tiles
+            if self.target_spot is not None and (self._near_player_hazard(self.target_spot, hazards) or any(
+                    ocean_nav.ocean_cheb(self.target_spot, t_xy) <= ocean_nav.ocean_cheb(pos, t_xy) + SPOT_SEEN_MARGIN
+                    for t_xy in player_threats)):
+                log(f"giving up Fishing Spot {self.target_spot[0]},{self.target_spot[1]}: a player ship sees it")
                 self.recent_spots = (self.recent_spots + [self.target_spot])[-RECENT_SPOTS_MAX:]
                 self.target_spot = None
                 self.fisher.reset()
