@@ -70,8 +70,8 @@
   "types": [["a galleon", "galleon", 2.0, 21, 70], ["a carrack", "carrack", 1.5, 21, 25], ["a large dragon ship", "large", 1.0, 20, 5]]
  },
  "hunters": {
-  "src": "[INFERENCE] no player ship has attacked in a capture: a stress test, off unless --hunters asks for it. Speeds: the 6.5 tiles/s cap (know 11872)",
+  "src": "[INFERENCE] no player ship has attacked in a capture: a stress test, off unless --hunters asks for it. Speeds: the 6.5 tiles/s cap (know 11872). aims: what share of a volley hits Hull, Sails and Guns under each Targeting Mode, a guess; aim null: each hunter draws one. Boarding (know 11885, 13941): from 4 tiles hull to hull, below 33 % Sails or Guns, every 15 s, the chance growing to 1 at 0",
   "types": [["a small dragon ship", "small", 0.5, 15, 0], ["a medium dragon ship", "medium", 0.75, 15, 15], ["a galleon", "galleon", 2.0, 20, 35]],
-  "sight": 97, "fire_range": 12, "reload_s": 6.0, "volley": 420, "give_up_s": 240, "logan_dps": 6.0
+  "sight": 97, "fire_range": 12, "aims": {"even": [0.334, 0.333, 0.333], "hull": [0.6, 0.2, 0.2], "sails": [0.2, 0.6, 0.2], "guns": [0.2, 0.2, 0.6]}, "aim": null, "board_r": 9, "board_s": 15.0, "board_below": 0.33, "reload_s": 6.0, "volley": 420, "give_up_s": 240, "logan_dps": 6.0
  }
 }

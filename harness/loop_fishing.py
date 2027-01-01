@@ -2395,11 +2395,12 @@ class FishingLoop:
             return True
 
         if (now - self.last_repair_t) >= 2.0:
+            hull_at, sails_at, guns_at = self._repair_at(world, captcha, now)
             rep = fc.plan_ship_repair(
                 world, me,
-                hull_at=self.cfg.hull_repair_at,
-                sails_at=self.cfg.sails_repair_at if captcha is None else -1.0,
-                guns_at=self.cfg.guns_repair_at if captcha is None else -1.0,
+                hull_at=hull_at,
+                sails_at=sails_at,
+                guns_at=guns_at,
                 clock=self.repair_clock,
                 now=now,
             )
@@ -2413,6 +2414,11 @@ class FishingLoop:
                         log(f"ship repair: {what[7:]}")
                 return True
         return False
+
+    def _repair_at(self, world: dict, captcha: str | None, now: float) -> tuple[float, float, float]:
+        """Below how many percent Hull, Sails and Guns are repaired, the first of them that is (-1: not now)."""
+        cfg = self.cfg
+        return cfg.hull_repair_at, *((cfg.sails_repair_at, cfg.guns_repair_at) if captcha is None else (-1.0, -1.0))
 
     def _attack(self, w: dict, tser: int, now: float) -> None:
         """The attack on `tser` (war mode on, then 0x05), said again every 2.5 s and at once for a new target."""

@@ -98,5 +98,32 @@ class Banking(unittest.TestCase):
         self.assertEqual(fb.tour(s, [120.0], [[0]]), [])
 
 
+class Repairs(unittest.TestCase):
+    EVEN = {"hull": 0.73, "sails": 0.66, "guns": 0.68}
+
+    def first(self, sails, hull, guns, falls=None, dock_s=60.0):
+        return fb.repair_first({"hull": hull, "sails": sails, "guns": guns}, {**self.EVEN, **(falls or {})}, dock_s + 10.0)
+
+    def test_sails_first_unless_the_hull_wont_last_to_the_dock(self):
+        self.assertEqual(self.first(80, 40, 80), "hull")
+        self.assertEqual(self.first(80, 40, 80, {"sails": 1.5, "hull": 0.3}), "sails")
+        self.assertEqual(self.first(45, 70, 80), "sails")
+        self.assertEqual(self.first(45, 70, 80, dock_s=90.0), "hull")
+        self.assertEqual(self.first(30, 80, 80), "sails")
+
+    def test_guns_when_they_open_the_ship_to_boarders_sooner(self):
+        self.assertEqual(self.first(90, 90, 40, {"guns": 1.2}), "guns")
+        self.assertEqual(self.first(30, 90, 30), "sails")               # both open already: the speed too
+
+    def test_a_repair_is_not_spent_on_a_gauge_nearly_full(self):
+        self.assertIsNone(self.first(95, 95, 95))
+        self.assertEqual(self.first(90, 30, 90), "hull")
+
+    def test_falls_are_believed_the_more_of_them_are_seen(self):
+        self.assertAlmostEqual(fb.fall_rate(0.0, 0.0), fb.FALL0)
+        self.assertGreater(fb.fall_rate(60.0, 30.0), 1.5)
+        self.assertLess(fb.fall_rate(0.0, 30.0), 0.2)
+
+
 if __name__ == "__main__":
     unittest.main()

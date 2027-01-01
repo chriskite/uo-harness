@@ -6,7 +6,7 @@ Spyglass and the ship's gumps. It speaks packets (sim/packets.py) and sits behin
 under test is the unmodified `loop_fishing.FishingLoop` on the client's own world model. Numbers: harness/data/sim/
 ocean.json. Time is virtual (sim/clock.py); the world runs on a heap of timed events, so open water costs little.
 
-The voyage starts aboard at sea off a dock and ends with `VoyageOver` when the ship is docked, sunk or Logan is dead
+The voyage starts aboard at sea off a dock and ends with `VoyageOver` when the ship is docked, sunk or boarded or Logan is dead
 ashore: what the runner does on land is not simulated.
 """
 from __future__ import annotations
@@ -135,7 +135,7 @@ def cooldown_text(s: float) -> str:
 class Ship:
     """Any ship but ours."""
     __slots__ = ("serial", "name", "kind", "multi", "x", "y", "facing", "cs", "balls", "hostile", "engaged", "crew", "seen",
-                 "next_fire", "token", "radius", "hue", "until", "heading", "hunter", "infamy", "fx", "fy")
+                 "next_fire", "token", "radius", "hue", "until", "heading", "hunter", "infamy", "fx", "fy", "aim", "board_t")
 
     def __init__(self, serial, name, kind, multi, x, y, facing, cs):
         self.serial, self.name, self.kind, self.multi = serial, name, kind, multi
@@ -199,7 +199,7 @@ class OceanWorld:
             "throws", "spots", "small", "large", "crab", "lobster", "unique", "spawns", "kills", "serpents", "nets_dropped",
             "nets_banked", "nets_looted", "gold", "doubloons", "crates", "castaways", "contracts", "net_breaks", "spyglasses",
             "scans", "repairs", "volleys", "balls", "hull_lost", "sails_lost", "guns_lost", "hits_lost", "blocked", "tiles",
-            "turns", "commands", "heal_potions", "bandages", "npc_engaged", "player_contacts", "hunters", "hunter_volleys", "swings")}
+            "turns", "commands", "heal_potions", "bandages", "npc_engaged", "player_contacts", "hunters", "hunter_volleys", "board_tries", "boarded", "swings")}
         self.m.update(min_hull=1.0, min_hits=1.0, docked=False, deaths=0, sunk=False, sunk_by=None, skill_sum=0.0, hull_lost_to={},
                       hits_lost_to={}, kills_by={})
         sh, me = sc["ship"], sc["logan"]
@@ -1271,6 +1271,8 @@ class OceanWorld:
         if s is None:
             return None
         s.hunter, s.infamy = self.t, infamy
+        s.aim = h["aims"][h["aim"] or self.rng.choice(sorted(h["aims"]))]
+        s.board_t = 0.0
         s.radius = round(max(50, self.spy_pr * wake) + 10 * infamy)
         s.hue = self.sc["player_ships"]["infamous_hue" if infamy >= 30 else "hue"]
         self.m["hunters"] += 1
@@ -1292,8 +1294,17 @@ class OceanWorld:
             if self.t >= s.next_fire:
                 s.next_fire, s.hunter = self.t + h["reload_s"], self.t
                 self.m["hunter_volleys"] += 1
-                for part, share in (("hull", 0.5), ("sails", 0.3), ("guns", 0.2)):
+                for part, share in zip(("hull", "sails", "guns"), s.aim):
                     self.hurt_ship(part, share * h["volley"] * self.rng.uniform(0.6, 1.4), "hunter")
+        if r <= h["board_r"] and self.t >= s.board_t:
+            top = self.sc["ship"]["max"]
+            low = min(self.g[k] / top[k] for k in ("sails", "guns"))
+            if low < h["board_below"]:
+                s.board_t = self.t + h["board_s"]
+                self.m["board_tries"] += 1
+                if self.rng.random() < 1.0 - low / h["board_below"]:
+                    self.m["boarded"] = True
+                    raise VoyageOver("boarded")     # Logan can't fight a crew of player killers: the run is lost (user)
         if r > 8:
             d = compass(s.x, s.y, self.x, self.y)
             for turn in (0, 1, -1, 2, -2, 3, -3):

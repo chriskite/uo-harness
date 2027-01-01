@@ -340,6 +340,50 @@ class AtSea(unittest.TestCase):
         said = [kw["ai"]["escape"] for _, kw in v.intents if "escape" in kw["ai"]]
         self.assertTrue(said and all(e["kind"] == "dock" and e["dock"] for e in said))
 
+    def test_a_hunter_alongside_boards_a_ship_with_low_sails_or_guns(self):
+        for part, pct, boarded in (("sails", 0.02, True), ("guns", 0.02, True), ("hull", 0.3, False)):
+            with self.subTest(low=part):
+                v = Voyage()
+                v.w.g[part] = pct * v.w.sc["ship"]["max"][part]
+                name, size, wake, cs, infamy = v.w.sc["hunters"]["types"][0]
+                her = v.w.add_hunter(name, size, wake, cs, infamy)
+                her.x, her.y = v.w.x + 8, v.w.y
+                her.next_fire = 1e9                     # she only boards
+                end = None
+                try:
+                    v.clock.sleep(1.0)
+                except ocean.VoyageOver as e:
+                    end = str(e)
+                self.assertEqual((end == "boarded", bool(v.w.m["boarded"])), (boarded, boarded))
+
+    def test_a_chase_repairs_sails_before_a_hull_that_lasts_to_the_dock(self):
+        """Hull 80, Sails 45: today's order takes the Hull."""
+        for policy, first in (("today", "hull"), ("line", "sails")):
+            with self.subTest(policy=policy), mock.patch.object(loop_ocean, "HUNTED_REPAIR", policy):
+                v = Voyage(start=(4150 - OPEN[0], 1610 - OPEN[1]))
+                top = v.w.sc["ship"]["max"]
+                v.w.g.update(hull=0.8 * top["hull"], sails=0.45 * top["sails"])
+                name, size, wake, cs, infamy = v.w.sc["hunters"]["types"][0]
+                her = v.w.add_hunter(name, size, wake, cs, infamy)
+                her.x, her.y = v.w.x, v.w.y + 40
+                done = []
+                repaired = loop_ocean.OceanLoop._repair_at
+
+                def spy(run, *a):
+                    got = repaired(run, *a)
+                    if run._falls:                      # the damage set above, no hit of hers
+                        run._falls = []
+                        got = repaired(run, *a)
+                    if run._flight is not None and not done and run._gauges["hull"] < 85.0:
+                        done.append("hull" if got[0] > run._gauges["hull"] else "sails" if got[1] > run._gauges["sails"] else "guns")
+                    return got
+                with mock.patch.object(loop_ocean.OceanLoop, "_repair_at", spy):
+                    try:
+                        v.sail(40, until=lambda r: bool(done))
+                    except ocean.VoyageOver:
+                        pass
+                self.assertEqual(done, [first])
+
     def test_a_slow_hunter_is_outrun_and_the_voyage_goes_on(self):
         v, run, her = self.hunted(OPEN, (60, 0), "galleon", 100)
         self.assertNotEqual(run, "ship_sunk")

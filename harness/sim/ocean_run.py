@@ -47,6 +47,8 @@ def scenario(a) -> dict:
         f["net"]["leather"] = a.net
     if a.tier is not None:
         f["harvest_tier"] = a.tier
+    if a.hunter_aim is not None:
+        sc["hunters"]["aim"] = a.hunter_aim
     if a.cannon_range is not None:
         sc["npc_ships"]["fire_range"] = a.cannon_range
     if a.player_ships is not None:
@@ -144,7 +146,7 @@ def run_once(sc: dict, seed: int, minutes: float, *, hunters: float = 0.0, log: 
 
 RATES = ("nets_dropped", "nets_looted", "nets_banked", "gold", "doubloons", "serpents", "kills", "spots", "throws", "unique",
          "large", "crab", "lobster", "small", "castaways", "scans", "spyglasses", "hull_lost", "sails_lost", "guns_lost",
-         "hits_lost", "volleys", "npc_engaged", "player_contacts", "evasions", "false_evasions", "stalls", "blocked",
+         "hits_lost", "volleys", "board_tries", "npc_engaged", "player_contacts", "evasions", "false_evasions", "stalls", "blocked",
          "repairs", "tiles")
 
 
@@ -221,6 +223,8 @@ def arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--net", default=None, help="its leather (ocean.json fisher.leathers)")
     ap.add_argument("--tier", type=int, default=None, help="the Harvest aspect's tier")
     ap.add_argument("--hunters", type=float, default=0.0, help="player ships that hunt us, an hour (a stress test)")
+    ap.add_argument("--hunter-aim", choices=("even", "hull", "sails", "guns"), default=None,
+                    help="what they all shoot at (default: each its own)")
     ap.add_argument("--player-ships", type=float, default=None, help="player ships passing, an hour")
     ap.add_argument("--cannon-range", type=int, default=None, help="how far NPC ships fire (21 tiles live)")
     ap.add_argument("--set", action="append", default=[], metavar="module.NAME=value", help="a runner constant for this batch")

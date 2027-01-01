@@ -145,6 +145,8 @@ class OceanLoop(FishingLoop):
         self.threats: list[Threat] = []
         self._turned_hostile: set[str] = set()   # crews taken for passive that have fired on us this run
         self._hull_pct: float | None = None
+        self._gauges: dict[str, float] = {}      # Hull, Sails and Guns in percent, as last read
+        self._falls: list[tuple[float, str, float]] = []        # (when, which, points lost), the last FALLS_S
         self._termite_t = -math.inf              # when a termite was last in view
         self._held = False                       # a captcha holds the ship this tick: nothing but an escape sails it
         self._dodging = False
@@ -304,7 +306,8 @@ class OceanLoop(FishingLoop):
         after all, for the rest of the run."""
         if any("termite" in (m.get("name") or "").lower() for m in (world.get("mobiles") or {}).values()):
             self._termite_t = now
-        pct = fc.parse_ship_status(world).hull_pct
+        self._read_gauges(world, now)
+        pct = self._gauges.get("hull")
         if pct is not None and self._hull_pct is not None and pct < self._hull_pct - 0.01 \
                 and now - self._termite_t > TERMITE_S:
             near = [a for a in self.threats if ocean_cheb(pos, a.track.mean()) <= 21 + a.track.spread()]
@@ -589,6 +592,38 @@ class OceanLoop(FishingLoop):
             self.helm.reset()
             self.route = []
         return True
+
+    def _read_gauges(self, world, now: float) -> None:
+        status = fc.parse_ship_status(world)
+        self._falls = [f for f in self._falls if now - f[0] <= FALLS_S]
+        for part, v in (("hull", status.hull_pct), ("sails", status.sails_pct), ("guns", status.guns_pct)):
+            if v is not None:
+                if v < self._gauges.get(part, v):
+                    self._falls.append((now, part, self._gauges[part] - v))
+                self._gauges[part] = v
+
+    def _repair_at(self, world, captcha, now):
+        """In a chase, the gauge that decides it first; the base's order otherwise."""
+        at = super()._repair_at(world, captcha, now)
+        self._read_gauges(world, now)               # (repairs come before anything else in a tick)
+        if captcha is not None or len(self._gauges) < 3 or HUNTED_REPAIR == "today" or (self._flight is None and self._wait is None):
+            return at
+        if HUNTED_REPAIR == "sails":
+            return HULL_LOW, at[1], at[2]
+        under = now - self._falls[0][0] + 3.0 if self._falls else 0.0       # (the hotbar tells of them every 3 s)
+        rates = {p: brain.fall_rate(sum(n for _, q, n in self._falls if q == p), under) for p in brain.REPAIRS}
+        first = brain.repair_first(self._gauges, rates, self._safe_in_s())
+        return at if first is None else tuple(101.0 if p == first else -1.0 for p in ("hull", "sails", "guns"))
+
+    def _safe_in_s(self) -> float:
+        """Seconds till the ship is docked, in a flight to a dock."""
+        fl = self._flight
+        if self.phase == "dock" or self._wait is not None:
+            return DOCKING_S
+        if fl is None or fl.kind != "dock":
+            return OPEN_NEED_S
+        pos = self._me_and_boat(self._last_st)[1]
+        return self._sea()[0].sail_s(pos, fl.points[-1], self._tile_s) + DOCKING_S
 
     def _aboard_gp(self, world, me) -> float:
         """The gold what the pack and the Hold carry is worth."""

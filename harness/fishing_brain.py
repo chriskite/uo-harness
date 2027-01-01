@@ -100,6 +100,31 @@ def wait_gp_s(aboard_gp: float, loss_per_s: float, castaways: int) -> float:
     return RATE + aboard_gp * loss_per_s + castaways * CASTAWAY_WAIT_GP_S
 
 
+# What one Ship Repair Kit mends, in points of 100 (docs/NOTES.md), and where a player ship may board us (know 11885)
+REPAIRS = {"hull": 11.2, "sails": 31.2, "guns": 22.0}
+REPAIR_S = 11.0                 # from its button till it is mended
+BOARD_AT = 33.0
+REPAIR_SPARE_S = 15.0
+FALL0, FALL0_S = 0.7, 10.0      # points a second, as the NPC ship of 2026-12-31 took them off us, for so long before a hit is seen
+
+
+def fall_rate(falls: float, seconds: float) -> float:
+    """Points a second a gauge falls, that lost `falls` in `seconds` under fire."""
+    return (falls + FALL0 * FALL0_S) / (seconds + FALL0_S)
+
+
+def repair_first(left: dict[str, float], falls: dict[str, float], need_s: float) -> str | None:
+    """Which of hull, sails and guns the one repair of a chase goes to. `left`: percent; `falls`: points a second; `need_s`:
+    till we are safe. Hull if it won't last till then; else Sails or Guns, whichever is sooner where she can board us (Sails
+    when both are as soon: they are our speed too). Not one that would be nearly full by the time it is mended. None: nothing
+    presses."""
+    used = {p: 100.0 - left[p] + falls[p] * REPAIR_S >= 0.7 * REPAIRS[p] for p in REPAIRS}
+    if used["hull"] and left["hull"] / falls["hull"] < need_s + REPAIR_SPARE_S:
+        return "hull"
+    soon = {p: max(0.0, left[p] - BOARD_AT) / falls[p] for p in ("sails", "guns") if used[p]}
+    return min(soon, key=soon.__getitem__) if soon else None
+
+
 def hold_gp(nets: int, gold: int, doubloons: int, castaways: int) -> float:
     return nets * NET_GP + gold + doubloons * DOUBLOON_GP + castaways * CASTAWAY_GP
 
