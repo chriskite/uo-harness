@@ -1058,6 +1058,9 @@ table.evtable {
   border: 1.5px solid #22d3ee;
   background: rgba(34, 211, 238, 0.25);
 }
+.fishing-bar {
+  grid-template-columns: 74px 1fr 84px;
+}
 .lg-helm {
   border: 1px dashed #22d3ee;
   background: rgba(34, 211, 238, 0.2);

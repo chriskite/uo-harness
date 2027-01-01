@@ -163,6 +163,8 @@ interface Scene {
   /** Its way out from a player ship, and an NPC ship it draws off a spot (boat overlay only). */
   escape: NonNullable<FishingAi["escape"]> | null;
   lure: NonNullable<FishingAi["lure"]> | null;
+  /** The Fishing Spots it means to fish next, in order. */
+  tour: Tile[];
   /** The running lumber job's grove (/api/lumber/grove) when on this facet, else null. */
   grove: GroveResponse | null;
   /** The running mining job's spot (/api/mining/ore) when on this facet, else null. */
@@ -278,6 +280,7 @@ function buildScene(
     helm: boatOverlay ? (st?.intent?.ai?.helm ?? null) : null,
     escape: boatOverlay ? (st?.intent?.ai?.escape ?? null) : null,
     lure: boatOverlay ? (st?.intent?.ai?.lure ?? null) : null,
+    tour: boatOverlay ? (st?.intent?.ai?.tour ?? []) : [],
     grove: grove?.spot && (grove.spot.facet ?? 0) === (self?.map ?? 0) ? grove : null,
     ore: ore?.spot && (ore.spot.facet ?? 0) === (self?.map ?? 0) ? ore : null,
     mainFacet: (self?.map ?? 0) === 0,
@@ -1610,6 +1613,26 @@ export function MapGrid({
       ctx.restore();
     }
 
+    // The spots it means to fish next, numbered, a thin line from one to the next.
+    if (s.tour.length > 0 && s.truth) {
+      const refX = s.truth[0];
+      ctx.save();
+      ctx.strokeStyle = "rgba(34, 211, 238, 0.45)";
+      ctx.fillStyle = "#22d3ee";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([2, 5]);
+      ctx.beginPath();
+      ctx.moveTo(...C(s.truth[0], s.truth[1]));
+      for (const p of s.tour) ctx.lineTo(...C(seamX(p[0], refX), p[1]));
+      ctx.stroke();
+      ctx.font = "bold 13px system-ui, sans-serif";
+      s.tour.forEach((p, i) => {
+        const [x, y] = C(seamX(p[0], refX), p[1]);
+        ctx.fillText(String(i + 1), x + 7, y - 7);
+      });
+      ctx.restore();
+    }
+
     // Its way out from a player ship, labelled with what it gains, and an NPC ship being drawn off a spot.
     if ((s.escape || s.lure) && s.truth) {
       const refX = s.truth[0];
@@ -2088,6 +2111,11 @@ export function MapGrid({
           {scene.helm && (
             <span title="the fishing runner's helm: the course it chose, faintly the ones it weighed, and the ship as it will lie at the end of its way">
               <span className="lg lg-helm" /> course and berth
+            </span>
+          )}
+          {scene.tour.length > 1 && (
+            <span title="the Fishing Spots the runner means to fish next, in this order">
+              <b style={{ color: "#22d3ee" }}>1 2 3</b> tour
             </span>
           )}
           {scene.escape && (

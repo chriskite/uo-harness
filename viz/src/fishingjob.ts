@@ -60,3 +60,39 @@ export function escapeLabel(e: NonNullable<FishingAi["escape"]>): string {
   if (e.kind === "open") return e.lasts_s >= 240 ? "open water" : `open water, ${e.lasts_s} s`;
   return `${e.dock ?? "dock"} ${e.fire_s > 0 ? `${e.fire_s} s under fire` : `+${e.margin_s} s`}`;
 }
+
+export interface Meter {
+  label: string;
+  text: string;
+  title: string;
+  /** 0-1: how full the bar is. */
+  share: number;
+}
+
+const kGold = (gp: number) => (gp >= 1000 ? `${Math.round(gp / 1000)}k` : String(Math.round(gp)));
+
+/** What is aboard, as a share of what makes a dock worth the way; null before it was weighed. */
+export function bankMeter(ai: FishingAi | undefined): Meter | null {
+  const b = ai?.bank;
+  if (b?.aboard === undefined || !b.at) return null;
+  return {
+    label: "aboard",
+    text: `${kGold(b.aboard)} / ${kGold(b.at)}`,
+    title: `gold's worth in the pack and the Hold; from ${kGold(b.at)} on the nearest dock, ${b.dock_s} s away, is worth the way`,
+    share: Math.min(1, b.aboard / b.at),
+  };
+}
+
+/** The best Fishing Spots weighed, in gold a second with the way there, the one it goes to first marked. */
+export function spotMeters(ai: FishingAi | undefined): (Meter & { next: boolean })[] {
+  const options = ai?.options ?? [];
+  const top = Math.max(1, ...options.map((o) => o.gp_s));
+  const next = ai?.tour?.[0];
+  return options.map((o) => ({
+    label: `${o.at[0]},${o.at[1]}`,
+    text: `${Math.round(o.gp_s)}/s`,
+    title: `gold a second, sailing there and fishing it out (an average second earns ${Math.round(ai?.rate ?? 0)})`,
+    share: o.gp_s / top,
+    next: next !== undefined && next[0] === o.at[0] && next[1] === o.at[1],
+  }));
+}

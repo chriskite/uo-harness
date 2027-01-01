@@ -165,6 +165,60 @@ class AtSea(unittest.TestCase):
         self.assertTrue(died)
         self.assertEqual(run._turned_hostile, set())
 
+    def test_the_nets_fly_on_through_a_fight(self):
+        """One monster up, Logan and the ship well: a throw costs him no shot. With a second up the nets wait."""
+        for kinds, more in ((("husk crab",), True), (("husk crab", "lost soul"), False)):
+            with self.subTest(up=kinds):
+                v, at = Voyage(spots=[(0, 0)]), []
+                v.w.sc["spots"]["spawn_p"] = 0.0
+
+                def until(r):
+                    if not at and r.fisher.throws >= 2:
+                        for k in kinds:
+                            m = v.w.add_mob(k)
+                            m.hits = 50_000                 # it outlasts the test
+                        at.append((v.clock.monotonic(), v.w.m["throws"]))
+                    return bool(at) and v.clock.monotonic() - at[0][0] > 15
+                run = v.sail(200, until=until)
+                self.assertEqual(run.phase, "fight")
+                thrown = v.w.m["throws"] - at[0][1]
+                (self.assertGreaterEqual if more else self.assertLessEqual)(thrown, 3 if more else 1)
+
+    def test_a_fight_fishes_out_no_spot_with_a_castaway_on_it(self):
+        v, at = Voyage(spots=[(0, 0)]), []
+        v.w.sc["spots"]["spawn_p"] = 0.0
+        v.w.spots[0].castaway = True
+
+        def until(r):
+            if not at and r.fisher.throws >= 1:
+                v.w.add_mob("husk crab").hits = 50_000
+                at.append((v.clock.monotonic(), v.w.m["throws"]))
+            return bool(at) and v.clock.monotonic() - at[0][0] > 20
+        v.sail(200, until=until)
+        self.assertLessEqual(v.w.m["throws"] - at[0][1], 1)
+        self.assertEqual(len(v.w.castaways), 1)
+
+    def test_of_two_ways_it_takes_the_one_with_two_spots(self):
+        """One spot 70 tiles west; two beside each other 85 tiles east."""
+        v = Voyage(spots=[(-70, 0), (85, 0), (100, 12)], start=(0, 0))
+        run = v.sail(60, until=lambda r: r.phase == "to_spot")
+        self.assertGreater(run.target_spot[0], OPEN[0])
+        self.assertEqual(len(run._tour), 3)
+        ai = v.intents[-1][1]["ai"]
+        self.assertEqual(ai["tour"], run._tour)
+        self.assertEqual(len(ai["options"]), 3)
+
+    def test_what_is_aboard_goes_to_a_dock_only_once_it_is_worth_the_way(self):
+        """No number of nets: 200 tiles from a dock nine are not worth it, with a hunter about lately they are."""
+        v = Voyage(start=(4150 - OPEN[0], 1640 - OPEN[1]))
+        v.w._item(ocean.NET, 9, v.w.hold, name="special fishing net : 9")
+        run = v.sail(30)
+        self.assertNotIn(run.phase, ("to_dock", "dock"))
+        self.assertGreater(run._bank["aboard"], 70_000)
+        run._hunters[1], run._bank_t = v.clock.monotonic() - 60.0, -1e9
+        need, for_good, why = run._needs_bank(run._last_st["world"], v.w.player.serial, v.clock.monotonic())
+        self.assertTrue(need and not for_good, why)
+
     def hunted(self, at, off, kind, seconds):
         """A voyage from `at` with a player ship `off` from it, after us at once; (voyage, runner, her)."""
         v = Voyage(start=(at[0] - OPEN[0], at[1] - OPEN[1]))

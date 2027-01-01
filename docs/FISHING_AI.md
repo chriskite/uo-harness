@@ -363,14 +363,31 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
 * **The lure** (`--lure`, off by default, never tried at sea): round to the side away from the spot, to the edge of the ship's sight at 24 tiles, back off as it comes, out of its 28-tile leash, and to the spot's far side. It gives up when the ship does not come within 4 s (at anchor), is less than 0.7 tiles/s slower than we are, another ship is near, or Hull is under 85 %. It is thought of only when no other spot is known: it takes as long as most spots lie apart. Staged, a galleon 6-10 tiles from the spot's middle is drawn off in about 15 s and the spot fished with more than 85 % Hull left. In 50 ordinary voyages it was considered 5 times and refused each time (too fast, or not alone).
 * **Simulator fixes it led to:** nothing is seen across the seam any more (a ship that crossed it behind us had no hull in the runner's picture), and the map's north and south ends stop a ship.
 
-### Phase 5: Dual-Utility AI, Multi-Spot Orienteering (PCTSP), & Separate `V_hold` / `V_salvage` Economics
-* **Goal:** Replace rigid FSM cliff thresholds and boolean flags with continuous Dual-Utility scoring (`gp/s`), exact `N <= 8` multi-spot Orienteering tours, renewal-reward banking for `V_hold` vs. `V_salvage`, and the Live Utility Inspector.
-* **Files:**
-  * New `harness/fishing_brain.py`: Dual-Utility scorer (`FishSpot`, `LureAndReturn`, `LootCorpse`, `BoardCastaway`, `DeliverCastaway`, `CrateAtDock`, `FullDock`, `BowReadyWatch`, `Evade`, `Patrol`), bitmask DP Orienteering solver (`solve_spot_tour`), and renewal-reward `V*_hold` / `V*_salvage` evaluator (parsing `"added to pending salvage"` & `0xFB541B76`).
-  * `harness/loop_ocean.py`: cut over tick decision dispatch to `FishingBrain` + reactive HTN leaf procedures while keeping all hard safety rails (death, hard stop, ship lost, staff, agent gate, captcha) untouched at priorities 1–6.
-  * `viz/src/components/FishingJobPanel.tsx`, `viz/src/components/ShipPanel.tsx`, `viz/src/components/MapGrid.tsx`: add Top-3 Utility Scoreboard bars, `V_hold / V*_crate` + `V_salvage` risk meter, and numbered `1 -> 2 -> 3` Orienteering tour overlay.
-  * `harness/test_fishing_brain.py` & `viz/src/fishingjob.test.ts`.
-* **Acceptance Gate:** Sim batch shows measurably higher `banked (nets + gp) / hr` at equal or lower sink rate than Phase 4, zero goal-oscillation thrashing, and clean multi-spot chaining en route to Castaway towns and Crate docks.
+### Phase 5: Dual-Utility AI, Multi-Spot Orienteering (PCTSP), & Separate `V_hold` / `V_salvage` Economics — done 2027-01-01
+* **Goal:** which spot next, what to fish on the way, when to bank: decided by gold, not by fixed distances and counts.
+* **Files:** `harness/fishing_brain.py` (pure arithmetic), `harness/loop_ocean.py` (`_pick_spot`, `_needs_bank`, `_aboard_gp`, `_throw_in_fight`), `harness/ocean_fields.py` (`sail_s`), `harness/test_fishing_brain.py`, staged voyages in `harness/test_loop_ocean.py`, the panel's bars and the map's numbered tour (`viz/src/fishingjob.ts`), `home_gp_per_hour` in `harness/sim/ocean_run.py`.
+* **What things are worth** (Outlands Discord trade posts of 2026, know #17490): a special net 8,000 gold, a doubloon 0.85, a castaway brought home 20,000 `[INFERENCE]` (good contracts and upgrades sell for 100-800k, most for far less). A throw is worth 670 gold and an average second at sea 50: nets are nine tenths of it.
+* **Tours:** the best order of up to 8 known spots by exact search (1 ms), each worth its ten throws less what its time earns otherwise; a spot not worth its time is left out and the ship searches on. The spot it is bound for is kept unless another tour is 20 % better. Ways round land come from the flood of Phase 4. On the way to a dock or a castaway's town a spot may cost 300 tiles of detour, about what it is worth (the legacy: 95).
+* **Banking:** the trip to the nearest dock pays from `sqrt(2 x rate x (250 + rate x detour) / loss)` of gold's worth aboard: about 8 nets with a dock beside us, 16 with one 80 s out of the way; 2 and 3 for 15 minutes after a player ship was after us. The ship lost once in 10 hours is `[INFERENCE]`: no player ship attacked in 7 h of captures. `--max-nets N` is still obeyed.
+* **Nets through a fight.** Found on the way, and the largest gain: a throw costs Logan no shot. In five captures over 200 throws landed between two of his shots, which kept their 2.2-2.9 s (know #17491). So the nets fly on while he shoots: with one monster up at most, his hits and the Hull at 70 % or better, and not at a castaway's spot before he is aboard (the throw that fishes it out deletes him).
+
+| An hour at sea, 200 voyages each (seeds 401-600) | Phase 4 | Phase 5 |
+|---|---|---|
+| Gold's worth that got home | 213,100 | 234,200 |
+| Special nets banked | 18.0 | 20.8 |
+| Spots | 26.4 | 31.7 |
+| Throws | 272 | 323 |
+| Castaways brought home | 1.71 | 1.30 |
+| Hull lost | 921 | 1,081 |
+| Hits Logan lost | 1,152 | 1,604 |
+| Voyages docked | 200 of 200 | 200 of 200 |
+
+* **What it costs:** more monsters an hour, so more hits and more heal potions (22 an hour against 16). The simulator's Logan sails with 30, and about one voyage in five turned home early for want of them: a live shift should carry 40.
+* **How it differs from the plan, and why:**
+  * *No scoreboard over all actions.* Fights, loot, castaways at hand and supplies keep their fixed order: each is worth more than the 50 gold a second of anything else, and the safety rails must not be up for a vote. The choices that were open are scored.
+  * *`r_earn` is what an average hour brings, not what this voyage has brought.* After a lucky hour every spot would seem not worth its time.
+  * *`V_salvage` decides nothing.* Only docking the ship secures it, which ends the voyage (no multi-voyage loop), and a hunted ship is docked anyway.
+  * *No `LureAndReturn` score:* it is off unless asked for.
 
 ### Phase 6: Tactical Combat Micro, Fray-Reset Repair Scheduler, & Cross-Voyage Spatial Sector Bandit
 * **Goal:** Smarter spot combat (`9-10t` rail kiting, EV/TTK focus fire, Fray-expiry free repair resets `#17464`), persistent `256x256` ocean-sector learning (`harness.db`), the read-only `ctl fishing plan`, and the Live `sectors` heatmap.

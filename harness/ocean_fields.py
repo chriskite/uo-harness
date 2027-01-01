@@ -22,6 +22,7 @@ UPGRADED = 1.15                   # how much faster than its class a player's sh
 OPEN_AHEAD_S = 75.0               # escapes end about this far on; planned again as the picture changes
 ENOUGH_S = 240.0                  # out of their guns this long is as good as for ever
 FAR = np.float32(1e9)
+KEPT = 48                         # floods kept: the docks' and the spots' about (220 KB each)
 
 
 def chase_tps(name: str, seen_tps: float = 0.0) -> float:
@@ -54,7 +55,7 @@ class Waters:
     def __init__(self, om: OceanMap):
         self.om = om
         self.g = om._graph()
-        self._docks: dict[int, np.ndarray] = {}     # a dock's node -> blocks to it from every node
+        self._from: dict[int, np.ndarray] = {}      # node -> blocks from it to every node, the last KEPT of them
         self._tie: dict[int, tuple[int, int]] = {}  # node -> a water cell of it
 
     def node(self, x: float, y: float) -> int:
@@ -141,12 +142,20 @@ class Waters:
             cell = self._tie[n] = self.om.to_world(bx + int(dx), by + int(dy))
         return cell
 
-    def dock_blocks(self, at) -> np.ndarray:
-        """Blocks from everywhere to a dock's berth `at`, kept."""
-        n = self.node(*at)
-        if n not in self._docks:
-            self._docks[n] = self.blocks(n)
-        return self._docks[n]
+    def sail_s(self, a, b, tile_s: float) -> float:
+        """Seconds from place `a` to `b` round the land; inf: no way. `b`'s flood is kept: give the place that stays."""
+        n = self.node(*b)
+        flood = self._from.pop(n, None)
+        if flood is None:
+            flood = self.blocks(n)
+            while len(self._from) >= KEPT:
+                del self._from[next(iter(self._from))]
+        self._from[n] = flood
+        way = float(flood[self.node(*a)])
+        if way >= FAR:
+            return float("inf")
+        # (the blocks say nothing of where in them the two lie: a block less than that is no detour)
+        return max(ocean_cheb(a, b), (way - 1) * BLOCK_TILES) * tile_s
 
     # ------------------------------------------------------------ the two ways out
     def flee(self, pos, chasers, docks, *, tile_s: float, avoid=()) -> Escape | None:

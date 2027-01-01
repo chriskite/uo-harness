@@ -320,6 +320,7 @@ class _EventFeed:
 
 class FishingLoop:
     """End-to-end closed-loop ocean fishing runner."""
+    ENROUTE_DETOUR, ENROUTE_BACKTRACK = ENROUTE_MAX_DETOUR, ENROUTE_MAX_BACKTRACK
     TOWN_DOCK_R = 14.0                # with its Dockmaster in view, a castaway's town is reached this near him
 
     def __init__(
@@ -2305,7 +2306,7 @@ class FishingLoop:
                 d_to = ocean_nav.ocean_dist(pos, (ax, ay))
                 d_rem = ocean_nav.ocean_dist((ax, ay), dest_xy)
                 extra = d_to + d_rem - d_now
-                if extra <= ENROUTE_MAX_DETOUR and d_rem <= d_now + ENROUTE_MAX_BACKTRACK:
+                if extra <= self.ENROUTE_DETOUR and d_rem <= d_now + self.ENROUTE_BACKTRACK:
                     ap = self._spot_standoff_goal(pos, (ax, ay), hazards)
                     if self._plan_route(pos, ap, hazards):
                         self.target_spot = (ax, ay)
@@ -2324,8 +2325,8 @@ class FishingLoop:
                 recent_spots=self.recent_spots,
                 ship_hazards=hazards,
                 toward=dest_xy,
-                max_detour=ENROUTE_MAX_DETOUR,
-                max_backtrack=ENROUTE_MAX_BACKTRACK,
+                max_detour=self.ENROUTE_DETOUR,
+                max_backtrack=self.ENROUTE_BACKTRACK,
             )
             if spot_row is not None:
                 spy_g = fs.find_spyglass_gump(world)

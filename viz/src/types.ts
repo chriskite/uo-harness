@@ -371,6 +371,13 @@ export interface FishingAi {
     lasts_s: number;
     way: Tile[];
   };
+  /** What the brain weighs (harness/fishing_brain.py), in gold: what is aboard, and from how much on the nearest dock,
+   * `dock_s` away, is worth the way. Empty until first weighed. */
+  bank?: { aboard?: number; at?: number | null; dock_s?: number | null };
+  /** The Fishing Spots to fish next, in order; the best of those weighed; and what a second earns on average. */
+  tour?: Tile[];
+  options?: { at: Tile; gp_s: number }[];
+  rate?: number;
   /** An NPC ship being drawn off a Fishing Spot (harness/ocean_lure.py). */
   lure?: { stage: string; foe: Tile; spot: Tile; drawn: Tile[] };
 }

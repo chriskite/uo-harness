@@ -25,6 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 import cpu_budget  # noqa: E402
+import fishing_brain as brain  # noqa: E402
 
 EPOCH = 1798761600.0        # 2026-12-31 16:00 local: no event week
 SIM_CAP_S = 2400.0          # game time beyond --minutes after which a run is cut ("timeout")
@@ -161,9 +162,12 @@ def aggregate(results: list[dict]) -> dict:
         hull.update(r["hull_lost_to"])
         hits.update(r["hits_lost_to"])
     secs = sum(phases.values()) or 1
+    # what got home, in gold: what a ship that is lost had aboard is lost
+    home = sum(brain.hold_gp(r["nets_banked"], 0, 0, r["castaways"])
+               + (r["gold"] + r["doubloons"] * brain.DOUBLOON_GP) * (not r["sunk"]) for r in ok)
     return {"runs": len(results), "hours": round(hours, 1), "outcomes": dict(collections.Counter(r["outcome"] for r in results)),
             "per_hour": {k: round(sum(r[k] for r in ok) / hours, 2) for k in RATES},
-            "nets_dropped_se": round(sd / n ** 0.5, 2),
+            "nets_dropped_se": round(sd / n ** 0.5, 2), "home_gp_per_hour": round(home / hours),
             "sunk": sum(bool(r["sunk"]) for r in ok), "deaths": sum(r["deaths"] for r in ok),
             "min_hull": min((r["min_hull"] for r in ok), default=None),
             "skill": round(sum(r["skill"] for r in ok) / n, 1),

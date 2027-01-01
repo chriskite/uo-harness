@@ -9,6 +9,7 @@ loot, Castaways, docks). Its own here:
 - an NPC ship coming for us is run from before it fires, out of its leash, and never into a pocket;
 - a player ship after us is outrun where there is water to do it in, else it runs for the dock with the least fire on
   the way and is docked there (`ocean_fields`);
+- which spot is fished next, and when what is aboard is worth a way to a dock, is weighed in gold (`fishing_brain`);
 - with --lure, an NPC ship on the only spot known is drawn off it (`ocean_lure`; never tried at sea);
 - the helm is `ocean_pilot.Pilot`.
 """
@@ -20,9 +21,12 @@ from dataclasses import replace
 
 import numpy as np
 
+import actions
 import boat_ctl
 import boat_dock
+import combat
 import dockmasters as dockmasters_mod
+import fishing_brain as brain
 import fishing_combat as fc
 import fishing_spot as fs
 import hull
@@ -52,6 +56,7 @@ WATCH_R = 70.0                    # a player ship that is no danger so far is gi
 SPOT_NEAR, SPOT_FAR = 8, 12       # how far from a spot's middle our ship lies: clear of the props whichever way it lies,
                                   # and its rail within a 12-tile throw of them
 SPOT_ARRIVAL_R = 2.0
+LIE_TO_S = 4.0                    # from one spot to the next: a turn, and coming to lie where it is fished from
 DOCK_ARRIVAL_R = 2.0              # the berth is up to 11 tiles from the Dockmaster, who answers within 12
 DELIVERY_TRIES = 2                # a castaway who stays aboard at his own dock this often is not for it
 EMPTY_MAX = 3                     # a spot we lay at this often with nothing to throw at is left
@@ -74,13 +79,19 @@ TURNBACK_MAX, TURNBACK_S = 4, 150.0       # turned back this often in this time,
 BOXED_CALL_S = 20.0
 BOXED_TILES, BOXED_S = 5, 12.0    # a dodge that gets no farther than this in this time
 TILE_S = 0.172                    # our ship's seconds a tile, bow on (docs/NOTES.md)
+FIGHT_THROW_HITS = 0.7            # nets are thrown through a fight with Logan's hits and the Hull no lower than this
+FIGHT_THROW_MOBS = 1              # and no more monsters up than this
 FLEE_PLAN_S = 6.0                 # a flight is planned again with every search, which comes this often
 STILL_HUNTED_R, STILL_HUNTED_S = 80.0, 60.0     # a ship that was after us is after us yet, this near and this soon after
+HOME_S = 20.0                     # a Shipping Crate's stop at a dock: lying to, the pack into the Hold, the gumps
+WARY_S = 900.0                    # so long after a player ship was after us the next is reckoned with
+BANK_EVERY_S = 5.0
 LURE = False                      # draw an NPC ship off a spot (--lure)
 HARBOUR_IN_R = 30                 # this near its dock a flight is a docking like any other
 
 
 class OceanLoop(FishingLoop):
+    ENROUTE_DETOUR, ENROUTE_BACKTRACK = 300.0, 200.0    # tiles a spot on the way to a dock may cost: about what it is worth
     TOWN_DOCK_R = 9.0                 # (a straight line; he answers within 12 tiles of Logan, and Logan may stand 4 off)
 
     def __init__(self, *a, **kw):
@@ -118,6 +129,12 @@ class OceanLoop(FishingLoop):
         self._chaser_name = ""
         self._lure: Lure | None = None
         self._lured: tuple[int, int] | None = None      # the last spot it was thought of for
+        if self.cfg.max_nets == lf.DEFAULT_MAX_NETS:
+            self.cfg = replace(self.cfg, max_nets=10_000)       # no number of nets asked for: what they are worth decides
+        self._bank: dict = {}                    # what is aboard against what makes a dock worth the way, as of `_bank_t`
+        self._bank_t = -math.inf
+        self._tour: list[tuple[int, int]] = []   # the spots to fish next, in order
+        self._options: list[dict] = []           # what was weighed for it, best first
 
     # ------------------------------------------------------------ what is out there
     def _collect_hazards_and_threats(self, world: dict, pos, own_ser, now: float):
@@ -250,11 +267,8 @@ class OceanLoop(FishingLoop):
         out += [Chaser(x, y, chase_tps("")) for x, y in self._players_on_water(world, own_ser)]
         return out
 
-    def _hull_share(self) -> float:
-        return 1.0 if self._hull_pct is None else self._hull_pct / 100.0
-
-    def _flee_plan(self, pos, chasers, hazards, now: float) -> Escape | None:
-        """Open water or a dock. A dock once run for is kept."""
+    def _sea(self) -> tuple[Waters, list[tuple[dict, tuple[int, int]]]]:
+        """(the floods for our hull's map, every friendly Dockmaster who answers with his berth)."""
         if self._waters is None or self._waters.om is not self.om:
             self._waters, self._berths = Waters(self.om), []
             for d in dockmasters_mod.load_dockmasters(self.mem.con if self.mem else None):
@@ -262,13 +276,20 @@ class OceanLoop(FishingLoop):
                     at = self.om.approach_point((d["x"], d["y"]), min_clearance=1, max_radius=11)
                     if at is not None:
                         self._berths.append((d, at))
-        docks = [(d, at) for d, at in self._berths if d.get("id") not in self._dead_docks]
+        return self._waters, [(d, at) for d, at in self._berths if d.get("id") not in self._dead_docks]
+
+    def _hull_share(self) -> float:
+        return 1.0 if self._hull_pct is None else self._hull_pct / 100.0
+
+    def _flee_plan(self, pos, chasers, hazards, now: float) -> Escape | None:
+        """Open water or a dock. A dock once run for is kept."""
+        waters, docks = self._sea()
         on = self._flight
         if on is not None and on.kind == "dock":
-            again = self._waters.harbour(pos, chasers, [(on.dock, on.points[-1])], tile_s=TILE_S)
+            again = waters.harbour(pos, chasers, [(on.dock, on.points[-1])], tile_s=TILE_S)
             if again is not None:
                 return again
-        return self._waters.flee(pos, chasers, docks, tile_s=TILE_S,
+        return waters.flee(pos, chasers, docks, tile_s=TILE_S,
                                  avoid=[(f.x, f.y, CLEAR_R) for f in self.foes])
 
     def _evade_players(self, pos, own_boat, hazards, player_threats, captcha_stop, scan_t, spy_refreshed, now) -> bool:
@@ -363,6 +384,34 @@ class OceanLoop(FishingLoop):
             self.helm.reset()
             self.route = []
         return True
+
+    def _aboard_gp(self, world, me) -> float:
+        """The gold what the pack and the Hold carry is worth."""
+        items = world.get("items") or {}
+        gold = {g: 0 for g in (fs.GOLD_GRAPHIC, fs.DOUBLOON_GRAPHIC)}
+        for c in (combat.backpack(items, me), self.hold_serial):
+            for _, it in combat.pack_items(items, c) if c is not None else ():
+                if it.get("graphic") in gold:
+                    gold[it["graphic"]] += int(it.get("amount") or 1)
+        return brain.hold_gp(self._nets_aboard(world, me), gold[fs.GOLD_GRAPHIC], gold[fs.DOUBLOON_GRAPHIC], 0)
+
+    def _needs_bank(self, world, me, now):
+        need = super()._needs_bank(world, me, now)
+        if need[0]:
+            return need
+        if now - self._bank_t >= BANK_EVERY_S:
+            self._bank_t = now
+            pos = self._me_and_boat(self._last_st)[1]
+            waters, docks = self._sea()
+            way = min((waters.sail_s(pos, at, TILE_S) for _, at in docks), default=math.inf)
+            hunted = now - max(self._hunters.values(), default=-math.inf) < WARY_S
+            self._bank = {"aboard": round(self._aboard_gp(world, me)), "dock_s": round(way) if way < math.inf else None,
+                          "at": round(brain.bank_at(1.5 * way + HOME_S, brain.LOSS_SEEN_PER_S if hunted else brain.LOSS_PER_S))
+                          if way < math.inf else None}
+        b = self._bank
+        if b["at"] is not None and b["aboard"] >= b["at"]:
+            return True, False, f"{b['aboard'] / 1000:.0f}k gold's worth aboard (from {b['at'] / 1000:.0f}k a dock {b['dock_s']} s off pays)"
+        return need
 
     def _must_dock(self, world, me, now):
         if self._flight is not None and self._flight.kind == "dock":
@@ -459,7 +508,7 @@ class OceanLoop(FishingLoop):
                 "rejected": [thin(w) for w in look.rejected]}
         if self.route:
             helm["pose"] = [int(self.route[-1][0]), int(self.route[-1][1]), self._helm_facing & 6]
-        ai: dict = {"helm": helm}
+        ai: dict = {"helm": helm, "bank": self._bank, "tour": self._tour, "options": self._options, "rate": round(brain.RATE, 1)}
         fl = self._flight
         if fl is not None and fl.points:
             ai["escape"] = {"kind": fl.kind, "to": [int(v) for v in fl.points[-1]], "dock": fl.dock["name"] if fl.dock else None,
@@ -484,12 +533,14 @@ class OceanLoop(FishingLoop):
     # ------------------------------------------------------------ Fishing Spots
     def _pick_spot(self, spy, origin, *, recent_spots=(), ship_hazards=(), toward=None, max_detour: float = 95.0,
                    max_backtrack: float = 25.0, **_):
-        """The row of the spot that is soonest fished: by where the belief has it, with a place to lie out of every
-        hostile ship's reach."""
-        best, best_s = None, math.inf
+        """The row of the spot to fish next: the first of the tour that brings the most over what its time earns
+        otherwise; with `toward`, the one worth most of those on the way there. By where the belief has them, each with a
+        place to lie out of every hostile ship's reach."""
+        rows, stops, places, first = [], [], [], []
         tracks = self.belief.spots()
         players = [hz for hz in ship_hazards if hz.kind.startswith("player_")]
         watched = [hz for hz in ship_hazards if hz.kind == "watched_ship"]
+        waters, _ = self._sea()
         for r in spy.rows:
             if r.kind != "fishing_spot":
                 continue
@@ -511,10 +562,30 @@ class OceanLoop(FishingLoop):
                 extra = r.distance + rest - now
                 if extra > max_detour or rest > now + max_backtrack:
                     continue
-                s = 0.17 * extra + 0.35 * s
-            if s < best_s:
-                best, best_s = r, s
-        return best
+                s = TILE_S * extra + 0.35 * s
+            rows.append(r)
+            places.append((int(at[0]), int(at[1])))
+            stops.append(brain.spot_stop(places[-1], brain.SPOT_THROWS, brain.THROW_S))
+            first.append(s)
+        keep = sorted(range(len(rows)), key=first.__getitem__)[:brain.TOUR_MAX]
+        rows, stops, places, first = ([v[i] for i in keep] for v in (rows, stops, places, first))
+        if not rows:
+            self._tour, self._options = [], []
+            return None
+        if toward is not None:
+            return rows[0] if stops[0].value > brain.RATE * (stops[0].service_s + first[0]) else None
+        first = [max(s, waters.sail_s(origin, at, TILE_S)) for s, at in zip(first, places)]
+        between = [[0.0 if i == j else waters.sail_s(places[i], places[j], TILE_S) + LIE_TO_S for j in range(len(rows))]
+                   for i in range(len(rows))]
+        bound = None
+        if self.phase == "to_spot" and self.target_spot is not None:
+            near = min(places, key=lambda p: ocean_cheb(p, self.target_spot))
+            bound = near if ocean_cheb(near, self.target_spot) <= 24 else None
+        order = brain.tour(stops, first, between, bound_for=bound)
+        self._tour = [places[i] for i in order]
+        self._options = sorted(({"at": list(places[i]), "gp_s": round(stops[i].value / (stops[i].service_s + first[i]), 1)}
+                                for i in range(len(rows)) if first[i] < math.inf), key=lambda o: -o["gp_s"])[:3]
+        return rows[order[0]] if order else None
 
     def _lie_at(self, pos, spot, hazards, *, near: int = SPOT_NEAR, far: int = SPOT_FAR) -> tuple[int, int] | None:
         """Where our ship lies to fish `spot`: soonest reached, close by, and KEEP_R from every hostile ship. None when
@@ -593,6 +664,8 @@ class OceanLoop(FishingLoop):
     def _work(self, *a, **kw) -> str:
         was, spot, throws = self.phase, self.target_spot, self.fisher.throws
         res = super()._work(*a, **kw)
+        if was == "fight" and self.phase == "fight":
+            self._throw_in_fight(*a)
         if was == "fish" and self.phase == "to_spot" and self.target_spot == spot and self.fisher.throws == throws:
             n = self._empty[1] + 1 if self._empty[0] == spot else 1
             self._empty = spot, n
@@ -601,6 +674,28 @@ class OceanLoop(FishingLoop):
                 self._abandon_spot()
                 return self.phase
         return res
+
+    def _throw_in_fight(self, st, me, pos, s_xy, own_ser, own_boat, spy, hazards, captcha_up, captcha_stop, now) -> None:
+        """The nets go on flying while he shoots: a throw costs him no shot (over 200 of them between two shots in five
+        captures, the shots 2.2-2.9 s apart as ever). Not with him or the ship in trouble, and not at a Castaway's spot
+        before he is aboard: the throw that fishes it out deletes him."""
+        if (self._fight_from != "fish" or self.target_spot is None or self._spot_done or self.fisher.fished_out
+                or self._item_used or captcha_up or self._flight is not None or self._dodging):
+            return
+        w = st["world"]
+        s = w.get("self") or {}
+        hits, top = s.get("hits"), s.get("hits_max")
+        if not hits or not top or hits < FIGHT_THROW_HITS * top or self._hull_share() < FIGHT_THROW_HITS:
+            return
+        up = sum(1 for m in (w.get("mobiles") or {}).values()
+                 if m.get("notoriety") in combat.ATTACKABLE_NOTORIETY and (m.get("graphic") or 0) not in fc.HUMAN_BODY_GRAPHICS
+                 and m.get("x") is not None and (m.get("z") or 0) < 0 and ocean_cheb(pos, (m["x"], m["y"])) <= fc.COMBAT_RANGE)
+        if up > FIGHT_THROW_MOBS or any(not c.aboard and c.serial not in self.skipped_castaways
+                                        for c in self._castaways(w, pos, own_ser)):
+            return
+        prop = self.fisher.next_throw(w, s_xy, now, spot_pos=self.target_spot)
+        if prop is not None and not self.cfg.dry_run:
+            self.io.send(actions.dclick(prop))
 
     def _start_castaway_delivery(self, ca, town, pos, hazards) -> bool:
         if not super()._start_castaway_delivery(ca, town, pos, hazards):

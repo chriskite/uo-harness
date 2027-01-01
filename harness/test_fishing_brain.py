@@ -1,0 +1,75 @@
+"""The ocean runner's choices (harness/fishing_brain.py).
+
+    python harness/test_fishing_brain.py
+"""
+import itertools
+import math
+import os
+import random
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import fishing_brain as fb  # noqa: E402
+
+
+def line(stops_at, me=0.0, tps=5.8):
+    """Seconds between places on a line."""
+    return [abs(x - me) / tps for x in stops_at], [[abs(a - b) / tps for b in stops_at] for a in stops_at]
+
+
+class Tours(unittest.TestCase):
+    def worth(self, order, stops, first, between, rate):
+        g, at = 0.0, None
+        for i in order:
+            g += stops[i].value - rate * (stops[i].service_s + (first[i] if at is None else between[at][i]))
+            at = i
+        return g
+
+    def test_it_is_the_best_of_all_orders(self):
+        r = random.Random(3)
+        for _ in range(40):
+            n = r.randint(1, 5)
+            at = [(r.uniform(0, 900), r.uniform(0, 900)) for _ in range(n)]
+            stops = [fb.Stop(i, r.uniform(500, 9000), r.uniform(10, 120)) for i in range(n)]
+            d = lambda a, b: max(abs(a[0] - b[0]), abs(a[1] - b[1])) / 5.8  # noqa: E731
+            first, between = [d((450, 450), p) for p in at], [[d(p, q) for q in at] for p in at]
+            best = max((self.worth(o, stops, first, between, rate=42.0)
+                        for k in range(n + 1) for o in itertools.permutations(range(n), k)))
+            self.assertAlmostEqual(self.worth(fb.tour(stops, first, between, rate=42.0), stops, first, between, rate=42.0), best, places=6)
+
+    def test_two_spots_together_beat_the_nearest_alone(self):
+        stops = [fb.spot_stop(k, 10, 9.0) for k in "abc"]
+        order = fb.tour(stops, *line([-250, 300, 330]), rate=20.0)
+        self.assertEqual([stops[i].key for i in order][0], "a")
+        order = fb.tour(stops, *line([-700, 300, 330]), rate=42.0)
+        self.assertEqual([stops[i].key for i in order], ["b", "c"])
+
+    def test_it_keeps_the_spot_it_is_bound_for_unless_another_is_clearly_better(self):
+        stops = [fb.spot_stop(k, 10, 9.0) for k in "ab"]
+        first, between = [30.0, 28.0], [[0, math.inf], [math.inf, 0]]
+        self.assertEqual(fb.tour(stops, first, between, rate=42.0), [1])
+        self.assertEqual(fb.tour(stops, first, between, rate=42.0, bound_for="a"), [0])
+        self.assertEqual(fb.tour(stops, [110.0, 10.0], between, rate=42.0, bound_for="a"), [1])
+
+    def test_no_way_there_and_not_worth_it(self):
+        s = [fb.spot_stop("a", 10, 9.0), fb.spot_stop("b", 1, 9.0)]
+        self.assertEqual(fb.tour(s, [math.inf, 200.0], [[0, math.inf], [math.inf, 0]], rate=42.0), [])
+        self.assertEqual(fb.tour([], [], []), [])
+
+
+class Banking(unittest.TestCase):
+    def test_a_near_dock_and_a_hunter_lower_the_bar(self):
+        self.assertLess(fb.bank_at(20, fb.LOSS_PER_S), fb.bank_at(240, fb.LOSS_PER_S))
+        self.assertGreater(fb.bank_at(80, fb.LOSS_PER_S), 8 * fb.NET_GP)
+        self.assertLess(fb.bank_at(80, fb.LOSS_SEEN_PER_S), 4 * fb.NET_GP)
+
+    def test_a_fresh_spot_near_by_is_worth_its_time_and_one_far_off_is_not(self):
+        s = [fb.spot_stop("a", fb.SPOT_THROWS, fb.THROW_S)]
+        self.assertEqual(fb.tour(s, [20.0], [[0]]), [0])
+        self.assertEqual(fb.tour(s, [120.0], [[0]]), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
