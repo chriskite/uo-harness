@@ -144,6 +144,7 @@ def close_gump_packet(gump_id: int) -> bytes:
 # `6c 00 00000000 03` + zero padding to the version-12 length of 27
 TARGET_CANCEL_S2C = bytes.fromhex("6c000000000003") + bytes(20)
 CURSOR_CANCEL = 3                 # 0x6C cursor type byte: 3 = cancel
+CURSOR_V13 = b"\x00\x00\x00\x19"    # 0xFF sub: the server's target cursor since protocol 13 (world/parsers.py)
 
 
 def _i32(b: bytes, off: int) -> int:
@@ -625,7 +626,7 @@ class SessionTap:
         self.traffic_c2s = collections.Counter()      # (src, "0xNN") -> count, src != client
         self.intent = None               # the agent's current intent (set_intent), or None
         self.intents = collections.deque(maxlen=INTENT_HISTORY)   # recent intents, oldest first
-        # target cursors (0x6C): the id the client currently shows (last server cursor it
+        # target cursors (0x6C, 0xFF sub 0x19): the id the client currently shows (last server cursor it
         # hasn't answered), and ids the agent answered while the client still showed them
         self.client_cursor = None
         self.spent_cursors = set()
@@ -1123,9 +1124,10 @@ class SessionTap:
         elif pid == 0x27 and len(pkt) >= 2:
             if len(pkt) == 2 or (len(pkt) >= 6 and _u32(pkt, 2) == self.agent_held):
                 self.agent_held = None
-        elif pid == 0x6C and len(pkt) >= 7:
-            cursor = _u32(pkt, 2)
-            if pkt[6] < CURSOR_CANCEL:          # a new cursor: the client shows it
+        elif pid == 0x6C and len(pkt) >= 7 or pid == 0xFF and len(pkt) >= 13 and pkt[3:7] == CURSOR_V13:
+            at = 2 if pid == 0x6C else 8        # the cursor id, its type after it
+            cursor = _u32(pkt, at)
+            if pkt[at + 4] < CURSOR_CANCEL:     # a new cursor: the client shows it
                 self.client_cursor = cursor
                 self.spent_cursors.discard(cursor)
             else:                               # server cancel: the client drops its cursor

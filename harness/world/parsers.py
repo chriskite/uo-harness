@@ -687,6 +687,18 @@ def _p_dialect(direction, pkt):
             _p_name_response(r, d)
         elif sub == 0x1A:
             _p_quest_arrow(r, d)
+        elif sub == 0x19:
+            # V13 target cursor (32 B), in place of S2C 0x6C but for the server's cancel (still `6c 00 00000000 03 ..`).
+            # kind 0 an object, 1 a location, 8 [Rope's (the client answers that with a location): 16 of them, 2027-01-01.
+            # Then the cursor id, its type, 0xfe or 0xfc and 8 zero bytes unexplained, its range in tiles (-1 none).
+            # The answer is C2S 0x6C as ever.
+            d["kind"] = r.u8()
+            d["target_type"] = int(d["kind"] != 0)
+            d["cursor_id"] = r.u32()
+            d["cursor_type"] = r.u8()
+            if r.remaining() >= 16:
+                r.take(12)
+                d["range"] = r.i32()
         elif sub == 0x24:  # V13 server action-delay start (10 B: kind u8 [0=use/server, 1=lift], delay_ms u16be)
             d["kind"] = r.u8()
             d["delay_ms"] = r.u16()

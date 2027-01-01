@@ -1201,6 +1201,17 @@ def test_corpse_notoriety():
         {"ev": "heal", "serial": 0x00104A60, "amount": 1, "kind": "healing_dealt", "kind_id": 8,
          "flags": 0, "source": 0x00104A60},
     ])
+    # the target cursor (session_20270101_144539 15:43:26 a ship's place, _130710 13:09:56 [Rope's), cancelled as ever
+    for hx, kind, cid, rng in (("ff0020000000190100" "0d1f1d" "00000000fc0000000000000000" "00000018000000", 1, 0x0D1F1D, 24),
+                               ("ff0020000000190800" "037482" "00000000fe0000000000000000" "0000000a000000", 8, 0x037482, 10)):
+        eq(f"0xFF:0x19 V13: cursor {cid:#x}", {k: parse_packet("s2c", bytes.fromhex(hx))[k] for k in (
+            "kind", "target_type", "cursor_id", "cursor_type", "range")},
+           {"kind": kind, "target_type": 1, "cursor_id": cid, "cursor_type": 0, "range": rng})
+        rt.feed_packet("s2c", bytes.fromhex(hx))
+        eq("its cursor is up", (rt.state.target.active, rt.state.target.cursor_id), (True, cid))
+    rt.feed_packet("s2c", bytes.fromhex("6c000000000003" + "00" * 20))
+    eq("and down again", rt.state.target.active, False)
+    rt.drain_events()
     p78_v13 = parse_packet("s2c", bytes.fromhex(
         "78002b0010e852"
         "44ca878300000e75150803000002002b"
