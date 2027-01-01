@@ -465,6 +465,25 @@ class AtSea(unittest.TestCase):
         self.assertTrue(seen and v.w.m["docked"])
         self.assertLess(ocean.cheb(v.w.x, v.w.y, 4156, 1425), 20)
 
+    def test_a_corpse_no_deck_tile_reaches_is_not_walked_for(self):
+        """Live 2027-01-01 17:44: one 3 tiles off the rail, and he went round the mast for 113 s."""
+        v = Voyage(spots=())
+        run = v.sail(6)
+        run._stop_ship(v.clock.monotonic())
+        v.clock.sleep(1.0)
+        steps, c2s = [], v.w.c2s
+        v.w.c2s = lambda p: (steps.append(p[1]) if p[0] == 0x02 else None, c2s(p))
+        beam, far = ocean.rotate(3, 0, v.w.facing), ocean.rotate(5, 0, v.w.facing)     # off the rail: 2 tiles, and 4
+        for serial, (dx, dy), walks in ((0x42000001, far, False), (0x42000002, beam, True)):
+            x, y = v.w.x + dx, v.w.y + dy
+            v.w.send(P.ground_item(serial, 0x2006, 1, x, y, -5))
+            st, _ = run.io.poll()
+            steps.clear()
+            at = run._step_on_deck_toward((x, y))
+            self.assertEqual(ocean.cheb(*at, x, y) <= 2, walks)
+            if not walks:
+                self.assertEqual(steps, [])
+
     def test_a_monster_is_attacked_once_and_again_only_when_he_stops_swinging(self):
         v, said, up = Voyage(spots=[(0, 0)]), [], []
         v.w.sc["spots"]["spawn_p"] = 0.0

@@ -677,6 +677,24 @@ class OceanLoop(FishingLoop):
         self._attack_again_s = random.uniform(*ATTACK_AGAIN_S)
         super()._attack(w, tser, now)
 
+    def _step_on_deck_toward(self, target_xy, *, own_boat=None, max_steps: int = 12, allow_sidestep: bool = True, stop_dist: int = 2):
+        """To loot, only where a free tile of the deck is near enough: a corpse no tile reaches is the ship's business, and
+        walking for it used up every tick's time for anything else (live 2027-01-01 17:44: round the mast for 113 s)."""
+        link = getattr(self.io, "link", None)
+        if stop_dist == 2 and link is not None and not self.cfg.dry_run:
+            st = link.state()
+            w, at = st["world"], self._char_xy(st, None)
+            boat = (w.get("boats") or {}).get(f"0x{self.own_ship_serial:08X}") if self.own_ship_serial is not None else own_boat
+            if at is not None and boat and boat.get("x") is not None:
+                deck = {(boat["x"] + dx, boat["y"] + dy) for dx, dy in self._deck_offsets(int(boat.get("facing") or 0))}
+                taken = {(m["x"], m["y"]) for k, m in (w.get("mobiles") or {}).items()
+                         if m.get("x") is not None and combat._serial(k) != self._me_serial()} & deck
+                end = (self._deck_bfs_path(at, target_xy, deck, blocked=taken, stop_dist=2) or [at])[-1]
+                if max(abs(end[0] - target_xy[0]), abs(end[1] - target_xy[1])) > 2:
+                    return at
+        return super()._step_on_deck_toward(target_xy, own_boat=own_boat, max_steps=max_steps, allow_sidestep=allow_sidestep,
+                                            stop_dist=stop_dist)
+
     def _me_serial(self) -> int:
         s = ((self._last_st or {}).get("world") or {}).get("self") or {}
         return combat._serial(s["serial"]) if s.get("serial") else -1
