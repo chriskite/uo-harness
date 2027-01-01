@@ -465,6 +465,24 @@ class AtSea(unittest.TestCase):
         self.assertTrue(seen and v.w.m["docked"])
         self.assertLess(ocean.cheb(v.w.x, v.w.y, 4156, 1425), 20)
 
+    def test_a_monster_is_attacked_once_and_again_only_when_he_stops_swinging(self):
+        v, said, up = Voyage(spots=[(0, 0)]), [], []
+        v.w.sc["spots"]["spawn_p"] = 0.0
+        c2s = v.w.c2s
+        v.w.c2s = lambda p: (said.append(v.w.t) if p[0] == 0x05 else None, c2s(p))
+
+        def until(r):
+            if not up and r.fisher.throws >= 2:
+                v.w.add_mob("husk crab").hits = 50_000
+                up.append(v.w.t)
+            if len(up) == 1 and v.w.t - up[0] > 40:
+                up.append(len(said))
+                v.w.target = None                       # the server has dropped it
+            return len(up) == 2 and v.w.t - up[0] > 55
+        v.sail(200, until=until)
+        self.assertEqual(up[1], 1)
+        self.assertEqual(len(said), 2)
+
     def test_a_full_aspect_is_raised_at_a_spot_and_not_in_a_fight(self):
         v, asked, up = Voyage(spots=[(0, 0)]), [], []
         v.w.sc["spots"]["spawn_p"] = 0.0

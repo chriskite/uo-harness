@@ -89,6 +89,8 @@ CROWD_R = 36
 TURNBACK_MAX, TURNBACK_S = 4, 150.0       # turned back this often in this time, it is not drawn off: past it then
 BOXED_CALL_S = 20.0
 BOXED_TILES, BOXED_S = 5, 12.0    # a dodge that gets no farther than this in this time
+ATTACK_AGAIN_S = 3.5, 7.5          # he attacks a monster again once no swing at it was seen for this long (a swing takes 2.6 s).
+                                  # The user did so with 19 of 114; every 2.58 s it was a clock's (live 2027-01-01)
 ASPECT_CORE, ASPECT_DISTILLATION = 0x0F91, 0x4516
 ASPECT_CLEAR_R = 45.0
 HAND_JITTER_S = 0.12              # no steering command goes out on the loop's tick itself
@@ -193,6 +195,7 @@ class OceanLoop(FishingLoop):
         self._hunted_t = -math.inf               # when any ship was
         self._wait: tuple[dict, float] | None = None    # (the dock we lie at till a slow ship is gone, since when)
         self._guards_at: tuple[int, int] | None = None  # where the town guards' protection began, while we are in it
+        self._attack_again_s = ATTACK_AGAIN_S[0]
         self._aspects_left: set[str] = set()     # not to be tried again this run
         self._aspect_full: str | None = None     # the worn aspect whose level has all its XP, till it is raised
         self._relaunched = False                 # this voyage has been ashore from a player ship once
@@ -663,6 +666,16 @@ class OceanLoop(FishingLoop):
             self._set_intent(f"Ashore at {dock['name']} till {name} is gone ({now - since:.0f} s)", "dock", spot=dock["name"])
             self.sleep(1.0)
             st = self._ashore_guard()
+
+    def _attack(self, w, tser: int, now: float) -> None:
+        """Said once: the server swings on by itself."""
+        if tser == self.last_attack_serial:
+            swing = (w.get("swings") or {}).get(f"0x{self._me_serial():08X}") or {}
+            if now - self.last_attack_t < self._attack_again_s or swing.get("defender") == f"0x{tser:08X}" \
+                    and self.wall() - swing["t"] < self._attack_again_s:
+                return
+        self._attack_again_s = random.uniform(*ATTACK_AGAIN_S)
+        super()._attack(w, tser, now)
 
     def _me_serial(self) -> int:
         s = ((self._last_st or {}).get("world") or {}).get("self") or {}
