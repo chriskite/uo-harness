@@ -3442,6 +3442,48 @@ class TestStuckShip(unittest.TestCase):
         self.assertEqual(_drive(runner, io, now, 40), "to_dock")
         self.assertEqual(runner.end_reason, "done")
 
+    def test_npc_ships_that_turned_the_route_are_not_forgotten_as_the_ship_sails_off(self):
+        # live 20261231 23:41:00-23:41:52, the scans as the server sent them (name, distance, compass word)
+        st, io, now, runner = self._sailing()
+
+        def scan(t, origin, *ships):
+            rows = [fs.SpyglassRow(i, "npc_ship", n, d, c, fs.SPYGLASS_SHIP_ICON, 2102, 100 + i, 200 + i)
+                    for i, (n, d, c) in enumerate(ships)]
+            spy = fs.SpyglassParsed(serial=1, continuous=True, player_radius=97, other_radius=194, rows=rows)
+            return fs.spyglass_hazards(spy, origin)[0] + runner._remember_npc_ships(spy, origin, t, t)
+
+        def at_the_channel(hazards):
+            return sum(1 for h in hazards if lf.ocean_nav.ocean_dist((h.x, h.y), (3950, 399)) <= 15)
+
+        two = scan(1000.0, (4070, 399), ("a large lizardman ship", 118, "West"), ("a small ossuarian ship", 125, "West"))
+        self.assertEqual((len(two), at_the_channel(two)), (2, 2))
+        for t, origin, d in ((1006.0, (4096, 433), (146, 153)), (1012.0, (4099, 459), (149, 156)),
+                             (1018.0, (4099, 490), (149, 156)), (1024.0, (4099, 530), (153, 160))):
+            far = scan(t, origin, ("a large lizardman ship", d[0], "Northwest"),
+                       ("a small ossuarian ship", d[1], "Northwest"))
+            self.assertEqual((len(far), at_the_channel(far)), (2, 2), t)
+        # the lizardman is listed where it can't be that ship any more: gone from there; the other is out of range
+        self.assertEqual(at_the_channel(scan(1030.0, (4099, 530), ("a large lizardman ship", 60, "East"))), 1)
+        # back in sight of the place with nothing there: forgotten
+        self.assertEqual(at_the_channel(scan(1036.0, (4020, 399))), 0)
+        # never seen again: forgotten in time
+        scan(1100.0, (4070, 399), ("a small ossuarian ship", 125, "West"))
+        self.assertEqual(at_the_channel(scan(1200.0, (4200, 399))), 1)
+        self.assertEqual(at_the_channel(scan(1300.0, (4200, 399))), 0)
+
+    def test_each_turn_about_on_the_way_to_one_goal_makes_the_next_wait_longer(self):
+        st, io, now, runner = self._sailing()
+        west, east = [(240, 240), (200, 240), (100, 240)], [(240, 240), (280, 240), (100, 400)]
+        runner.om.route = lambda *a, **k: list(east if runner.route[1][0] < 240 else west)   # always the other way
+        runner.route, runner.route_idx, runner.route_goal = list(west), 1, (100, 240)
+        turns = []
+        for t in range(0, 300, 5):
+            before = runner.route[1]
+            runner._replan_route((240, 240), (100, 240), [], 1000.0 + t)
+            if runner.route[1] != before:
+                turns.append(t)
+        self.assertEqual(turns, [0, 20, 60, 140])
+
     def test_replans_turn_the_ship_about_once_not_back_and_forth(self):
         # live 20261231 22:49:52-22:52:17: two ways round an island swapped with every scan; ~130 helm commands
         # within ten tiles of one place

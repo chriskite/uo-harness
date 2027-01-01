@@ -15822,6 +15822,18 @@ change takes effect at the proxy's next restart.
   stack back into the model). A restart aboard read 12 and headed for Winter Harbor at once. Now the runner opens the
   Hold again at the next spot each time its contents are lost, and until then counts what it last held
   (`_note_hold`, `_nets_aboard`, `_hold_count`); the tally follows the pack alone meanwhile.
+- **The route swing at 4085,413 again, and its cause** (23:40:28-23:42:37, castaway leg to Anchor's Rest, seen by the
+  Seer; the same place as at 22:49:52 before Logan died). NPC ships lay in the channel west at about (3950, 399). At
+  118-125 tiles the Spyglass rows became danger rings (`fs.spyglass_hazards` places rows up to 130 tiles) and the plan
+  went round by the south (660 tiles against 422); sailing south, the same ships read 136-160 tiles, were no hazard
+  any more, and the plan turned back to the channel; near it they were placed again. The 20 s reversal guard did not
+  hold, each swing took 27 s. `_remember_npc_ships` now keeps a ship's ring when the Spyglass stops placing it, and
+  the wait before another turn about doubles on the way to one goal. Simulated on the real map with the ships where
+  they lay: one turn about and 101 tiles clear of them, against three turns and 65 tiles without the memory.
+- **A Spyglass row's distance is the larger of the two axes' (Chebyshev):** a ship lying at x 3950 read 118, 146, 149,
+  151, 153 tiles from x 4070, 4096, 4099, 4101, 4103, due west and 130 tiles further south alike. `est_pos` took it as
+  the straight-line distance and placed every diagonal row 30 % too near; fixed in `fishing_spot.SpyglassRow.est_pos`.
+  `harness/boat_alarm.py` and `viz/src/boating.ts` still place rows the old way.
 - **A button press must name the gump open now.** The ship hotbars are re-sent every 3 s and the Spyglass gump every
   6 s, each time under a new serial. At 22:00:51.19 the runner pressed Mariner's Fortune on hotbar `0x090CCFC7`
   (sent 22:00:47.02) 1.17 s after the server had replaced it with `0x090CD1AD`: no answer, and the ability stayed

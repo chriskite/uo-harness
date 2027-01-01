@@ -221,6 +221,7 @@ A launch that cannot complete (no such ship in the menu, every placement tile re
 - A search that the soft zones used up is asked once more with the hard obstacles only: a way through a zone to keep clear of beats no way.
 - The ship is never pointed in a straight line at a goal no route reaches. The exceptions are short moves: the last leg beside a corpse (at most 12 tiles, every tile of its line on sailable water), the close-in of about 3 tiles on a spot, and the sub-second hull nudges toward a Dockmaster, a Castaway or a corpse.
 - A route is planned again on every fresh Spyglass scan (at most every 5 s, goal more than 16 tiles off) and whenever its next 75 tiles pass within 26 tiles of another ship (at most every 1.5 s).
+- A new plan that turns the ship about is logged (`new route to ... turns the ship about`). After one, the next on the way to the same goal is taken only 20 s later, then 40, 80, up to 320 s, unless the route in hand passes within 22 tiles of an NPC ship in its next 45 tiles.
 
 ### 6.3 Hazards
 
@@ -229,6 +230,7 @@ A launch that cannot complete (no such ship in the menu, every placement tile re
 | Ship hull | Every other ship multi in view | 14 | yes |
 | NPC ship ring | A ship in view that is not a friend's | 32 | no |
 | NPC ship estimate | Spyglass row of hue `2102` within 130 tiles, placed by its distance and compass word | 28 | no |
+| Remembered NPC ship | An estimate the Spyglass no longer places (farther than 130 tiles, or out of its range), for 180 s after the last row that fits it | 28 | no |
 | Player ship | Spyglass row classed unknown or infamous; a non-friendly player on the water in view | 100 | no |
 | Remembered player ship | Each sighting, for 120 s | 100 | no |
 | Fishing Spot | In-view spot props, clustered | 5 | yes |

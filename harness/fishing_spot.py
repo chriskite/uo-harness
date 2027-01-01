@@ -168,8 +168,13 @@ class SpyglassRow:
     map_button: int         # 200 + row_idx
 
     def est_pos(self, origin: tuple[float, float]) -> tuple[float, float]:
+        """The middle of the row's compass sector at its distance, which is the larger of the two axes' (Chebyshev):
+        live 20261231 23:41 a ship lying at x 3950 read 118, 146, 149, 151 and 153 tiles from x 4070, 4096, 4099,
+        4101 and 4103, whether it was due west or 130 tiles north as well. So 'Northwest' at 100 is 100 each way."""
         ang = COMPASS_ANGLES.get(self.direction.lower(), 0.0)
-        return (origin[0] + math.cos(ang) * self.distance, origin[1] + math.sin(ang) * self.distance)
+        dx, dy = math.cos(ang), math.sin(ang)
+        k = self.distance / max(abs(dx), abs(dy))
+        return (origin[0] + dx * k, origin[1] + dy * k)
 
 
 @dataclass
