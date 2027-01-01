@@ -456,7 +456,7 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
   0. The gates above are targets, not predictions: the percentages in Phases 2-6 are replaced by simulator numbers once Phase 1 has a baseline.
   1. Run watched short live shifts (`--max-spots 1`, then `--max-spots 5`) with Viz Live `ai` overlay open to verify:
      * Whether `0xF6` ship translation during `#11877` cancels an active Ship Repair (locking helm `[Stop` during repairs if so).
-     * ~~Whether a ship docked at a Dockmaster can be launched again on the spot.~~ Yes, 60 s after the docking (user's test, capture `20270101_140933`; before that "You have been onboard another ship too recently to launch another ship"). Open: what the Hold, damage and crew are like afterwards.
+     * ~~Whether a ship docked at a Dockmaster can be launched again on the spot.~~ Yes, 60 s after the docking (user's test, capture `20270101_140933`; before that "You have been onboard another ship too recently to launch another ship"). Afterwards damage is as it was, the crew has to be readied again and the Hold is empty (user): a Shipping Crate goes first.
      * Whether the ship can move at all with a hostile aboard: `#8425` says it should not. Evasion, strafing and sailing for a dock with a boarder all depend on it.
      * Whether NPC ships follow a lure, how far, and how far away their cannons still hit (Hull drops with no cannonball in view).
      * Whether a boarder on deck keeps after Logan when he stays 3 tiles from it (most reach 1-2), and what the shots lost to walking cost.
