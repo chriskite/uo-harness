@@ -15808,6 +15808,11 @@ change takes effect at the proxy's next restart.
   crate, 0 castaways delivered, 2 evasions, 2 net breaks (the run carried on after each).
 - The log now also has a line for each helm stall, each net that breaks and the death (with the position), and the
   `death` juncture carries `pos`, `facet` and `phase`.
+- **Second voyage, task fishing-20261231-230930-b921: the home steps were skipped two tiles off the landing tile**
+  (23:09:33, Logan at 3574,3253: `a resource stockpile ... isn't in view within 2 tiles`, `the storage shelf ... is 4
+  tiles away and no walker was given`). `_home_unpack_and_dropoff` now walks to the landing first. The crate held two
+  items because the user had unpacked it by hand at 22:57:44-22:58:22: all 12 Special Fishing Nets of the Winter
+  Harbor crate went into the house pouch `0x74D47288`, 26,343 of currency onto the safe.
 - **A button press must name the gump open now.** The ship hotbars are re-sent every 3 s and the Spyglass gump every
   6 s, each time under a new serial. At 22:00:51.19 the runner pressed Mariner's Fortune on hotbar `0x090CCFC7`
   (sent 22:00:47.02) 1.17 s after the server had replaced it with `0x090CD1AD`: no answer, and the ability stayed

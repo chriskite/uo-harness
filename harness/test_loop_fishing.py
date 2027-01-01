@@ -1027,6 +1027,29 @@ class TestLoopFishing(unittest.TestCase):
         self.assertEqual(calls[0], 2)
         self.assertTrue(any(b"[Right" in p for p in io.sent), f"expected [Right nudge South, got {io.sent}")
 
+    def test_home_steps_start_from_the_landing_tile(self):
+        # live 20261231 23:09:33: started two tiles off the landing, the dropoff and the Resupply were skipped
+        home = {"landing": [3575, 3251, 6], "dropoff": {"steps": []}}
+        unpacked = {"nets": 0, "currency_stacks": 0, "crate_items_moved": 0, "carved": 0, "exotic_cut": 0, "batches": 1}
+        for start, walk_error, walks in (((3574, 3253), None, 1), ((3575, 3251), None, 0),
+                                         ((3574, 3253), lf.WalkFailed("no route"), 1)):
+            st = _ship_state(240, 240, facing=0)
+            st["movement"]["pos"] = [*start, 6, 0]
+            runner = _runner(ScriptedIO(st), now=[1000.0])
+            done = []
+            with mock.patch.object(runner, "_walk_land", side_effect=lambda g, r, label: done.append(("walk", g, r))
+                                   if walk_error is None else done.append(("walk", g, r)) or self._raise(walk_error)), \
+                    mock.patch.object(lf.boat_dock, "unpack_home_shipping_crates",
+                                      side_effect=lambda *a, **k: done.append("unpack") or unpacked), \
+                    mock.patch.object(lf.shelf_mod, "resupply",
+                                      side_effect=lambda *a, **k: done.append("shelf") or {"ok": True}):
+                runner._home_unpack_and_dropoff(home)
+            self.assertEqual(done, [("walk", (3575, 3251), 0)] * walks + ["unpack", "shelf"], (start, walk_error))
+
+    @staticmethod
+    def _raise(e):
+        raise e
+
     def test_home_unpack_runs_final_shelf_restock_and_resupply(self):
         st = _ship_state(240, 240, facing=0)
         io = ScriptedIO(st)

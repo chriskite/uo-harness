@@ -429,7 +429,7 @@ The nets trigger alone lets the ship fish spots on the way until it holds `--max
 
 ### 12.4 Home unpack and restock (Logan's House)
 
-`boat_dock.unpack_home_shipping_crates`, then the Storage Shelf:
+Logan first walks to the home landing tile (`homes.json` `landing`, `3575, 3251`) when he stands elsewhere in the house: the dropoff's stockpile and the shelf are in reach from there. Then `boat_dock.unpack_home_shipping_crates`, then the Storage Shelf:
 
 1. Every Shipping Crate within 3 tiles of the crate tile `3573, 3249` is opened, with the pouches in it.
 2. **Special Fishing Nets**, from the backpack and the crates, go into the pouch `0x74D47288` (`homes.json` `Logan Wolf.fishing.special_nets_pouch`; found by its contents if replaced) in the house chest `0x4AE0DD2C`. Crafted nets stay in the backpack. Nets are named before they are classed.

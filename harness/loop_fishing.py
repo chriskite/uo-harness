@@ -35,7 +35,7 @@ from dataclasses import dataclass, field, replace
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import actions  # noqa: E402
-from agent_link import SERVER_QUIET_S, Abort, Link, Mover, log, serial_of  # noqa: E402
+from agent_link import SERVER_QUIET_S, Abort, Link, Mover, WalkFailed, log, serial_of  # noqa: E402
 from humanize import Human  # noqa: E402
 import alerts  # noqa: E402
 import boat_alarm  # noqa: E402
@@ -2797,6 +2797,17 @@ class FishingLoop:
 
     # ------------------------------------------------------------ land launch & home restock
     def _home_unpack_and_dropoff(self, h: dict) -> None:
+        # The dropoff's tomes and the shelf are in reach from the landing tile only. A recall ends on it; a run
+        # started elsewhere in the house walks there first (live 20261231 23:09:33, two tiles off it: the dropoff
+        # and the Resupply were both skipped)
+        landing = tuple(int(v) for v in (h.get("landing") or ())[:2])
+        st, _ = self.io.poll()
+        if landing and self._char_xy(st, None) != landing:
+            try:
+                self._walk_land(landing, 0, "to the home landing")
+            except WalkFailed as e:
+                log(f"home landing not reached: {e}")       # what is in reach from here is still done
+
         def _run_dropoff():
             if not h.get("dropoff"):
                 return
