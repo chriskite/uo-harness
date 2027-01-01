@@ -15883,8 +15883,9 @@ change takes effect at the proxy's next restart.
 
 Source: `https://forums.uooutlands.com/index.php?threads/patch-notes-for-january-1-2027.6432/` (staff post `34078` by
 `tranq_`, 2027-01-01; ingested into `outlands_web.db` as `forum:6432` and synced via `web_kb.py` into `harness.db`
-`#17498`–`#17534`, superseding the duplicate `2026-07-14` beta `Thief's target (1/2)` chunk). Nothing below is verified
-on the wire yet — verify on the first post-patch capture:
+`#17498`–`#17534`, superseding the duplicate `2026-07-14` beta `Thief's target (1/2)` chunk). Full codebase impact audit,
+affected file/line inventory and post-patch verification runbook: `docs/PATCH_2027_01_01_AUDIT.md`. Nothing below is
+verified on the wire yet — verify on the first post-patch capture:
 
 - **Overhead damage & healing numbers have their own packet (`#17520`).** Previously mobs/players showed damage and
   heals as type-0 overhead speech (`"-57"`, `"+34"`). Now: *"Overhead damage and healing numbers are now sent through
