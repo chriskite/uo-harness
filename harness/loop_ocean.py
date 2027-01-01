@@ -98,9 +98,6 @@ STEP_KNOWN_S = 30.0               # how fast she went in view is believed this l
 SEARCH_S = 6.0                    # a player ship's place is up to this old: she has come on meanwhile
 WAY_LEGS = 2                      # so many points of a flight's way are routed to one by one: 160 tiles, more than is sailed
                                   # before it is planned again
-NPC_NEAR_R = 18.0                 # how wide a berth a flight's route gives an NPC ship: going round its guns' reach cost a ship
-                                  # 25 s under a hunter's
-ALONGSIDE_TILES = 3.0             # a hull this near a chaser's place is hers
 LEAD_SPARE_S = 1.0                # the router's own way is as good when it keeps the lead to within this
 LAST_HULL = 0.2                   # under her guns at the dock with less Hull than this the ship is docked with what she
                                   # holds: a crate first costs two seconds
@@ -167,7 +164,6 @@ class OceanLoop(FishingLoop):
         self._flight_t = -math.inf               # when it was planned
         self._hunters: dict[int, float] = {}     # track id -> when it was last after us
         self._hunted_t = -math.inf               # when any ship was
-        self._after_us: list[Chaser] = []        # the ships after us this tick
         self._wait: tuple[dict, float] | None = None    # (the dock we lie at till a slow ship is gone, since when)
         self._steps: dict[int, tuple[float, float]] = {}        # track id -> (the fastest it went in view, when)
         self._tile_s = TILE_S                    # our seconds a tile, bow on: damaged Sails slow the ship
@@ -431,7 +427,6 @@ class OceanLoop(FishingLoop):
         self._note_step(own_boat)
         chasers = self._chasers(world, pos, self._own_ser, now)
         fl = self._flight
-        self._after_us = chasers
         if chasers:
             self._hunted_t = now
         if self._wait is not None and self._wait_at_dock(pos, chasers, now):
@@ -559,20 +554,11 @@ class OceanLoop(FishingLoop):
         self.route, self.route_idx, self.route_goal = own
         return True
 
-    def _raced(self, hazards) -> list[Hazard]:
+    @staticmethod
+    def _raced(hazards) -> list[Hazard]:
         """What a flight's route is planned with: where the ships after us will be is weighed already, and the wide berth
-        other routes give them would lead the long way round. Nor is the hull of one alongside a wall to go round: she
-        comes along, and each plan led about her to the other side. The pilot keeps clear of the hull itself. Of an
-        NPC ship only the near is kept clear of: its guns do an eighth of a hunter's harm (in the simulator), but its hull
-        can shut us in."""
-        out = []
-        for hz in hazards:
-            if hz.kind.startswith("player_") or hz.kind == "watched_ship" or (hz.kind == "ship_hull" and any(
-                    ocean_cheb((hz.x, hz.y), (c.x, c.y)) <= ALONGSIDE_TILES for c in self._after_us)):
-                continue
-            if hz.kind != "npc_region":
-                out.append(replace(hz, radius=NPC_NEAR_R) if hz.kind == "npc_ship" else hz)
-        return out
+        other routes give them would lead the long way round."""
+        return [hz for hz in hazards if not hz.kind.startswith("player_") and hz.kind != "watched_ship"]
 
     def _say_flight(self, pos, plan: Escape, chasers) -> None:
         near = min(ocean_cheb(pos, (c.x, c.y)) for c in chasers)
@@ -688,9 +674,7 @@ class OceanLoop(FishingLoop):
         act = self.helm.step(pos, int((boat or {}).get("facing") or 0), self.route[self.route_idx:],
                              arrival_r=final_arrival_r, final=last, room=self._hull_room,
                              foes=self.foes if self._lure is None or self._lure.stage == "round" else [],
-                             open_water=self.om.clearance_tiles(*pos) >= OPEN_TILES, now=now,
-                             company=self._flight is not None and any(
-                                 ocean_cheb(pos, (c.x, c.y)) <= CROWD_R for c in self._after_us))
+                             open_water=self.om.clearance_tiles(*pos) >= OPEN_TILES, now=now)
         boxed = self.helm.boxed_t is not None and now - self.helm.boxed_t >= BOXED_CALL_S
         if boxed and not self._boxed_told:
             log(f"boxed in at {pos[0]},{pos[1]}: no room to move the ship")
