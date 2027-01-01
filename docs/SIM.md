@@ -40,7 +40,9 @@ flowchart LR
 python harness/sim/run.py --runs 24 --minutes 30 --compare -- [loop_hunt arguments]   # >2 runs dispatch to Modal by default
 python harness/sim/run.py --runs 96 --local                            # force local execution (lag governor + batch_guard)
 python harness/sim/run.py --runs 2 --modal                             # force Modal even for 1-2 runs
-python harness/sim/modal_run.py status                                 # check/sync Outlands assets on Modal (`sync [--force]`)
+python harness/sim/modal_run.py status                                 # compare local Outlands files & priors vs Modal volume
+python harness/sim/modal_run.py sync --check                           # sync missing/patched Outlands files + priors & verify remotely
+python harness/sim/modal_run.py check                                  # run the remote Modal container asset smoke check alone
 python harness/sim/run.py --runs 96 --force-parallel --local           # local beside other batches: waits for no live task
 python harness/sim/run.py --runs 24 --set tamer.FALLBACK_S=0          # an experiment on a constant
 python harness/sim/run.py --log run.log --seed 7                       # one run, with the runner's log

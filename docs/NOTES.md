@@ -15990,14 +15990,25 @@ Source: `https://forums.uooutlands.com/index.php?threads/patch-notes-for-january
   - `uomap.INSTALL`, `uo/speech.SPEECH_MUL_PATH`, `uo/cliloc.CLILOC_PATH` and `facet.DEFAULT_PATH` honour `UO_INSTALL`;
     `ocean_nav.DEFAULT_CACHE` honours `UO_OCEAN_GRID`; `cpu_budget` honours `UO_ALL_CPUS=1` (disables the 50 % chiplet
     split and idle priority inside dedicated cloud containers).
-  - 17 read-only Outlands files (`map0.uoo` 482 MB, `texmaps.uoo` 20.1 MB, `facet00.mul` 18.9 MB, `multi.*` 27.9 MB,
-    `artdata.uoo` 5.5 MB, `landtiles.uoo` 5.4 MB, `Cliloc.enu` 2.8 MB, `gumpdata.uoo` 2.0 MB, `landdata.uoo` 0.8 MB,
-    `hues.mul`, `radarcol.mul`, `speech.mul`, `Skills.*` — 566.3 MB total; initial upload 11.2 s) live under
-    `/vol/install` with `.manifest.json` (`{name: [size, mtime_ns]}`) cached locally in `logs/modal_sync.json`.
-  - `_stage_local_assets()` copies `/vol/install/*` sequentially onto container NVMe (`/tmp/uo_install`) once per warm
-    container so `UoMap`'s random 4 KB `mmap` lookups never page-fault across network FUSE.
+  - `modal_run.discover_install_files()` auto-discovers all top-level Outlands data files (`.uoo`, `.mul`, `.idx`,
+    `.enu`, `.def`, `.txt`, `.rle`) while skipping executables/configs, `ClassicUO/` (`settings.json`), and giant
+    visual/audio/font archives (`anim.uoo`, `sound.mul`, `art.uoo`, `gumps.uoo`, `fonts*`, `light*`, `unifont*`) — 49
+    files (901.2 MB across all 6 map/facet pairs `map0..5.uoo` + tables) under `/vol/install` with `.manifest.json`
+    (`{name: [size, mtime_ns]}`) cached locally in `logs/modal_sync.json`. Any new data file added by a future client
+    patch is picked up automatically.
+  - `_stage_local_assets()` copies hot `mmap` files (`HOT_STAGE_FILES`: `map0.uoo`, tiledata, multis, skills, speech,
+    cliloc, radarcol, hues, gumpdata — 547 MB) sequentially onto container NVMe (`/tmp/uo_install`) once per warm
+    container so `UoMap`'s random 4 KB `mmap` lookups never page-fault across network FUSE, and symlinks auxiliary
+    files (`map1..5.uoo`, `facet00..05.mul`, `.def`, `.txt`, `.rle`) into `/tmp/uo_install` in <1 ms.
   - `--prior` extracts character-filtered rows (`read_prior`) into a standalone `DELETE`-journal `.prior.db` (Logan:
     4,536 rows, 1.5 MB, 1.3 s upload) at `/vol/priors/<sha256>.prior.db`; `seed_prior` copies `.prior.db` directly.
+  - **Repeatable sync & verification CLI:** `python harness/sim/modal_run.py status` diffs local install files and live
+    `--prior` hashes against the remote volume; `python harness/sim/modal_run.py sync [--check] [--dry-run] [--force]`
+    always verifies against the remote `/install/.manifest.json` and `/priors` (healing reset or switched volumes),
+    uploads any missing/updated client files and scenario `--prior` snapshots, removes stale files, and with `--check`
+    (or `python harness/sim/modal_run.py check`) runs `modal_app.verify_remote_assets` inside a Modal container to open
+    `UoMap(0)`, `TileData`, `speech.mul`, `Cliloc.enu`, `OceanMap.load()`, and `PRAGMA quick_check` on synced priors.
+    Batch dispatch also self-heals once (`verify_remote=True`) if a remote container hits a missing `/vol/` asset.
 - **Gotchas caught & fixed:**
   - *`import modal` in restricted sandboxes:* `modal.config` reads `~/.modal.toml` at import time and prints a 4-line
     "Modal installation seems broken" banner before raising `InvalidError` when `~/.modal.toml` is unreadable.
