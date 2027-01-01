@@ -79,7 +79,8 @@ TURNBACK_MAX, TURNBACK_S = 4, 150.0       # turned back this often in this time,
 BOXED_CALL_S = 20.0
 BOXED_TILES, BOXED_S = 5, 12.0    # a dodge that gets no farther than this in this time
 TILE_S = 0.172                    # our ship's seconds a tile, bow on (docs/NOTES.md)
-FIGHT_THROW_HITS = 0.7            # nets are thrown through a fight with Logan's hits and the Hull no lower than this
+FIGHT_THROW_HITS = 0.85           # nets are thrown through a fight with Logan's hits and the Hull no lower than this (at
+                                  # 0.7 as many throws in 100 voyages, more hits lost, and more went home for potions)
 FIGHT_THROW_MOBS = 1              # and no more monsters up than this
 FLEE_PLAN_S = 6.0                 # a flight is planned again with every search, which comes this often
 STILL_HUNTED_R, STILL_HUNTED_S = 80.0, 60.0     # a ship that was after us is after us yet, this near and this soon after
@@ -471,7 +472,7 @@ class OceanLoop(FishingLoop):
         if self.phase in ("to_dock", "castaway"):
             final_arrival_r = min(final_arrival_r, DOCK_ARRIVAL_R)
         if self.phase == "to_spot" and self.route[-1] == self._spot_goal:
-            final_arrival_r = SPOT_ARRIVAL_R
+            final_arrival_r = SPOT_ARRIVAL_R if self._empty[0] != self.target_spot else 1.0
         act = self.helm.step(pos, int((boat or {}).get("facing") or 0), self.route[self.route_idx:],
                              arrival_r=final_arrival_r, final=last, room=self._hull_room,
                              foes=self.foes if self._lure is None or self._lure.stage == "round" else [],
@@ -680,7 +681,12 @@ class OceanLoop(FishingLoop):
         return int(x[i]), int(y[i])
 
     def _spot_standoff_goal(self, pos, spot_xy, hazards, **_) -> tuple[int, int]:
-        at = self._lie_at(pos, spot_xy, hazards)
+        at = None
+        if self._empty[0] == spot_xy:
+            # lain at a tile or two short of a far berth, its props were out of reach: nearer this time
+            at = self._lie_at(pos, spot_xy, hazards, far=SPOT_FAR - 2)
+        if at is None:
+            at = self._lie_at(pos, spot_xy, hazards)
         if at is None:
             # nowhere out of reach: the route there is judged by what it costs (_plan_route)
             at = super()._spot_standoff_goal(pos, spot_xy, hazards)

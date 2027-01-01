@@ -384,6 +384,16 @@ class Choices(unittest.TestCase):
         r._last_st = {**r._last_st, "world": {**r._last_st["world"], "tracking": {}}}
         return fs.SpyglassParsed(1, True, 97, 194, rows)
 
+    def test_a_spot_that_was_out_of_reach_is_gone_back_to_nearer(self):
+        """Seed 404: a tile short of its berth the ship lay 13.6 tiles from the spot, went back to the same berth, had
+        arrived, and after three times in a second left half the spot unfished."""
+        r, pos = self.run_, (OPEN[0] - 13, OPEN[1] - 4)
+        x, y = r._spot_standoff_goal(pos, OPEN, [])
+        self.assertGreater(ocean_nav.ocean_dist((x, y), OPEN), loop_ocean.SPOT_FAR - 1.5)
+        r._empty = OPEN, 1
+        x, y = r._spot_standoff_goal(pos, OPEN, [])
+        self.assertLess(ocean_nav.ocean_dist((x, y), OPEN), loop_ocean.SPOT_FAR - 1.5)
+
     def test_two_spots_as_far_off_as_each_other_are_two(self):
         r = self.run_
         spots = [(OPEN[0] + 80, OPEN[1] - 25), (OPEN[0] + 80, OPEN[1] + 25)]
