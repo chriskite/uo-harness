@@ -833,6 +833,10 @@ Handshake prelude (`sub 0`): `ff 000d 00000000 0000000d <s2c_key> <c2s_key>` (`v
   `ff 000a 00000024 <kind u8> <delay_ms u16be>`. `kind = 0` for use/server-initiated action delays (e.g. healing potion,
   container/gump double-click, `[Rope`); `kind = 1` for accepted `0x07` lifts (`delay_ms = 500` or `1000`). Stored in
   `state.action_delay` (`{kind, delay_ms, t}`) and emitted as `action_delay`.
+- **S2C `0xFF` sub `0x19` — target cursor since V13 (fixed 32 B; 16 in the captures of 2027-01-01):**
+  `ff 0020 00000019 <kind:u8> <cursor_id:u32be> <cursor_type:u8> 000000 <fe|fc> <8 zero bytes> <range:i32be> 000000`. It takes the
+  place of S2C `0x6C`, which now comes only as the server's cancel (`6c 00 00000000 03 ..`). kind 0 an object, 1 a location, 8
+  `[Rope`'s (answered with a location); range 24 a ship's place, 18 and 2 items, 10 `[Rope`, -1 none. The answer is C2S `0x6C` as before.
 - **S2C `0xFF` sub `0x25` — `OutlandsDamageNumber` (fixed 21 B):**
   `ff 0015 00000025 <amount u32be> <kind u8> <flags u8> <source u32be> <serial u32be>` (replaces type-0 `"-N"`/`"+N"`
   overhead speech). `DamageNumberType` (`0..15`, `ClassicUO.exe` `@0x37e5ea`): `0=melee`, `1=spell`, `2=poison`,

@@ -520,7 +520,7 @@ def _h_container_content(rt, f):
 
 
 def _h_target_cursor(rt, f):
-    """S2C 0x6C. A cursor is up only while cursor_type < 3; type 3 is the
+    """S2C 0x6C, or since V13 0xFF sub 0x19. A cursor is up only while cursor_type < 3; type 3 is the
     server cancelling it (ClassicUO TargetManager.SetTargeting:
     IsTargeting = cursorType < TargetType.Cancel)."""
     t = rt.state.target
@@ -820,6 +820,8 @@ def _d_s2c(rt, f):
     elif sub == 0x1A and f.get("mode") == 2:
         rt.state.tracking.on_arrow_cancel()
         rt._emit("quest_arrow_clear")
+    elif sub == 0x19:
+        _h_target_cursor(rt, f)
     elif sub == 0x24:
         rt.state.action_delay = {"kind": f["kind"], "delay_ms": f["delay_ms"], "t": rt.state.now}
         rt._emit("action_delay", kind=f["kind"], delay_ms=f["delay_ms"])
