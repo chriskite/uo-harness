@@ -18,8 +18,8 @@ FLUSH = -256
 
 
 def prelude_keys(prelude: bytes) -> tuple[int, int]:
-    """(s2c_key, c2s_key) from the 13-byte cleartext prelude."""
-    if len(prelude) < PRELUDE_LEN or prelude[0] != 0xFF or prelude[10] != 0x0C:
+    """(s2c_key, c2s_key) from the 13-byte cleartext prelude (protocol V12=0x0C, V13=0x0D)."""
+    if len(prelude) < PRELUDE_LEN or prelude[0] != 0xFF or prelude[10] not in (0x0C, 0x0D):
         raise ValueError(f"unexpected S2C prelude {prelude[:PRELUDE_LEN].hex()}")
     return prelude[11], prelude[12]
 

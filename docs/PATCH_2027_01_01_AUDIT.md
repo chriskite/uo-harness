@@ -2,7 +2,13 @@
 
 - **Date:** 2027-01-01
 - **Patch source:** [Patch Notes for January 1, 2027 (`thread 6432`)](https://forums.uooutlands.com/index.php?threads/patch-notes-for-january-1-2027.6432/) (staff post `34078` by `tranq_`; memory store `#17498`–`#17534`)
-- **Evidence status:** All local proxy captures through `2027-01-01 09:46` predate the `15:45 UTC` patch announcement. Every code touchpoint below is verified directly against the current repository; wire-level packet IDs and field layouts introduced by the patch are marked `[VERIFY ON FIRST POST-PATCH CAPTURE]`.
+- **Evidence status:**
+  - **Static binary scan completed (`2027-01-01 13:00`):** Read-only inspection of the patched `ClassicUO.exe` (`71,791,280` B, `sha256: 4b2c0202ec2de12b…`) confirmed **protocol version bumped from V12 (`0x0C`) to V13 (`0x0D`)** (`_deltaV12ToV13` in `BuildPacketTable @ 0x1b341d`):
+    - **`harness/uo/s2c.py` `prelude_keys` updated** to accept `0x0D` alongside `0x0C` (otherwise `proxy.py` would reject the V13 login prelude and drop into undecoded passthrough).
+    - **Complete V12 → V13 packet-length delta (`0x1b4167`–`0x1b4180`):** **0 C2S length changes** (C2S framing will not desync!); only **two S2C fixed lengths changed**: `0x27` (`LiftReject`: `2 → 6` B, gated by `LiftRejectsNameTheItem`) and `0x2E` (`EquipItem`: `20 → 21` B — check field offsets on first capture!).
+    - **New S2C handler names in `.rdata`:** `OutlandsDamageNumber` (in `OutlandsProtocol` next to `HandleQuestArrow`, with `DamageNumberType` and `DamageNumberFlags`), `HandleLiftReject`, `BlockAutomatedSpeech` (`TryBlockSpeechPacket` / `FLAG_BLOCK_AUTOMATED_SPEECH`).
+    - **Gump layout tokens (`@0x01c8e9ef`):** No new numeric command token was added — `GumpBuilder` still uses `textentry` and `textentrylimited`; `"speech_hue"` also remains present in profile metadata.
+  - **Remaining wire layouts** (`OutlandsDamageNumber` `0xFF` sub ID & field order, `0x2E` 21st byte offset, `0x27` serial vs reason order, `FLAG_BLOCK_AUTOMATED_SPEECH` bit position, and S2C action-delay notification) require one short post-patch live capture (`[VERIFY ON FIRST POST-PATCH CAPTURE]`).
 
 ---
 
