@@ -15773,3 +15773,22 @@ change takes effect at the proxy's next restart.
   after it. The tick's state was older than the refresh [INFERENCE: a blocking step earlier in the same tick, such
   as a bandage's cursor wait]. The ability press and the Spyglass click now read the state again right before
   sending (`FishingLoop._live_gump`); the Spyglass click waits for a later tick when the gump it was chosen from is gone.
+
+### Who fires on us at sea, and what player ships did (measured 2026-12-31 for docs/FISHING_AI.md)
+
+Replayed with `replay.iter_packets` and `ReplayRuntime` over captures `20261230_181501`, `_205751`, `_215327`, `_233551`
+and `20261231_213615`: 4,176 Spyglass scans, about 7.0 h. The plan built on it is `docs/FISHING_AI.md`, section 2.0.
+
+- **Cannon shots are `0xC0` type 0, graphic `0x0E73`, source and target 0.** The crew within 7 tiles of the muzzle names
+  the ship's faction. Of 855 landing within 9 tiles of Logan, **tradesman ships fired 47** and **fisherman ships none**
+  (5 ships, 213 s within 26 tiles). Know 6746 (2022) calls tradesman ships non-hostile; the captures say otherwise.
+  Merchant ships were on the Spyglass but never near enough to judge. 173 shots had no named crew at the muzzle.
+- **No muzzle was farther than 18 tiles from Logan.** [INFERENCE] That is where the client stops being sent effects, not
+  the cannons' range, which stays unknown.
+- **NPC ships can be as fast as ours:** pirate, fisherman and small orc ships ran at `0xF6` speed byte 15, Prom Night at
+  15 too (16 in `_181501`). Larger ones ran at 19-29.
+- **Player ships:** 29 sightings, all Orange (hue 1256): galleons, carracks, one large dragonship; no small or medium
+  hull. Four passes within 25 tiles, no cannonball in view and no Hull lost.
+- **Inferred Infamy (know 12535) is unproven:** the wake tables of know 11871 and 8426 disagree. Only the large dragonship
+  (162 tiles out at a 97-tile player radius) exceeded its limit under either.
+- **The Spyglass radii grew** from 82/164 to 97/194 over the captures: read them from the gump, never hard-code them.

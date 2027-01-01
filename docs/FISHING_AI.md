@@ -1,0 +1,256 @@
+# FISHING_AI.md — State-of-the-Art Game AI, Viz Live Telemetry, & Phased Implementation Plan for Ocean Fishing
+
+Status: **confirmed architecture & phased implementation plan (2026-12-31)** — no runtime code changed yet. Companion to `docs/FISHING_LOOP.md` (the runner as currently built) and `docs/BOATING.md` (wire protocol, game systems, world model, and visualizer).
+
+---
+
+## 1. Purpose & Operating Profile
+
+We are sailing **Logan Wolf** aboard **Prom Night** (Medium Dragonship: `6.23 t/s` forward and `3.05 t/s` strafe/astern in `20261230_181501`, a little faster since, so the code reads the speed live; `5x13` hull, `75%` base Wake Scalar minus `Bess`'s `-1.12%`, crew `Yenene`, `Bess`, `Pyrena`), **geared strictly for ocean net fishing** (Harvest Aspect armor, Trident/Harpoon, Crafted Fishing Nets, Spyglasses, Repair Kits)—**never ship-to-ship combat**.
+
+`harness/loop_fishing.py` (with `ocean_nav.py`, `boat_ctl.py`, `fishing_spot.py`, `fishing_combat.py`, and `boat_dock.py`) is currently a **reactive 10-phase finite-state machine (FSM) over a 2D point-mass A\* router and static threshold rules**. While protocol-accurate, as a classical *game AI* (autonomous computer-controlled entity & unmanned surface vessel guidance, not LLM prompting) it hits seven ceilings:
+
+| Subsystem | Current Implementation | Failure Mode / Suboptimality |
+|---|---|---|
+| **High-level control** (`FishingLoop._tick`) | Strict 15-step tick priority list + 10-state FSM patched with boolean flags (`enroute_fish_ok`, `castaway_waiting`, `castaway_crate_on_route`, `only_dock`) | Cliff-edge thresholds (`--max-nets 8`, `hull < 45%`, `NPC < 22t`). Cannot trade off *"2 throws left on a spot vs. slow PvM Galleon at 150t"* or *"4 Special Nets aboard while passing 18t from an allied Dockmaster"*. |
+| **Radar & threat perception** (`harness/fishing_spot.py`, `_collect_hazards_and_threats`) | Places each 6 s Spyglass contact (`<N> Tiles <8-way dir>`) as a static circle at the 45-degree wedge midpoint; treats all Orange (`hue 1256`) player ships and all Grey (`hue 2102`) NPC ships identically | At `130t`, a 45-degree Spyglass sector is **102 tiles wide**. Discards closing velocity, **Inferred Infamy (`#12535`)**, **hull speed/wake class (`#11871`)**, **which NPC ships hold their fire (section 2.0)**, and **negative empty-water evidence** inside the search radius (`164t` to `194t` so far). |
+| **Global pathfinding** (`OceanMap.route`) | 2D `(cx, cy)` weighted A\* on 4-tile cells inside a 16-tile block corridor; isotropic shore clearance | Ignores **heading & 2.04x speed anisotropy** (`6.23 t/s` forward vs. `3.05 t/s` strafe/astern), `~1.1 s` 90-degree turn latency, and rotated **`5x13` hull clearance** (`docs/BOATING.md` §2.2). Treats moving NPC ships as frozen circles; zero cost for lawless waters (Corpse Creek). |
+| **Camped Fishing Spots** (`fishing_spot.pick_fishing_spot`, `SPOT_DODGES_MAX`) | Skips a spot within `20t` of any NPC ship, breaks off inside `22t` until every NPC ship is `34t` away (`NPC_CLEAR_R`), and gives a spot up after two dodges | Gives up spots beside fisherman ships, which never fired on us (section 2.0), misses **opposite-side `12t` rail standoffs**, and has no **`LureAndReturn` decoy-kite** tactic to pull hostile NPC ships off high-value spots. |
+| **Local helm & docking** (`BoatHelm.step`) | Greedy 8-way `relative_command` + reactive `1.6 s` stall / impact detector + blind reverse/strafe backoff | Discovers hull/prop collisions *by hitting them* (`STALL_S`). Repeatedly stops and nudges for corpses, Castaways, and Dockmasters instead of planning final `(x, y, facing)` rail alignment. |
+| **Player evasion** (`OceanMap.evasion_route`) | 16-ray / bounded-BFS search up to `180t` keeping `>= 0.75 * current_dist` from threat points | Myopic: can flee into a **250-tile coastal bay/cul-de-sac**, ignores pursuer velocity, ignores `x = 4699 <-> 31` world-wrap jukes, and flees into open water even when a friendly Dockmaster is safely reachable *ahead* of the pursuer to bank the Hold (`#8392`, `#11893`). |
+| **Combat, repairs, & patrol** (`pick_sea_target`, `OceanMap.patrol_waypoint`) | Stationary `_stop_ship()`, fixed enum target order, `20 s` stall timer, static `85/75/75%` repairs, memoryless 24-point patrol, no Pending Salvage pricing | Misses `9-10t` reach kiting (`#17466`), **Fray-expiry repair cooldown resets (`#17464`)**, multi-spot Orienteering tours, cross-voyage sector learning (`harness.db`), and **Pending Salvage** risk (`#11881`, `#15969`). |
+
+---
+
+## 2. Confirmed Operating & Tactical Policies (2026-12-31)
+
+### 2.0 What the captures say
+
+Measured 2026-12-31 over captures `20261230_181501`, `_205751`, `_215327`, `_233551` and `20261231_213615` (4,176 Spyglass scans, about 7.0 h). Where this section and a wiki entry disagree, the plan follows this section.
+
+| Question | Measured | What the plan does with it |
+|---|---|---|
+| Do Orange player ships attack us? | 29 sightings, all Orange, none seen attacking. 4 passes came within `25t` (a galleon at `8t`, carracks at `22-23t`): no cannonball in view, no Hull lost | Few passes and only large hulls, so this is no proof that Orange is safe. It does support not fleeing every distant one |
+| Which player hulls appear? | galleon (149 rows), carrack (23), large dragonship (8). No small or medium ship | The fast, low-wake hulls are untested |
+| How many sightings would the distance rule still flee? | 5 of 29 came closer than `65t`; today's rule flees all 29 | The closing and Infamy rules add to the 5; Phase 2 counts them by replay |
+| Which NPC ships fire on us? | Shots landing on us, by crew at the muzzle: drow 123, orc 117, norse 116, hive 62, vile 48, **tradesman 47**, raider 42, blood 33, ossuarian 30, lizardman 20, pirate 20, ghost 15; 173 unattributed. No shot of ours came in the 5 minutes before the first tradesman shot | `#6746` (a 2022 patch note) calls tradesman ships non-hostile. They are treated as hostile |
+| Which hold their fire? | **fisherman**: 0 shots, 5 ships, 213 s within `26t`. Merchant ships were never near enough to judge | Only fisherman ships are passive. Merchant stays hostile until seen up close |
+| How far do NPC cannons reach? | 855 shots at us, half from `15t` or more, none from beyond `18t`. [INFERENCE] `18t` is where the client stops being sent effects, so the real range is unknown | `18t` is a lower bound. No distance in this plan counts as proven safe |
+| Can we outrun NPC ships? | Not all of them. Pirate, fisherman and small orc ships sail at `0xF6` speed byte `15`, the same as ours now (`16` in the first capture); larger ones run at `19-29` | Lures need a speed byte at least 3 slower than ours, read live |
+| How many spots show at once? | Two or more in 65 % of scans, six at most | A multi-spot tour is worth planning |
+
+
+1. **Non-Combatant Medium Ship Posture + Tiered Player-Ship Threat Model:**
+   * `Prom Night` never engages in ship-to-ship cannon combat or PvP.
+   * On Outlands' ocean, all non-guild/non-ally Captains appear **Orange (`hue 1256`)** below `30` Infamy (`#4688`, `#11887`, `#12484`), including part-time pirates (`1-29` Infamy, `#12531`, `#17053`). Rather than fleeing every distant galleon, threat classification fuses **three Spyglass observables**:
+     * **Hull Class Speed & Wake (`#11871`, `#11872`, `#8476`):** Small (`6.25 t/s`, `50%` wake) and Medium (`5.56 t/s`, `75%` wake; up to `6.5 t/s` upgraded) ships can match/catch `Prom Night` (`6.23 t/s`); Large (`5.0 t/s`, `100%` wake), Carrack (`4.55 t/s`, `150%` wake), Galleon (`4.17 t/s`, `200%` wake), and Ship of the Line (`3.52 t/s`, `250%` wake) are substantially slower and appear far out due to wake multipliers.
+     * **Inferred Hidden Infamy (`1..29`) from Excess Detection Range (`#12535`):** Every point of Infamy adds `+10` flat tiles to Spyglass detection distance after wake scalar. An Orange ship of hull wake $W_{\text{hull}}$ detected at distance $D$ has this minimum Infamy, if the wake table holds:
+       $$\text{Infamy}_{\min} = \max\left(0,\; \left\lceil \frac{D - \max(50,\, R_{\text{player}} \cdot W_{\text{hull}})}{10} \right\rceil\right)$$
+       Any Orange contact with $\text{Infamy}_{\min} > 0$ is treated as a PK threat. **The wake table is not settled:** `#11871` (wiki) and `#8426` (2020 patch) differ for every hull but the galleon. The one contact that exceeded its limit, a large dragonship at `162t` with a `97t` radius, gives Infamy `>= 7` by the first and `>= 2` by the second. No galleon or carrack exceeded its limit under either. The UI shows the value as inferred, never as fact.
+     * **Particle-Filter Closing Kinematics (CBDR):** Across consecutive `6.0 s` scans, distinguish stationary/tangential PvM ships ($\dot{R} \ge -1.0\text{ t/s}$) from **Constant-Bearing, Decreasing-Range** intercept courses ($\dot{R} < -2.5\text{ t/s}$).
+   * **Tier 1 — Immediate Evade / Safe-Harbor Race-to-Crate:** Any **Red (`30+` Infamy)**, any **Orange with $\text{Infamy}_{\min} > 0$**, any **Orange Small/Medium inside `75t`**, any **Orange ship on a closing vector ($T_{\text{CPA}} < 18\text{ s}$ or `dist < 65t`)**, or any hostile player mobile in view.
+   * **Tier 2 — Bow-Ready Watch (finish current spot, avoid sector next):** Distant (`> 85-95t`) slow Orange `Carrack`/`Galleon`/`Large` with $\text{Infamy}_{\min} = 0$ and non-closing range-rate. Pre-orient `Prom Night`'s bow along the escape route (`0 s` turn latency if they pivot toward us), finish the active spot, and exclude their sector from the next spot selection.
+
+2. **Three-Layer Handling of NPC Ships Camping Fishing Spots:**
+   * **Layer A — Passive NPC Ship Filtering:** All NPC ships share Spyglass Grey `hue 2102` (`#4688`), so the name decides. Only **fisherman** ships are passive (section 2.0); tradesman ships fire on us and merchant ships are unjudged. The list is data, extended by evidence. Any shot from a passive class makes it hostile for the rest of the run. Passive ships carry a `14t` hard hull-collision footprint and **`0` cannon-threat ring**, eliminating false "camped spot" skips.
+   * **Layer B — Opposite-Side Standoff Masking (Zero-Lure Geometry):** Because spot props span `~3t`, Logan throws `12t` Chebyshev from the rail (`docs/BOATING.md` §3.4), and `Prom Night`'s rail sits `1-4t` from ship origin, the hull can park `12-14t` on the **far side** of a spot relative to a nearby hostile NPC ship (putting `26-30t` between hulls). Whether that is out of cannon range is not known (section 2.0), so a hit taken there ends the attempt.
+   * **Layer C — `LureAndReturn` (Decoy-Kite HTN Tactic scored by Utility AI):** When a **hostile** NPC ship whose `0xF6` speed byte is at least 3 slower than ours sits `< 14t` on top of a spot so no safe standoff exists:
+     * **Maneuver:** Perform a **bow-out tangential aggro graze** at `~20-22t` (never stopping, never adjacent where `#7229` `-20%` Max Hull ramming triggers), confirm pursuit via `0xF6`, drag the NPC ship `50-65t` away, break wake leash at `6.23 t/s` (`#8426`), and loop back to the spot's far-side standoff. Abort in `4 s` if the NPC ship does not chase.
+     * **Untested:** no capture shows an NPC ship following us off a spot, and the graze is probably inside cannon range. The distances and times here are starting guesses [INFERENCE]. Lures stay off by default until Phase 7 has watched some.
+     * **Economic Gate:** Utility AI compares `Utility(LureAndReturn)` (`~30-40 s` loop + small chip-damage cost) against `Utility(NextBestSpot)`. It **skips** unstarted camped spots when another clean spot is nearby on Spyglass, and **lures** when throws/spawns/Castaways are already invested in the spot OR when the ocean sector has no alternative spots and `Hull >= 85%` with repair ready/kits available.
+
+3. **Separate Pricing of Hold Loot (`V_hold`) vs. Pending Salvage (`V_salvage`):**
+   * **Shipping Crate (`250 gp`, `#11893`)** evacuates `V_hold` (Special Nets, doubloons, fish, gold) in `~1.5 s` with zero launch cooldown, **leaving Pending Salvage (`V_salvage`: Castaway `Crewmember Contracts` `#12654`, `Ship Upgrades` `#11881`) exposed** to 100% PvP loss on sinking (`#15969`).
+   * **Dock Ship (`5 s` stationary out of combat / `10 s` in combat, `#11892`)** secures all Pending Salvage into the Captain's Salvage System.
+   * Utility AI tracks `V_hold` and `V_salvage` separately: `V_hold` drives `CrateAtDock` via continuous renewal-reward optimal stopping; accumulated `V_salvage` (plus risk/supply state) upgrades a Dockmaster visit from `Crate-and-Continue` to `Dock-and-Home` (or in-place **Touch-and-Go Dock & Relaunch** where LOS-clear placement water exists and `#7198`'s recall-only 3-minute rule permits immediate relaunch).
+
+4. **Fixed launch dock, learned patrol sectors:**
+   * Launch stays **`--dock dtf`** by default, or the dock that is named. **There is no `--dock auto`**: the user ruled it out on 2026-12-31 (commit `a2f3cf8f`).
+   * The **Thompson-sampling sector bandit** works at sea only. Over `256x256` ocean sectors in `harness.db` it learns spot density, Special Net yield, NPC congestion and PK sightings by UTC hour, and picks where to patrol after the launch.
+   * `ctl fishing plan` is a read-only report: the sector ranking, and a warning when a PK was seen near DTF in the last 30 minutes. Choosing another dock stays with the user or the Seer.
+   * The sector data is its own table. The `episodes` row gets no new fields, which the user ruled out the same day.
+
+---
+
+## 3. Target 4-Layer Game AI Architecture
+
+```mermaid
+flowchart TB
+  subgraph Sensors["1. Packet & Gump Telemetry (0.25s tick / 6.0s scan)"]
+    S1["0xF6 / 0xF3 Visual Ships<br/>Exact (x, y, facing, speed, multi, crew)"]
+    S2["0xAC42384C Spyglass Radar<br/>6s (range, 45-deg wedge, hue, hull name)<br/>+ Negative Empty-Disk Evidence"]
+    S3["0x492824C5 / 0x69C42589 / Hold / System<br/>Hull/Sails/Guns, Fray/CD, V_hold, V_salvage"]
+  end
+
+  subgraph WorldBelief["2. Bayesian World Belief & Modular Influence Maps"]
+    PF["Water-Constrained Particle Filter + Infamy/Wake Classifier<br/>Track (x, y, vx, vy), CBDR, Infamy_min, Passive vs Hostile NPC"]
+    IM["Multi-Layer Spatial Influence Grids<br/>- Static Clearance (5x13 NS/EW/Rot) & Lawless Cost<br/>- Anisotropic Broadside & Ramming Cones (t + dt)<br/>- Escape-Degree (Dead-End Free) & Geodesic Safe-Dock Fields<br/>- Spyglass Staleness Grid & 256x256 Sector Bandit Posteriors"]
+  end
+
+  subgraph Brain["3. Strategic & Tactical Decision Layer"]
+    UA["Dual-Utility AI (IAUS) + Renewal-Reward Stopping<br/>Scores Fish / LureAndReturn / Tour / Crate / Dock / Watch / Evade"]
+    OR["Prize-Collecting TSP / Orienteering Solver (N <= 8)<br/>Orders visible Spots + Castaway Town + Crate Dock"]
+    HTN["HTN / Reactive Behavior Trees<br/>Executes LureAndReturn, Crate, Dock, BoardCastaway, Stow"]
+  end
+
+  subgraph Control["4. Kinodynamic Motion & Combat Micro"]
+    LA["4-Heading Time-Optimal Lattice A* in (cx, cy, facing, t)<br/>6.23 vs 3.05 t/s + 1.1s turn + Rail-Aligned Goal Pose Sets"]
+    MPC["11-Command Discrete Rollout MPC Helm (4-6s horizon)<br/>Exact multi.mul 5x13 hull sweep + Proactive Velocity Obstacles"]
+    CM["Tactical Combat & Fray-Reset Scheduler<br/>EV/TTK target focus, 9-10t rail kiting, Fray-expiry free repairs"]
+  end
+
+  subgraph Viz["5. Viz Live UI Telemetry (intent.ai + /api/fishing/plan)"]
+    VZ["MapGrid + ShipPanel + FishingJobPanel<br/>Particle clouds, Infamy_min, MPC fan, Tour/Lure arcs, Utility bars"]
+  end
+
+  Sensors --> WorldBelief
+  WorldBelief --> Brain
+  Brain --> Control
+  WorldBelief -.-> Viz
+  Brain -.-> Viz
+  Control -.-> Viz
+```
+
+---
+
+## 4. Core Algorithms & Mathematical Specifications
+
+### 4.1 Spyglass Particle Filter, Infamy/Hull Classifier, & Coverage Grid
+* **Per-Contact Track State:** Each unlinked Spyglass ship contact maintains $K = 48$ particles $p^{(k)} = (x, y, \theta \in \{0..7\}, v \in [0,\, 7.5])$, initialized uniformly over sailable cells (`clearance >= 1`) in the 45-degree annular wedge around `world.spyglass_scan`.
+* **Prediction & Negative Visual Culling:** Between `6.0 s` scans, advance particles along $\theta$ at speed $v$ (wrapping at `x = 32 <-> 4700`). Zero weights of particles hitting land or entering `<= 18t` of `Prom Night` without a matching `0xF3`/`0xF6` ship multi.
+* **JPDA / Hungarian Association & Update:** On a new Spyglass gump, match rows to tracks by `(kind, ship_class_name, hue)` and kinematic reachability; reweight particles inside the new `(R +- 3t, sector +- 22.5 deg)` wedge and resample (systematic resampling when $N_{\text{eff}} < K/2$). Output: mean position $(\hat{x}, \hat{y})$, velocity $(\hat{v}_x, \hat{v}_y)$, closing speed $-\dot{R}$, Closest Point of Approach $(\text{CPA}, T_{\text{CPA}})$, `infamy_min`, and `threat_tier` (`evade` | `watch` | `hostile_npc` | `passive_npc` | `friendly`).
+* **Negative-Evidence Sweep Grid:** `uint32` timestamp array of shape `(258, 296)` (`16x16`-tile cells over `4736 x 4128`). Every Spyglass refresh stamps `now` onto cells within `other_radius` as the gump reports it. Patrol and Orienteering score candidate trajectories by fresh unswept area gained.
+
+### 4.2 Kinodynamic 4-Heading Lattice A\* & Rail-Aware Goal Poses
+* **Precomputed Footprint Clearances (`logs/ocean_grid_f0.npz` v3):**
+  * `clearance_ns[cy, cx]`: sailable validity & shore distance for a `5x13` hull oriented North/South (`facing in {0, 4}`).
+  * `clearance_ew[cy, cx]`: sailable validity & shore distance for a `13x5` hull oriented East/West (`facing in {2, 6}`).
+  * `clearance_rot[cy, cx]`: `13x13` clearance required to execute an in-place 90-degree `[TurnLeft` / `[TurnRight`.
+  * `lawless_cost[cy, cx]`: static penalty mask over Corpse Creek lawless waters.
+* **State & Edge Costs:** Search over $(cx, cy, f \in \{0, 2, 4, 6\})$ inside the 16-tile coarse corridor. Edge cost is **travel seconds + risk cost**:
+  * Forward / ForwardLeft / ForwardRight: $\Delta d / v_{\text{fwd}}$ (`6.23 t/s`, dynamically scaled if Sails damaged).
+  * Left / Right / Backward*: $\Delta d / v_{\text{strafe}}$ (`3.05 t/s`).
+  * TurnLeft / TurnRight (`f -> (f +- 2) % 8` at same cell, allowed iff `clearance_rot` & no hard hazard within `7t`): `1.1 s`.
+  * Dynamic NPC Threat Tube: evaluate moving `0xF6` NPC ship broadside cones (port/starboard perpendicular sectors `r = 28t`) and ramming box (`#7229` adjacent hull footprint) at predicted arrival time $t_0 + g(\text{state})$, leaving low cost astern in the NPC ship's wake.
+* **Rail-Aware Goal Pose Sets:** A spot, corpse, Castaway, or Dockmaster defines a *set* of legal goal states $\mathcal{G} = \{(cx, cy, f)\}$ where the oriented `5x13` hull clears all props/land/hulls, maximizes hull separation from any nearby hostile NPC ship (**Layer B Opposite-Side Masking**), and puts walkable rail tiles (`_deck_offsets(f)`) within interaction range (preferring broadside alignment with multiple rail tiles in reach).
+
+### 4.3 Short-Horizon 11-Command Discrete MPC Helm
+* On each `0.25 s` tick while under way, evaluate 11 initial commands (`[Forward*`, `[Left`, `[Right`, `[Backward*`, `[Turn*`, `[Stop`) held for `1.5 s` followed by `{continue, align_to_path, [Stop}` over a `4.5 s` horizon (~33 rollouts, `< 0.3 ms`):
+  * **Hard Prune:** Exact tile-by-tile `multi.mul` footprint check against static map land, clustered Fishing Spot props, and projected `0xF6` ship hulls (`CPA_hull <= 0`).
+  * **Objective:** Minimize `LatticeCostToGo(end_pose) + w_cpa * BroadsideExposure + w_switch * (cmd != active_cmd)`.
+
+### 4.4 Safe-Harbor Dominance, Dead-End-Free Escape, & `LureAndReturn`
+* **Geodesic Dock Time & Topological Openness Fields (precomputed once on load in `< 40 ms`):**
+  * `dock_time[dock_idx, by, bx]`: exact travel seconds from every 16-tile ocean block to each friendly non-lawless Dockmaster (across the East-West seam).
+  * `openness[by, bx]`: multi-directional reachable ocean area within `360t` minus bridge/articulation-point dead-end penalties (zeroing out single-mouth bays and fjords).
+* **Safe-Harbor Dominance Rule:** Under Tier-1 evasion, if any friendly Dockmaster $d$ satisfies $\min_k (D(\text{threat}_k, w)/7.5) - T_{\text{us}}(\text{pos} \to w) > 10\text{ s}$ along route $\pi_d$ and $V_{\text{hold}} > 0$ (or `must_dock`), sprint to $d$ and fire `Shipping Crate` (plus `Dock Ship` if margin `> 20 s` and $V_{\text{salvage}} > 0$). The `7.5 t/s` is the `6.5` cap with a speed ability (`#11872`). That a Shipping Crate can be sent while under attack is not confirmed: `#8392` says only that a Dockmaster counts as relatively safe. Otherwise maximize `range_gain + w_open * openness + w_wrap * seam_cross`, prioritizing **Sails** repair if speed is degraded.
+* **`LureAndReturn` HTN:** `AlignBowOut(graze_pt) -> GrazeAggro(r=21t, timeout=4s) -> KiteAway(55t) -> ArcToOppositeStandoff(spot)`.
+
+### 4.5 Dual-Utility AI, Multi-Spot Orienteering, Combat Micro, & Sector Bandit
+* **Candidate Actions Scored in Risk-Adjusted `gp/s`:**
+  * `FishSpot(active_or_tour)`, `LureAndReturn(spot, npc)`, `LootCorpse(c)`, `BoardCastaway(ca)`, `DeliverCastaway(dm)`, `CrateAtDock(dm)`, `FullDock(dm)`, `Evade(route_or_dock)`, `PatrolSector(s)`.
+  * Renewal-reward banking threshold: $V^*_{\text{hold}}(\text{pos}) = \sqrt{\frac{2 r_{\text{earn}}(250 + r_{\text{earn}} T_{\text{detour}}(\text{pos}, d^*))}{h_{\text{sink}}(\text{pos}, t)}}$, with `+12%` active-goal hysteresis.
+* **Prize-Collecting TSP (`N <= 8`):** Exact bitmask DP over `{visible/known spots} U {castaway_dock} U {nearest_crate_dock}` using coarse block travel times (`< 0.2 ms`).
+* **Combat & Fray-Reset Micro:**
+  * Score targets by `(w_hull * HullDPS + w_hp * SelfCrewDPS + LootEV) / (TTK + t_walk)`. Hold swimmers at `9-10t` (`WEAPON_REACH = 10`, `#17466`) via rail positioning.
+  * **Fray-Reset Lookahead (`#17464`):** Fire a pre-emptive repair when `3 <= fray_remaining_s <= 10` and `Repair == Ready` (cooldown wipes as fray expires); hold the next net throw up to `6 s` when `Repair` is on long cooldown, Hull `< 80%`, no mob is alive, and `fray_remaining_s <= 6`. Respect `#11877` stationary requirement during the `11 s` repair window.
+* **Cross-Voyage `256x256` Sector Bandit (`harness.db`):**
+  * Table `ocean_sectors (sx, sy, swept_tiles_w, spots_w, special_nets_w, npc_hits_w, pk_sightings_by_tod_json, updated_t)` with `14-day` exponential half-life (`lumber_opt.py` pattern). Thompson-samples macro patrol sectors.
+
+---
+
+## 5. Visualizer "Live" Page Enhancements (`viz/`)
+
+Every new AI capability must be directly inspectable on the **Live** page (both during automated `ctl run fishing` / `--dry-run` voyages **and**, for sensor/threat intelligence, when sailing manually!).
+
+### 5.1 Telemetry Plumbing (Zero Game-Server Traffic)
+1. **Pure Client/Shared Sensor Intelligence (`viz/src/boating.ts`):**
+   * Hull-class speed/wake lookup table (`#11871`), `infamyMin(distance, playerRadius, hullWake)` (`#12535`), passive vs. hostile NPC ship classifier (section 2.0), and scan-to-scan range-rate / CBDR tracking run directly in `boating.ts` on `/api/state`—so **manual sailing and capture replays (`--replay 20261230_181501`) immediately show Inferred Infamy and closing vectors** even without `loop_fishing.py` running!
+2. **Runner AI Telemetry (`AgentIntent.ai` via `Link.intent`):**
+   * Extend `AgentIntent` (`viz/src/types.ts`) with an optional `ai?: FishingAiTelemetry` payload published by `loop_fishing.py` on plan updates / `1 Hz`:
+     * `tracks`: particle-filter ship tracks `[{id, kind, name, tier, infamy_min, mean: [x, y], vel: [vx, vy], cpa_tiles, t_cpa_s, cloud: [[x, y, w], ...]}]` (top-24 weighted particles quantized to ints, `< 1.5 KB` JSON).
+     * `utilities`: top-4 scored Utility AI candidates `[{action, label, score_gps, active, blocked_why?}]`.
+     * `risk`: `{v_hold_gp, v_salvage_gp, v_star_crate_gp, h_sink_hr, nearest_safe_dock, dock_eta_s, dock_margin_s?}`.
+     * `tour`: ordered Orienteering stops `[{kind: "spot" | "castaway" | "crate" | "lure_graze" | "lure_pull", xy: [x, y], label}]`.
+     * `helm`: `{cmd, goal_pose?: [x, y, facing], rollout_chosen?: [[x, y], ...], rollouts_rejected?: [[[x, y], ...], ...], fray_s?: number, repair_plan?: string}`.
+3. **Ocean Sector Bandit & Swept-Water Endpoint (`GET /api/fishing/plan` in `harness/viz_server.py`):**
+   * Like `/api/lumber/grove` on `MapGrid.tsx`, polled at `5-10 s` only when boating is active and the `sectors` map pill is toggled on: returns `256x256` sector posteriors (`ev_score`, `spot_rate`, `pk_hazard`, `pk_near_dtf`) plus a compact run-length-encoded bitmap of recently swept `16x16` Spyglass cells (`age_s < 300`).
+
+### 5.2 Live Page UI Surfaces
+
+| Surface | New Visual Elements | What It Lets You See at a Glance |
+|---|---|---|
+| **`MapGrid.tsx` Canvas** (sub-toggles under `boat` pill: `ai` on by default, `sectors` optional) | **1. Particle Clouds & Velocity Vectors:** Translucent weighted particle dots + mean velocity arrow (`15 s` projection) & CPA marker per Spyglass ship, replacing static arc midpoints when tracked.<br>**2. NPC Threat Geometry:** Port/starboard broadside arcs (`coral`) on hostile NPC ships vs. thin passive ring (`slate`) on fisherman ships.<br>**3. Orienteering Tour & `LureAndReturn` Loop:** Numbered tour badges (`1 -> 2 -> 3 -> Crate`) or dashed amber decoy-kite loop (`graze -> kite -> opposite standoff`).<br>**4. Kinodynamic Pose & MPC Fan:** Ghost `5x13` hull outline at the target rail-aligned pose; bright cyan chosen `4.5 s` MPC rollout + faint rejected collision/VO branches; green **Safe-Harbor Dominance** corridor during evasion.<br>**5. Swept Water & Sector Heatmap (`sectors` pill):** Cooled tint over water swept within `5 min` + `256x256` Thompson-bandit EV / PK-risk grid. | Why the ship chose a path, where hidden Spyglass ships actually are and which way they're moving, how an NPC lure or rail-masking standoff is lined up, and which ocean regions have been swept. |
+| **`ShipPanel.tsx`** (works in both manual & runner play) | **1. Enriched Spyglass Contact Rows:** Chips for **Inferred Infamy** (`INF >= 8?` red/orange badge when `D > R_player * Wake`, `30+` red), **Hull Speed/Wake** (`6.25/s` vs `4.2/s`), **Kinematics** (`-5.8/s CBDR` danger badge vs `+2.1/s away`), and **`PASSIVE`** tag on non-hostile NPC ships.<br>**2. Pending Salvage & Hold Value Row:** `salvage` count/est. gp alongside Hold items/doubloons.<br>**3. Fray-Reset Indicator:** Live `fray <Ns>` chip beside `repair` highlighting free pre-expiry repair windows (`#17464`). | Instant threat read on whether an Orange contact is a `0`-Infamy slow PvM Galleon or a closing `12`-Infamy Small Dragonship pirate. |
+| **`FishingJobPanel.tsx`** (active runner / `--dry-run`) | **1. Utility AI Decision Bar Chart:** Top-3 competing actions with live `gp/s` scores and active hysteresis tag (e.g., `FishSpot: 38.4` vs `LureOffSpot: 24.1` vs `Crate (DTF): 16.0`).<br>**2. Dynamic Banking Meter:** Progress bar of `V_hold` vs. live `V*_crate(pos)` (`"Bank at ~6.5 nets (dock 34s)"`) + `V_salvage` status.<br>**3. Tactical Sub-Status:** Active helm MPC command, threat tier (`Bow-Ready Watch` vs `Safe-Harbor Sprint (+13s margin)`), and tour leg (`Spot 2 of 3 -> Cambria`). | Transparent view into the AI's economic reasoning—no black-box state jumps. |
+
+---
+
+## 6. Phased Implementation Plan
+
+Every phase is self-contained, ships with its own deterministic tests + **matching Viz Live UI slice**, and is gated by simulator/replay metrics before moving to the next phase.
+
+### Phase 1: Fast Ocean Digital-Twin Simulator (`harness/sim/ocean.py`)
+* **Goal:** Offline maritime testbed, at least `100x` real time per worker (the dungeon simulator runs at 75-115x), confined via `cpu_budget.confine()` (`AGENTS.md`) and calibrated from captures `20261230_173243`, `_181501`, `_205751`, `_215327`, `_233551`.
+* **Files:**
+  * New `harness/sim/ocean.py` & `harness/sim/ocean_run.py` (or `--scenario ocean` integration): simulates `map0.uoo` coastlines + `x = 4699 <-> 31` wrap, `0xF6` ship kinematics (`16 cs` fwd / `32 cs` strafe, Sail-damage speed scaling), `0x1D + 0xF3` 90-degree turns, `6.0 s` `0xAC42384C` Spyglass gumps (with exact Wake Scalar `#11871` and `+10t/Infamy` `#12535` detection rules!), Fishing Spot net throws (`3.55 s`), sea-monster spawns (termites, serpents, leapers, Castaways), roaming passive & hostile NPC ships (classes, speeds and fire as measured in section 2.0, cannon range a swept parameter, `#7229` ramming), and scripted PK hunter archetypes (stealth 0-Infamy Small ship, 15-Infamy Medium hunter, harmless 0-Infamy PvM Galleon).
+  * New `harness/test_ocean_sim.py`.
+* **Acceptance Gate:** Unmodified current `FishingLoop` runs 50 simulated 60-minute voyages in under 5 minutes on upper-chiplet workers, establishing baseline `nets/hr`, `gp/hr`, `hull_dmg/hr`, `stalls/hr`, `false_evades/hr`, and `sink_rate`.
+
+### Phase 2: Spyglass Particle Filter, Infamy/Hull Threat Classifier, Passive NPC Filter, & Live Radar UI
+* **Goal:** Turn quantized 6 s Spyglass wedges into tracked velocity vectors, inferred Infamy, tiered Orange threat posture (`Evade` vs `Bow-Ready Watch`), passive NPC ship filtering, and negative-coverage sweep memory—and render all of it on the Live page.
+* **Files:**
+  * New `harness/ocean_belief.py`: `ShipParticleFilter` ($K = 48$ water-constrained particles, JPDA association, negative visual culling, CBDR/CPA calculation), `infer_min_infamy`, `hull_kinematics_table`, `is_passive_npc_ship`, and `CoverageGrid` (`16x16`-tile `last_swept_t` array + online Spyglass hue learner).
+  * `harness/fishing_spot.py` & `harness/loop_fishing.py`: replace point-midpoint `spyglass_hazards` with `OceanBelief`; wire Tier-1 Evade vs. Tier-2 Bow-Ready Watch; drop cannon rings on passive NPC ships; bias `patrol_waypoint` by unswept water.
+  * `viz/src/boating.ts`, `viz/src/types.ts`, `viz/src/components/ShipPanel.tsx`, `viz/src/components/MapGrid.tsx`: add shared hull/wake/Infamy math, `INF >= N` + `CBDR` + `PASSIVE` chips in `ShipPanel`, and particle cloud + velocity vector + passive/hostile NPC ring rendering on `MapGrid`.
+  * Parity fixture update in `harness/testdata/boating_gumps.json` (= `viz/src/fixtures/boating_gumps.json`) + `harness/test_ocean_belief.py` + `viz/src/boating.test.ts`.
+* **Acceptance Gate:** Replaying the 29 sightings of section 2.0, every galleon and carrack row infers Infamy 0, the large dragonship infers above 0 under both wake tables, and the number of evasions (29 today) is reported per rule. No tradesman ship is ever classed passive. In the simulator, simulated Small/Medium hunters or `Infamy_min > 0` contacts trigger evasion 6+ seconds earlier than static thresholds.
+
+### Phase 3: 4-Heading Kinodynamic Lattice A\*, Rail-Aware Goal Poses, & 11-Action Discrete MPC Helm
+* **Goal:** Time-optimal routing in $(cx, cy, \text{facing}, t)$ with `5x13` directional clearances, lawless-water cost, predicted NPC broadside/wake tubes, opposite-side spot standoffs (**Layer B**), proactive polygon-sweep MPC steering, and Live route/MPC visualization.
+* **Files:**
+  * `harness/ocean_nav.py`: bump cache to `v3` (`clearance_ns`, `clearance_ew`, `clearance_rot`, `lawless_cost`); add `route_kinodynamic` over `(cx, cy, facing)` with true `6.23 / 3.05 t/s` + `1.1 s` turn costs, time-projected NPC broadside/wake costs, and `rail_goal_poses` (for spots, corpses, Castaways, and Dockmasters, maximizing hull distance from nearby hostile NPCs).
+  * `harness/boat_ctl.py`: upgrade `BoatHelm` with `mpc_step` (33 short-horizon rollouts over `4.5 s` with `multi.mul` footprint collision pruning and Velocity-Obstacle CPA scoring, retaining stall backoff as a safety fallback).
+  * `viz/src/components/MapGrid.tsx` & `viz/src/components/FishingJobPanel.tsx`: render target `5x13` ghost hull pose and chosen/rejected MPC rollout trajectories under the `ai` overlay.
+  * `harness/test_ocean_nav.py` & `harness/test_boat_ctl.py`.
+* **Acceptance Gate:** In `ocean_sim`, helm stalls/impacts drop by `> 85%`, NPC cannon damage taken while transiting drops by `> 60%`, corpse/Dockmaster close-in retries drop near zero, and spots with a hostile NPC ship `16-24t` to one side are safely fished from the opposite rail without luring or skipping.
+
+### Phase 4: Pursuit-Evasion Safe-Harbor Dominance, Dead-End-Free Escape, & `LureAndReturn` Camped-Spot Kiting
+* **Goal:** Intelligent enemy handling—sprint to crate/dock when our time-margin to a friendly Dockmaster beats a PK, avoid coastal bays/cul-de-sacs and exploit the world-wrap seam when fleeing open water, and decoy-kite hostile NPC ships off valuable camped spots (**Layer C**).
+* **Files:**
+  * `harness/ocean_nav.py`: precompute coarse-block `dock_time` fields (to all friendly non-lawless Dockmasters) and topological `openness` (dead-end penalty) field; add `plan_safe_harbor_or_evade` (Voronoi time-margin dominance check + open-water/wrap escape + Sails-first emergency repair priority).
+  * `harness/loop_fishing.py`: add `LureAndReturn` HTN controller (bow-out `21t` aggro graze -> `55t` kite -> wake break -> opposite-side spot return, with `4 s` non-chase abort) and Safe-Harbor crate sprint.
+  * `viz/src/components/MapGrid.tsx` & `viz/src/components/FishingJobPanel.tsx`: render Safe-Harbor time-margin sprint line (`+Ns margin`) and `LureAndReturn` graze/kite/return loop arcs.
+  * `harness/test_fishing_evasion_and_lure.py`.
+* **Acceptance Gate:** Zero coastal dead-end traps across 200 simulated PK chases; higher banked loot retention under PK pressure via Safe-Harbor crating; `LureAndReturn` recovers camped mid-progress spots with `< 15%` average hull chip and aborts cleanly on anchored/fast ships.
+
+### Phase 5: Dual-Utility AI, Multi-Spot Orienteering (PCTSP), & Separate `V_hold` / `V_salvage` Economics
+* **Goal:** Replace rigid FSM cliff thresholds and boolean flags with continuous Dual-Utility scoring (`gp/s`), exact `N <= 8` multi-spot Orienteering tours, renewal-reward banking for `V_hold` vs. `V_salvage`, and the Live Utility Inspector.
+* **Files:**
+  * New `harness/fishing_brain.py`: Dual-Utility scorer (`FishSpot`, `LureAndReturn`, `LootCorpse`, `BoardCastaway`, `DeliverCastaway`, `CrateAtDock`, `FullDock`, `BowReadyWatch`, `Evade`, `Patrol`), bitmask DP Orienteering solver (`solve_spot_tour`), and renewal-reward `V*_hold` / `V*_salvage` evaluator (parsing `"added to pending salvage"` & `0xFB541B76`).
+  * `harness/loop_fishing.py`: cut over tick decision dispatch to `FishingBrain` + reactive HTN leaf procedures while keeping all hard safety rails (death, hard stop, ship lost, staff, agent gate, captcha) untouched at priorities 1–6.
+  * `viz/src/components/FishingJobPanel.tsx`, `viz/src/components/ShipPanel.tsx`, `viz/src/components/MapGrid.tsx`: add Top-3 Utility Scoreboard bars, `V_hold / V*_crate` + `V_salvage` risk meter, and numbered `1 -> 2 -> 3` Orienteering tour overlay.
+  * `harness/test_fishing_brain.py` & `viz/src/fishingjob.test.ts`.
+* **Acceptance Gate:** Sim batch shows measurably higher `banked (nets + gp) / hr` at equal or lower sink rate than Phase 4, zero goal-oscillation thrashing, and clean multi-spot chaining en route to Castaway towns and Crate docks.
+
+### Phase 6: Tactical Combat Micro, Fray-Reset Repair Scheduler, & Cross-Voyage Spatial Sector Bandit
+* **Goal:** Smarter spot combat (`9-10t` rail kiting, EV/TTK focus fire, Fray-expiry free repair resets `#17464`), persistent `256x256` ocean-sector learning (`harness.db`), the read-only `ctl fishing plan`, and the Live `sectors` heatmap.
+* **Files:**
+  * `harness/fishing_combat.py`: empirical DPS/TTK target utility scorer, rail-tile positioning scorer (`9-10t` swimmer standoff, crew aggro buffering, `#11877` repair stationary lock), and `FrayRepairScheduler` (pre-expiry free repair + `< 6 s` net-throw hold for cooldown wipe).
+  * New `harness/fishing_opt.py` + `harness/memory.py` schema migration + `harness/ctl.py` (`ctl fishing plan`): `256x256` sector posteriors (`14-day` half-life, UTC time-of-day PK factors, Thompson-sampled patrol targets, a warning for a recent PK near DTF).
+  * `harness/viz_server.py` (`GET /api/fishing/plan`) + `viz/src/components/MapGrid.tsx` (`sectors` heatmap & swept-water layer) + `viz/src/components/ShipPanel.tsx` (`fray` reset badge).
+  * `harness/test_fishing_opt.py` & `harness/test_fishing_combat.py`.
+* **Acceptance Gate:** Lower hull/player damage per spot, verified free repair resets in sim & replay, calibrated sector posteriors after simulated multi-shift campaigns, and responsive `< 2 ms` canvas rendering of the `sectors` layer.
+
+### Phase 7: Controlled Live Validation & Offline Parameter Calibration
+* **Goal:** Settle the open server questions below and tune Utility/MPC weights against live telemetry.
+* **Steps:**
+  0. The gates above are targets, not predictions: the percentages in Phases 2-6 are replaced by simulator numbers once Phase 1 has a baseline.
+  1. Run watched short live shifts (`--max-spots 1`, then `--max-spots 5`) with Viz Live `ai` overlay open to verify:
+     * Whether `0xF6` ship translation during `#11877` cancels an active Ship Repair (locking helm `[Stop` during repairs if so).
+     * Whether `Dock Ship -> immediate Launch` at an open Dockmaster triggers any travel lockout under `#7198` (enabling `15 s` Touch-and-Go Pending Salvage banking if clear).
+     * Whether the ship can move at all with a hostile aboard: `#8425` says it should not. Evasion, strafing and sailing for a dock with a boarder all depend on it.
+     * Whether NPC ships follow a lure, how far, and how far away their cannons still hit (Hull drops with no cannonball in view).
+     * Whether a repair fired just before the fray ends also loses its cooldown [INFERENCE from `#17464`].
+     * Capture any live green/red Spyglass rows into `boating_gumps.json`.
+  2. Feed live voyage captures back into `harness/sim/ocean.py` parity calibration and run bounded CMA-ES / Bayesian tuning on `cpu_budget.cpus()` to lock final Utility & MPC weights.
