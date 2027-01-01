@@ -15855,6 +15855,18 @@ change takes effect at the proxy's next restart.
 - **Nine evasions in seven minutes from one carrack** (00:01-00:08), which moved about 75 tiles in that time and was
   listed at 98-129 tiles. Whether a player ship that far off and not closing should be evaded is the user's decision
   (docs/FISHING_LOOP.md section 1: stay outside Spyglass range).
+- **A Castaway's delivery begun anew at the same dock for 45 s** (2027-01-01 01:12:54-01:13:36, Terran, 22 times).
+  The ship lay 8 tiles from Dockmaster Wynona. A double-click works only within 6, so her context menu was opened; the
+  crate left, the Castaway did not. `sail` then found him still aboard and started the same delivery. The user took the
+  helm and he went home as the ship crossed the guard zone's line, 120 tiles north (store #17488: that position for four
+  towns). A stop that lands nobody is now counted per Castaway, and the next leg goes to the town's landings
+  (`fishing_spot.CASTAWAY_LANDINGS`), then the delivery is off. The landings of Horseshoe Bay, Outpost, Andaria and
+  Cambria are guesses from banks and known guarded tiles.
+- **An action the user's pause refused was sent when he was home** (01:13:37-01:15:51). `Link.act` holds a refused
+  packet and sends it when the gate reopens; in those 130 s he had docked and recalled, so the click on Terran's
+  Dockmaster and the Hold's double-click left from Logan's House, over 2000 tiles off. At sea the runner now sets
+  `Link.end_on_pause` (as the hunt runner does) and drops the tick on `GatePaused`. Two exceptions: the drop of a lifted
+  item, and the `dock` phase, whose one-off steps (crate, Dock Ship, the home) must go on where they were.
 - **A button press must name the gump open now.** The ship hotbars are re-sent every 3 s and the Spyglass gump every
   6 s, each time under a new serial. At 22:00:51.19 the runner pressed Mariner's Fortune on hotbar `0x090CCFC7`
   (sent 22:00:47.02) 1.17 s after the server had replaced it with `0x090CD1AD`: no answer, and the ability stayed

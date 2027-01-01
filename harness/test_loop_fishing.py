@@ -3391,6 +3391,58 @@ class TestStuckShip(unittest.TestCase):
         self.assertIn(0x00810002, runner.skipped_castaways)
         self.assertLessEqual(len(starts), 2)
 
+    def _delivering(self):
+        """A castaway aboard, the ship 8 tiles from its town's Dockmaster, whose menu brings no castaway home."""
+        st, io, now, runner = self._sailing()
+        _aboard_ready(st)
+        cast = "0x00810002"
+        st["world"]["mobiles"][cast] = {"name": "Cynric the castaway (Terran)", "x": 241, "y": 240, "z": -2,
+                                        "notoriety": 7}
+        st["world"]["boats"][f"0x{SHIP:08X}"]["passengers"].append(cast)
+        dm = {"id": "pub_terran", "name": "Terran", "kind": "public", "x": 248, "y": 240}
+        st["world"]["mobiles"]["0x000805EF"] = {"name": "Wynona the dockmaster", "x": 248, "y": 240, "z": 6,
+                                                "notoriety": 7}
+        opened = []
+        patches = (
+            mock.patch.object(lf.boat_dock, "pick_town_dock", lambda t, p, o, **kw: (dm, (244, 240))),
+            mock.patch.object(lf.boat_dock, "open_dockmaster", lambda *a, **kw: opened.append(now[0])),
+            mock.patch.object(runner, "_piggyback_shipping_crate", lambda *a: False),
+            mock.patch.dict(fs.CASTAWAY_LANDINGS, {"Terran": ((300, 240), (340, 240))}),
+        )
+        return st, io, now, runner, cast, opened, patches
+
+    def test_a_castaway_the_dock_does_not_land_is_sailed_into_the_guard_zone(self):
+        # live 20270101 01:12:54-01:13:36: the delivery to Terran was begun anew at the same dock every 4 s
+        st, io, now, runner, cast, opened, patches = self._delivering()
+        with patches[0], patches[1], patches[2], patches[3]:
+            _drive(runner, io, now, 12)
+            self.assertEqual((runner.phase, runner.castaway_dest, len(opened)), ("castaway", (300, 240), 1))
+            _move_ship(st, 299)
+            st["world"]["mobiles"][cast]["x"] = 300
+            io.next_events = [{"ev": "speech_heard", "serial": 0x00810002, "name": "Cynric",
+                               "text": "Thank the gods, I've arrived home!"}]
+            st["world"]["boats"][f"0x{SHIP:08X}"]["passengers"].remove(cast)
+            del st["world"]["mobiles"][cast]
+            _drive(runner, io, now, 12)
+        self.assertEqual((runner.stats.castaways_rescued, runner.castaway_serial, len(opened)), (1, None, 1))
+        self.assertNotEqual(runner.phase, "castaway")
+
+    def test_a_castaway_no_stop_lands_is_given_up_after_the_last_landing(self):
+        st, io, now, runner, cast, opened, patches = self._delivering()
+        dests = []
+        with patches[0], patches[1], patches[2], patches[3]:
+            for _ in range(400):
+                _drive(runner, io, now, 1)
+                if runner.castaway_dest is not None and runner.castaway_dest not in dests:
+                    dests.append(runner.castaway_dest)
+                if runner.castaway_dest in ((300, 240), (340, 240)):
+                    _move_ship(st, runner.castaway_dest[0])
+                    st["world"]["mobiles"][cast]["x"] = runner.castaway_dest[0] + 1
+        self.assertEqual(dests, [(244, 240), (300, 240), (340, 240)])
+        self.assertEqual((len(opened), runner.stats.castaways_rescued), (1, 0))
+        self.assertIn(0x00810002, runner.skipped_castaways)
+        self.assertNotEqual(runner.phase, "castaway")
+
     def test_blocked_legs_at_places_far_apart_are_not_a_stuck_ship(self):
         # N4-2: one blocked leg at each of four places, with good sailing between them
         st, io, now, runner = self._sailing()
@@ -3987,6 +4039,54 @@ class TestGateMidTick(unittest.TestCase):
         self.assertEqual(_drive(runner, io, now, 20), "stopped")
         self.assertTrue(runner.end_reason.startswith("abort:"), runner.end_reason)
         self.assertEqual(io.sent[n:], [])
+
+    def test_an_action_the_users_pause_refuses_at_sea_is_never_sent(self):
+        # live 20270101 01:13:37-01:15:51: held through the pause in which he docked and recalled home, the request
+        # for Terran's Dockmaster was sent from Logan's House, and the Hold's double-click after it
+        st = _ship_state(240, 240, facing=2)
+        st["gate"] = dict(GATE_OPEN)
+        refused = []
+
+        class PausingIO(ScriptedIO):
+            def send(self, pkt):
+                if len(self.sent) == 2 and not refused:         # the pause begins inside a tick
+                    refused.append(pkt)
+                    self.state["gate"] = {"blocked": True, "state": "paused", "reason": "agent paused"}
+                    lf.Link.check_pause(self.link, "ERR agent paused")
+                    raise AssertionError("held, to be sent when the gate reopens")
+                self.sent.append(pkt)
+
+        io = PausingIO(st)
+        io.link = mock.Mock(spec=["on_gate_wait", "end_on_pause"], end_on_pause=False)
+        now, ticks = [1000.0], []
+        runner = _runner(io, now=now)
+        runner.own_ship_serial = SHIP
+
+        def sleep(dt):
+            now[0] += dt
+            if refused:
+                ticks.append(dt)
+                if len(ticks) == 20:                            # he has docked her: the ship is gone, the gate opens
+                    st["world"]["boats"].clear()
+                    st["gate"] = dict(GATE_OPEN)
+        runner.sleep = sleep
+        res = runner.run()
+        self.assertEqual(len(refused), 1)
+        self.assertEqual(len(io.sent), 2)
+        self.assertTrue(res["end_reason"].startswith("abort: the ship is gone"), res["end_reason"])
+        self.assertFalse(io.link.end_on_pause)
+
+    def test_a_drop_is_waited_out_and_so_is_everything_in_the_dock_phase(self):
+        io = ScriptedIO({})
+        io.link = mock.Mock(spec=["end_on_pause"], end_on_pause=False)
+        tap = lf._TapIO(io, lambda *a: None)
+        seen = []
+        io.on_send = lambda pkt: seen.append(io.link.end_on_pause)
+        for at_sea in (True, False):
+            tap.at_sea = lambda at_sea=at_sea: at_sea
+            for pkt in (actions.lift(0x40000500, 1), bytes([0x08]), bytes([0x13])):
+                tap.send(pkt)
+        self.assertEqual(seen, [True, False, False, False, False, False])
 
     def test_helm_command_and_route_are_dropped_after_a_pause_that_held_an_action(self):
         st, io, now, runner = self._sailing()
