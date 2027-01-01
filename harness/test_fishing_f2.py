@@ -385,6 +385,11 @@ class TestFishingCombat(unittest.TestCase):
         self.assertEqual(fc.parse_ship_status(w).repair_status, "2m 9s")
         self.assertIsNone(fc.find_ready_ship_ability(w))
 
+        # Live 20261231_213615: two small buttons (8, 9) under the name push the status right, to (113, 245)
+        w["gumps"] = [_ship_gump("abilities_fortune_ready_arrows")]
+        self.assertEqual(fc.find_ready_ship_ability(w)[1], 7)
+        self.assertTrue(fc.parse_ship_status(w).repair_ready)
+
         # An ability in slot 4, level with the repair's status: the captured slot 3 moved one slot (43 px) down
         g = _ship_gump("abilities_fortune_cooldown_repair_ready")
         slot3 = "{ button 32 232 9721 9724 1 0 7 }{ text 70 226 2404 1 18 0 1 0 0 0 }{ text 70 245 2404 2 18 0 1 0 0 0 }"

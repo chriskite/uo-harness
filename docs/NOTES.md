@@ -15716,3 +15716,22 @@ dead patrol legs 4, `NARROW_COST`, the evasion keep-off fraction and flood bound
 **Open:** nothing here has run live. Know 11877 says a repair needs the player stationary for 10 s; deck walks are held
 during a repair, ship motion is not. `Ctrl-C` in the middle of a drag-drop can leave an item on the cursor. The world-state
 change takes effect at the proxy's next restart.
+
+### First live fishing run (2026-12-31, tasks fishing-20261231-213900-907e and -214737-3819)
+
+- **Ashore it went through on the first try:** home unpack (nothing), shelf resupply (24 kinds), recall to `DTF Loot
+  Chest` (2.18 s), eject, 52 steps to the launch stand, the 3-minute launch cooldown, launch at 21:42:13, ship startup,
+  Spyglass, a spot tracked and fished 50 tiles north of the dock within 20 s, three `drowned dead` killed.
+- **Then every tick took about a minute** (user: "The runner is already frozen"). From 21:43:19 the runner sent one burst of
+  sustain clicks a minute and nothing else, its intent stuck on the fight. `py-spy dump --pid <runner>` (installed here;
+  read-only, on our own Python process) showed it twice in `Mover.__init__ -> Mover.mem_for -> Memory.walk_memory` under
+  `_step_on_deck_toward`, called from `_loot_nearby_corpses`: the deck step built a `Mover` on the store, and a `Mover`
+  loads the facet's whole walk memory when it is made. 112 s of CPU in 6 minutes. Fixed: the deck `Mover` gets an empty
+  `nav.WalkMemory` (the deck's own graph plans the steps). Stopped and started again aboard, the runner looted the three
+  corpses in 17 s and sailed for the next spot.
+- **Why no test saw it:** the test fakes have no `io.link`, so `_step_on_deck_toward` returned before it made the `Mover`.
+  Any helper that builds a `Mover`, a `UoMap` or reads the store inside a tick needs a test that goes through it.
+- **The log was silent from the launch on** (the runner logged only its helpers ashore), so the crawl showed only as a
+  stale intent. `_set_intent` now logs one line per phase, monster, dock and destination.
+- **A hard `ctl stop` and a new `ctl run fishing` aboard is a clean way to change the runner's code mid-voyage:** the
+  ship stays afloat, and the new run starts with "already onboard ship" and carries on.

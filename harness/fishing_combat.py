@@ -80,6 +80,9 @@ _COOLDOWN_RE = re.compile(r"(?:(\d+)m)?\s*(?:(\d+)s)?")
 # button 13 at (272, 254) with its status at (267..285, 286), centred under it.
 ABILITY_STATUS_DY = 26               # an ability's status: the text this far below its name at most, in its column
 ABILITY_COLUMN_DX = 4
+# The status can stand right of the name's x: live 2026-12-31 the hotbar had two small buttons (8, 9) under the
+# name at (68, y + 23) and (89, y + 23) and the status beside them at (113, y + 19). The repair column starts at 234.
+ABILITY_STATUS_DX = 60
 ABILITY_BUTTON_DY = 14               # its button: left of the name, within this of its row
 REPAIR_STATUS_PX = 48                # the repair's status: the text nearest button 13 within this in x and in y (the
 #                                      rule of viz/src/boating.ts parseShipRepairStatus, so the HUD and the runner agree)
@@ -538,7 +541,8 @@ def find_ready_ship_ability(world: dict, keyword: str = "mariner's fortune") -> 
         if kw not in txt.lower():
             continue
         status = min(((sy - ty, stxt) for sx, sy, stxt in texts
-                      if abs(sx - tx) <= ABILITY_COLUMN_DX and 0 < sy - ty <= ABILITY_STATUS_DY), default=None)
+                      if -ABILITY_COLUMN_DX <= sx - tx <= ABILITY_STATUS_DX and 0 < sy - ty <= ABILITY_STATUS_DY),
+                     default=None)
         if status is None or status[1].strip().lower() != "ready":
             continue
         btn = min(((abs(by - ty), bid) for bx, by, bid in buttons

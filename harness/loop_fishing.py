@@ -158,6 +158,9 @@ WAR_OFF_TRIES = 3
 # (docs/BOATING.md §3.4: a Barracuda, 198.4 stones) and an overweight character can't walk the deck
 PACK_WEIGHT_MARGIN = 200
 # The harvest captcha (ANTICHEAT.md §8.8/§8.13): the knowledge loop_lumber and loop_mining use, and their waits
+ABILITY_PRESS_GAP_S = 6.0         # after a Mariner's Fortune press, for the hotbar (refreshed every ~3 s) to show it
+ABILITY_PRESS_MAX = 3
+ABILITY_GIVE_UP_S = 300.0         # [INFERENCE] tuning values, no capture of a refused press
 CAPTCHA_KNOWLEDGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "loops", "lumber.json")
 CAPTCHA_TIMEOUT_S = 600.0
 CAPTCHA_BEEP_S = 30.0
@@ -349,8 +352,10 @@ class FishingLoop:
         self.last_spy_open_t: float = 0.0
         self._spy_pending: tuple[int, int, float] | None = None  # (spy_serial, btn, ready_at)
         self.last_repair_t: float = 0.0
-        self.last_ability_t: float = 0.0
+        self.last_ability_t: float = 0.0         # no Mariner's Fortune press before this time
+        self._ability_presses = 0                # presses in a row that left it reading Ready
         self.last_intent_key = None
+        self._logged_plan = None          # what the log last said the runner is doing (_set_intent)
         self._prev_special_nets: int | None = None
         # the event sink (observe_events) and the staff check it feeds
         self.speech = speech_guard.SpeechGuard(now=wall)
@@ -453,6 +458,12 @@ class FishingLoop:
         if key == self.last_intent_key:
             return
         self.last_intent_key = key
+        # the log says what the runner turned to: one line per phase, monster, dock and destination (not per
+        # route replan or countdown second), so a run that stops moving shows where it was
+        plan = (kind, target_serial, spot, target if kind in ("to_spot", "to_dock", "castaway", "loot_corpse") else None)
+        if plan != self._logged_plan:
+            self._logged_plan = plan
+            log(f"{kind}: {text}")
         extra = {"loop": "fishing", "started": self.started_wall, "tally": self.stats.tally()}
         if spot:
             extra["spot"] = spot
@@ -3989,16 +4000,27 @@ class FishingLoop:
                 # of times per spot
                 return self._close_in_on_spot(w, pos, s_xy, own_boat, hazards, now)
 
-            # Activate Mariner's Fortune on Ship Abilities Hotbar (0x69C42589) whenever Ready before fishing
-            if not self.cfg.dry_run and (now - self.last_ability_t) >= 3.0:
+            # Activate Mariner's Fortune on Ship Abilities Hotbar (0x69C42589) whenever Ready before fishing.
+            # The hotbar refreshes about every 3 s, so a press is given ABILITY_PRESS_GAP_S to show; one that
+            # still reads Ready after ABILITY_PRESS_MAX presses is left alone for ABILITY_GIVE_UP_S, so a button
+            # the server does not take never keeps the nets in the pack.
+            if not self.cfg.dry_run and now >= self.last_ability_t:
                 mf = fc.find_ready_ship_ability(w, "mariner's fortune")
-                if mf is not None:
+                if mf is None:
+                    self._ability_presses = 0
+                elif self._ability_presses >= ABILITY_PRESS_MAX:
+                    log(f"Mariner's Fortune still reads Ready after {self._ability_presses} presses: leaving it "
+                        f"for {ABILITY_GIVE_UP_S:.0f} s")
+                    self._ability_presses = 0
+                    self.last_ability_t = now + ABILITY_GIVE_UP_S
+                else:
                     mf_g, mf_btn = mf
                     self.io.send(actions.gump_reply(
                         combat._serial(mf_g["serial"]), fc.GUMP_SHIP_ABILITIES, mf_btn,
                         mf_g.get("layout") or "", mf_g.get("lines") or (),
                     ))
-                    self.last_ability_t = now
+                    self._ability_presses += 1
+                    self.last_ability_t = now + ABILITY_PRESS_GAP_S
                     log(f"activated Mariner's Fortune (button {mf_btn})")
                     return self.phase
 
