@@ -15792,3 +15792,18 @@ and `20261231_213615`: 4,176 Spyglass scans, about 7.0 h. The plan built on it i
 - **Inferred Infamy (know 12535) is unproven:** the wake tables of know 11871 and 8426 disagree. Only the large dragonship
   (162 tiles out at a 97-tile player radius) exceeded its limit under either.
 - **The Spyglass radii grew** from 82/164 to 97/194 over the captures: read them from the gump, never hard-code them.
+
+### Spot skill and what the nets bring up (measured 2026-12-31 for docs/FISHING_AI.md, policy 5)
+
+- **The formula** is in the script of `outlandsbutler.com/fishing` (a Nuxt page: `read` shows only its menu, so fetch its
+  `/_nuxt/*.js`): Fishing + Harvest links + (Harvest tier + 3) + the ship's Effective Fishing Skill + 10 while Mariner's
+  Fortune runs + the net's leather bonus (0-18) + 4 exceptional + 8 mastercrafted. Target 205.
+- **Where each part is read:** links in the chain menu `0xA604B6E2` (`Effective Harvest Skill (+10.00)`); tier in the aspect
+  menu `0x907FC735`, or from the xp line (`x/500` is tier 0, `x/1000` tier 1, `x/1500` tier 2, `x/2000` tier 3); ship on the
+  Stats page 2 of `0xFB541B76` (`Effective Fishing Skill | +33.8`); net by its label and `[mastercrafted by ...]`.
+- **Outcomes are system lines:** `You catch a fish.` is the small one; `a large fish`, `a crab`, `a lobster`, `You have
+  caught something unique.`, `Something emerges from the water!`.
+- **1,675 throws:** small fish 44.8 % at skill 119, 30 % at 148, 20 % at 164, 6.9 % at 186, 2.0 % at 192. Best straight line
+  `0.006 * (196 - S)`, its zero between 194 and 198. Monsters stayed at 9 % throughout.
+- **A mastercrafted exceptional plain net lasts 100 throws** (16 gaps between breaks, nearly all 92-100): 50 + 25 + 25.
+- **Logan's Fishing went from 100.0 to 120.0** during these captures. Compare voyages by spot skill, not by date.

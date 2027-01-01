@@ -38,6 +38,9 @@ Measured 2026-12-31 over captures `20261230_181501`, `_205751`, `_215327`, `_233
 | How far do NPC cannons reach? | 855 shots at us, half from `15t` or more, none from beyond `18t`. [INFERENCE] `18t` is where the client stops being sent effects, so the real range is unknown | `18t` is a lower bound. No distance in this plan counts as proven safe |
 | Can we outrun NPC ships? | Not all of them. Pirate, fisherman and small orc ships sail at `0xF6` speed byte `15`, the same as ours now (`16` in the first capture); larger ones run at `19-29` | Lures need a speed byte at least 3 slower than ours, read live |
 | How many spots show at once? | Two or more in 65 % of scans, six at most | A multi-spot tour is worth planning |
+| Does spot skill matter? | 1,675 throws. Small fish fell from 45 % of throws at skill `119` to 2 % at `192`. Most became crab, lobster and large fish | Every yield is learned together with the spot skill it was fished at (policy 5) |
+| Does it bring more Special Fishing Nets? | Not shown yet. Monsters came up in 25 of 275 throws (9.1 %) below skill `150` and 74 of 782 (9.5 %) above `170`. The wiki says skill helps (`#11644`); this sample can't tell a flat rate from one that grows with skill | The gain is not assumed. The throw log settles it |
+| How long is a spot? | About 10 throws (168 spots fished out) | Throws are the scarce thing, so quality per throw counts |
 
 
 1. **Non-Combatant Medium Ship Posture + Tiered Player-Ship Threat Model:**
@@ -69,6 +72,36 @@ Measured 2026-12-31 over captures `20261230_181501`, `_205751`, `_215327`, `_233
    * The **Thompson-sampling sector bandit** works at sea only. Over `256x256` ocean sectors in `harness.db` it learns spot density, Special Net yield, NPC congestion and PK sightings by UTC hour, and picks where to patrol after the launch.
    * `ctl fishing plan` is a read-only report: the sector ranking, and a warning when a PK was seen near DTF in the last 30 minutes. Choosing another dock stays with the user or the Seer.
    * The sector data is its own table. The `episodes` row gets no new fields, which the user ruled out the same day.
+
+5. **A build that keeps changing** (user 2026-12-31: Harvest tier, mastery links, crew and net leather all change over time):
+   * **Spot skill** is one number, by the formula of the calculator at `outlandsbutler.com/fishing`, read from its script:
+     $$S = \text{Fishing} + \text{links} + (\text{Harvest tier} + 3) + \text{ship} + 10\,[\text{Mariner's Fortune active}] + \text{net bonus}$$
+     The net bonus is the leather's 0-18, plus 4 for exceptional, plus 8 for mastercrafted. The calculator sets **205** as the skill at which small fish stop; `#127` calls it the soft cap.
+   * **Where Logan stood at the end of 2026-12-31:** `120 + 10 + 6 + 33.8 + 12 = 181.8`, or `191.8` with Mariner's Fortune, which covered 74 % of throws. At that build small fish were 13 of 140 throws without it and 8 of 407 with it.
+
+     | Part | Now | Room to grow |
+     |---|---|---|
+     | Fishing | 120.0 | none |
+     | Harvest links | +10.0, 10 links | 10 is the limit per effect, 15 with the redline upgrade (`#4656`). New ordinary links go to other effects; silver or gold links would give more per slot (`#14348`) |
+     | Harvest tier | 3, so +6 | +1 a tier, +18 at tier 15 |
+     | Ship | +33.8 | Outfitting, bait and hookah are installed. A master Fisherman gives +1.5, so two more in place of Bess and Yenene add about +2.7 and cost the repair bonus |
+     | Net | +12, plain leather, 100 uses | up to +30 (avarhide) |
+   * **Never a constant.** Nothing above is hard-coded. A `FisherProfile` reads each part from the game: the skill packet, the chain menu, the aspect line (`Harvest Aspect x/2000 xp`), the ship's Stats page and the net's name and label. A part not read this session keeps its last value and is shown as old.
+   * **Learning survives a change of build.** Where spots are, how many NPC ships patrol and where PKs hunt don't depend on Logan, so they are kept as they are. Catch rates are fitted against the spot skill at the time of each throw and predicted for today's. Without this, every sector fished early would look poor only because Logan was weaker then. Older data also fades, as in `lumber_opt.py`.
+   * **Net leather is a cost decision, made again as the build moves.** Each net takes 15 hides (`#14279`). Better leather adds skill and uses, but is wasted past the point where small fish stop. At today's build, with the calculator's default hide prices and a straight-line fit of the catches:
+
+     | Leather | Skill without / with Fortune | Uses | gp per throw | Small fish avoided per 100 throws | Extra gp per small fish avoided |
+     |---|---|---|---|---|---|
+     | Plain | 181.8 / 191.8 | 100 | 0.33 | 0 | |
+     | Shadowhide | 185.8 / 195.8 | 125 | 1.01 | 2.4 | 28 |
+     | **Copperhide** | 187.8 / 197.8 | 138 | 0.70 | 2.8 | **13** |
+     | Goldenhide | 191.8 / 201.8 | 163 | 2.30 | 3.4 | 58 |
+     | Rosehide | 193.8 / 203.8 | 175 | 3.43 | 3.7 | 83 |
+     | Verehide | 195.8 / 205.8 | 188 | 8.78 | 4.1 | 209 |
+     | Avarhide | 199.8 / 209.8 | 213 | 29.58 | 4.1 | 717 |
+
+     **Copperhide is the best buy on these numbers.** The fit puts the end of small fish near `196` (194-198), below the documented 205; if 205 is right, the dearer leathers gain a little. Each Harvest tier shrinks what any leather can add. The prices are the site's defaults, not market prices, and the cost of mastercrafting is left out because it is the same for all.
+   * **A full Harvest tier earns nothing** until it is upgraded (`#13296`). Logan's filled at 22:25 on 2026-12-31 and was still full when the capture ended at 22:43. The runner says so in its log and on the Live page; upgrading stays with the user.
 
 ---
 
@@ -154,6 +187,11 @@ flowchart TB
 * **Combat & Fray-Reset Micro:**
   * Score targets by `(w_hull * HullDPS + w_hp * SelfCrewDPS + LootEV) / (TTK + t_walk)`. Hold swimmers at `9-10t` (`WEAPON_REACH = 10`, `#17466`) via rail positioning.
   * **Fray-Reset Lookahead (`#17464`):** Fire a pre-emptive repair when `3 <= fray_remaining_s <= 10` and `Repair == Ready` (cooldown wipes as fray expires); hold the next net throw up to `6 s` when `Repair` is on long cooldown, Hull `< 80%`, no mob is alive, and `fray_remaining_s <= 6`. Respect `#11877` stationary requirement during the `11 s` repair window.
+* **`FisherProfile` and the throw log (policy 5):**
+  * New table `fishing_throws (t, x, y, outcome, spot_skill, fishing, links, tier, ship, fortune, net_bonus)`, one row a throw. `outcome` is the server's own line: small fish, large fish, crab, lobster, unique, or monster.
+  * Each outcome's rate is fitted against `spot_skill`. Small fish start from `max(0, 0.006 * (196 - S))`, the best line through the 1,675 throws, and are refitted as throws come in.
+  * A sector's catch is stored as its ratio to what the fit expected at that skill, so a sector keeps its rank when Logan improves.
+  * `r_earn` in the banking rule uses today's skill and net, never an average over past voyages.
 * **Cross-Voyage `256x256` Sector Bandit (`harness.db`):**
   * Table `ocean_sectors (sx, sy, swept_tiles_w, spots_w, special_nets_w, npc_hits_w, pk_sightings_by_tod_json, updated_t)` with `14-day` exponential half-life (`lumber_opt.py` pattern). Thompson-samples macro patrol sectors.
 
@@ -166,7 +204,7 @@ Every new AI capability must be directly inspectable on the **Live** page (both 
 ### 5.1 Telemetry Plumbing (Zero Game-Server Traffic)
 1. **Pure Client/Shared Sensor Intelligence (`viz/src/boating.ts`):**
    * Hull-class speed/wake lookup table (`#11871`), `infamyMin(distance, playerRadius, hullWake)` (`#12535`), passive vs. hostile NPC ship classifier (section 2.0), and scan-to-scan range-rate / CBDR tracking run directly in `boating.ts` on `/api/state`—so **manual sailing and capture replays (`--replay 20261230_181501`) immediately show Inferred Infamy and closing vectors** even without `loop_fishing.py` running!
-2. **Runner AI Telemetry (`AgentIntent.ai` via `Link.intent`):**
+2. **Runner AI Telemetry (`AgentIntent.ai` via `Link.intent`, with `fisher`: the spot skill, its parts and the age of each):**
    * Extend `AgentIntent` (`viz/src/types.ts`) with an optional `ai?: FishingAiTelemetry` payload published by `loop_fishing.py` on plan updates / `1 Hz`:
      * `tracks`: particle-filter ship tracks `[{id, kind, name, tier, infamy_min, mean: [x, y], vel: [vx, vy], cpa_tiles, t_cpa_s, cloud: [[x, y, w], ...]}]` (top-24 weighted particles quantized to ints, `< 1.5 KB` JSON).
      * `utilities`: top-4 scored Utility AI candidates `[{action, label, score_gps, active, blocked_why?}]`.
@@ -182,6 +220,7 @@ Every new AI capability must be directly inspectable on the **Live** page (both 
 |---|---|---|
 | **`MapGrid.tsx` Canvas** (sub-toggles under `boat` pill: `ai` on by default, `sectors` optional) | **1. Particle Clouds & Velocity Vectors:** Translucent weighted particle dots + mean velocity arrow (`15 s` projection) & CPA marker per Spyglass ship, replacing static arc midpoints when tracked.<br>**2. NPC Threat Geometry:** Port/starboard broadside arcs (`coral`) on hostile NPC ships vs. thin passive ring (`slate`) on fisherman ships.<br>**3. Orienteering Tour & `LureAndReturn` Loop:** Numbered tour badges (`1 -> 2 -> 3 -> Crate`) or dashed amber decoy-kite loop (`graze -> kite -> opposite standoff`).<br>**4. Kinodynamic Pose & MPC Fan:** Ghost `5x13` hull outline at the target rail-aligned pose; bright cyan chosen `4.5 s` MPC rollout + faint rejected collision/VO branches; green **Safe-Harbor Dominance** corridor during evasion.<br>**5. Swept Water & Sector Heatmap (`sectors` pill):** Cooled tint over water swept within `5 min` + `256x256` Thompson-bandit EV / PK-risk grid. | Why the ship chose a path, where hidden Spyglass ships actually are and which way they're moving, how an NPC lure or rail-masking standoff is lined up, and which ocean regions have been swept. |
 | **`ShipPanel.tsx`** (works in both manual & runner play) | **1. Enriched Spyglass Contact Rows:** Chips for **Inferred Infamy** (`INF >= 8?` red/orange badge when `D > R_player * Wake`, `30+` red), **Hull Speed/Wake** (`6.25/s` vs `4.2/s`), **Kinematics** (`-5.8/s CBDR` danger badge vs `+2.1/s away`), and **`PASSIVE`** tag on non-hostile NPC ships.<br>**2. Pending Salvage & Hold Value Row:** `salvage` count/est. gp alongside Hold items/doubloons.<br>**3. Fray-Reset Indicator:** Live `fray <Ns>` chip beside `repair` highlighting free pre-expiry repair windows (`#17464`). | Instant threat read on whether an Orange contact is a `0`-Infamy slow PvM Galleon or a closing `12`-Infamy Small Dragonship pirate. |
+| **`ShipPanel.tsx`, spot skill** | Spot skill against the 205 target as a bar made of its parts (skill, links, tier, ship, Fortune, net), old readings dimmed; a badge when the Harvest tier is full; the net's leather and uses left | How close Logan is to no small fish, and which part would move it most |
 | **`FishingJobPanel.tsx`** (active runner / `--dry-run`) | **1. Utility AI Decision Bar Chart:** Top-3 competing actions with live `gp/s` scores and active hysteresis tag (e.g., `FishSpot: 38.4` vs `LureOffSpot: 24.1` vs `Crate (DTF): 16.0`).<br>**2. Dynamic Banking Meter:** Progress bar of `V_hold` vs. live `V*_crate(pos)` (`"Bank at ~6.5 nets (dock 34s)"`) + `V_salvage` status.<br>**3. Tactical Sub-Status:** Active helm MPC command, threat tier (`Bow-Ready Watch` vs `Safe-Harbor Sprint (+13s margin)`), and tour leg (`Spot 2 of 3 -> Cambria`). | Transparent view into the AI's economic reasoning—no black-box state jumps. |
 
 ---
@@ -204,7 +243,8 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
   * `harness/fishing_spot.py` & `harness/loop_fishing.py`: replace point-midpoint `spyglass_hazards` with `OceanBelief`; wire Tier-1 Evade vs. Tier-2 Bow-Ready Watch; drop cannon rings on passive NPC ships; bias `patrol_waypoint` by unswept water.
   * `viz/src/boating.ts`, `viz/src/types.ts`, `viz/src/components/ShipPanel.tsx`, `viz/src/components/MapGrid.tsx`: add shared hull/wake/Infamy math, `INF >= N` + `CBDR` + `PASSIVE` chips in `ShipPanel`, and particle cloud + velocity vector + passive/hostile NPC ring rendering on `MapGrid`.
   * Parity fixture update in `harness/testdata/boating_gumps.json` (= `viz/src/fixtures/boating_gumps.json`) + `harness/test_ocean_belief.py` + `viz/src/boating.test.ts`.
-* **Acceptance Gate:** Replaying the 29 sightings of section 2.0, every galleon and carrack row infers Infamy 0, the large dragonship infers above 0 under both wake tables, and the number of evasions (29 today) is reported per rule. No tradesman ship is ever classed passive. In the simulator, simulated Small/Medium hunters or `Infamy_min > 0` contacts trigger evasion 6+ seconds earlier than static thresholds.
+* **Also here, because every later phase learns from it:** `harness/fisher.py` (`FisherProfile`, the spot-skill formula, the outcome fit), the `fishing_throws` table, the throw rows written by `loop_fishing.py`, and the spot-skill bar. A backfill script reads the five captures into the table.
+* **Acceptance Gate:** The backfill gives 1,675 throws and the small-fish rates of section 2.0. `FisherProfile` gives `181.8` / `191.8` on the last capture. Replaying the 29 sightings of section 2.0, every galleon and carrack row infers Infamy 0, the large dragonship infers above 0 under both wake tables, and the number of evasions (29 today) is reported per rule. No tradesman ship is ever classed passive. In the simulator, simulated Small/Medium hunters or `Infamy_min > 0` contacts trigger evasion 6+ seconds earlier than static thresholds.
 
 ### Phase 3: 4-Heading Kinodynamic Lattice A\*, Rail-Aware Goal Poses, & 11-Action Discrete MPC Helm
 * **Goal:** Time-optimal routing in $(cx, cy, \text{facing}, t)$ with `5x13` directional clearances, lawless-water cost, predicted NPC broadside/wake tubes, opposite-side spot standoffs (**Layer B**), proactive polygon-sweep MPC steering, and Live route/MPC visualization.
@@ -237,7 +277,7 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
 * **Goal:** Smarter spot combat (`9-10t` rail kiting, EV/TTK focus fire, Fray-expiry free repair resets `#17464`), persistent `256x256` ocean-sector learning (`harness.db`), the read-only `ctl fishing plan`, and the Live `sectors` heatmap.
 * **Files:**
   * `harness/fishing_combat.py`: empirical DPS/TTK target utility scorer, rail-tile positioning scorer (`9-10t` swimmer standoff, crew aggro buffering, `#11877` repair stationary lock), and `FrayRepairScheduler` (pre-expiry free repair + `< 6 s` net-throw hold for cooldown wipe).
-  * New `harness/fishing_opt.py` + `harness/memory.py` schema migration + `harness/ctl.py` (`ctl fishing plan`): `256x256` sector posteriors (`14-day` half-life, UTC time-of-day PK factors, Thompson-sampled patrol targets, a warning for a recent PK near DTF).
+  * New `harness/fishing_opt.py` + `harness/memory.py` schema migration + `harness/ctl.py` (`ctl fishing plan`): `256x256` sector posteriors (`14-day` half-life, UTC time-of-day PK factors, Thompson-sampled patrol targets, a warning for a recent PK near DTF). The report also names the cheapest net leather for today's spot skill, from the `prices` table (hide prices have to be entered there first), and what a tier, a crew change or a leather would add. It recommends; the user crafts.
   * `harness/viz_server.py` (`GET /api/fishing/plan`) + `viz/src/components/MapGrid.tsx` (`sectors` heatmap & swept-water layer) + `viz/src/components/ShipPanel.tsx` (`fray` reset badge).
   * `harness/test_fishing_opt.py` & `harness/test_fishing_combat.py`.
 * **Acceptance Gate:** Lower hull/player damage per spot, verified free repair resets in sim & replay, calibrated sector posteriors after simulated multi-shift campaigns, and responsive `< 2 ms` canvas rendering of the `sectors` layer.
@@ -252,5 +292,6 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
      * Whether the ship can move at all with a hostile aboard: `#8425` says it should not. Evasion, strafing and sailing for a dock with a boarder all depend on it.
      * Whether NPC ships follow a lure, how far, and how far away their cannons still hit (Hull drops with no cannonball in view).
      * Whether a repair fired just before the fray ends also loses its cooldown [INFERENCE from `#17464`].
+     * Whether higher spot skill brings more monsters, and so more Special Fishing Nets. To see a rise from 9 % to 12 % takes roughly 1,500 throws on each side, about 8 hours of fishing in all.
      * Capture any live green/red Spyglass rows into `boating_gumps.json`.
   2. Feed live voyage captures back into `harness/sim/ocean.py` parity calibration and run bounded CMA-ES / Bayesian tuning on `cpu_budget.cpus()` to lock final Utility & MPC weights.
