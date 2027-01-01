@@ -45,6 +45,7 @@ from ocean_fields import GUN_R, SLOWER, Chaser, Escape, Waters, chase_tps
 from ocean_lure import Lure
 from ocean_nav import Hazard, ocean_cheb, ocean_dist, wrap_dx
 from ocean_pilot import OPEN_TILES, Foe, Pilot, time_to
+from world.state import REPLACE_IN_PLACE_GUMPS
 
 ENGAGE_R = 24                     # an NPC ship goes for us from here on, and lets go beyond LEASH_R (docs/NOTES.md)
 LEASH_R = 28
@@ -542,6 +543,7 @@ class OceanLoop(FishingLoop):
             self._relaunched = True
             self._job_event("ashore", (int(dock["x"]), int(dock["y"])), dock=dock["name"], chaser=name)
             log(f"docked at {dock['name']}: waiting ashore till {name} is gone, then out again")
+            self._close_dead_bars(st["world"])
             if not self._wait_ashore(st, dock, name):
                 return bool(self._last_ashore.get("dead"))         # (dead: the next tick's business)
             cfg, self.cfg = self.cfg, replace(self.cfg, launch_dock=dock["id"])
@@ -564,6 +566,15 @@ class OceanLoop(FishingLoop):
         self.helm.reset()
         self._mend_t, self.phase = self.clock(), "sail"
         return True
+
+    def _close_dead_bars(self, world) -> None:
+        """The ship's hotbars stay open after a docking and are sent no more (live 20261230_233551, closed by hand). Left open
+        they would pass for the next leg's (boat_dock.startup_ship asks for none that is open), with the Hull of this one."""
+        for g in list(world.get("gumps") or ()):
+            if g.get("open") and fs.gump_id_int(g) in REPLACE_IN_PLACE_GUMPS:
+                self.sleep(self.human.reaction("between"))
+                self.io.send(actions.gump_reply(combat._serial(g["serial"]), fs.gump_id_int(g), 0, g.get("layout") or "",
+                                                g.get("lines") or ()))
 
     def _no_second_leg(self, world, dock) -> str | None:
         """Why Logan goes home from here."""

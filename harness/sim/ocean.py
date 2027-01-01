@@ -1501,6 +1501,7 @@ class OceanWorld:
         self.ashore, self.docked_t = k, self.t
         self.m["castaways_home"] = self.m["castaways"]      # their contracts are out of the sea's reach
         self.repair, self.spying = None, False
+        self.hotbars = set()                                # (the client's stay open and are sent no more: 20261230_233551 12:00:14)
         self.send(P.close_gump(DOCK_GUMP), P.close_gump(fs.GUMP_SPYGLASS))
         gone = [sh["serial"], self.hold, *(ser for _n, ser, _dx, _dy in sh["crew"]), *self.mobs,
                 *(s for s, c in self.castaways.items() if c["aboard"]), *(s for s, c in self.corpses.items() if c["off"] is not None),
