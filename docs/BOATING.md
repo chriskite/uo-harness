@@ -274,6 +274,7 @@ The pure helpers are in `viz/src/boating.ts`; `viz/src/components/MapGrid.tsx` d
 - **Friendly dockmasters:** with the boat overlay on, `/api/dockmasters` entries of the facet are drawn at every zoom as anchor markers coloured by kind (`DOCKMASTER_COLORS`: owned `#facc15`, allied `#4ade80`, public `#2dd4bf`), with hover details. Clicking one pins it: a dashed line and crosshair (or an edge chevron) with distance and bearing across the wrap (`oceanDistance`, `compassBearing`); the pin is kept in `localStorage` (`uo-viz-tracked-dock`) and shown in `ShipPanel`.
 - **Land NPCs:** with the boat overlay on, `world.npcs` and live or stale `notoriety === 7` mobiles that no ship carries and that are not castaways are hidden (`boating.ts:isBoatLandNpc`). Players, crew, castaways, sea monsters and other ships' crews stay.
 - **Runner route:** the intent's `route` (the fishing runner's planned waypoints) is drawn as a dashed line from self, broken where two waypoints are more than `OCEAN_WRAP_THRESHOLD` apart; orange while the intent kind is `evade`.
+- **Runner helm (`intent.ai.helm`, from `harness/loop_ocean.py`; `boating.ts:ghostHull`):** the course the pilot chose, bright cyan; the other commands it weighed, faint grey; and our hull, dashed, where its way ends, facing as it faces now. Sent again each second under way.
 
 ### 5.2 Ship panel (`viz/src/components/ShipPanel.tsx`, `boating.ts:parseShipHud`)
 

@@ -1,0 +1,597 @@
+"""The new ocean fishing runner (docs/FISHING_AI.md), its first version: it sees, avoids and sails its own way.
+
+What it works with is the legacy runner's (loop_fishing.FishingLoop: gate, captcha, staff, sustain, repairs, fights,
+loot, Castaways, docks). Its own here:
+
+- who is where comes from `ocean_belief.OceanBelief`, pinned by search after search, not from one row's compass word;
+- only a player ship the belief calls dangerous is fled from, and no fisherman ship is kept clear of;
+- a Fishing Spot beside a hostile ship is fished from its far side, out of that ship's reach, or left alone;
+- an NPC ship coming for us is run from before it fires, out of its leash, and never into a pocket;
+- the helm is `ocean_pilot.Pilot`.
+"""
+from __future__ import annotations
+
+import math
+import sys
+from dataclasses import replace
+
+import numpy as np
+
+import boat_ctl
+import boat_dock
+import fishing_combat as fc
+import fishing_spot as fs
+import hull
+import loop_fishing as lf
+import ocean_nav
+from loop_fishing import FishingLoop, log
+from ocean_belief import OceanBelief, Threat
+from ocean_nav import Hazard, ocean_cheb, ocean_dist, wrap_dx
+from ocean_pilot import OPEN_TILES, Foe, Pilot, time_to
+
+ENGAGE_R = 24                     # an NPC ship goes for us from here on, and lets go beyond LEASH_R (docs/NOTES.md)
+LEASH_R = 28
+CLEAR_R = 30                      # a dodge ends with every hostile ship this far off
+KEEP_R = 26                       # a spot is fished from no nearer a hostile ship than this
+RING_R = 37.0                     # a route keeps about this far from a hostile ship: its reach is a square (Chebyshev),
+                                  # with corners 34 tiles off
+SPOT_RING_W, SPOT_RING_TILES = 60.0, 60
+SURE_TILES = 4.0
+SHORT_COST_S = 2.0                # a tile nearer a hostile ship than we'd like costs a berth this
+PINNED_TILES = 10.0               # a track with its cloud within this is a place to reckon with, above it a region
+HULL_R, SLIM_HULL_R = 11.0, 5.0   # another ship's hull as the router sees it, and where that leaves no way
+RING_W = 10.0                     # what a 4-tile step costs more in the middle of it, a quarter of that at its rim
+REGION_W = 5.0
+WATCH_R = 70.0                    # a player ship that is no danger so far is given this much room
+SPOT_NEAR, SPOT_FAR = 8, 12       # how far from a spot's middle our ship lies: clear of the props whichever way it lies,
+                                  # and its rail within a 12-tile throw of them
+SPOT_ARRIVAL_R = 2.0
+DOCK_ARRIVAL_R = 2.0              # the berth is up to 11 tiles from the Dockmaster, who answers within 12
+DELIVERY_TRIES = 2                # a castaway who stays aboard at his own dock this often is not for it
+EMPTY_MAX = 3                     # a spot we lay at this often with nothing to throw at is left
+ROUTE_RISK_S = 5.0                # a way to a spot that spends longer than this in a hostile ship's reach is none
+AI_EVERY_S = 1.0
+PASS_COST_S = 1.5                 # a second in reach, in seconds of sailing
+REPOSE_MAX = 2                    # a spot is moved round this often for ships that come near, then left
+PATROL_DISTS = (90, 180, 280, 400)
+PATROL_START_S = 15.0             # a leg costs this on top of its sailing: a turn, and the searches that see it
+ESCAPE_DISTS = (40, 56, 76, 110, 160)
+ESCAPE_TRIES = 6
+BERTH_R, BERTH_W = 20.0, 30.0     # an escape gives each hostile hull this wide a berth where there is room
+ESCAPE_PLAN_S = 3.0
+SQUEEZE_AHEAD, SQUEEZE_TILES, SQUEEZE_R = 40, 12, 14
+CROWD_R = 36
+TURNBACK_MAX, TURNBACK_S = 4, 150.0       # turned back this often in this time, it is not drawn off: past it then
+BOXED_CALL_S = 20.0
+BOXED_TILES, BOXED_S = 5, 12.0    # a dodge that gets no farther than this in this time
+
+
+class OceanLoop(FishingLoop):
+    TOWN_DOCK_R = 9.0                 # (a straight line; he answers within 12 tiles of Logan, and Logan may stand 4 off)
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self._say_intent, self._said, self._ai_t = self._intent_fn, None, -math.inf
+        if self._say_intent is not None:
+            self._intent_fn = self._with_ai
+        self.helm = Pilot()
+        self.belief = OceanBelief(self.om)
+        self._water = self.om                    # the map for any ship; self.om becomes the one for our hull (_room)
+        self._hull_multi: int | None = None
+        self.foes: list[Foe] = []                # hostile NPC ships whose place is known
+        self.threats: list[Threat] = []
+        self._turned_hostile: set[str] = set()   # crews taken for passive that have fired on us this run
+        self._hull_pct: float | None = None
+        self._dodging = False
+        self._dodge_goal: tuple[int, int] | None = None
+        self._dodge_plan_t = -math.inf
+        self._boxed_told = False
+        self._turnbacks: list[float] = []        # when we turned back from narrows with a ship in them
+        self._press_on_until = -math.inf
+        self._box: tuple[tuple[int, int], float] | None = None          # (where a dodge got no farther, since when)
+        self._reposed: tuple[tuple[int, int] | None, int] = (None, 0)   # (spot, times moved round it)
+        self._deliveries: dict[int, int] = {}    # castaway -> deliveries begun with his dock already beside us
+        self._spot_goal: tuple[int, int] | None = None                  # where we lie to fish target_spot
+        self._empty: tuple[tuple[int, int] | None, int] = (None, 0)     # (spot, times we lay there with nothing in reach)
+
+    # ------------------------------------------------------------ what is out there
+    def _collect_hazards_and_threats(self, world: dict, pos, own_ser, now: float):
+        t = self.wall()
+        self.belief.update(world, t, own_ser)
+        self.threats = self.belief.threats()
+        self._note_shots(world, pos)
+        by_serial = {a.track.serial: a for a in self.threats if a.track.serial is not None}
+        hazards = self._in_view_spot_hazards(world) + self.helm.blocked_hazards(now)
+        foes, seen = [], []
+        for hz in self._in_view_ship_hazards(world, own_ser):
+            if hz.kind == "ship_hull":
+                hazards.append(Hazard(hz.x, hz.y, radius=HULL_R, weight=250.0, hard=True, kind="ship_hull"))
+                continue
+            # (that hazard is there only for a ship that isn't a friend's)
+            a = next((a for a in by_serial.values() if ocean_cheb(a.track.mean(), (hz.x, hz.y)) <= 1.5), None)
+            seen.append((hz.x, hz.y))
+            if a is None:
+                foes.append(Foe(hz.x, hz.y))            # no search has named it yet
+            elif self._is_hostile(a):
+                foes.append(Foe(hz.x, hz.y, *a.track.velocity(), a.track.name))
+        players = []
+        for a in self.threats:
+            tr = a.track
+            x, y = tr.mean()
+            if a.tier == "evade":
+                players.append((x, y))
+                hazards.append(Hazard(x, y, radius=lf.PLAYER_SPOT_AVOID_R, weight=120.0, hard=False, kind=tr.kind))
+            elif a.tier == "watch":
+                hazards.append(Hazard(x, y, radius=WATCH_R, weight=40.0, hard=False, kind="watched_ship"))
+            elif self._is_hostile(a) and tr.serial is None \
+                    and not any(ocean_cheb((x, y), s) <= 6 for s in seen):
+                spread = tr.spread()
+                if spread <= PINNED_TILES:
+                    foes.append(Foe(x, y, *tr.velocity(), tr.name, spread))
+                else:
+                    hazards.append(Hazard(x, y, radius=RING_R + min(spread, 30.0) / 3, weight=REGION_W, hard=False,
+                                          kind="npc_region"))
+        hazards += [Hazard(f.x, f.y, radius=RING_R, weight=RING_W, hard=False, kind="npc_ship") for f in foes]
+        for x, y in self._players_on_water(world, own_ser):
+            players.append((x, y))
+            hazards.append(Hazard(x, y, radius=lf.PLAYER_SPOT_AVOID_R, weight=120.0, hard=False, kind="player_unknown"))
+        self.foes = foes
+        self._remember_player_ships(players, now)
+        for _, (x, y) in self.player_memory:
+            hazards.append(Hazard(x, y, radius=lf.PLAYER_SPOT_AVOID_R, weight=140.0, hard=False, kind="player_recent"))
+        gump = fs.find_spyglass_gump(world)
+        return fs.parse_spyglass_gump(gump) if gump is not None else None, hazards, players
+
+    def _is_hostile(self, a: Threat) -> bool:
+        return a.tier == "hostile_npc" or (a.tier == "passive_npc" and a.track.name in self._turned_hostile)
+
+    def _note_shots(self, world: dict, pos):
+        """Hull lost with nobody but a passive crew in cannon reach: that crew fires after all, for the rest of the run."""
+        pct = fc.parse_ship_status(world).hull_pct
+        if pct is not None and self._hull_pct is not None and pct < self._hull_pct - 0.01:
+            near = [a for a in self.threats if ocean_cheb(pos, a.track.mean()) <= 21 + a.track.spread()]
+            if near and all(a.tier == "passive_npc" for a in near):
+                for a in near:
+                    if a.track.name not in self._turned_hostile:
+                        log(f"{a.track.name} fires on us: hostile from here on")
+                        self._turned_hostile.add(a.track.name)
+        self._hull_pct = pct
+
+    def _room(self, world, me, own_ser, pos):
+        room = super()._room(world, me, own_ser, pos)
+        if room is not None and room.multi != self._hull_multi:
+            self._hull_multi = room.multi
+            self.om = room.om = self._water.for_hull(room.multi, [hull.hull_tiles(room.multi + f) for f in range(4)])
+        return room
+
+    # ------------------------------------------------------------ routes
+    def _plan_route(self, pos, goal, hazards) -> bool:
+        if goal == self._spot_goal:
+            # a ship that goes for us on the way in comes along to the spot: clear of those near it, whatever the way round
+            hazards = list(hazards) + [Hazard(f.x, f.y, radius=RING_R, weight=SPOT_RING_W, hard=False, kind="npc_ship")
+                                       for f in self.foes if ocean_cheb(goal, (f.x, f.y)) <= SPOT_RING_TILES]
+        if not super()._plan_route(pos, goal, hazards):
+            # a ship in a strait's mouth is a wall a hull's length wide to the router; the pilot passes one closer
+            slim = [replace(hz, radius=SLIM_HULL_R) if hz.kind == "ship_hull" else hz for hz in hazards]
+            if slim == list(hazards) or not super()._plan_route(pos, goal, slim):
+                return False
+        if goal == self._spot_goal and not self._closing_in and (
+                any(ocean_cheb(goal, (f.x, f.y)) < self._keep(f) for f in self._placed())
+                or self._in_reach_s(pos, self.route[self.route_idx:]) > ROUTE_RISK_S):
+            self.route, self.route_idx, self.route_goal = [], 0, None
+            return False
+        if ocean_cheb(self.route[-1], goal) <= self.om.cell:
+            self.route[-1] = goal               # (the router ends on a cell's middle)
+        return True
+
+    def _placed(self) -> list[Foe]:
+        """The hostile ships whose place is sure enough to give up a spot for. The others show theirs as we near."""
+        return [f for f in self.foes if f.spread <= SURE_TILES]
+
+    @staticmethod
+    def _keep(f: Foe) -> float:
+        """How far from it a berth has to be: less while the ship is out of view and its place may be out by some tiles
+        (more than its cloud says: 4 tiles with a spread of 1.7), or a good spot is written off for a wrong guess."""
+        return KEEP_R if f.spread == 0.0 else KEEP_R - 5.0 - f.spread
+
+    def _keep_route(self, w, pos, hazards, spy, captcha_up, scan_t, spy_refreshed, now) -> None:
+        super()._keep_route(w, pos, hazards, spy, captcha_up, scan_t, spy_refreshed, now)
+        if spy_refreshed and self.phase == "to_spot" and self.target_spot is not None and not self._closing_in \
+                and any(ocean_cheb(self._spot_goal, (f.x, f.y)) < self._keep(f) for f in self._placed()):
+            # a ship by the spot has shown where it lies: another side of the spot, or none
+            at = self._lie_at(pos, self.target_spot, hazards)
+            if at is not None:
+                self._spot_goal = at
+            if at is None or not self._plan_route(pos, at, hazards):
+                log(f"no side of Fishing Spot {self.target_spot[0]},{self.target_spot[1]} is clear of the ships by it: leaving it")
+                self._abandon_spot()
+
+    def _in_reach_s(self, pos, legs) -> float:
+        """Seconds of sailing `legs` from `pos` inside a hostile ship's reach, which it is not in already."""
+        foes = [f for f in self._placed() if ocean_cheb(pos, (f.x, f.y)) > ENGAGE_R]
+        if not foes:
+            return 0.0
+        a, n_in = (float(pos[0]), float(pos[1])), 0
+        for b in legs:
+            dx, dy = wrap_dx(a[0], b[0]), b[1] - a[1]
+            n = max(1, int(max(abs(dx), abs(dy)) // 2))
+            for i in range(1, n + 1):
+                p = a[0] + dx * i / n, a[1] + dy * i / n
+                n_in += any(ocean_cheb(p, (f.x, f.y)) <= ENGAGE_R - 1 for f in foes)
+            a = (float(b[0]), float(b[1]))
+        return n_in * 2 * 0.17
+
+    def _sail_along_route(self, pos, boat, hazards, now: float, *, final_arrival_r: float = lf.SPOT_ARRIVAL_R):
+        """(arrived, given up): the pilot's command for this tick along `self.route`."""
+        if not self.route or self._server_quiet:
+            return False, False
+        while self.route_idx < len(self.route) - 1 and self._past(pos, self.route_idx):
+            self.route_idx += 1
+        last = self.route_idx == len(self.route) - 1
+        if self.phase in ("to_dock", "castaway"):
+            final_arrival_r = min(final_arrival_r, DOCK_ARRIVAL_R)
+        if self.phase == "to_spot" and self.route[-1] == self._spot_goal:
+            final_arrival_r = SPOT_ARRIVAL_R
+        act = self.helm.step(pos, int((boat or {}).get("facing") or 0), self.route[self.route_idx:],
+                             arrival_r=final_arrival_r, final=last, room=self._hull_room, foes=self.foes,
+                             open_water=self.om.clearance_tiles(*pos) >= OPEN_TILES, now=now)
+        boxed = self.helm.boxed_t is not None and now - self.helm.boxed_t >= BOXED_CALL_S
+        if boxed and not self._boxed_told:
+            log(f"boxed in at {pos[0]},{pos[1]}: no room to move the ship")
+            self._juncture("stuck_at_sea", "attention", f"{self.cfg.ship_name} is boxed in at {pos[0]},{pos[1]}: no room "
+                           "to move a tile; waiting for a gap", pos=list(pos), phase=self.phase)
+        self._boxed_told = boxed
+        if act.command and not self.cfg.dry_run:
+            boat_ctl.send_cmd(self.io, act.command)
+        if self._said is not None and now - self._ai_t >= AI_EVERY_S:
+            self._with_ai(*self._said[0], **self._said[1])
+        if act.stalled and self.cfg.dry_run:
+            self.helm.reset()
+        elif act.stalled:
+            self.stats.stalls += 1
+            log(f"helm stall {self.helm.stall_count} at {pos[0]},{pos[1]} ({self.phase})")
+            if self.helm.stall_count >= lf.STALL_ABORT_LIMIT:
+                return False, True
+            if self.route_goal is not None:
+                self._plan_route(pos, self.route_goal, hazards + self.helm.blocked_hazards(now))
+        if act.arrived and last:
+            self.route, self.route_idx = [], 0
+            return True, False
+        return False, False
+
+    # ------------------------------------------------------------ what the Live page shows of it
+    def _with_ai(self, *a, **kw):
+        """The intent, with what the pilot weighs in `ai`; said again every AI_EVERY_S under way."""
+        self._said, self._ai_t = (a, kw), self.clock()
+        self._say_intent(*a, **kw, ai=self._ai())
+
+    def _ai(self) -> dict:
+        """viz/src/types.ts FishingAi."""
+        look = self.helm.look
+
+        def thin(way):
+            return [[int(x), int(y)] for x, y in way[::3]] + ([[int(way[-1][0]), int(way[-1][1])]] if len(way) % 3 != 1 else [])
+        helm = {"cmd": look.command, "chosen": thin(look.chosen) if look.chosen else [],
+                "rejected": [thin(w) for w in look.rejected]}
+        if self.route:
+            helm["pose"] = [int(self.route[-1][0]), int(self.route[-1][1]), self._helm_facing & 6]
+        return {"helm": helm}
+
+    def _past(self, pos, i: int) -> bool:
+        """Waypoint `i` is reached, or lies behind us on the way to the one after it."""
+        a, b = self.route[i], self.route[i + 1]
+        if ocean_dist(pos, a) <= lf.WAYPOINT_ARRIVAL_R:
+            return True
+        lx, ly = wrap_dx(a[0], b[0]), b[1] - a[1]
+        px, py = wrap_dx(a[0], pos[0]), pos[1] - a[1]
+        n2 = lx * lx + ly * ly
+        along = (px * lx + py * ly) / n2 if n2 else 0.0
+        return along > 0 and math.hypot(px - along * lx, py - along * ly) <= lf.WAYPOINT_ARRIVAL_R
+
+    # ------------------------------------------------------------ Fishing Spots
+    def _pick_spot(self, spy, origin, *, recent_spots=(), ship_hazards=(), toward=None, max_detour: float = 95.0,
+                   max_backtrack: float = 25.0, **_):
+        """The row of the spot that is soonest fished: by where the belief has it, with a place to lie out of every
+        hostile ship's reach."""
+        best, best_s = None, math.inf
+        tracks = self.belief.spots()
+        players = [hz for hz in ship_hazards if hz.kind.startswith("player_")]
+        watched = [hz for hz in ship_hazards if hz.kind == "watched_ship"]
+        for r in spy.rows:
+            if r.kind != "fishing_spot":
+                continue
+            guess = r.est_pos(origin)
+            tr = min((t for t in tracks if abs(t.distance - r.distance) <= 2),
+                     key=lambda t: ocean_dist(t.mean(), guess), default=None)
+            at, spread = (tr.mean(), tr.spread()) if tr is not None else (guess, r.distance * 0.25)
+            if any(ocean_dist(at, p) <= 28.0 for p in recent_spots):
+                continue
+            if any(ocean_dist(at, (hz.x, hz.y)) < lf.PLAYER_SPOT_AVOID_R for hz in players) or \
+                    any(ocean_dist(at, (hz.x, hz.y)) < WATCH_R for hz in watched):
+                continue
+            if spread <= PINNED_TILES and self._lie_at(origin, at, ()) is None:
+                continue
+            s = time_to(wrap_dx(origin[0], at[0]), at[1] - origin[1], 0)
+            s += 4.0 * sum(ocean_dist(at, (hz.x, hz.y)) < hz.radius for hz in ship_hazards if hz.kind in ("npc_ship", "npc_region"))
+            if toward is not None:
+                rest, now = ocean_dist(at, toward), ocean_dist(origin, toward)
+                extra = r.distance + rest - now
+                if extra > max_detour or rest > now + max_backtrack:
+                    continue
+                s = 0.17 * extra + 0.35 * s
+            if s < best_s:
+                best, best_s = r, s
+        return best
+
+    def _lie_at(self, pos, spot, hazards, *, near: int = SPOT_NEAR, far: int = SPOT_FAR) -> tuple[int, int] | None:
+        """Where our ship lies to fish `spot`: soonest reached, close by, and KEEP_R from every hostile ship. None when
+        there is no such water."""
+        r = far
+        dx, dy = np.meshgrid(np.arange(-r, r + 1), np.arange(-r, r + 1))
+        d = np.maximum(np.abs(dx), np.abs(dy))
+        ok = (d >= near) & (np.hypot(dx, dy) <= far + 0.5)     # (the throw is given up beyond that: _work)
+        dx, dy, d = dx[ok], dy[ok], d[ok]
+        sx, sy = int(round(spot[0])), int(round(spot[1]))
+        x, y = sx + dx, sy + dy
+        cell = self.om.cell
+        cx, cy = np.clip(x // cell, 0, self.om.w - 1), np.clip(y // cell, 0, self.om.h - 1)
+        water = self.om.clearance[cy, cx] >= 2
+        if self.om.wraps:                       # on the spot's own side of the seam: nothing is seen across it
+            water &= (x < ocean_nav.WRAP_EAST_X) & (x >= ocean_nav.WRAP_WEST_X)
+        for hz in hazards:
+            if hz.hard and hz.kind != "fishing_spot":
+                hx, hy = wrap_dx(sx, hz.x), hz.y - sy
+                if max(abs(hx), abs(hy)) <= hz.radius + far + 2:
+                    water &= np.hypot(dx - hx, dy - hy) > hz.radius + 2
+
+        # clear of each ship by where it seems to be, and the better the more there is to spare for a wrong guess and for
+        # where the ship comes to lie
+        ok, short = water, np.zeros(len(dx))
+        for f in self.foes:
+            fx, fy = wrap_dx(sx, f.x), f.y - sy
+            d_foe = np.maximum(np.abs(dx - fx), np.abs(dy - fy))
+            if f.spread <= SURE_TILES:
+                ok = ok & (d_foe >= self._keep(f))
+            short = np.maximum(short, KEEP_R + SPOT_ARRIVAL_R + f.spread - d_foe)
+        if not ok.any():
+            return None
+        px, py = wrap_dx(sx, pos[0]), pos[1] - sy
+        way = np.maximum(np.abs(dx - px), np.abs(dy - py)) * 0.17
+        score = np.where(ok, way + 0.35 * (d - near) + SHORT_COST_S * short - 0.3 * np.minimum(self.om.clearance[cy, cx], 4), np.inf)
+        i = int(np.argmin(score))
+        return int(x[i]), int(y[i])
+
+    def _spot_standoff_goal(self, pos, spot_xy, hazards, **_) -> tuple[int, int]:
+        at = self._lie_at(pos, spot_xy, hazards)
+        if at is None:
+            # nowhere out of reach: the route there is judged by what it costs (_plan_route)
+            at = super()._spot_standoff_goal(pos, spot_xy, hazards)
+            if any(ocean_cheb(at, (f.x, f.y)) < self._keep(f) for f in self._placed()):
+                at = (int(spot_xy[0]), int(spot_xy[1]))
+        self._spot_goal = at
+        return at
+
+    def _can_fish_here(self, w, pos, s_xy) -> bool:
+        return super()._can_fish_here(w, pos, s_xy) and not any(ocean_cheb(pos, (f.x, f.y)) < KEEP_R for f in self.foes)
+
+    def _patrol_to(self, pos, hazards) -> tuple[int, int] | None:
+        """The leg that shows the most water not searched lately for its time, clear of the ships where it can be."""
+        t, radius = self.wall(), self.belief.other_radius or 160
+        best, best_s = None, -math.inf
+        x_max, y_max = self.om.w * self.om.cell, self.om.h * self.om.cell
+        for dist in PATROL_DISTS:
+            for k in range(16):
+                dx, dy = dist * math.cos(k * math.pi / 8), dist * math.sin(k * math.pi / 8)
+                x, y = pos[0] + dx, pos[1] + dy
+                if self.om.wraps:
+                    x = (x - ocean_nav.WRAP_WEST_X) % ocean_nav.WRAP_WIDTH + ocean_nav.WRAP_WEST_X
+                if not (0 <= x < x_max and 0 <= y < y_max) or not self.om.is_sailable(x, y, 3) or not self.om.reachable(pos, (x, y)):
+                    continue
+                if any(ocean_dist((x, y), v) < 20 for v in self.visited_patrol[-3:]):
+                    continue                # one we were at, or had no route to
+                new = self.belief.coverage.fresh((x, y), radius, t)
+                s = new / (dist * 0.17 + PATROL_START_S)
+                if any(ocean_dist((x, y), (hz.x, hz.y)) < hz.radius for hz in hazards):
+                    s -= 1.0
+                if s > best_s:
+                    best, best_s = (int(x), int(y)), s
+        return best
+
+    def _work(self, *a, **kw) -> str:
+        was, spot, throws = self.phase, self.target_spot, self.fisher.throws
+        res = super()._work(*a, **kw)
+        if was == "fish" and self.phase == "to_spot" and self.target_spot == spot and self.fisher.throws == throws:
+            n = self._empty[1] + 1 if self._empty[0] == spot else 1
+            self._empty = spot, n
+            if n >= EMPTY_MAX:
+                log(f"nothing to throw at from here at Fishing Spot {spot[0]},{spot[1]}, {n} times: leaving it")
+                self._abandon_spot()
+                return self.phase
+        return res
+
+    def _start_castaway_delivery(self, ca, town, pos, hazards) -> bool:
+        if not super()._start_castaway_delivery(ca, town, pos, hazards):
+            return False
+        dm = self.castaway_dock
+        if ocean_dist(pos, (dm["x"], dm["y"])) <= 20:
+            n = self._deliveries[ca.serial] = self._deliveries.get(ca.serial, 0) + 1
+            if n > DELIVERY_TRIES:
+                log(f"castaway 0x{ca.serial:08X} stays aboard at {dm['name']}: no more tries")
+                self.skipped_castaways.add(ca.serial)
+        return True
+
+    # ------------------------------------------------------------ NPC ships
+    def _avoid_npcs(self, pos, own_boat, hazards, now: float) -> bool:
+        """A hostile ship about to come for us, or after us: under way the route and the pilot keep off it; a ship lying
+        at its work goes round the spot, or runs until the last of them has let go."""
+        dock = self.target_dock
+        near = [f for f in self.foes if ocean_cheb(pos, (f.x, f.y)) <= (
+            CLEAR_R if self._dodging else ENGAGE_R + (f.vx != 0 or f.vy != 0))]
+        docking = self.phase == "dock" or (self.phase == "to_dock" and dock is not None
+                                           and ocean_cheb(pos, (dock["x"], dock["y"])) <= lf.DOCK_RUN_R
+                                           and not (near and not self._dodging and now >= self._press_on_until
+                                                    and self._squeezed(pos, near)))
+        if not near or docking:
+            if self._dodging:
+                self._dodging, self._dodge_goal = False, None
+                self.route, self.route_idx, self.route_goal = [], 0, None
+            return False
+        if not self._dodging:
+            self._box = None
+            bound = self.route[-1] if self.route else None
+            tight = self._squeezed(pos, near) and now >= self._press_on_until
+            if tight:
+                self._turnbacks = [t for t in self._turnbacks if now - t < TURNBACK_S] + [now]
+                if len(self._turnbacks) >= TURNBACK_MAX:
+                    self._turnbacks, self._press_on_until = [], now + TURNBACK_S
+                log(f"no room past an NPC ship ahead at {pos[0]},{pos[1]}: turning back ({self.phase})")
+            if self.phase in ("sail", "to_dock", "castaway") and bound is not None and not tight:
+                return False
+            if not tight and self.phase == "to_spot" and self._spot_goal is not None and self.route \
+                    and all(ocean_cheb(self._spot_goal, (f.x, f.y)) >= KEEP_R for f in self.foes):
+                return False
+            if not tight and self.target_spot is not None and self.phase in ("fish", "fight", "to_spot") \
+                    and self._move_round(pos, hazards):
+                return False
+            self._dodging = True
+            self._dodge_goal = None
+            if self.target_spot is not None:
+                log(f"leaving Fishing Spot {self.target_spot[0]},{self.target_spot[1]}: an NPC ship "
+                    f"{min(ocean_cheb(pos, (f.x, f.y)) for f in near):.0f} tiles off")
+                self._abandon_spot()
+            self.target_corpse = None
+            self.phase = "sail"
+        if (self._dodge_goal is None or not self.route or now - self._dodge_plan_t >= ESCAPE_PLAN_S) \
+                and not self._plan_dodge(pos, hazards, now):
+            if self._boxed_in(pos, now):
+                return False
+            self._set_intent(f"Steering clear of NPC ship ({len(near)}): no water to run to", "sail")
+            return False                        # nowhere to run: go on with the work rather than lie under fire idle
+        if self._boxed_in(pos, now):
+            return False                        # the dock phase takes it from here
+        self._set_intent(f"Steering clear of NPC ship ({len(near)})", "sail", target=self._dodge_goal)
+        arrived, given_up = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=8.0)
+        if arrived or given_up:
+            self._dodge_goal = None
+            if given_up:
+                self.helm.reset()
+        return True
+
+    def _squeezed(self, pos, near) -> bool:
+        """The way ahead passes close by one of the ships coming for us with no room to give way: between it and a pier, or
+        between two of them, the ship is caught for good."""
+        crowd = sum(ocean_cheb(pos, (f.x, f.y)) <= CROWD_R for f in self.foes) >= 2
+        a, left = (float(pos[0]), float(pos[1])), SQUEEZE_AHEAD
+        for b in self.route[self.route_idx:]:
+            dx, dy = wrap_dx(a[0], b[0]), b[1] - a[1]
+            n = max(1, int(max(abs(dx), abs(dy)) // 4))
+            for i in range(1, n + 1):
+                p = a[0] + dx * i / n, a[1] + dy * i / n
+                if (crowd or self.om.clearance_tiles(*p) <= SQUEEZE_TILES) and any(ocean_cheb(p, (f.x, f.y)) <= SQUEEZE_R for f in near):
+                    return True
+                left -= 4
+                if left <= 0:
+                    return False
+            a = (float(b[0]), float(b[1]))
+        return False
+
+    def _boxed_in(self, pos, now: float) -> bool:
+        """Under fire and not getting away, with a Dockmaster beside us: the ship is docked, which ends the voyage with
+        everything safe. (Two hulls can close on a ship that lies at a dock; no helm gets it out then.)"""
+        if self._box is None or ocean_cheb(pos, self._box[0]) > BOXED_TILES:
+            self._box = pos, now
+        if now - self._box[1] < BOXED_S:
+            return False
+        dm = boat_dock.is_friendly_dockmaster_nearby(
+            self._last_st["world"], pos, mem_con=self.mem.con if self.mem else None, max_dist=11.0, exclude_lawless=True)
+        if dm is None:
+            return False
+        log(f"boxed in by NPC ships beside {dm['name']}: docking here")
+        self._job_event("boxed_in", pos, dock=dm["name"])
+        self.target_dock, self.want_dock_after_crate = dm, True
+        self._dodging, self._dodge_goal, self._box = False, None, None
+        self._stop_ship(now)
+        self.phase = "dock"
+        return True
+
+    def _move_round(self, pos, hazards) -> bool:
+        """To the side of our spot that the ships coming near don't reach. False: there is none."""
+        spot = self.target_spot
+        n = self._reposed[1] if self._reposed[0] == spot else 0
+        at = self._lie_at(pos, spot, hazards) if n < REPOSE_MAX else None
+        if at is None or not self._plan_route(pos, at, hazards):
+            return False
+        self._reposed = (spot, n + 1)
+        self._spot_goal = at
+        self._closing_in = False
+        self.phase = "to_spot"
+        log(f"round Fishing Spot {spot[0]},{spot[1]} to {at[0]},{at[1]}, off an NPC ship")
+        return True
+
+    def _plan_dodge(self, pos, hazards, now: float) -> bool:
+        """The soonest way out of every hostile ship's leash, past them where there is no other."""
+        self._dodge_plan_t = now
+        hard = [hz for hz in hazards if hz.hard] + [
+            Hazard(f.x, f.y, radius=BERTH_R, weight=BERTH_W, hard=False, kind="npc_ship") for f in self.foes]
+        ends = []
+        for dist in ESCAPE_DISTS:
+            for k in range(16):
+                gx, gy = pos[0] + dist * math.cos(k * math.pi / 8), pos[1] + dist * math.sin(k * math.pi / 8)
+                if self.om.wraps:
+                    gx = (gx - ocean_nav.WRAP_WEST_X) % ocean_nav.WRAP_WIDTH + ocean_nav.WRAP_WEST_X
+                if not self.om.is_sailable(gx, gy, 3):
+                    continue
+                room = min(ocean_cheb((gx, gy), (f.x, f.y)) for f in self.foes)
+                if room < CLEAR_R + 4:
+                    continue
+                goal = int(gx), int(gy)
+                # the straight way there, and how long it lies in reach
+                s = 0.17 * dist + 2.0 * PASS_COST_S * self._reach_s(pos, goal)
+                s += 30.0 * any(ocean_dist(goal, (hz.x, hz.y)) < hz.radius for hz in hazards if hz.kind.startswith("player_"))
+                if goal == self._dodge_goal:
+                    s -= 3.0
+                ends.append((s, goal))
+        ends.sort()
+        best, best_s = None, math.inf
+        for s, goal in ends[:ESCAPE_TRIES]:
+            if not (self.om.reachable(pos, goal) and self._plan_route(pos, goal, hard)):
+                continue
+            legs = self.route[self.route_idx:]
+            track = [pos, *legs]
+            s = sum(0.17 * ocean_cheb(a, b) + PASS_COST_S * self._reach_s(a, b) for a, b in zip(track, track[1:]))
+            if s < best_s:
+                best, best_s = (self.route, self.route_idx, goal), s
+        if best is None:
+            self.route, self.route_idx, self.route_goal = [], 0, None
+            return False
+        self.route, self.route_idx, self.route_goal = best
+        self._dodge_goal = best[2]
+        return True
+
+    def _reach_s(self, a, b) -> float:
+        """Seconds a straight leg spends within ENGAGE_R of a hostile ship, more the nearer it passes."""
+        dx, dy = wrap_dx(a[0], b[0]), b[1] - a[1]
+        n = max(1, int(max(abs(dx), abs(dy)) // 3))
+        total = 0.0
+        for i in range(1, n + 1):
+            p = a[0] + dx * i / n, a[1] + dy * i / n
+            for f in self.foes:
+                d = ocean_cheb(p, (f.x, f.y))
+                if d <= ENGAGE_R:
+                    total += 1.0 + (ENGAGE_R - d) / 12.0
+        return total * 0.17 * max(abs(dx), abs(dy)) / n
+
+    def _find_distant_corpse(self, world, pos):
+        """Not one that lies within a hostile ship's reach."""
+        found = super()._find_distant_corpse(world, pos)
+        if found is not None and any(ocean_cheb(found[1], (f.x, f.y)) < KEEP_R - 4 for f in self.foes):
+            return None
+        return found
+
+
+def main(argv=None) -> int:
+    return lf.main(argv, runner=OceanLoop)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

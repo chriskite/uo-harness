@@ -28,7 +28,7 @@ DIST_SIGMA = 1.0                        # tiles: a still contact's distance is e
 MAX_SPEED = 7.5                         # tiles/s: the 6.5 cap with a speed ability (know 11872)
 MOVED_TILES = 2.5                       # a place that would have to move this far between rows wasn't lying still
 SCAN_GAP_S = 6.01
-FORGET_S = {"fishing_spot": 900.0, "npc_ship": 300.0, "player": 45.0}   # unseen this long, a track is dropped
+FORGET_S = {"fishing_spot": 900.0, "npc_ship": 900.0, "player": 45.0}   # unseen this long, a track is dropped
 MOVING_UNSEEN_S = 45.0                  # unseen this long, a moving place is no knowledge: only what lay still is kept
 STILL_P = {"fishing_spot": 1.0, "npc_ship": 0.9, "player": 0.35}    # NPC ships lie still until someone comes near
 COURSE_CHANGE_P = 0.12                  # share of a moving cloud put on a new course each search
@@ -115,25 +115,32 @@ class Track:
     rows: int = 1
     serial: int | None = None   # in view: its multi
     infamy: int = 0             # the least that explains its farthest row
+    _sums: tuple = (None, None, None, (0.0, 0.0), 0.0)      # the arrays `_measure` last saw, and what it made of them
 
     @property
     def group(self) -> str:
         return "player" if self.kind.startswith("player_") else self.kind
 
+    def _measure(self) -> tuple:
+        """Middle and spread, asked several times a tick and new only when a search gave the cloud new arrays."""
+        if not (self._sums[0] is self.x and self._sums[1] is self.y and self._sums[2] is self.w):
+            x0 = float(self.x[int(np.argmax(self.w))])
+            dx, _ = _offsets(x0, 0.0, self.x, self.y)
+            mx, my = float(_wrap(np.array(x0 + float(np.sum(self.w * dx))))), float(np.sum(self.w * self.y))
+            dx, dy = _offsets(mx, my, self.x, self.y)
+            self._sums = self.x, self.y, self.w, (mx, my), float(math.sqrt(np.sum(self.w * (dx * dx + dy * dy))))
+        return self._sums
+
     def mean(self) -> tuple[float, float]:
         """The cloud's middle (across the seam too)."""
-        x0 = float(self.x[int(np.argmax(self.w))])
-        dx, _ = _offsets(x0, 0.0, self.x, self.y)
-        return float(_wrap(np.array(x0 + float(np.sum(self.w * dx))))), float(np.sum(self.w * self.y))
+        return self._measure()[3]
 
     def velocity(self) -> tuple[float, float]:
         return float(np.sum(self.w * self.vx)), float(np.sum(self.w * self.vy))
 
     def spread(self) -> float:
         """Root mean square distance of the cloud from its middle, in tiles."""
-        mx, my = self.mean()
-        dx, dy = _offsets(mx, my, self.x, self.y)
-        return float(math.sqrt(np.sum(self.w * (dx * dx + dy * dy))))
+        return self._measure()[4]
 
     def still_share(self) -> float:
         return float(np.sum(self.w[(self.vx == 0) & (self.vy == 0)]))
@@ -205,6 +212,7 @@ class OceanBelief:
         self.vel = (0.0, 0.0)
         self._pos_log: list[tuple[float, float, float]] = []
         self._scan_t: float | None = None
+        self._page: tuple[tuple, tuple[float, float]] | None = None     # the last search's rows, and from where
         self._ids = itertools.count(1)
 
     # ------------------------------------------------------------ input
@@ -225,7 +233,17 @@ class OceanBelief:
             self.player_radius, self.other_radius = spy.player_radius, spy.other_radius
             sights = [Sight(r.kind, r.name, r.distance, fs.COMPASS_ANGLES[r.direction.lower()])
                       for r in spy.rows if r.direction.lower() in fs.COMPASS_ANGLES]
-            self.scan(sights, (float(scan["x"]), float(scan["y"])), t, full=len(spy.rows) >= 8)
+            origin = float(scan["x"]), float(scan["y"])
+            # the page is sent again with its old rows on every click on it (Track, Continuous Search): the same rows from
+            # another place are no search made there
+            page = tuple((s.kind, s.name, s.distance, s.bearing) for s in sights)
+            again = self._page is not None and page == self._page[0] and page and max(
+                abs(wrap_dx(self._page[1][0], origin[0])), abs(origin[1] - self._page[1][1])) >= 2
+            if again:
+                fresh = False
+            else:
+                self._page = page, origin
+                self.scan(sights, origin, t, full=len(spy.rows) >= 8)
         self._forget(now)
         return fresh
 

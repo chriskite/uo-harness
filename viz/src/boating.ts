@@ -577,6 +577,21 @@ export function trackChips(t: BeliefTrack): TrackChip[] {
   return out;
 }
 
+/** The tiles Prom Night (a medium dragonship, multi 0xC) lies on at a pose: [x0, y0, x1, y1), ends left out. Her bow
+ * reaches a tile less far from her middle than her stern. */
+export function ghostHull([x, y, facing]: [number, number, number]): [number, number, number, number] {
+  switch (facing & 6) {
+    case 0:
+      return [x - 2, y - 5, x + 3, y + 7];
+    case 2:
+      return [x - 6, y - 2, x + 6, y + 3];
+    case 4:
+      return [x - 2, y - 6, x + 3, y + 6];
+    default:
+      return [x - 5, y - 2, x + 7, y + 3];
+  }
+}
+
 /** The tile a track's course leads to in BELIEF_ARROW_S, or null while it seems to lie still. */
 export function trackHeading(t: BeliefTrack): Tile | null {
   const [vx, vy] = t.vel;

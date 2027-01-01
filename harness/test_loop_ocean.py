@@ -1,0 +1,197 @@
+"""The new ocean fishing runner (harness/loop_ocean.py) at sea in the simulated ocean: spots beside hostile ships, ships
+that come for us, narrows, patrols.
+
+    python harness/test_loop_ocean.py
+"""
+import copy
+import os
+import random
+import sys
+import unittest
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import escape  # noqa: E402
+import loop_fishing as lf  # noqa: E402
+import loop_ocean  # noqa: E402
+import ocean_nav  # noqa: E402
+import uomap  # noqa: E402
+from humanize import Human  # noqa: E402
+from ocean_pilot import Foe  # noqa: E402
+from sim import clock as simclock  # noqa: E402
+from sim import ocean, ocean_run  # noqa: E402
+from sim.link import SimLink  # noqa: E402
+
+OPEN = (2800, 2000)               # open sea, 300 tiles of it on every side
+OM = ocean_nav.OceanMap.load() if os.path.exists(os.path.join(uomap.INSTALL, "map0.uoo")) else None
+
+
+class Voyage:
+    """The runner on a sea with just these `ships` (dx, dy, faction, size) and `spots` (dx, dy) round OPEN."""
+
+    def __init__(self, ships=(), spots=(), start=(0, 60), seed=3):
+        sc = copy.deepcopy(ocean.load())
+        sc["player_ships"]["per_hour"] = 0
+        sc["npc_ships"]["count"] = max(1, len(ships))
+        sc["spots"]["count"] = max(1, len(spots))
+        w = self.w = ocean.OceanWorld(sc, seed=seed, start=(OPEN[0] + start[0], OPEN[1] + start[1]), ocean_map=OM)
+        for s, (dx, dy, faction, size) in zip(w.ships, ships):
+            z = sc["npc_ships"]["sizes"][size]
+            s.name, s.multi, s.cs, s.balls = f"a {size} {faction} ship", z["multi"], z["cs"][0], z["balls"]
+            s.hostile = faction not in sc["npc_ships"]["passive"]
+            s.x, s.y = OPEN[0] + dx, OPEN[1] + dy
+        if not ships:
+            w.ships[0].x, w.ships[0].y = 1000, 3900
+        for sp, (dx, dy) in zip(w.spots, spots):
+            ox, oy = OPEN[0] + dx - sp.x, OPEN[1] + dy - sp.y
+            sp.x, sp.y, sp.castaway = sp.x + ox, sp.y + oy, False
+            sp.props = [(ser, x + ox, y + oy, g, z) for ser, x, y, g, z in sp.props]
+        if not spots:
+            w.spots[0].x = 1000
+        w._xy = np.array([(s.x, s.y) for s in w.ships], dtype=np.float64)
+        w._new_spot = lambda away=0.0, _f=type(w)._new_spot: self._far(_f(w, away))
+        self.clock = simclock.SimClock(epoch=ocean_run.EPOCH)
+        self.link = SimLink(w, self.clock)
+        self.clock.on_advance = w.run_until
+        self.intents = []
+
+    @staticmethod
+    def _far(sp):
+        """A fished-out spot's successor, out of this test's way."""
+        sp.props = [(ser, x - sp.x + 1000, y - sp.y + 3900, g, z) for ser, x, y, g, z in sp.props]
+        sp.x, sp.y = 1000, 3900
+        return sp
+
+    def sail(self, seconds, until=None):
+        """The runner for `seconds`; returns it."""
+        c = self.clock
+        patched, state = simclock.install(c), random.getstate()
+        random.seed(3)
+        out, sys.stdout = sys.stdout, open(os.devnull, "w")
+        try:
+            run = loop_ocean.OceanLoop(escape.LinkIO(self.link), OM, lf.FishingConfig(max_min=0), clock=c.monotonic,
+                                       wall=c.time, sleep=c.sleep, human=Human("off", seed=3),
+                                       intent_fn=lambda text, **kw: self.intents.append((text, kw)))
+            st, evs = run.io.poll()
+            st = run._ensure_launched(st)
+            run.phase = "sail"
+            t0 = c.monotonic()
+            while c.monotonic() - t0 < seconds:
+                if run.step_once(st, evs, c.monotonic()) in ("done", "stopped") or (until is not None and until(run)):
+                    break
+                c.sleep(lf.TICK_S)
+                st, evs = run.io.poll()
+            return run
+        finally:
+            sys.stdout.close()
+            sys.stdout = out
+            random.setstate(state)
+            simclock.uninstall(patched)
+
+
+@unittest.skipUnless(OM is not None, "map0.uoo not installed")
+class AtSea(unittest.TestCase):
+    def test_a_spot_beside_a_hostile_ship_is_fished_from_its_far_side_unhurt(self):
+        """The plan's gate: a hostile ship 16-24 tiles to one side of a spot."""
+        for dx, dy in ((16, 0), (20, 0), (24, 0), (-20, 0), (0, 18), (0, -16), (16, 16), (-18, 14)):
+            with self.subTest(ship=(dx, dy)):
+                v = Voyage(ships=[(dx, dy, "orc", "medium")], spots=[(0, 0)])
+                run = v.sail(300, until=lambda r: r.stats.spots_fished >= 1)
+                self.assertEqual(run.stats.spots_fished, 1)
+                self.assertEqual(v.w.m["volleys"], 0)
+                self.assertEqual(v.w.m["npc_engaged"], 0)
+
+    def test_a_fisherman_ship_beside_a_spot_keeps_nobody_away(self):
+        v = Voyage(ships=[(9, 0, "fishing", "small")], spots=[(0, 0)])
+        run = v.sail(300, until=lambda r: r.stats.spots_fished >= 1)
+        self.assertEqual(run.stats.spots_fished, 1)
+
+    def test_a_spot_under_a_hostile_ship_is_left_alone(self):
+        v = Voyage(ships=[(6, 4, "orc", "medium")], spots=[(0, 0)])
+        v.sail(200)
+        self.assertEqual(v.w.m["throws"], 0)
+        self.assertEqual(v.w.m["volleys"], 0)
+
+    def test_a_ship_that_comes_for_us_at_a_spot_is_shaken_off(self):
+        v = Voyage(ships=[(200, 0, "orc", "medium")], spots=[(0, 0)])
+        v.sail(200, until=lambda r: r.fisher.throws >= 2)
+        s = v.w.ships[0]
+        s.x, s.y = v.w.x + 24, v.w.y            # comes into view beside us, and after us
+        v.w._xy[0] = (s.x, s.y)
+        v.sail(60)
+        self.assertGreater(ocean.cheb(s.x, s.y, v.w.x, v.w.y), 26)
+        self.assertLessEqual(v.w.m["volleys"], 1)
+
+    def test_the_intent_carries_the_helm_for_the_live_page(self):
+        v = Voyage(spots=[(0, 0)])
+        v.sail(12)
+        helms = [kw["ai"]["helm"] for _, kw in v.intents if kw["ai"]["helm"]["chosen"]]
+        self.assertGreater(len(helms), 5)
+        self.assertEqual(len(helms[-1]["pose"]), 3)
+        self.assertTrue(all(isinstance(n, int) for p in helms[-1]["chosen"] for n in p))
+
+
+@unittest.skipUnless(OM is not None, "map0.uoo not installed")
+class Choices(unittest.TestCase):
+    def setUp(self):
+        self.run_ = Voyage().sail(1)
+
+    def test_where_we_lie_is_out_of_every_hostile_ships_reach_and_in_reach_of_the_spot(self):
+        r = self.run_
+        r.foes = [Foe(OPEN[0] + 18, OPEN[1]), Foe(OPEN[0], OPEN[1] - 30)]
+        x, y = r._lie_at((OPEN[0] + 60, OPEN[1] + 60), OPEN, ())
+        self.assertTrue(all(ocean_nav.ocean_cheb((x, y), (f.x, f.y)) >= loop_ocean.KEEP_R for f in r.foes))
+        self.assertLessEqual(ocean_nav.ocean_cheb((x, y), OPEN), loop_ocean.SPOT_FAR)
+        r.foes = [Foe(OPEN[0] + dx, OPEN[1] + dy) for dx, dy in ((18, 0), (-18, 0), (0, 18), (0, -18))]
+        self.assertIsNone(r._lie_at(OPEN, OPEN, ()))
+
+    def test_a_berth_is_on_the_spots_own_side_of_the_seam(self):
+        """Nothing is seen across it: the ship lay at 4697 with the spot at 33 and had nothing to throw at."""
+        x, _ = self.run_._lie_at((4600, 1400), (36, 1400), ())
+        self.assertLess(x, 60)
+
+    def test_an_escape_ends_out_of_every_leash(self):
+        r = self.run_
+        r.foes = [Foe(OPEN[0] + 20, OPEN[1]), Foe(OPEN[0] - 15, OPEN[1] + 22)]
+        self.assertTrue(r._plan_dodge(OPEN, [], 0.0))
+        self.assertTrue(all(ocean_nav.ocean_cheb(r.route[-1], (f.x, f.y)) > loop_ocean.LEASH_R for f in r.foes))
+
+    def test_narrows_with_a_ship_in_them_are_not_entered(self):
+        """Seed 33: between an NPC ship and a pier at 4512,2575 our ship was caught for good."""
+        r = self.run_
+        r.route, r.route_idx = [(4518, 2570), (4506, 2582), (4498, 2582)], 0
+        self.assertTrue(r._squeezed((4518, 2557), [Foe(4525, 2582)]))
+        r.route = [(OPEN[0], OPEN[1] + 30)]
+        self.assertFalse(r._squeezed(OPEN, [Foe(OPEN[0] + 10, OPEN[1] + 20)]))
+
+    def test_the_next_patrol_leg_goes_where_no_search_has_been(self):
+        r = self.run_
+        now = r.wall()
+        r.belief.coverage.swept[:] = now
+        r.belief.coverage.sweep((OPEN[0] + 300, OPEN[1]), 190, -1e9)
+        to = r._patrol_to(OPEN, [])
+        self.assertGreater(to[0], OPEN[0] + 60)
+
+
+@unittest.skipUnless(OM is not None, "map0.uoo not installed")
+class HullMap(unittest.TestCase):
+    def test_the_gap_under_the_pier_is_shore_and_every_dock_stays_in_reach(self):
+        """Seed 45: the 4-tile router sent the ship under the pier at Anchor's Rest, 3862,534."""
+        import dockmasters
+        import hull
+        om = OM.for_hull(0xC, [hull.hull_tiles(0xC + f) for f in range(4)], cache_dir=None)
+        self.assertTrue(OM.is_sailable(3862, 534))
+        self.assertFalse(om.is_sailable(3862, 534))
+        sea = (4150, 1406)
+        for d in dockmasters.load_dockmasters(None):
+            was = OM.approach_point((d["x"], d["y"]), min_clearance=1, max_radius=11)
+            if was is None or not OM.reachable(sea, was):
+                continue
+            ap = om.approach_point((d["x"], d["y"]), min_clearance=1, max_radius=11)
+            self.assertTrue(ap is not None and om.reachable(sea, ap), d["name"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -8844,12 +8844,13 @@ mid-save wait's part only.
 
 ## The ocean (2026-12-31)
 
-An in-process server for ocean fishing (`docs/FISHING_AI.md` Phase 1), so the fishing runner (`loop_fishing.FishingLoop`,
-unchanged) can be scored offline. Like `HGWorld` it is a sibling of `World` and sits behind `SimLink`, so the runner reads
+An in-process server for ocean fishing (`docs/FISHING_AI.md` Phase 1), so the fishing runners (`loop_ocean.OceanLoop`, and the
+legacy `loop_fishing.FishingLoop`) can be scored offline. Like `HGWorld` it is a sibling of `World` and sits behind `SimLink`, so the runner reads
 live-shaped packets through the real client model.
 
 ```
 python harness/sim/ocean_run.py --runs 50                          # 50 voyages of 60 minutes: about 85 s
+python harness/sim/ocean_run.py --runs 50 --runner legacy          # the same voyages with the runner it is to replace
 python harness/sim/ocean_run.py --seed 7 --log run.log             # one voyage with the runner's log
 python harness/sim/ocean_run.py --runs 50 --spyglass avarite --net copperhide --tier 6     # another build
 python harness/sim/ocean_run.py --runs 50 --cannon-range 30        # NPC ships that fire farther than the 21 tiles measured

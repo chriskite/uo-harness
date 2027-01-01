@@ -30,6 +30,7 @@ import {
   shortenSpyglassName,
   spotShownExactly,
   trackHeading,
+  ghostHull,
   type Dockmaster,
   type FishingOverlay,
   type ShipHud,
@@ -55,7 +56,7 @@ import {
 import { screenDeltaToWorld, toScreen, toWorld, worldBounds, type Projection } from "../projection.ts";
 import { hpColor, hpFraction, intentGoal } from "../intent.ts";
 import { vizStore, type VizSnapshot } from "../store.ts";
-import type { BeliefTrack, HexSerial, OceanBelief, Tile, TrackingArrow } from "../types.ts";
+import type { BeliefTrack, FishingAi, HexSerial, OceanBelief, Tile, TrackingArrow } from "../types.ts";
 import { DIR_DELTAS, buildWalkLayer, divergence, truePosition, type WalkLayer } from "../walk.ts";
 
 export const MIN_ZOOM = 0.5;
@@ -156,6 +157,8 @@ interface Scene {
   goal: Tile | null;
   goalKind: string | null;
   intentRoute: Tile[];
+  /** The ocean runner's helm: its target pose and the courses it weighs (boat overlay only). */
+  helm: NonNullable<FishingAi["helm"]> | null;
   /** The running lumber job's grove (/api/lumber/grove) when on this facet, else null. */
   grove: GroveResponse | null;
   /** The running mining job's spot (/api/mining/ore) when on this facet, else null. */
@@ -268,6 +271,7 @@ function buildScene(
     goal: intentGoal(st?.intent, world),
     goalKind: st?.intent && intentGoal(st.intent, world) ? (st.intent.kind ?? "target") : null,
     intentRoute: Array.isArray(st?.intent?.route) ? st.intent.route : [],
+    helm: boatOverlay ? (st?.intent?.ai?.helm ?? null) : null,
     grove: grove?.spot && (grove.spot.facet ?? 0) === (self?.map ?? 0) ? grove : null,
     ore: ore?.spot && (ore.spot.facet ?? 0) === (self?.map ?? 0) ? ore : null,
     mainFacet: (self?.map ?? 0) === 0,
@@ -1552,6 +1556,54 @@ export function MapGrid({
       ctx.restore();
     }
 
+    // The ocean runner's helm: the courses it weighed (faint), the one it took, and the ship as it will lie.
+    if (s.helm && s.truth) {
+      const refX = s.truth[0];
+      const trace = (way: Tile[]) => {
+        ctx.beginPath();
+        way.forEach((p, i) => {
+          const [wx, wy] = C(seamX(p[0], refX), p[1]);
+          if (i === 0) ctx.moveTo(wx, wy);
+          else ctx.lineTo(wx, wy);
+        });
+        ctx.stroke();
+      };
+      ctx.save();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+      for (const way of s.helm.rejected) trace(way);
+      if (s.helm.chosen.length > 1) {
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#22d3ee";
+        trace(s.helm.chosen);
+      }
+      if (s.helm.pose) {
+        const [x0, y0, x1, y1] = ghostHull(s.helm.pose);
+        const gx = seamX(x0, refX);
+        const corners: Tile[] = [
+          [gx, y0],
+          [gx + x1 - x0, y0],
+          [gx + x1 - x0, y1],
+          [gx, y1],
+        ];
+        ctx.beginPath();
+        corners.forEach(([x, y], i) => {
+          // the outline runs round the tiles, half a tile outside their middles
+          const [cx, cy] = C(x - 0.5, y - 0.5);
+          if (i === 0) ctx.moveTo(cx, cy);
+          else ctx.lineTo(cx, cy);
+        });
+        ctx.closePath();
+        ctx.setLineDash([5, 4]);
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "rgba(34, 211, 238, 0.8)";
+        ctx.fillStyle = "rgba(34, 211, 238, 0.08)";
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     // Agent intent: where it's heading / what it's working on.
     if (s.goal && visible(s.goal[0], s.goal[1])) {
       const col = GOAL_COLORS[s.goalKind ?? ""] ?? DEFAULT_GOAL_COLOR;
@@ -1992,6 +2044,11 @@ export function MapGrid({
                 <span className="lg lg-ring-hostile" /> hostile NPC, {HOSTILE_RING_TILES} tiles
               </span>
             </>
+          )}
+          {scene.helm && (
+            <span title="the fishing runner's helm: the course it chose, faintly the ones it weighed, and the ship as it will lie at the end of its way">
+              <span className="lg lg-helm" /> course and berth
+            </span>
           )}
         </div>
       )}

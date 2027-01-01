@@ -74,6 +74,7 @@ class HullRoom:
         self.om = om
         self.multi = multi & ~3
         self.pos = pos
+        self._mask: np.ndarray | None = None
         # the solid tiles, as offsets from `pos` the short way round the ocean
         self.solid: set[tuple[int, int]] = set()
         for x, y, tiles in hulls:
@@ -113,8 +114,13 @@ class HullRoom:
                 return n - 1
         return most
 
-    def _free(self) -> np.ndarray:
+    def free(self) -> np.ndarray:
         """`fits` for every place within NEAR_TILES and each facing: [facing / 2, dy + NEAR_TILES, dx + NEAR_TILES]."""
+        if self._mask is None:
+            self._mask = self._free()
+        return self._mask
+
+    def _free(self) -> np.ndarray:
         reach = 12                                  # past the longest hull's end
         r = NEAR_TILES + reach
         n = 2 * r + 1
@@ -143,7 +149,7 @@ class HullRoom:
         gx, gy = wrap_dx(self.pos[0], goal[0]), goal[1] - self.pos[1]
         if max(abs(gx), abs(gy)) > NEAR_TILES - 2:
             return None
-        free = self._free()
+        free = self.free()
         o, size = NEAR_TILES, 2 * NEAR_TILES + 1
         start = (0, 0, (facing & 6) >> 1)
         cost = {start: 0.0}

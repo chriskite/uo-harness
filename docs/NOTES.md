@@ -15889,7 +15889,12 @@ Five captures, `20261230_181501`, `_205751`, `_215327`, `_233551`, `20261231_213
 
 - **Ship steps:** the gap between two `0xF6` steps is the speed byte x 10 ms + 20 ms (15 -> 0.172 s, 31 -> 0.332 s). The first
   step comes 0.225 s after the command, `[Stop` works at once, and a turn takes 0.55 s, the ship sailing on meanwhile.
-- **The seam:** eastbound 4699 -> 31, westbound 30 -> 4698. A crossing gains no tile (12 of 12).
+- **The seam:** eastbound 4699 -> 31, westbound 30 -> 4698. A crossing gains no tile (12 of 12). **Ship and crew cross as
+  one,** when the ship's own tile does: in 1,648 steps within 20 tiles of it nobody aboard was ever on the other side
+  (Logan stood at x 4703 with the ship at 4699). The simulator wrapped each on his own until 2027-01-01, which dropped the
+  ship from the client's model and was the one "sunk" voyage of its batches.
+- **A Spyglass page comes again on every click on it** (Track, Continuous Search), 0.04-0.06 s later, with its old rows: 113
+  times in `20261231_213615`, up to 19 tiles from where they were seen. It is no new search (`ocean_belief.OceanBelief`).
 - **Hulls, spot props and land are solid:** 49,731 steps, no overlap with a hull or a prop, 2 with land. A gap of one tile was
   seen 40 times with hulls and 32 with props. `ocean_nav.water_tiles` with the client's `multi.mul` is therefore an exact
   collision map (`harness/hull.py`; its drawn pieces leave holes for the mast, hatch and planks, which are filled). A

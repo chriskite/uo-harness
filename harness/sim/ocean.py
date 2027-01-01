@@ -422,33 +422,34 @@ class OceanWorld:
         return any((ox + a, oy + b) in ours for a, b in hull(multi)[2])
 
     def _carry(self):
-        """Logan and the boarders stand where the ship has taken them."""
+        """Logan and the boarders stand where the ship has taken them: over the seam too they stay beside its origin, and
+        cross when it does (0 of 1,648 live steps there had anyone on the other side)."""
         pl = self.player
         ox, oy = rotate(*pl.off, self.facing)
-        pl.x, pl.y = wrap_x(self.x + ox), self.y + oy
+        pl.x, pl.y = self.x + ox, self.y + oy
         for m in self.mobs.values():
             if m.off is not None:
                 ox, oy = rotate(*m.off, self.facing)
-                m.x, m.y = wrap_x(self.x + ox), self.y + oy
+                m.x, m.y = self.x + ox, self.y + oy
         for c in self.corpses.values():
             if c["off"] is not None:
                 ox, oy = rotate(*c["off"], self.facing)
-                c["x"], c["y"] = wrap_x(self.x + ox), self.y + oy
+                c["x"], c["y"] = self.x + ox, self.y + oy
 
     def _aboard(self) -> list:
         sh, pl = self.sc["ship"], self.player
         ents = [(pl.serial, pl.x, pl.y, -2)]
         for _n, ser, dx, dy in sh["crew"]:
             ox, oy = rotate(dx, dy, self.facing)
-            ents.append((ser, wrap_x(self.x + ox), self.y + oy, -2))
+            ents.append((ser, self.x + ox, self.y + oy, -2))
         ox, oy = rotate(0, -4, self.facing)
-        ents.append((self.hold, wrap_x(self.x + ox), self.y + oy, -5))
+        ents.append((self.hold, self.x + ox, self.y + oy, -5))
         ents += [(m.serial, m.x, m.y, -2) for m in self.mobs.values() if m.off is not None]
         ents += [(s, c["x"], c["y"], -2) for s, c in self.corpses.items() if c["off"] is not None]
         for i, (s, c) in enumerate(self.castaways.items()):
             if c["aboard"]:
                 ox, oy = rotate(0, 3 + i % 2, self.facing)
-                c["x"], c["y"] = wrap_x(self.x + ox), self.y + oy
+                c["x"], c["y"] = self.x + ox, self.y + oy
                 ents.append((s, c["x"], c["y"], -2))
         return ents
 
@@ -457,11 +458,11 @@ class OceanWorld:
         sh, pl = self.sc["ship"], self.player
         self.send(multi_packet(sh["serial"], sh["multi"] + (self.facing >> 1), self.x, self.y))
         ox, oy = rotate(0, -4, self.facing)
-        self.send(P.ground_item(self.hold, HATCH[self.facing], 1, wrap_x(self.x + ox), self.y + oy, -5),
+        self.send(P.ground_item(self.hold, HATCH[self.facing], 1, self.x + ox, self.y + oy, -5),
                   P.names([(self.hold, "ship's hold")]))
         for n, ser, dx, dy in sh["crew"]:
             ox, oy = rotate(dx, dy, self.facing)
-            self.send(P.mobile(ser, 400, wrap_x(self.x + ox), self.y + oy, -2, noto=2), P.name(ser, n))
+            self.send(P.mobile(ser, 400, self.x + ox, self.y + oy, -2, noto=2), P.name(ser, n))
         self.send(P.mobile(pl.serial, pl.body, pl.x, pl.y, pl.z, noto=1, d=pl.d, flags=0x40 if self.war else 0))
         for m in self.mobs.values():
             if m.off is not None:
@@ -516,6 +517,12 @@ class OceanWorld:
             self.m["blocked"] += 1          # the server says nothing (no such line in any capture): the ship lies still
             self._halt()
             return
+        if abs(x - self.x) > 1000:
+            # over the seam: what is in view there is sent afresh, the client has dropped it all
+            for o in (*self.near, *self.near_spots):
+                o.seen = False
+            if self.dock is not None:
+                self.dock["seen"] = False
         self.x, self.y = x, y
         self.m["tiles"] += 1
         self._carry()

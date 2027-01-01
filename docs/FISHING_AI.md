@@ -1,6 +1,6 @@
 # FISHING_AI.md — State-of-the-Art Game AI, Viz Live Telemetry, & Phased Implementation Plan for Ocean Fishing
 
-Status: **confirmed architecture & phased implementation plan (2026-12-31)**; Phase 1 is done.
+Status: **confirmed architecture & phased implementation plan (2026-12-31)**; Phases 1-3 are done.
 
 **This is a new runner** (user 2026-12-31). The phases build `harness/loop_ocean.py` and its parts on a branch. `harness/loop_fishing.py`, called the legacy runner here, is left as it is: it goes on fishing live, and it is the yardstick each phase is measured against in the simulator. Parts of it that work (Dockmaster, Hold, supplies, home, captcha, the gate) are imported, not rewritten. When the new runner beats it in the simulator and live (Phase 7), it takes over `ctl run fishing` and the branch replaces main; the legacy loop is deleted then. Companion to `docs/FISHING_LOOP.md` (the runner as currently built) and `docs/BOATING.md` (wire protocol, game systems, world model, and visualizer).
 
@@ -293,7 +293,24 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
 * **Also here, because every later phase learns from it:** `harness/fisher.py` (`FisherProfile`, the spot-skill formula, the outcome fit), the `fishing_throws` table, and the spot-skill bar. The new runner writes the throw rows once it fishes. A backfill script reads the five captures into the table.
 * **Acceptance Gate:** The backfill gives 1,675 throws and the small-fish rates of section 2.0. `FisherProfile` gives `181.8` / `191.8` on the last capture. Replaying the 29 sightings of section 2.0, every galleon and carrack row infers Infamy 0, the large dragonship infers above 0, and the number of evasions (29 today) is reported per rule. No tradesman ship is ever classed passive. In the simulator, against the ships' true places: the track's error against the wedge midpoint's, how soon a hunter is told from a passer-by, and how many harmless ships are called dangerous.
 
-### Phase 3: 4-Heading Kinodynamic Lattice A\*, Rail-Aware Goal Poses, & 11-Action Discrete MPC Helm
+### Phase 3: 4-Heading Kinodynamic Lattice A\*, Rail-Aware Goal Poses, & 11-Action Discrete MPC Helm — done 2027-01-01
+* **Result:** `harness/ocean_pilot.py` (the helm) and `harness/loop_ocean.py` (the runner's first version). `ocean_run.py --runner ocean|legacy` sails either on the same seeds. An hour at sea:
+
+@@TABLE@@
+
+* **Hull lost an hour is up, and it is not the sailing:** cannon fire is down by @@CAN@@. The rest is termites gnawing at the ship while it fishes, the same per spot as before, and there are more spots. Per net banked it is @@PER@@. Killing termites sooner is Phase 6.
+* **How it differs from the plan below, and why:**
+  * **No lattice over the whole ocean.** A diagonal tile takes as long as a straight one and the bow's three directions are all at full speed, so in open water facing decides little: `ocean_pilot.time_to` is exact there without a search. Facing matters in tight water, and there `HullRoom.thread` searches every tile and facing with the exact hull. The 4-tile router stays for the long way, on a map that leaves out water our hull has less than a quarter of a cell to lie in (`OceanMap.for_hull`).
+  * **No facing in the goals.** A berth 8-12 tiles from a spot reaches it whichever way the ship lies. Only its place is chosen, by how soon it is reached and how far it is from hostile ships (`_lie_at`). Corpses and Castaways are still approached the legacy way.
+  * **No broadside cones.** No capture shows that NPC ships fire only abeam; their reach is a square of 21 tiles.
+  * **Lawless water has no extra cost yet:** it comes with the sector data in Phase 6.
+* **What a short look ahead gets wrong,** each found by a voyage that lay or circled somewhere for half an hour (`harness/test_ocean_pilot.py` keeps them):
+  * Risk priced above a second's progress makes the ship wait for ever where its route passes a hostile ship. The router decides whether to pass, the pilot only how.
+  * A plan made afresh every tick puts its next turn off for ever. The plan in hand keeps its switch time and is dropped only for a clearly better one.
+  * The look ahead must reach past what it sails: waypoints by distance, not by number, and a second command that may end early.
+  * Land just past the horizon is news every other tick. With no progress for 4 s the ship follows an exact thread instead.
+* **What lost or trapped ships:** NPC ships measure their reach by the larger axis, so its corners are 34 tiles off; a ship that lies in a pier's gap with an NPC ship coming has to turn back; a route that treats another hull as a 22-tile wall finds no way out of a bay and lies under fire.
+
 * **Goal:** Time-optimal routing in $(cx, cy, \text{facing}, t)$ with `5x13` directional clearances, lawless-water cost, predicted NPC broadside/wake tubes, opposite-side spot standoffs (**Layer B**), proactive polygon-sweep MPC steering, and Live route/MPC visualization.
 * **Files:**
   * `harness/ocean_nav.py`: bump cache to `v3` (`clearance_ns`, `clearance_ew`, `clearance_rot`, `lawless_cost`); add `route_kinodynamic` over `(cx, cy, facing)` with true `6.23 / 3.05 t/s` + `1.1 s` turn costs, time-projected NPC broadside/wake costs, and `rail_goal_poses` (for spots, corpses, Castaways, and Dockmasters, maximizing hull distance from nearby hostile NPCs).

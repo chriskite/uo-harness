@@ -1,6 +1,6 @@
-"""Run the ocean fishing runner (loop_fishing.FishingLoop) against the simulated ocean (docs/SIM.md "The ocean").
+"""Run an ocean fishing runner (loop_ocean.OceanLoop, or the legacy loop_fishing.FishingLoop) against the simulated ocean (docs/SIM.md "The ocean").
 
-    python harness/sim/ocean_run.py [--runs N] [--seed S] [--minutes M] [--spyglass METAL] [--net LEATHER] [--tier N]
+    python harness/sim/ocean_run.py [--runner ocean|legacy] [--runs N] [--seed S] [--minutes M] [--spyglass METAL] [--net LEATHER] [--tier N]
                                     [--hunters PER_HOUR] [--cannon-range R] [--set module.NAME=value] [--log PATH] [--json]
 
 The runner is the real one in this process, its `time` replaced by the simulator's virtual clock (sim.clock), its Link
@@ -28,7 +28,7 @@ import cpu_budget  # noqa: E402
 
 EPOCH = 1798761600.0        # 2026-12-31 16:00 local: no event week
 SIM_CAP_S = 2400.0          # game time beyond --minutes after which a run is cut ("timeout")
-FISH_PHASES = ("fish", "fight", "loot")
+RUNNERS = {"ocean": ("loop_ocean", "OceanLoop"), "legacy": ("loop_fishing", "FishingLoop")}
 
 
 def scenario(a) -> dict:
@@ -73,8 +73,8 @@ class _Watch:
 
 
 def run_once(sc: dict, seed: int, minutes: float, *, hunters: float = 0.0, log: str | None = None, sets=(),
-             epoch: float = EPOCH) -> dict:
-    """One simulated voyage of `minutes`; its summary."""
+             epoch: float = EPOCH, runner: str = "ocean") -> dict:
+    """One simulated voyage of `minutes` by the `runner` of RUNNERS; its summary."""
     import escape
     import loop_fishing as lf
     import ocean_nav
@@ -108,12 +108,14 @@ def run_once(sc: dict, seed: int, minutes: float, *, hunters: float = 0.0, log: 
     state = random.getstate()
     random.seed(seed)
     wall0, held0 = _wall.perf_counter(), simclock.PAUSED_S
-    error, runner, watch = None, None, None
+    error, loop, watch = None, None, None
+    mod, cls = RUNNERS[runner]
     try:
-        runner = lf.FishingLoop(escape.LinkIO(link), om, lf.FishingConfig(max_min=minutes), clock=clock.monotonic,
-                                wall=clock.time, sleep=clock.sleep, human=Human("off", seed=seed), intent_fn=link.intent)
-        watch = _Watch(world, runner)
-        outcome = str(runner.run().get("end_reason"))
+        loop = getattr(importlib.import_module(mod), cls)(
+            escape.LinkIO(link), om, lf.FishingConfig(max_min=minutes), clock=clock.monotonic, wall=clock.time,
+            sleep=clock.sleep, human=Human("off", seed=seed), intent_fn=link.intent)
+        watch = _Watch(world, loop)
+        outcome = str(loop.run().get("end_reason"))
     except VoyageOver as e:
         outcome = e.why
     except Abort as e:
@@ -134,8 +136,8 @@ def run_once(sc: dict, seed: int, minutes: float, *, hunters: float = 0.0, log: 
     return {"seed": seed, "outcome": outcome, "error": error, "sim_s": round(clock.elapsed, 1), "wall_s": round(wall, 2),
             "speed_x": round(clock.elapsed / wall, 1) if wall > 0 else None, **{k: round(v, 3) if isinstance(v, float) else v
                                                                                for k, v in m.items()},
-            "skill": round(m["skill_sum"] / throws, 1), "stalls": runner.stats.stalls if runner else 0,
-            "evasions": runner.stats.player_evasions if runner else 0,
+            "skill": round(m["skill_sum"] / throws, 1), "stalls": loop.stats.stalls if loop else 0,
+            "evasions": loop.stats.player_evasions if loop else 0,
             "false_evasions": watch.false_evasions if watch else 0, "phases": dict(watch.phases) if watch else {}}
 
 
@@ -172,10 +174,10 @@ def aggregate(results: list[dict]) -> dict:
 
 def _pool_run(job):
     from sim import governor
-    sc, seed, minutes, hunters, log, sets = job
+    sc, seed, minutes, hunters, log, sets, runner = job
     governor.enter()
     try:
-        return run_once(sc, seed, minutes, hunters=hunters, log=log, sets=sets)
+        return run_once(sc, seed, minutes, hunters=hunters, log=log, sets=sets, runner=runner)
     finally:
         governor.leave()
 
@@ -187,7 +189,7 @@ def simulate(a, sc: dict) -> list[dict]:
     if a.log and a.runs > 1:
         os.makedirs(a.log, exist_ok=True)
     jobs = [(sc, s, a.minutes, a.hunters, (os.path.join(a.log, f"ocean_{s}.log") if a.runs > 1 else a.log) if a.log else None,
-             tuple(a.set)) for s in range(a.seed, a.seed + a.runs)]
+             tuple(a.set), a.runner) for s in range(a.seed, a.seed + a.runs)]
     workers = max(1, min(a.jobs, len(jobs)))
     db = live_db()
     gov = governor.Governor(workers, lambda: live_tasks(db), others_fn=None if a.runs <= SMALL_RUNS else other_batches)
@@ -206,6 +208,7 @@ def simulate(a, sc: dict) -> list[dict]:
 
 def arg_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--runner", choices=RUNNERS, default="ocean", help="the new runner, or the one it replaces")
     ap.add_argument("--runs", type=int, default=1, help="voyages, seeds seed..seed+runs-1")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--minutes", type=float, default=60.0, help="the runner's --max-min")

@@ -50,6 +50,11 @@ export function FishingJobPanel({ intent }: { intent: AgentIntent }) {
         <div className="small dim" style={{ marginTop: 4 }}>
           {intent.text}
         </div>
+        {intent.ai?.helm?.cmd && (
+          <div className="small" style={{ marginTop: 4 }} title="the pilot's steering command">
+            helm <span className="mono">{intent.ai.helm.cmd}</span>
+          </div>
+        )}
         <div className="kv-grid" style={{ marginTop: 8 }}>
           <span>special nets</span>
           <span className="mono">{tally.special_nets ?? 0}</span>

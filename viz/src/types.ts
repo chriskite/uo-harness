@@ -346,6 +346,19 @@ export interface StateResponse {
   grounds?: GroundsStatus | null;
 }
 
+/** The ocean runner's reasoning (harness/loop_ocean.py `_ai`), passed through the intent as it is. */
+export interface FishingAi {
+  helm?: {
+    /** The steering command in force, e.g. "[ForwardLeft"; null before the first. */
+    cmd: string | null;
+    /** Where the ship is bound, and the facing it is drawn with (0 N, 2 E, 4 S, 6 W). */
+    pose?: [number, number, number];
+    /** Tiles along the way the pilot chose, and along the other commands it weighed. */
+    chosen: Tile[];
+    rejected: Tile[][];
+  };
+}
+
 /** An agent runner's current intent (harness/proxy.py SessionTap.set_intent).
  * Proxy-side display data only; nothing reaches the server. */
 export interface AgentIntent {
@@ -370,6 +383,8 @@ export interface AgentIntent {
   started?: number;
   /** Planned waypoints (e.g. fishing ocean A* route). */
   route?: Tile[];
+  /** What the ocean runner (loop_ocean) weighs. */
+  ai?: FishingAi;
   /** Proxy wall clock (epoch s) when this step started (kept across merged updates). */
   since: number;
   /** History entries only: when the next intent replaced it (or it was cleared). */

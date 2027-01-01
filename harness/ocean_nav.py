@@ -37,6 +37,7 @@ WRAP_WIDTH = WRAP_EAST_X - WRAP_WEST_X   # 4668 tiles
 WRAP_THRESHOLD = WRAP_WIDTH // 2         # 2334 tiles
 
 CLEARANCE_CAP = 63                # max stored clearance in cells (63 * 4 = 252 tiles)
+HULL_ROOM = 4                     # of a cell's 16 tiles (OceanMap.for_hull)
 CACHE_VERSION = 2                 # 2: adds the routing graph
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -403,6 +404,47 @@ class OceanMap:
         clearance, graph = _load_grids(root, cache_path)
         om = cls(clearance, graph=graph)
         om._tiles_root = root or uomap.INSTALL
+        return om
+
+    def for_hull(self, multi: int, hulls, cache_dir: str | None = os.path.join(ROOT, "logs")) -> "OceanMap":
+        """This map for one ship: a cell with less than HULL_ROOM places for its hull, whichever way it faces, is shore (a
+        gap under a pier the router would send it through; no dock gets out of reach by it). `hulls`: its (dx, dy) tiles for each facing; `multi` names them in the cache (built in ~2 s)."""
+        path = None
+        if cache_dir is not None and self._tiles_root is not None:
+            path = os.path.join(cache_dir, f"ocean_hull_{multi:x}.npz")
+            st = os.stat(os.path.join(self._tiles_root, "map0.uoo"))
+            sig = np.array((CACHE_VERSION, HULL_ROOM, int(st.st_size), int(st.st_mtime), self.w, self.h), dtype=np.int64)
+            if os.path.exists(path):
+                try:
+                    with np.load(path) as z:
+                        if np.array_equal(z["sig"], sig):
+                            return self._with(z["clearance"].astype(np.uint8, copy=False),
+                                              _Graph(*(z[name] for name in _Graph.FIELDS)))
+                except Exception:
+                    pass
+        water = self.tiles
+        h, w = water.shape
+        c = self.cell
+        room = np.zeros((self.h, self.w), dtype=np.bool_)
+        for hull in hulls:
+            here = np.ones((h, w), dtype=np.bool_)
+            for dx, dy in hull:
+                y0, y1, x0, x1 = max(0, -dy), min(h, h - dy), max(0, -dx), min(w, w - dx)
+                here[y0:y1, x0:x1] &= water[y0 + dy:y1 + dy, x0 + dx:x1 + dx]
+                here[:y0] = here[y1:] = False
+                here[:, :x0] = here[:, x1:] = False
+            room |= here[:self.h * c, :self.w * c].reshape(self.h, c, self.w, c).sum(axis=(1, 3)) >= HULL_ROOM
+        clearance = np.where(room, self.clearance, 0).astype(np.uint8)
+        graph = _build_graph(clearance, self.wrap_west_cx, self.wrap_east_cx)
+        if path is not None:
+            _write_npz(path, clearance=clearance, sig=sig, **{name: getattr(graph, name) for name in _Graph.FIELDS})
+        return self._with(clearance, graph)
+
+    def _with(self, clearance: np.ndarray, graph: _Graph) -> "OceanMap":
+        """Another clearance grid over the same tiles."""
+        om = OceanMap(clearance, cell=self.cell, wrap_west_x=self.wrap_west_cx * self.cell,
+                      wrap_east_x=self.wrap_east_cx * self.cell, graph=graph)
+        om._tiles, om._tiles_root, om.wraps = self._tiles, self._tiles_root, self.wraps
         return om
 
     @property

@@ -100,6 +100,7 @@ EVENT_CAP = 5000  # event envelopes kept for state-port readers
 DIAG_TOP = 20     # packet_counts entries in the state response's diagnostics
 INTENT_TEXT_MAX = 200  # chars of an agent intent's text (set_intent)
 INTENT_HISTORY = 30    # recent agent intents kept in the state (set_intent)
+INTENT_AI_MAX = 6000         # bytes of JSON in an intent's `ai` (set_intent)
 INTENT_SPOT_MAX = 64        # chars of a lumber spot id (set_intent)
 INTENT_WOODS_MAX = 32       # entries in an intent's per-wood log tally / run tally (set_intent)
 INTENT_WOOD_NAME_MAX = 40   # chars of a wood name / tally key in it
@@ -696,7 +697,8 @@ class SessionTap:
         the viz follows, e.g. the mob being fought), "loop"?: str, "trip"?: int,
         "trips"?: int, "spot"?: str (the lumber spot id), "woods"?: {wood: logs} (this
         trip's logs by wood), "tally"?: {counter: int} (the run's totals so far, e.g. a
-        hunt's kills and gold), "started"?: epoch s (when the run began)} or None to clear.
+        hunt's kills and gold), "started"?: epoch s (when the run began), "ai"?: {...} (the
+        ocean runner's reasoning, shown as it is)} or None to clear.
         Stamped with `since`, logged to the jsonl (so replays reproduce it) and emitted as
         proxy event `agent_intent`.
 
@@ -740,6 +742,9 @@ class SessionTap:
                 isinstance(p, list) and len(p) == 2 and all(isinstance(v, int) for v in p) for p in route
             ):
                 clean["route"] = route
+            ai = intent.get("ai")                            # what the ocean runner weighs (viz/src/types.ts FishingAi)
+            if isinstance(ai, dict) and len(json.dumps(ai)) <= INTENT_AI_MAX:
+                clean["ai"] = ai
             cur = self.intent
             same = (cur is not None and clean.get("kind") is not None
                     and all(cur.get(k) == clean.get(k) for k in ("kind", "target", "target_serial", "loop", "trip")))

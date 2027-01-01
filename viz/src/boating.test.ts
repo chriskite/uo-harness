@@ -26,6 +26,7 @@ import {
   trackHeading,
   type PlayerShipAlarmState,
   type SpyglassHit,
+  ghostHull,
 } from "./boating.ts";
 import { fishingPhase } from "./fishingjob.ts";
 import captured from "./fixtures/boating_gumps.json";
@@ -720,3 +721,13 @@ function mkHit(kind: SpyglassHit["kind"], distance: number, name = "a galleon", 
     estY: 100,
   };
 }
+
+describe("ghostHull", () => {
+  // multi.mul 0xC..0xF: 5 tiles by 12, the longer end astern
+  it("turns with the bow", () => {
+    expect(ghostHull([100, 50, 0])).toEqual([98, 45, 103, 57]);
+    expect(ghostHull([100, 50, 2])).toEqual([94, 48, 106, 53]);
+    expect(ghostHull([100, 50, 4])).toEqual([98, 44, 103, 56]);
+    expect(ghostHull([100, 50, 6])).toEqual([95, 48, 107, 53]);
+  });
+});

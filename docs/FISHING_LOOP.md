@@ -1,5 +1,7 @@
 # FISHING_LOOP.md: the automated ocean ship fishing runner
 
+**A new runner is being built beside this one** (`harness/loop_ocean.py`, docs/FISHING_AI.md); this page is the one that sails live.
+
 Status: the runner (`harness/loop_fishing.py` with `ocean_nav.py`, `boat_ctl.py`, `fishing_spot.py`, `fishing_combat.py`, `boat_dock.py`), its `ctl` task `fishing`, the viz panel and the `fishing-shift` skill exist and are verified offline against the test fakes and replays of captures `20261230_173243`, `_181501`, `_205751`, `_215327`, `_233551`; the code as it stands has not run a live shift. The packets, gumps and game rules it relies on are in `docs/BOATING.md`; the measurements behind its numbers are in `docs/NOTES.md` ("Fishing and boating").
 
 ---

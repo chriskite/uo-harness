@@ -307,6 +307,7 @@ class _EventFeed:
 
 class FishingLoop:
     """End-to-end closed-loop ocean fishing runner."""
+    TOWN_DOCK_R = 14.0                # with its Dockmaster in view, a castaway's town is reached this near him
 
     def __init__(
         self,
@@ -1292,7 +1293,18 @@ class FishingLoop:
             hazards.extend(shz)
             threats.extend(sth)
         hazards.extend(self._remember_npc_ships(spy, origin, scan_t, now))
-        # Also include any non-friendly player mobile visually in view on water
+        for x, y in self._players_on_water(world, own_ser):
+            threats.append((x, y))
+            hazards.append(ocean_nav.Hazard(x, y, radius=PLAYER_SPOT_AVOID_R, weight=120.0, hard=False, kind="player_unknown"))
+        self._remember_player_ships(threats, now)
+        for _, (px, py) in self.player_memory:
+            hazards.append(ocean_nav.Hazard(px, py, radius=PLAYER_SPOT_AVOID_R, weight=140.0, hard=False, kind="player_recent"))
+        return spy, hazards, threats
+
+    @staticmethod
+    def _players_on_water(world: dict, own_ser: int | None) -> list[tuple[int, int]]:
+        """Any non-friendly player mobile visually in view on water, not aboard our ship."""
+        out = []
         s = world.get("self") or {}
         own_key = f"0x{own_ser:08X}" if own_ser is not None else None
         own_pass = set(((world.get("boats") or {}).get(own_key) or {}).get("passengers") or ())
@@ -1303,12 +1315,8 @@ class FishingLoop:
                 continue
             x, y, z = m.get("x"), m.get("y"), m.get("z")
             if x is not None and y is not None and (z is None or z <= -1):
-                threats.append((x, y))
-                hazards.append(ocean_nav.Hazard(x, y, radius=PLAYER_SPOT_AVOID_R, weight=120.0, hard=False, kind="player_unknown"))
-        self._remember_player_ships(threats, now)
-        for _, (px, py) in self.player_memory:
-            hazards.append(ocean_nav.Hazard(px, py, radius=PLAYER_SPOT_AVOID_R, weight=140.0, hard=False, kind="player_recent"))
-        return spy, hazards, threats
+                out.append((x, y))
+        return out
 
     def _humanized_spyglass_click(self, spy: fs.SpyglassState, spy_g: dict, btn: int, now: float) -> bool:
         """Non-blocking humanized reaction delay before clicking a Spyglass gump button
@@ -1707,6 +1715,19 @@ class FishingLoop:
         return True
 
     # ------------------------------------------------------------ a spot out of reach
+    def _pick_spot(self, spy: fs.SpyglassParsed, origin: tuple[float, float], **kw) -> fs.SpyglassRow | None:
+        """The Spyglass row of the Fishing Spot to track (fs.pick_fishing_spot)."""
+        return fs.pick_fishing_spot(spy, origin, **kw)
+
+    def _patrol_to(self, pos: tuple[int, int], hazards: list[ocean_nav.Hazard]) -> tuple[int, int] | None:
+        """Where to search for Fishing Spots next."""
+        return self.om.patrol_waypoint(pos, visited=self.visited_patrol, hazards=hazards)
+
+    def _can_fish_here(self, w: dict, pos: tuple[int, int], s_xy: tuple[int, int]) -> bool:
+        """On the way to the spot: near enough, with a prop in reach, to stop short of the standoff."""
+        return (fs.find_spot_target(w, s_xy, spot_pos=self.target_spot) is not None
+                and (ocean_nav.ocean_dist(pos, self.target_spot) <= 9.5 or self.helm.stall_count >= 1))
+
     def _spot_phase(self) -> str:
         """Back to the spot we hold (its fish phase also closes a fished-out one, with the bookkeeping), else sail."""
         return "fish" if self.target_spot is not None else "sail"
@@ -2255,7 +2276,7 @@ class FishingLoop:
         if spy is not None and spy.continuous and (now - self.last_track_click_t) >= 2.5:
             sc = world.get("spyglass_scan")
             origin = (sc["x"], sc["y"]) if (sc and sc.get("x") is not None) else pos
-            spot_row = fs.pick_fishing_spot(
+            spot_row = self._pick_spot(
                 spy, origin,
                 recent_spots=self.recent_spots,
                 ship_hazards=hazards,
@@ -3374,12 +3395,23 @@ class FishingLoop:
                 else:
                     self._stop_ship(now)
 
-        # 1. Player ship evasion overrides everything except survival
-        #    Exception: if already sprinting to a nearby friendly dock that moves us AWAY from every
-        #    player threat (never toward/through them), finish docking immediately instead of diverting!
         sc_now = w.get("spyglass_scan")
         scan_t = sc_now.get("t") if isinstance(sc_now, dict) else None
         spy_refreshed = scan_t is not None and scan_t != self.last_spy_scan_t
+        if self._evade_players(pos, own_boat, hazards, player_threats, captcha_stop, scan_t, spy_refreshed, now):
+            return self.phase
+        self._keep_route(w, pos, hazards, spy, captcha_up, scan_t, spy_refreshed, now)
+        if self._avoid_npcs(pos, own_boat, hazards, now):
+            return self.phase
+        return self._work(st, me, pos, s_xy, own_ser, own_boat, spy, hazards, captcha_up, captcha_stop, now)
+
+    def _evade_players(self, pos: tuple[int, int], own_boat: dict | None, hazards: list[ocean_nav.Hazard],
+                       player_threats: list, captcha_stop: bool, scan_t: float | None, spy_refreshed: bool,
+                       now: float) -> bool:
+        """True when this tick went to getting away from a player ship."""
+        # 1. Player ship evasion overrides everything except survival
+        #    Exception: if already sprinting to a nearby friendly dock that moves us AWAY from every
+        #    player threat (never toward/through them), finish docking immediately instead of diverting!
         if player_threats and self.phase == "to_dock" and self.target_dock is not None and not captcha_stop:
             # (not when a pending captcha is about to stop us: the exemption counts on the sprint going on)
             dock_xy = self.route_goal or (self.target_dock["x"], self.target_dock["y"])
@@ -3449,7 +3481,7 @@ class FishingLoop:
             else:
                 # land every way out: stop, never keep the heading we had (it may lead at the threat)
                 self._stop_ship(now)
-            return self.phase
+            return True
 
         if self.phase == "evade":
             if self.evade_clear_since is None:
@@ -3467,7 +3499,7 @@ class FishingLoop:
                         self.route, self.route_idx, self.route_goal = [], 0, None
                         self._stop_ship(now)
                     self.evade_target = self.route_goal
-                return self.phase
+                return True
             self.evade_clear_since = None
             self.route = []
             self.phase = "sail"
@@ -3476,7 +3508,12 @@ class FishingLoop:
         # (the player evade has its own phase, returned from above) the route is an ordinary one again
         if self._escape_route and now >= self.npc_evade_until:
             self._escape_route = False
+        return False
 
+    def _keep_route(self, w: dict, pos: tuple[int, int], hazards: list[ocean_nav.Hazard], spy: fs.SpyglassParsed | None,
+                    captcha_up: bool, scan_t: float | None, spy_refreshed: bool, now: float) -> None:
+        """The route under way planned again as the picture changes, and a nearer spot tracked."""
+        sc_now = w.get("spyglass_scan")
         # 1b. Dynamic route replanning whenever a fresh Spyglass scan arrives OR an NPC ship blocks
         #     our upcoming path (including during open-ocean `sail` patrol!).
         if spy_refreshed:
@@ -3513,7 +3550,7 @@ class FishingLoop:
         ):
             cur_d = ocean_nav.ocean_dist(pos, self.target_spot)
             origin = (sc_now["x"], sc_now["y"]) if (sc_now and sc_now.get("x") is not None and sc_now.get("y") is not None) else pos
-            better = fs.pick_fishing_spot(spy, origin, recent_spots=self.recent_spots, ship_hazards=hazards)
+            better = self._pick_spot(spy, origin, recent_spots=self.recent_spots, ship_hazards=hazards)
             if better is not None and better.distance + 40 < cur_d:
                 spy_g = fs.find_spyglass_gump(w)
                 if spy_g and self._humanized_spyglass_click(spy, spy_g, better.track_button, now):
@@ -3521,6 +3558,9 @@ class FishingLoop:
             elif self._spy_pending is not None and self._spy_pending[1] >= 100:
                 self._spy_pending = None
 
+    def _avoid_npcs(self, pos: tuple[int, int], own_boat: dict | None, hazards: list[ocean_nav.Hazard],
+                    now: float) -> bool:
+        """True when this tick went to keeping clear of an NPC ship."""
         # 1c. Break off & steer cleanly away if any hostile NPC ship is within close danger (NPC_CLOSE_DANGER_R);
         #     beyond it, proactive A* replanning (1b) curves smoothly around them without fleeing backward. On a run
         #     for a dock too, until the dock is near: there the crate and Dock Ship end the danger sooner. Live
@@ -3572,7 +3612,7 @@ class FishingLoop:
                 if stall_abort:
                     self.helm.reset()
                     self._breakout_goal, self.route = None, []
-                return self.phase
+                return True
             need_fresh_evade = (
                 self.phase == "fish"
                 or not self.route
@@ -3601,15 +3641,22 @@ class FishingLoop:
                     self._stop_ship(now)       # no water away from it: at least not on toward it
             self._set_intent(f"Steering clear of NPC ship ({len(close_npcs)})", "sail", target=self.route_goal)
             self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=10.0)
-            return self.phase
+            return True
         if now < self.npc_evade_until and self.route and self.phase == "sail":
             self._set_intent("Clearing NPC ship", "sail", target=self.route_goal)
             arrived, stall_abort = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=10.0)
             if arrived or stall_abort:
                 self.npc_evade_until = 0.0
                 self.route = []
-            return self.phase
+            return True
+        return False
 
+    def _work(self, st: dict, me: int, pos: tuple[int, int], s_xy: tuple[int, int], own_ser: int | None,
+              own_boat: dict | None, spy: fs.SpyglassParsed | None, hazards: list[ocean_nav.Hazard], captcha_up: bool,
+              captcha_stop: bool, now: float) -> str:
+        """The rest of the tick, with no ship to run from: fight, loot, bank, deliver, fish, search."""
+        w = st["world"]
+        s = w.get("self") or {}
         # A harvest captcha is pending: from here on only a critical hull's run for a dock goes on (the helm
         # alone); otherwise the ship is stopped, once, and the tick ends
         only_dock = captcha_up
@@ -4048,7 +4095,7 @@ class FishingLoop:
                                  target=self.castaway_dest, spot=dm["name"] if dm else self.castaway_escort_town)
                 dm_in_view = boat_dock.find_dockmaster_mobile(w, pos) if dm is not None else None
                 at_town_dm = (dm is not None and dm_in_view is not None
-                              and ocean_nav.ocean_dist(pos, (dm["x"], dm["y"])) <= 14.0)
+                              and ocean_nav.ocean_dist(pos, (dm["x"], dm["y"])) <= self.TOWN_DOCK_R)
                 arrived, stall_abort = (True, False) if at_town_dm else self._sail_along_route(
                     pos, own_boat, hazards, now, final_arrival_r=DOCK_ARRIVAL_R,
                 )
@@ -4492,10 +4539,7 @@ class FishingLoop:
                 return self.phase
             # Stop and fish as soon as we're at the standoff tile OR comfortably within 9.5t with a prop the
             # character can reach from his tile
-            if arrived or (
-                fs.find_spot_target(w, s_xy, spot_pos=self.target_spot) is not None
-                and (ocean_nav.ocean_dist(pos, self.target_spot) <= 9.5 or self.helm.stall_count >= 1)
-            ):
+            if arrived or self._can_fish_here(w, pos, s_xy):
                 self._stop_ship(now)
                 self.helm.stall_count = 0
                 self.fisher.reset()
@@ -4538,7 +4582,7 @@ class FishingLoop:
             if (now - self.last_track_click_t) >= 2.5:
                 sc = w.get("spyglass_scan")
                 origin = (sc["x"], sc["y"]) if (sc and sc.get("x") is not None) else pos
-                spot_row = fs.pick_fishing_spot(spy, origin, recent_spots=self.recent_spots, ship_hazards=hazards)
+                spot_row = self._pick_spot(spy, origin, recent_spots=self.recent_spots, ship_hazards=hazards)
                 if spot_row is not None:
                     spy_g = fs.find_spyglass_gump(w)
                     if spy_g and self._humanized_spyglass_click(spy, spy_g, spot_row.track_button, now):
@@ -4551,7 +4595,7 @@ class FishingLoop:
         # No Fishing Spot on Spyglass -> patrol fresh open ocean
         if not self.route:
             self.visited_patrol = (self.visited_patrol + [pos])[-VISITED_PATROL_MAX:]
-            pwp = self.om.patrol_waypoint(pos, visited=self.visited_patrol, hazards=hazards)
+            pwp = self._patrol_to(pos, hazards)
             if pwp is not None and not self._plan_route(pos, pwp, hazards):
                 # counted as visited, so the next pick is another waypoint
                 self.visited_patrol = (self.visited_patrol + [pwp])[-VISITED_PATROL_MAX:]
@@ -4662,7 +4706,7 @@ class FishingLoop:
         return summary
 
 
-def main(argv=None):
+def main(argv=None, runner=FishingLoop):
     p = argparse.ArgumentParser(description="Automated Outlands ocean ship fishing runner (docs/FISHING_LOOP.md)")
     p.add_argument("--dock", default="dtf", help="Launch dockmaster (default: dtf; or any friendly/DTF-tome dockmaster)")
     p.add_argument("--ship", default=DEFAULT_SHIP_NAME, help="Ship name in Dockmaster menu (default: Prom Night)")
@@ -4701,8 +4745,8 @@ def main(argv=None):
         me_ser = (st.get("world") or {}).get("self", {}).get("serial")
         if me_ser:
             mem.char_serial = serial_of(me_ser)
-        runner = FishingLoop(io, om, cfg, mem=mem, intent_fn=link.intent)
-        res = runner.run()
+        loop = runner(io, om, cfg, mem=mem, intent_fn=link.intent)
+        res = loop.run()
         log(f"fishing finished: {res}")
         return exit_code(res.get("end_reason"))
     finally:
