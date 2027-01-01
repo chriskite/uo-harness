@@ -3069,6 +3069,32 @@ class TestHoldOpenedOnlyWhenStopped(unittest.TestCase):
         self.assertLess(i_stop, io.sent.index(actions.dclick(HOLD)))
 
 
+class TestStoppedTask(unittest.TestCase):
+    def test_a_runner_out_before_the_wrapper_polls_the_stop_is_still_reported_as_stopped(self):
+        # live 20261231: five of eight `ctl stop`s of this runner were posted as task_done
+        with tempfile.TemporaryDirectory() as td:
+            db, script = os.path.join(td, "t.db"), os.path.join(td, "runner.py")
+            Memory(db).close()
+            for asked in (True, False):
+                with open(script, "w", encoding="utf-8") as f:       # the stop comes and the runner obeys at once
+                    f.write(f"import sys\nsys.path.insert(0, {os.path.dirname(os.path.abspath(lf.__file__))!r})\n"
+                            "import task_wrap as tw\nfrom memory import Memory\n"
+                            f"m = Memory({db!r})\n" + ("tw.meta_set(m, tw.stop_key('t-1'), '1')\n" if asked else "")
+                            + "m.close()\n")
+                spec = {"db": db, "task_id": "t-1", "task": "fishing", "script": script, "args": [],
+                        "log": os.path.join(td, "t.log")}
+                with mock.patch.object(tw, "POLL_S", 4.0):
+                    self.assertEqual(tw.run(spec), 0)
+                mem = Memory(db)
+                try:
+                    kind, data = mem.con.execute("SELECT kind, data FROM junctures ORDER BY id DESC LIMIT 1").fetchone()
+                    self.assertIsNone(tw.meta_get(mem, tw.stop_key("t-1")))
+                finally:
+                    mem.close()
+                self.assertEqual((kind, '"stopped": true' in data),
+                                 ("task_failed", True) if asked else ("task_done", False))
+
+
 class TestHoldLostOverTheWrap(unittest.TestCase):
     """Live 20261231 23:20:30 and 23:22:36: crossing the ocean wrap, the character's move reached the world model
     before his ship's: the ship, its Hold and all in it were dropped, and the ship came back with no contents."""
