@@ -3,7 +3,7 @@
 Everything is gold a second. A choice is worth what it brings in less what its time earns otherwise (RATE), and what it puts
 at risk or makes safe. Pure functions: loop_ocean.py feeds them what it sees and carries out what they say.
 
-Prices (Outlands Discord trade posts, 2026): special nets 7.5-10k each, doubloons 0.85, crew contracts and ship upgrades
+Prices (Outlands Discord trade posts, 2026): special nets 7.5-10k each, crew contracts and ship upgrades
 100-800k for good ones, most far less. Only their proportions steer anything.
 """
 from __future__ import annotations
@@ -12,7 +12,7 @@ import math
 from dataclasses import dataclass
 
 NET_GP = 8_000.0
-DOUBLOON_GP = 0.85
+DOUBLOON_GP = 0.91              # the lowest offer to buy them, user 2027-01-01
 CASTAWAY_GP = 20_000.0          # a delivered one's contract or upgrade, [INFERENCE]: the good ones sell for 5-40 times this
 CRATE_GP = 250.0                # a Shipping Crate costs (docs/BOATING.md)
 NET_PER_THROW = 0.068           # special nets a throw at a Fishing Spot brings (the simulator's yardstick: 21 an hour, 315 throws)

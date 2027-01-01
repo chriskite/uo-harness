@@ -269,9 +269,52 @@ def test_wiki_copies_patch():
         web.close()
 
 
+def test_forum_doc_thread():
+    """An official staff forum patch thread (outlands_web.py doc) promotes XenForo 26/22/18px
+    bold headings (even before intro paragraphs), strips <video> fallbacks, ignores player
+    replies, and syncs through web_kb as source=doc, tags=['forum', 'patch']."""
+    body = (
+        '<span style="font-size: 26px"><b><u>Action queue updates</u></b></span><br />\n'
+        'The Action Queue has been unified.<br />\n'
+        '<ul><li>Client and Razor share one queue</li></ul>\n'
+        '<video controls><div class="bbMediaWrapper-fallback">Your browser is not able to display this video.</div></video>\n'
+        '<span style="font-size: 22px"><b>Grid Loot Gump</b></span><br />\n'
+        '<span style="font-size: 18px"><b><u>Loot bag &amp; grab bag</u></b></span><br />\n'
+        'The grab bag has been split into two bags:\n'
+        '<ul><li>Loot bag works on a ship hold within 2 tiles</li></ul>'
+    )
+    page = (
+        '<link rel="canonical" href="https://forums.uooutlands.com/index.php?threads/patch-notes-for-january-1-2027.6432/" />'
+        '<h1 class="p-title-value"><span class="label label--red">PATCH</span>'
+        '<span class="label-append">&nbsp;</span>Patch Notes for January 1, 2027</h1>'
+        + post_html(34078, "tranq_", banner=True, body=body)
+        + post_html(34079, "Templer", banner=False, body="Awesome patch!")
+    )
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        web = ow.connect(os.path.join(td, "web.db"))
+        info = ow.ingest_thread_doc(web, "6432", html_text=page)
+        check(info["key"] == "forum:6432" and info["kind"] == "patch"
+              and info["title"] == "PATCH: Patch Notes for January 1, 2027" and info["posts"] == 1,
+              f"thread header, prefix badge and staff-only lead post parsed ({info})")
+        hdb = os.path.join(td, "harness.db")
+        memory.connect(hdb).close()
+        r = wk.sync(web, hdb, embed=False, log=lambda *_: None)
+        con = memory.connect(hdb)
+        rows = con.execute("SELECT topic, tags, source_type, content FROM knowledge ORDER BY id").fetchall()
+        check(r.get("added") == 2 and len(rows) == 2, f"two nested section chunks synced ({r}, {len(rows)})")
+        check(rows[0][0].endswith("PATCH: Patch Notes for January 1, 2027 > Action queue updates")
+              and "not able to display this video" not in rows[0][3]
+              and "Awesome patch" not in rows[1][3]
+              and rows[1][0].endswith("> Action queue updates > Grid Loot Gump > Loot bag & grab bag")
+              and rows[1][1] == "forum patch" and rows[1][2] == "doc",
+              f"XenForo 26/22/18px heading hierarchy and video/reply stripping ({rows})")
+        con.close()
+        web.close()
+
+
 def main():
     for t in (test_text, test_forum_pages, test_forum_resume, test_chunks, test_sync, test_repeated_heading,
-              test_wiki_copies_patch):
+              test_wiki_copies_patch, test_forum_doc_thread):
         print(f"== {t.__name__} ==")
         t()
     print(f"\nweb_kb: {'ALL PASS' if not FAILURES else f'{len(FAILURES)} FAILURES'}")
