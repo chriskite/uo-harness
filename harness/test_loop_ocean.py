@@ -185,6 +185,16 @@ class AtSea(unittest.TestCase):
         self.assertAlmostEqual(seen[0][0], seen[0][1] / loop_ocean.TILE_S)
         self.assertLess(run.helm.slow, 1.0)
 
+    def test_a_step_sideways_or_astern_says_nothing_of_our_speed_ahead(self):
+        """It takes twice as long: every way would have been reckoned at half our speed after each strafe."""
+        r = Voyage().sail(1)
+        was = r._tile_s
+        for moving in (2, 3, 4, 5, 6):
+            r._note_step({"speed": 31, "moving": moving, "facing": 0})
+        self.assertEqual((r._tile_s, r.helm.slow), (was, was / loop_ocean.TILE_S))
+        r._note_step({"speed": 20, "moving": 7, "facing": 0})
+        self.assertAlmostEqual(r._tile_s, 0.22)
+
     def test_the_nets_fly_on_through_a_fight(self):
         """One monster up, Logan and the ship well: a throw costs him no shot. With a second up the nets wait."""
         for kinds, more in ((("husk crab",), True), (("husk crab", "lost soul"), False)):

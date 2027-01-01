@@ -1,6 +1,6 @@
 ---
 name: fishing-shift
-description: Run Logan Wolf's ocean ship fishing shifts aboard Prom Night through a Seer (overseer) subagent using harness/loop_fishing.py (docs/FISHING_LOOP.md), while this session watches and fixes any issue the Seer or user reports. Use when the user asks for fishing runs, a fishing shift, ocean fishing, or to send Logan Wolf out on Prom Night.
+description: Run Logan Wolf's ocean ship fishing shifts aboard Prom Night through a Seer (overseer) subagent using harness/loop_ocean.py (docs/FISHING_AI.md), while this session watches and fixes any issue the Seer or user reports. Use when the user asks for fishing runs, a fishing shift, ocean fishing, or to send Logan Wolf out on Prom Night.
 ---
 
 # Fishing shift: the Seer sails Logan Wolf, you fix
@@ -31,14 +31,14 @@ after its one Dock Ship. A shift is a series of runs: the Seer starts the next o
      present and not required.
    - Travel: his runebook holds `Logan's House` and `DTF Loot Chest`; a Shipping Crate costs 250 gp from the bank.
    - **Important:** Confirm the user stopped any Razor `Minimum Viable Pooner` scripts so target cursors and
-     double-clicks do not collide with `loop_fishing.py`. The runner does not detect them.
+     double-clicks do not collide with the runner's. The runner does not detect them.
 3. **One Seer per character:** check `read history://` for an already-running `SeerLoganWolf*` agent before spawning.
 
 ## 2. Runner command translation
 
-Map the user's shift instructions to `loop_fishing.py` flags (the full list: `python harness/loop_fishing.py --help`):
+Map the user's shift instructions to `loop_ocean.py` flags (the full list: `python harness/loop_ocean.py --help`, and `--lure`):
 - Default: `./ctl.cmd --char "Logan Wolf" run fishing -- --dock dtf --ship "Prom Night" --hold-cap 100`
-  (these four are the defaults; a bare `run fishing` is the same run).
+  (these three are the defaults; a bare `run fishing` is the same run).
 - Specific launch dock (e.g. "launch from Winter Harbor"): `--dock "Winter Harbor"`. The dock needs a rune in DTF's
   `Public Dockmasters` or `Alliance Dockmasters 2` tome.
 - Short trial (e.g. "1 spot test" or "one crate"): `--max-spots 1` or `--max-crates 1`. At the limit the ship docks
