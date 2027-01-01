@@ -436,6 +436,15 @@ class AtSea(unittest.TestCase):
         self.assertEqual(end, "docked")
         self.assertGreater(v.w.g["hull"] / v.w.sc["ship"]["max"]["hull"], 0.3)
 
+    def test_a_crash_leaves_no_ship_sailing_on(self):
+        v, moving = Voyage(spots=()), []
+        run = v.sail(60, until=lambda r: v.w.rel is not None)
+        moving.append(v.w.rel)
+        run._ensure_launched = lambda st: st
+        with mock.patch.object(run, "step_once", side_effect=TypeError("a bug")), self.assertRaises(TypeError):
+            run.run()
+        self.assertEqual((moving[0] is not None, v.w.rel), (True, None))
+
     def test_a_captcha_does_not_stop_the_run_for_a_dock(self):
         """It lay still 30 tiles off the berth, where the last of the way was the dock phases' own."""
         up, there = [], []
@@ -728,6 +737,15 @@ class Choices(unittest.TestCase):
             rows.append(fs.SpyglassRow(i, "fishing_spot", "a fishing spot", d, way, 28837, 2603, 100 + i, 200 + i))
         r._last_st = {**r._last_st, "world": {**r._last_st["world"], "tracking": {}}}
         return fs.SpyglassParsed(1, True, 97, 194, rows)
+
+    def test_a_castaway_still_aboard_at_his_dock_is_taken_to_the_guard_zone(self):
+        """Live 2027-01-01 16:16, Anchor's Rest: the run crashed there."""
+        run = self.run_
+        ca = fs.CastawayInfo(serial=0x5AC5D, name="Nona", town="Anchor's Rest", x=3767, y=447, aboard=True)
+        run._castaway_stops[ca.serial] = 1                  # his dock is behind us
+        with mock.patch.object(run, "_route_to", return_value=True):
+            self.assertTrue(run._start_castaway_delivery(ca, "Anchor's Rest", (3767, 447), []))
+        self.assertEqual((run.castaway_dest, run.castaway_dock, run.phase), ((3790, 577), None, "castaway"))
 
     def test_a_barrel_far_from_the_spot_is_none_of_its_props(self):
         world = {"items": {"0x50DEEBD1": {"graphic": 0x0E77, "x": 4333, "y": 419, "z": 3}}}         # live 20270101 16:07

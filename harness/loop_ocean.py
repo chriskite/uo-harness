@@ -270,6 +270,9 @@ class OceanLoop(FishingLoop):
     def run(self) -> dict:
         try:
             return super().run()
+        except Exception:
+            self._stop_after_abort()            # a crash leaves no ship sailing on
+            raise
         finally:
             self._keep_log()
 
@@ -1220,8 +1223,8 @@ class OceanLoop(FishingLoop):
     def _start_castaway_delivery(self, ca, town, pos, hazards) -> bool:
         if not super()._start_castaway_delivery(ca, town, pos, hazards):
             return False
-        dm = self.castaway_dock
-        if ocean_dist(pos, (dm["x"], dm["y"])) <= 20:
+        dm = self.castaway_dock                     # None: bound for the guard zone, where he goes home if not at the dock
+        if dm is not None and ocean_dist(pos, (dm["x"], dm["y"])) <= 20:
             n = self._deliveries[ca.serial] = self._deliveries.get(ca.serial, 0) + 1
             if n > DELIVERY_TRIES:
                 log(f"castaway 0x{ca.serial:08X} stays aboard at {dm['name']}: no more tries")
