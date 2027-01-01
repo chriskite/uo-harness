@@ -75,6 +75,11 @@ class _Watch:
             self.evasions = n
 
 
+def _gone_home(*_a, **_kw):
+    from sim.ocean import VoyageOver
+    raise VoyageOver("docked")
+
+
 def run_once(sc: dict, seed: int, minutes: float, *, hunters: float = 0.0, log: str | None = None, sets=(),
              epoch: float = EPOCH, runner: str = "ocean") -> dict:
     """One simulated voyage of `minutes` by the `runner` of RUNNERS; its summary."""
@@ -88,7 +93,7 @@ def run_once(sc: dict, seed: int, minutes: float, *, hunters: float = 0.0, log: 
     from sim.ocean import OceanWorld, VoyageOver
 
     om = ocean_nav.OceanMap.load()
-    world = OceanWorld(sc, seed=seed, hunters_per_hour=hunters, ocean_map=om)
+    world = OceanWorld(sc, seed=seed, hunters_per_hour=hunters, ocean_map=om, land=runner == "ocean")
     clock = simclock.SimClock(epoch=epoch)
     link = SimLink(world, clock)
     cap = minutes * 60 + SIM_CAP_S
@@ -118,6 +123,10 @@ def run_once(sc: dict, seed: int, minutes: float, *, hunters: float = 0.0, log: 
             escape.LinkIO(link), om, lf.FishingConfig(max_min=minutes), clock=clock.monotonic, wall=clock.time,
             sleep=clock.sleep, human=Human("off", seed=seed), intent_fn=link.intent)
         watch = _Watch(world, loop)
+        if world.land:
+            # no land is simulated but the tile he is put ashore on: he launches from there, and going home ends the voyage
+            loop._walk_land = lambda *_a, **_kw: None
+            loop._recall_own_rune = _gone_home
         outcome = str(loop.run().get("end_reason"))
     except VoyageOver as e:
         outcome = e.why
@@ -166,11 +175,12 @@ def aggregate(results: list[dict]) -> dict:
     secs = sum(phases.values()) or 1
     # what got home, in gold: a ship never docked has lost what was aboard and its castaways' contracts (pending salvage)
     home = sum(brain.hold_gp(r["nets_banked"], 0, 0, 0)
-               + r["docked"] * brain.hold_gp(0, r["gold"], r["doubloons"], r["castaways"]) for r in ok)
+               + (brain.hold_gp(0, r["gold"], r["doubloons"], r["castaways"]) if r["docked"]
+                  else brain.hold_gp(0, 0, 0, r["castaways_home"])) for r in ok)
     return {"runs": len(results), "hours": round(hours, 1), "outcomes": dict(collections.Counter(r["outcome"] for r in results)),
             "per_hour": {k: round(sum(r[k] for r in ok) / hours, 2) for k in RATES},
             "nets_dropped_se": round(sd / n ** 0.5, 2), "home_gp_per_hour": round(home / hours),
-            "sunk": sum(bool(r["sunk"]) for r in ok), "deaths": sum(r["deaths"] for r in ok),
+            "relaunches": sum(r["relaunches"] for r in ok), "sunk": sum(bool(r["sunk"]) for r in ok), "deaths": sum(r["deaths"] for r in ok),
             "min_hull": min((r["min_hull"] for r in ok), default=None), "min_hits": min((r["min_hits"] for r in ok), default=None),
             "skill": round(sum(r["skill"] for r in ok) / n, 1),
             "phase_share": {k: round(v / secs, 3) for k, v in phases.most_common()},

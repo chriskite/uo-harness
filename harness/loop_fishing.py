@@ -994,6 +994,10 @@ class FishingLoop:
         so no deck walk starts meanwhile."""
         return bool(self.repair_clock.working and self.repair_clock.holding(self.clock()))
 
+    def _sail_again(self) -> bool:
+        """The ship is docked. True: and launched again, the voyage goes on (loop_ocean); False: home."""
+        return False
+
     def _must_dock(self, world: dict, me: int, now: float) -> str | None:
         """Why the ship has to be docked and the run ended at home, else None: finish requested, the shift's
         limit, the agent gate's wind-down, a critical hull, low supplies."""
@@ -4350,6 +4354,8 @@ class FishingLoop:
             # Dock + go home, or sail straight back out!
             if self.want_dock_after_crate or must_why is not None:
                 self._dock_ship(st, dm_xy, own_boat, now)
+                if self._sail_again():
+                    return self.phase
                 # possible staff is looked for after each step ashore too: a find ends the run there
                 st, _ = self.io.poll()
                 h = home_mod.for_character(s.get("name"))

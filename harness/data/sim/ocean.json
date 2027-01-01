@@ -3,7 +3,7 @@
  "ship": {
   "src": "captures: gaps between 0xF6 steps are the speed byte x 10 ms + 20 ms (n=46,000); a turn takes 0.55 s and the ship sails on; [Stop takes effect at once. sail_damage_slow: the share of her speed lost as Sails near 0 (patch 2020-05-12, know 8401); live the step grew from 15 to 16 at 92 % Sails and was 16 still at 77. Gauges and repair amounts: Ship Menu 20261230_233551",
   "serial": 1981888017, "hold": 1981888018, "name": "Prom Night", "multi": 12,
-  "fwd_cs": 15, "strafe_cs": 31, "step_extra_s": 0.02, "sail_damage_slow": 0.25,
+  "relaunch_s": 60, "fwd_cs": 15, "strafe_cs": 31, "step_extra_s": 0.02, "sail_damage_slow": 0.25,
   "cmd_lag_s": [0.20, 0.25], "turn_s": [0.54, 0.57],
   "max": {"hull": 3860, "sails": 3889, "guns": 2869},
   "repair_pct": {"hull": 0.1123, "sails": 0.3119, "guns": 0.2196},
@@ -72,6 +72,10 @@
  "hunters": {
   "src": "[INFERENCE] no player ship has attacked in a capture: a stress test, off unless --hunters asks for it. Speeds: the 6.5 tiles/s cap (know 11872). aims: what share of a volley hits Hull, Sails and Guns under each Targeting Mode, a guess; aim null: each hunter draws one. Boarding (know 11885, 13941): from 4 tiles hull to hull, below 33 % Sails or Guns, every 15 s, the chance growing to 1 at 0",
   "types": [["a small dragon ship", "small", 0.5, 15, 0], ["a medium dragon ship", "medium", 0.75, 15, 15], ["a galleon", "galleon", 2.0, 20, 35]],
-  "sight": 97, "fire_range": 12, "aims": {"even": [0.334, 0.333, 0.333], "hull": [0.6, 0.2, 0.2], "sails": [0.2, 0.6, 0.2], "guns": [0.2, 0.2, 0.6]}, "aim": null, "board_r": 9, "board_s": 15.0, "board_below": 0.33, "reload_s": 6.0, "volley": 420, "give_up_s": 240, "logan_dps": 6.0
+  "sight": 97, "fire_range": 12, "aims": {"even": [0.334, 0.333, 0.333], "hull": [0.6, 0.2, 0.2], "sails": [0.2, 0.6, 0.2], "guns": [0.2, 0.2, 0.6]}, "aim": null, "board_r": 9, "board_s": 15.0, "board_below": 0.33, "reload_s": 6.0, "volley": 420, "give_up_s": 240, "leave_s": [20, 240], "logan_dps": 6.0
+ },
+ "docks": {
+  "src": "where docking a ship brought \"You are now under the protection of the town guards.\" (20261230_215327 after sailing in, _233551, 20261231_213615); at Saltshore and the Terran moongate it did not, the others are not known. hunters.leave_s: how long one lies off a dock after her prey has gone ashore, a guess",
+  "guarded": ["pub_shelter_island", "pub_prevalia_south", "pub_terran"]
  }
 }

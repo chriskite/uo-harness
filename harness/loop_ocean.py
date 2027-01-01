@@ -8,7 +8,8 @@ loot, Castaways, docks). Its own here:
 - a Fishing Spot beside a hostile ship is fished from its far side, out of that ship's reach, or left alone;
 - an NPC ship coming for us is run from before it fires, out of its leash, and never into a pocket;
 - a player ship after us is outrun where there is water to do it in, else it runs for the dock with the least fire on
-  the way and is docked there (`ocean_fields`);
+  the way and is docked there (`ocean_fields`); at the guild house or under town guards Logan waits ashore till she is
+  gone and launches again, once a voyage;
 - which spot is fished next, and when what is aboard is worth a way to a dock, is weighed in gold (`fishing_brain`);
 - every throw is stored with the spot skill it was made with (`fisher`), and what each part of the ocean showed
   (`fishing_opt`), which later voyages' searches go by;
@@ -99,8 +100,18 @@ SEARCH_S = 6.0                    # a player ship's place is up to this old: she
 WAY_LEGS = 2                      # so many points of a flight's way are routed to one by one: 160 tiles, more than is sailed
                                   # before it is planned again
 LEAD_SPARE_S = 1.0                # the router's own way is as good when it keeps the lead to within this
-LAST_HULL = 0.2                   # under her guns at the dock with less Hull than this the ship is docked with what she
-                                  # holds: a crate first costs two seconds
+LAST_HULL = 0.05                  # under her guns at the dock with less Hull than this the ship is docked without the two seconds
+                                  # of a crate first: what the Hold carries is gone then (docking empties it), as with her sunk
+ENTER_GUARDS, LEAVE_GUARDS = 500112, 500113     # "You are now under the protection of the town guards." and out of it
+GUARDS_R = 60                     # that notice counts for a dock no farther than this from where it came (they skip crossings)
+GUARDS_WAIT_S = 2.0               # it comes with the docking, in the same second
+GUILD_DOCK = "allied_dtf_gh"
+ASHORE_S, ASHORE_CLEAR_S = 180.0, 30.0    # ashore at least this long, and no player ship in view for the last of it: a launch is
+                                  # refused for 60 s, and the Spyglass is of no use on land
+ASHORE_MAX_S = 600.0
+SECOND_LEG_S = 600.0              # less of the voyage than this left is not worth launching for
+HURT_ASHORE = 0.1                 # Logan hurt by this much of his hits while he waits goes home
+MEND_HULL, MEND_MAX_S = 60.0, 240.0       # she leaves the dock with no less Hull than this (docking repairs nothing)
 WAIT_R, WAIT_MAX_S = 30.0, 180.0  # a slow ship that cannot be nearer than this yet may pass by: we lie at the dock and see,
                                   # this long. From here she needs 3 s to her guns, and a ship that has lain still is docked
                                   # in two
@@ -173,6 +184,10 @@ class OceanLoop(FishingLoop):
         self._hunters: dict[int, float] = {}     # track id -> when it was last after us
         self._hunted_t = -math.inf               # when any ship was
         self._wait: tuple[dict, float] | None = None    # (the dock we lie at till a slow ship is gone, since when)
+        self._guards_at: tuple[int, int] | None = None  # where the town guards' protection began, while we are in it
+        self._relaunched = False                 # this voyage has been ashore from a player ship once
+        self._last_ashore: dict = {}             # Logan, as last seen while waiting there
+        self._mend_t: float | None = None        # launched again with a broken Hull: at the dock to repair, since when
         self._steps: dict[int, tuple[float, float]] = {}        # track id -> (the fastest it went in view, when)
         self._tile_s = TILE_S                    # our seconds a tile, bow on: damaged Sails slow the ship
         self._chaser_name = ""
@@ -206,6 +221,9 @@ class OceanLoop(FishingLoop):
         new = [(e, times and times[i] or self.wall()) for i, e in enumerate(evs or ()) if id(e) not in self._seen_events]
         super().observe_events(evs, times, st)
         for e, t in new:
+            if e.get("ev") == "cliloc" and e.get("cliloc") in (ENTER_GUARDS, LEAVE_GUARDS):
+                at = self._char_xy(st or self._last_st or {}, None)
+                self._guards_at = at if e["cliloc"] == ENTER_GUARDS else None
             self._angler.hear(e, t)
             th = self._throw_watch.hear(e, t)
             if th is not None:
@@ -502,6 +520,101 @@ class OceanLoop(FishingLoop):
         if given_up:
             self.helm.reset()
             self.route = []                         # planned again on the next tick
+        return True
+
+    def _hull_retreat(self, world, me, now):
+        return self._mend_t is None and super()._hull_retreat(world, me, now)       # (at a dock already, repairing)
+
+    def _sail_again(self) -> bool:
+        """Docked to be rid of a player ship. At the guild house, or where the town guards stand, Logan waits till she is gone
+        and launches again: once a voyage, for one who waits for us would keep us at it. Anywhere else he goes home."""
+        dock, name = self.target_dock, self._chaser_name or "a player ship"
+        if self._flight is None or dock is None:
+            return False
+        self._ashore, self.own_ship_serial, self._ship_confirmed = True, None, False
+        try:
+            self.sleep(GUARDS_WAIT_S)
+            st = self._ashore_guard()
+            why = self._no_second_leg(st["world"], dock)
+            if why is not None:
+                log(f"docked at {dock['name']}, and home: {why}")
+                return False
+            self._relaunched = True
+            self._job_event("ashore", (int(dock["x"]), int(dock["y"])), dock=dock["name"], chaser=name)
+            log(f"docked at {dock['name']}: waiting ashore till {name} is gone, then out again")
+            if not self._wait_ashore(st, dock, name):
+                return bool(self._last_ashore.get("dead"))         # (dead: the next tick's business)
+            cfg, self.cfg = self.cfg, replace(self.cfg, launch_dock=dock["id"])
+            try:
+                self._ensure_launched(self._ashore_guard())
+            finally:
+                self.cfg = cfg
+        except (lf.EndAshore, boat_dock.DockError) as e:
+            log(f"no second leg from {dock['name']} ({e}): home")
+            return False
+        self._job_event("relaunched", (int(dock["x"]), int(dock["y"])), dock=dock["name"])
+        self._flight = self._wait = self.evade_clear_since = None
+        self.target_dock = self.target_spot = self.target_corpse = self.castaway_dock = self._lure = None
+        self.want_dock_after_crate = self.enroute_fish_ok = self.enroute_spot_active = False
+        self._dodging, self._dodge_goal, self._closing_in = False, None, False
+        self.route, self.route_idx, self.route_goal = [], 0, None
+        self._gauges, self._falls, self._hull_pct = {}, [], None
+        self._crate_fails, self._bank_t = 0, -math.inf
+        self.fisher.reset()
+        self.helm.reset()
+        self._mend_t, self.phase = self.clock(), "sail"
+        return True
+
+    def _no_second_leg(self, world, dock) -> str | None:
+        """Why Logan goes home from here."""
+        now = self.clock()
+        if self._relaunched:
+            return "ashore from a player ship once already"
+        if dock.get("id") != GUILD_DOCK and (
+                self._guards_at is None or ocean_cheb(self._guards_at, (dock["x"], dock["y"])) > GUARDS_R):
+            return "no town guards here"
+        if self._stop_requested(now)[1] or self.wind_down is not None or \
+                self.cfg.max_min > 0 and now - self.started_mono + ASHORE_S + SECOND_LEG_S > self.cfg.max_min * 60.0:
+            return "the voyage is nearly over"
+        sup = boat_dock.supply_check(world, int(world["self"]["serial"], 16))
+        kits = 1 + math.ceil(max(0.0, MEND_HULL - self._gauges.get("hull", 100.0)) / brain.REPAIRS["hull"])
+        if not sup.ok or sup.counts["repair_kits"] < kits:
+            return "short of " + (", ".join(sup.missing) or f"repair kits for the Hull ({kits} needed)")
+        return None
+
+    def _wait_ashore(self, st, dock, name) -> bool:
+        """Till no player ship has been in view for a while. False: he goes home instead (or is dead: _last_ashore)."""
+        since = seen = self.clock()
+        well = 0
+        while True:
+            w, now = st["world"], self.clock()
+            s = self._last_ashore = w.get("self") or {}
+            hits = s.get("hits") or 0
+            well = max(well, hits)
+            if s.get("dead") or hits < well - HURT_ASHORE * (s.get("hits_max") or 100):
+                log(f"hurt ashore at {dock['name']} ({hits} hits): home")
+                return False
+            self.belief.update(w, self.wall(), None)
+            if self._players_on_water(w, None) or any(
+                    a.track.group == "player" and a.tier != "friendly" and a.track.serial is not None for a in self.belief.threats()):
+                seen = now
+            if self._stop_requested(now)[1] or now - since > ASHORE_MAX_S:
+                log(f"{'stop asked for' if now - since <= ASHORE_MAX_S else 'a player ship stays'} at {dock['name']}: home")
+                return False
+            if now - since >= ASHORE_S and now - seen >= ASHORE_CLEAR_S:
+                return True
+            self._set_intent(f"Ashore at {dock['name']} till {name} is gone ({now - since:.0f} s)", "dock", spot=dock["name"])
+            self.sleep(1.0)
+            st = self._ashore_guard()
+
+    def _mend(self, now: float) -> bool:
+        """Launched again with a broken Hull: she lies at the dock till it is whole enough to sail with."""
+        hull_pct = self._gauges.get("hull")
+        if self._flight is not None or now - self._mend_t > MEND_MAX_S or hull_pct is not None and hull_pct >= MEND_HULL:
+            self._mend_t = None
+            return False
+        self._set_intent("Repairing at the dock before sailing on", "dock")
+        self._stop_ship(now)
         return True
 
     def _passes_by(self, pos, chasers) -> bool:
@@ -973,6 +1086,8 @@ class OceanLoop(FishingLoop):
         return best
 
     def _work(self, st, me, pos, s_xy, own_ser, own_boat, spy, hazards, captcha_up, captcha_stop, now) -> str:
+        if self._mend_t is not None and self._mend(now):
+            return self.phase
         was, spot, throws = self.phase, self.target_spot, self.fisher.throws
         if now - self.sustain.last_action_t < fc.ACTION_GAP_S:
             self._item_used = True          # the server refuses a net clicked this soon after a potion

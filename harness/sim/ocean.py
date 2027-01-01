@@ -6,8 +6,9 @@ Spyglass and the ship's gumps. It speaks packets (sim/packets.py) and sits behin
 under test is the unmodified `loop_fishing.FishingLoop` on the client's own world model. Numbers: harness/data/sim/
 ocean.json. Time is virtual (sim/clock.py); the world runs on a heap of timed events, so open water costs little.
 
-The voyage starts aboard at sea off a dock and ends with `VoyageOver` when the ship is docked, sunk or boarded or Logan is dead
-ashore: what the runner does on land is not simulated.
+The voyage starts aboard at sea off a dock and ends with `VoyageOver` when the ship is docked, sunk or boarded. With `land`
+docking puts Logan ashore beside the Dockmaster, who launches the ship again after `relaunch_s`; anything else he does on land
+is not simulated (ocean_run ends the voyage when he goes home).
 """
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ import struct
 
 import numpy as np
 
+import boat_dock
 import dockmasters
 import fishing_combat as fc
 import fishing_spot as fs
@@ -135,7 +137,7 @@ def cooldown_text(s: float) -> str:
 class Ship:
     """Any ship but ours."""
     __slots__ = ("serial", "name", "kind", "multi", "x", "y", "facing", "cs", "balls", "hostile", "engaged", "crew", "seen",
-                 "next_fire", "token", "radius", "hue", "until", "heading", "hunter", "infamy", "fx", "fy", "aim", "board_t")
+                 "next_fire", "token", "radius", "hue", "until", "heading", "hunter", "infamy", "fx", "fy", "aim", "board_t", "leave_t")
 
     def __init__(self, serial, name, kind, multi, x, y, facing, cs):
         self.serial, self.name, self.kind, self.multi = serial, name, kind, multi
@@ -143,7 +145,7 @@ class Ship:
         self.balls, self.hostile, self.engaged, self.crew, self.seen = 0, False, False, [], False
         self.next_fire = 0.0
         self.token, self.radius, self.hue, self.until, self.heading = 0, 0, 2102, None, None
-        self.hunter, self.infamy = None, 0
+        self.hunter, self.infamy, self.leave_t = None, 0, None
         self.fx, self.fy = float(x), float(y)
 
     @property
@@ -185,8 +187,9 @@ class OceanWorld:
             (1, 2), (0, 3), (0, 4))
 
     def __init__(self, sc: dict, seed: int = 0, *, start: tuple[int, int] | None = None, hunters_per_hour: float = 0.0,
-                 ocean_map=None):
+                 ocean_map=None, land: bool = False):
         self.sc, self.seed, self.rng = sc, seed, random.Random(seed)
+        self.land, self.ashore, self.docked_t = land, None, -1e9     # the dock whose Dockmaster keeps the ship, since when
         self.om = ocean_map or ocean_nav.OceanMap.load()
         self.water = self.om.tiles
         self.t = 0.0
@@ -199,7 +202,8 @@ class OceanWorld:
             "throws", "spots", "small", "large", "crab", "lobster", "unique", "spawns", "kills", "serpents", "nets_dropped",
             "nets_banked", "nets_looted", "gold", "doubloons", "crates", "castaways", "contracts", "net_breaks", "spyglasses",
             "scans", "repairs", "volleys", "balls", "hull_lost", "sails_lost", "guns_lost", "hits_lost", "blocked", "tiles",
-            "turns", "commands", "heal_potions", "bandages", "npc_engaged", "player_contacts", "hunters", "hunter_volleys", "board_tries", "boarded", "swings")}
+            "turns", "commands", "heal_potions", "bandages", "npc_engaged", "player_contacts", "hunters", "hunter_volleys", "board_tries", "boarded", "swings", "relaunches",
+            "castaways_home")}
         self.m.update(min_hull=1.0, min_hits=1.0, docked=False, deaths=0, sunk=False, sunk_by=None, skill_sum=0.0, hull_lost_to={},
                       hits_lost_to={}, kills_by={})
         sh, me = sc["ship"], sc["logan"]
@@ -482,6 +486,8 @@ class OceanWorld:
 
     def _command(self, text: str):
         self.m["commands"] += 1
+        if self.ashore is not None:
+            return
         if text == "[Stop":
             self._halt()
         elif text in ("[TurnLeft", "[TurnRight"):
@@ -538,6 +544,8 @@ class OceanWorld:
         self.after(cs * 0.01 + self.sc["ship"]["step_extra_s"], self._step, token)
 
     def hurt_ship(self, part: str, n: float, by: str):
+        if self.ashore is not None:
+            return
         n = min(n, self.g[part])
         self.g[part] -= n
         self.m[f"{part}_lost"] += n
@@ -553,6 +561,9 @@ class OceanWorld:
 
     # ------------------------------------------------------------ gumps of the ship
     def _bars(self):
+        if self.ashore is not None:
+            self.after(3.0, self._bars)
+            return
         if fc.GUMP_SHIP_STATUS in self.hotbars:
             self._bar_status()
         if fc.GUMP_SHIP_ABILITIES in self.hotbars:
@@ -616,7 +627,8 @@ class OceanWorld:
         cr = self.sc["ship"]["crew_repair"]
         part = self.rng.choice(("hull", "sails", "guns"))
         top = self.sc["ship"]["max"][part]
-        self.g[part] = min(top, self.g[part] + cr[part] * top)
+        if self.ashore is None:                 # (docked she stays as she is: user's test 2027-01-01)
+            self.g[part] = min(top, self.g[part] + cr[part] * top)
         self.after(self.rng.uniform(*cr["every_s"]), self._crew_repair)
 
     # ------------------------------------------------------------ C2S
@@ -638,7 +650,8 @@ class OceanWorld:
         elif pid == 0x09:
             self._click(ser)
         elif pid == 0x6C:
-            self._targeted(int.from_bytes(p[2:6], "big"), int.from_bytes(p[7:11], "big"))
+            self._targeted(int.from_bytes(p[2:6], "big"), int.from_bytes(p[7:11], "big"),
+                           (int.from_bytes(p[11:15], "big"), int.from_bytes(p[15:19], "big")))
         elif pid == 0x72:
             self.war = bool(p[1])
             self.send(P.warmode(self.war))
@@ -754,11 +767,14 @@ class OceanWorld:
         if ca is not None:
             self.send(P.says(ser, ca["name"], f"{ca['name']} the castaway", kind=6), P.says(ser, ca["name"], f"({ca['town']})"))
 
-    def _targeted(self, cid: int, ser: int):
+    def _targeted(self, cid: int, ser: int, at: tuple[int, int]):
         if self.cursor is None or cid != self.cursor[0]:
             return
         _, what, item = self.cursor
         self.cursor = None
+        if what == "ship":
+            self._launch(at)
+            return
         if item not in self.items:
             return
         if what == "bandage":
@@ -799,7 +815,7 @@ class OceanWorld:
 
     def hurt(self, n: float, by: str):
         pl = self.player
-        if pl.dead or n <= 0:
+        if pl.dead or n <= 0 or self.ashore is not None:
             return
         n = min(n, pl.hits)
         pl.hits -= n
@@ -1083,7 +1099,7 @@ class OceanWorld:
         self.near_spots = [s for s in self.spots if cheb(s.x, s.y, self.x, self.y) <= 40]
         self.dock = next((k for k in self.docks if cheb(k["x"], k["y"], self.x, self.y) <= 40), None)
         for s in self.near:
-            if s.kind == "npc":
+            if s.kind == "npc" and self.ashore is None:
                 self._npc_mind(s)
 
     def _look(self):
@@ -1285,10 +1301,16 @@ class OceanWorld:
         r = cheb(s.x, s.y, self.x, self.y)
         if s not in self.players:
             return
-        if self.t - s.hunter > h["give_up_s"] or r > 2.5 * h["sight"]:
+        if self.ashore is not None and s.leave_t is None:
+            s.leave_t = self.t + self.rng.uniform(*h["leave_s"])
+        if self.t - s.hunter > h["give_up_s"] or r > 2.5 * h["sight"] or self.ashore is not None and self.t >= s.leave_t:
             self.players.remove(s)
             self._unsee(s)
             return
+        if self.ashore is not None:
+            self.after(1.0, self._hunt, s)          # she lies off the dock and watches
+            return
+        s.leave_t = None
         if r <= h["fire_range"]:
             self.hurt(h["logan_dps"] * (s.cs * 0.01 + 0.02), "hunter")
             if self.t >= s.next_fire:
@@ -1419,12 +1441,26 @@ class OceanWorld:
             self.after(0.08, self.send, popup(ser, [(3006123, 0), (DOCK_MENU_CLILOC, 1)]))
 
     def _dock_gump(self):
+        if self.ashore is not None:
+            self._gump(DOCK_GUMP, "{ button 39 90 4011 4013 1 0 10 }{ text 80 90 149 0 }{ button 39 515 4011 4013 1 0 6 }",
+                       [self.sc["ship"]["name"], "Dockmaster", "Docked Ships on Account", "Infamy", "0", "Add Ship Deed to Dock"])
+            return
         self._gump(DOCK_GUMP, "{ button 39 515 4011 4013 1 0 6 }{ button 241 515 4020 4022 1 0 7 }{ button 369 515 4029 4031 1 0 8 }",
                    ["Guide", "Dockmaster", "Docked Ships on Account", "Infamy", "0", "Add Ship Deed to Dock", "Dock Ship", "Shipping Crate"])
 
     def _dock_button(self, button: int):
         k, sh = self.dock, self.sc["ship"]
-        if k is None or button not in (7, 8):
+        if k is not None and button == 10 and self.ashore is not None:
+            self.send(P.close_gump(DOCK_GUMP))
+            left = sh["relaunch_s"] - (self.t - self.docked_t)
+            if left > 0:                            # live 20270101_140933
+                self._sys("You have been onboard another ship too recently to launch another ship. You must wait another "
+                          f"{math.ceil(left)} seconds before you may do so.")
+            else:
+                self.cursor = (self.serial(), "ship", 0)
+                self.send(P.cursor(self.cursor[0], 0, 1))
+            return
+        if k is None or button not in (7, 8) or self.ashore is not None:
             return
         if cheb(k["x"], k["y"], self.player.x, self.player.y) > DOCK_BUTTON_R:
             self._sys("That dockmaster is too far away.")
@@ -1439,7 +1475,10 @@ class OceanWorld:
         if button == 7:
             self.m["docked"] = True
             self.m["contracts"] += sum(1 for c in self.castaways.values() if c.get("home"))
-            raise VoyageOver("docked")
+            if not self.land:
+                raise VoyageOver("docked")
+            self._go_ashore(k)
+            return
         held = [s for s, it in self.items.items() if it["c"] == self.hold]
         if not held:
             self._sys("Your ship's hold does not have any items capable of being transported to your house.")
@@ -1453,6 +1492,50 @@ class OceanWorld:
             self._sys("You pay 250 gold to have your ship's hold contents transported to your house. The shipping crate is now at "
                       "your house's shipping crate tile location (3574, 3251, 6).")
         self._dock_gump()
+
+    def _go_ashore(self, k: dict):
+        """The ship is docked: what was aboard is gone, the Hold's things with it (user's test 2027-01-01), and Logan stands by
+        the Dockmaster, where a ship can be launched from."""
+        sh, pl = self.sc["ship"], self.player
+        self._halt()
+        self.ashore, self.docked_t = k, self.t
+        self.m["castaways_home"] = self.m["castaways"]      # their contracts are out of the sea's reach
+        self.repair, self.spying = None, False
+        self.send(P.close_gump(DOCK_GUMP), P.close_gump(fs.GUMP_SPYGLASS))
+        gone = [sh["serial"], self.hold, *(ser for _n, ser, _dx, _dy in sh["crew"]), *self.mobs,
+                *(s for s, c in self.castaways.items() if c["aboard"]), *(s for s, c in self.corpses.items() if c["off"] is not None),
+                *(s for s, it in self.items.items() if it["c"] == self.hold)]
+        for s in gone:
+            for of in (self.mobs, self.castaways, self.corpses, self.items):
+                of.pop(s, None)
+        self.opened.discard(self.hold)
+        for s in self.near:
+            s.engaged = False
+            s.token += 1
+        pl.x, pl.y = boat_dock.DTF_LAUNCH_STAND if k["id"] == "allied_dtf_gh" else (k["x"], k["y"])
+        pl.z = 0
+        self.send(*map(P.delete, gone), P.mobile(pl.serial, pl.body, pl.x, pl.y, pl.z, noto=1, d=pl.d))
+        if k["id"] in self.sc["docks"]["guarded"]:
+            self.send(P.cliloc(500112))
+        self._sys("You dock the ship at the dockmaster. You may now access this ship in the future at any dockmaster.")
+
+    def _launch(self, at: tuple[int, int]):
+        """The ship lies where it was asked for, or by the nearest water with room for it, as it was docked."""
+        was = self.x, self.y
+        for spot in (self.om.approach_point(at, min_clearance=3, max_radius=30), was):
+            try:
+                self._place(spot or was)
+                break
+            except ValueError:
+                continue
+        else:
+            self._sys("You cannot place the ship at that location.")
+            return
+        self.ashore, self.still_since, self.player.z = None, self.t, -2
+        self.m["docked"] = False
+        self.m["relaunches"] += 1
+        self._show_ship()
+        self._sys("You launch the ship.")
 
     def _new_castaway(self, sp: Spot) -> int:
         s = self.serial()

@@ -498,6 +498,121 @@ class AtSea(unittest.TestCase):
 
 
 @unittest.skipUnless(OM is not None, "map0.uoo not installed")
+class Ashore(unittest.TestCase):
+    """Docked from a player ship: where Logan may wait, and out again."""
+    DTF, SHELTER = (4150, 1610), (1961, 2637)
+
+    def chased(self, start, seconds, until=None, setup=None):
+        """(voyage, its end, or None) with a fast hunter 40 tiles behind us, who leaves a while after we have docked."""
+        v = Voyage(start=(start[0] - OPEN[0], start[1] - OPEN[1]))
+        v.w.land = True
+        self.hunter(v)
+        if setup:
+            setup(v)
+        try:
+            with mock.patch.object(loop_ocean.OceanLoop, "_walk_land", lambda *_a, **_kw: None), \
+                    mock.patch.object(loop_ocean.OceanLoop, "_recall_own_rune", ocean_run._gone_home):
+                v.sail(seconds, until and (lambda r: until(v, r)))
+        except ocean.VoyageOver as e:
+            return v, str(e)
+        return v, None
+
+    @staticmethod
+    def hunter(v):
+        name, size, wake, cs, infamy = v.w.sc["hunters"]["types"][0]
+        her = None
+        while her is None:                              # (no water at the rim of its sight is found now and then)
+            her = v.w.add_hunter(name, size, wake, cs, infamy)
+        her.x, her.y, her.next_fire = v.w.x, v.w.y + 40, 1e9
+        return her
+
+    def test_he_waits_at_the_guild_house_and_sails_again_but_once(self):
+        docked, out = [], []
+
+        def until(v, r):
+            if v.w.m["relaunches"] and not out:
+                out.append(v.w.t)
+                docked.append(v.w.docked_t)
+            if out and v.w.t - out[0] > 60 and len(docked) == 1:
+                docked.append(v.w.m["tiles"])
+                self.hunter(v)                          # another comes
+            return False
+        v, end = self.chased(self.DTF, 900, until)
+        self.assertEqual((end, v.w.m["relaunches"]), ("docked", 1))
+        self.assertGreaterEqual(out[0] - docked[0], loop_ocean.ASHORE_S)
+        self.assertLess(out[0] - docked[0], 300)
+
+    def test_elsewhere_he_waits_only_where_the_docking_brought_him_under_the_guards(self):
+        start = OM.approach_point((self.SHELTER[0] + 110, self.SHELTER[1]), min_clearance=4, max_radius=40)
+        for guarded in (True, False):
+            with self.subTest(guarded=guarded):
+                def setup(v, guarded=guarded):
+                    v.w.docks = [d for d in v.w.docks if d["id"] == "pub_shelter_island"]
+                    v.w.sc["docks"]["guarded"] = ["pub_shelter_island"] if guarded else []
+                v, end = self.chased(start, 500, lambda v, r: v.w.m["relaunches"] and v.w.ashore is None, setup)
+                self.assertEqual((end, v.w.m["relaunches"]), (None, 1) if guarded else ("docked", 0))
+
+    def test_hurt_ashore_he_goes_home(self):
+        def setup(v):
+            def hit():
+                if v.w.ashore is not None and v.w.t - v.w.docked_t > 20:
+                    v.w.player.hits -= 30
+                    v.w._hits()
+                else:
+                    v.w.after(1.0, hit)
+            v.w.after(1.0, hit)
+        v, end = self.chased(self.DTF, 500, setup=setup)
+        self.assertEqual((end, v.w.m["relaunches"]), ("docked", 0))
+        self.assertLess(v.w.t - v.w.docked_t, 30)
+
+    def test_a_player_ship_that_stays_in_view_sends_him_home(self):
+        def setup(v):
+            v.w.sc["hunters"].update(leave_s=[5000, 5000], give_up_s=5000)
+        v, end = self.chased(self.DTF, 1200, setup=setup)
+        self.assertEqual((end, v.w.m["relaunches"]), ("docked", 0))
+        self.assertGreater(v.w.t - v.w.docked_t, loop_ocean.ASHORE_MAX_S)
+
+    def test_a_broken_hull_is_mended_at_the_dock_first(self):
+        left = []
+
+        def until(v, r):
+            if v.w.m["relaunches"] and v.w.rel is not None and not left:
+                left.append(v.w.g["hull"] / v.w.sc["ship"]["max"]["hull"])
+            return bool(left)
+
+        def setup(v):
+            def hit():
+                if v.w.ashore is None:
+                    v.w.after(0.5, hit)
+                else:
+                    v.w.g["hull"] = 0.35 * v.w.sc["ship"]["max"]["hull"]
+            v.w.after(0.5, hit)
+        v, end = self.chased(self.DTF, 900, until, setup)
+        self.assertIsNone(end)
+        self.assertGreaterEqual(left[0], 0.595)
+
+    def test_what_the_hold_carries_leaves_in_a_crate_before_a_docking_under_her_guns(self):
+        """Docking empties the Hold."""
+        low = []
+
+        def setup(v):
+            v.w._give(ocean.NET, 3, v.w.hold, name="a special fishing net")
+
+        def until(v, r):
+            if not low and r._flight is not None and ocean.cheb(v.w.x, v.w.y, *r._flight.points[-1]) <= 40:
+                low.append(1)
+                v.w.g["hull"] = 0.12 * v.w.sc["ship"]["max"]["hull"]
+            for her in v.w.players if low else ():
+                her.x, her.y = v.w.x + 10, v.w.y
+                v.w._moved(her, 0)
+            return v.w.ashore is not None
+        v, _ = self.chased(self.DTF, 200, until, setup)
+        self.assertTrue(low)
+        self.assertEqual(v.w.m["crates"], 1)
+        self.assertGreaterEqual(v.w.m["nets_banked"], 3)
+
+
+@unittest.skipUnless(OM is not None, "map0.uoo not installed")
 class Choices(unittest.TestCase):
     def setUp(self):
         self.run_ = Voyage().sail(1)

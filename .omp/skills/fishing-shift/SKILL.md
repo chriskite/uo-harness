@@ -63,6 +63,9 @@ fishing` command, and the reporting contract:
   - `task_failed` (exit 1, or any stop by `ctl stop`): do not start another run; report it.
 - Escalate immediately via `write agent://Main` on `gm_suspected`, `staff_speech`, `captcha`, `ship_sunk`, `death`,
   `stuck_at_sea`, `out_of_supplies`, any `task_failed`, or any runner traceback.
+- `Ashore at <dock> till <ship> is gone`: docked from a player ship at the guild house or under town guards. He waits 3 to 10
+  minutes, launches again and fishes on, once a voyage. That is the plan, not a stuck run. Docked anywhere else he goes home
+  and the run ends `restock`: start the same command again.
 - Use `ctl stop --after-trip` when the user asks to finish cleanly: the runner sails to the nearest friendly
   Dockmaster, sends a Shipping Crate, docks, recalls to Logan's House, unpacks and exits 0 (`task_done`, `done`).
   Plain `ctl stop` is for emergencies only: the runner says `[Stop` and ends with the ship afloat and Logan aboard.
