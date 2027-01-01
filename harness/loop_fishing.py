@@ -555,6 +555,7 @@ class FishingLoop:
                 self.sustain.observe(fresh, now)
                 if self.fisher.observe(fresh, now).net_broke:
                     self.stats.net_breaks += 1
+                    log(f"a fishing net broke ({self.stats.net_breaks} this run)")
                 if self.helm.observe(fresh, self._helm_pos, self._helm_facing, now):
                     self._impacts += 1
         self._staff_scan()
@@ -1457,6 +1458,7 @@ class FishingLoop:
             self.helm.reset()
         elif act.stalled:
             self.stats.stalls += 1
+            log(f"helm stall {self.helm.stall_count} of {STALL_ABORT_LIMIT} at {pos[0]},{pos[1]} ({self.phase})")
             if self.helm.stall_count >= STALL_ABORT_LIMIT:
                 return False, True
             # (an escape's legs each keep their distance from the threat: a route planned afresh to their end
@@ -3017,7 +3019,10 @@ class FishingLoop:
         s = w.get("self") or {}
         if s.get("dead"):
             self.end_reason = "dead"
-            self._juncture("death", "urgent", "Logan died while fishing")
+            where = [s.get("x"), s.get("y"), s.get("z")]
+            log(f"DEAD at {where} (phase {self.phase}): the run ends, the ship stays where it lies")
+            self._juncture("death", "urgent", f"Logan died while fishing at {where[0]},{where[1]} ({self.phase})",
+                           pos=where, facet=s.get("map"), phase=self.phase)
             return "stopped"
 
         # Every event reaches the observers through the one sink (those polled inside the last tick's waits and

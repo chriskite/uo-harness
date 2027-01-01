@@ -15803,6 +15803,11 @@ change takes effect at the proxy's next restart.
   your lost ship.` The ghost was moved by the server to (1713, 1487, 60), a guarded town. No task was running (the
   run had ended `dead`), so no `ship_sunk` juncture was posted. What became of the Hold's 10 items and of the
   corpse's kit is not known. A dead Logan ends the run with the ship where it lies: nothing sails it off.
+  The crate of 22:45:54 had taken the Hold's Special Fishing Nets (12 at the dock); one serpent was killed after it.
+  Voyage totals over its four processes (the Seer's count): 26 spots, 13 sea serpents, 13 Special Fishing Nets, 1
+  crate, 0 castaways delivered, 2 evasions, 2 net breaks (the run carried on after each).
+- The log now also has a line for each helm stall, each net that breaks and the death (with the position), and the
+  `death` juncture carries `pos`, `facet` and `phase`.
 - **A button press must name the gump open now.** The ship hotbars are re-sent every 3 s and the Spyglass gump every
   6 s, each time under a new serial. At 22:00:51.19 the runner pressed Mariner's Fortune on hotbar `0x090CCFC7`
   (sent 22:00:47.02) 1.17 s after the server had replaced it with `0x090CD1AD`: no answer, and the ability stayed
