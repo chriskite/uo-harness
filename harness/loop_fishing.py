@@ -86,6 +86,8 @@ NPC_CLEAR_R = 34.0
 NPC_DODGE_MAX_S = 60.0            # a ship that keeps pace inside NPC_CLEAR_R is not fled from for ever
 SPOT_DODGES_MAX = 2
 NPC_ROUTE_LOOKAHEAD_TILES = 75.0
+ROUTE_REVERSAL_GAP_S = 20.0       # a replan turns the ship about once in this long, unless its route runs at a ship
+ROUTE_HEADING_MIN_TILES = 6.0     # a route's heading is read from its first waypoint at least this far off
 NPC_ROUTE_REPLAN_R = 26.0
 DEFAULT_MAX_NETS = 8
 DEFAULT_HOLD_CAP = 100
@@ -347,6 +349,7 @@ class FishingLoop:
         self._spot_dodges: tuple[tuple[int, int] | None, int] = (None, 0)   # (spot, dodges on the way to it)
         self.last_spy_scan_t: float | None = None
         self.last_replan_t: float = 0.0
+        self._route_reversed_t: float = -1e9     # when a replan last turned the ship about (_replan_route)
         self.castaway_escort_town: str | None = None
         self.castaway_dest: tuple[int, int] | None = None
         self.castaway_dock: dict | None = None
@@ -1283,6 +1286,38 @@ class FishingLoop:
         self.route_idx = 1 if len(pts) > 1 and ocean_nav.ocean_dist(pos, pts[0]) <= WAYPOINT_ARRIVAL_R else 0
         self.route_goal = goal
         self._escape_route = False
+        return True
+
+    def _replan_route(self, pos: tuple[int, int], goal: tuple[int, int], hazards: list[ocean_nav.Hazard],
+                      now: float) -> bool:
+        """_plan_route for a route already being sailed (a fresh Spyglass scan, an NPC ship near its legs). The
+        new plan is taken unless it turns the ship about for the second time within ROUTE_REVERSAL_GAP_S while
+        the route in hand still keeps NPC_CLOSE_DANGER_R off every NPC ship: then the route in hand is kept.
+        Spyglass rows give a ship's place by a distance and one of eight compass words, so its estimate jumps
+        from scan to scan, and two ways round an island of near equal cost swap with it. Live 20261231
+        22:49:52-22:52:17: the plan to a dock 320 tiles west swung between west and south-east, and the helm
+        sent some 130 commands within ten tiles of one place."""
+        old_route, old_idx, old_escape = self.route, self.route_idx, self._escape_route
+        if not self._plan_route(pos, goal, hazards):
+            return False
+
+        def heading(route, idx):
+            for wp in route[idx:]:
+                dx, dy = ocean_nav.wrap_dx(pos[0], wp[0]), wp[1] - pos[1]
+                n = math.hypot(dx, dy)
+                if n >= ROUTE_HEADING_MIN_TILES:
+                    return dx / n, dy / n
+            return None
+
+        h_old = heading(old_route, old_idx) if old_route else None
+        h_new = heading(self.route, self.route_idx)
+        if h_old is None or h_new is None or (h_old[0] * h_new[0] + h_old[1] * h_new[1]) >= 0.0:
+            return True
+        if (now - self._route_reversed_t) < ROUTE_REVERSAL_GAP_S and not self._route_hits_npc(
+                pos, old_route, old_idx, hazards, lookahead_tiles=45.0, danger_r=NPC_CLOSE_DANGER_R):
+            self.route, self.route_idx, self._escape_route = old_route, old_idx, old_escape
+            return True
+        self._route_reversed_t = now
         return True
 
     def _route_to(self, pos: tuple[int, int], goal: tuple[int, int], hazards: list[ocean_nav.Hazard]) -> bool:
@@ -3244,7 +3279,7 @@ class FishingLoop:
                 and (now - self.last_replan_t) >= 5.0
                 and not self._escape_route          # an escape's legs are kept as planned
             ):
-                self._plan_route(pos, self.route_goal, hazards)
+                self._replan_route(pos, self.route_goal, hazards, now)
                 self.last_replan_t = now
         elif (
             self.phase in ("sail", "to_spot", "to_dock", "castaway")
@@ -3255,7 +3290,7 @@ class FishingLoop:
             and not self._escape_route
             and self._route_hits_npc(pos, self.route, self.route_idx, hazards)
         ):
-            self._plan_route(pos, self.route_goal, hazards)
+            self._replan_route(pos, self.route_goal, hazards, now)
             self.last_replan_t = now
         # If sailing far to a spot and a much closer safe Fishing Spot pops up on Spyglass, switch to it
         # (polled outside `spy_refreshed` so the humanized reaction timer fires cleanly on a later tick).

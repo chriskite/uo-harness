@@ -15782,6 +15782,20 @@ change takes effect at the proxy's next restart.
 - **The looted-nets tally jumped by 11** when a run started aboard first read its Hold (22:43, `3 nets` to `14 nets`):
   the Hold's nets were counted as gained. `_track_special_nets_delta` now takes a first reading of the Hold (or a
   change of Hold) as a new baseline. The log now has a line for a Hold dump and for each Shipping Crate.
+- **The route swung between two ways for 2 min 25 s** (22:49:52-22:52:17, castaway leg to Anchor's Rest 320 tiles
+  west, ship within ten tiles of 4085,413, ~130 helm commands, `stalls: 4`, no log line). Every fresh Spyglass scan
+  (and every 1.5 s while a leg passed within 26 tiles of an NPC ship's estimated place) planned the whole route again
+  from where the ship was, and the plan came out west one time and south-east the next; Spyglass rows place a ship by
+  a distance and a compass word, so the estimates jump from scan to scan. `_replan_route` now keeps the route in
+  hand when a replan would turn the ship about for the second time within 20 s, unless that route runs within 22
+  tiles of an NPC ship.
+- **Logan died at 22:52:54 aboard, at (3951, 409), with the agent gate paused.** The gate was paused (not by the
+  Seer) at 22:52:17, the moment the ship got under way west after the wobble. A paused gate lets the runner send
+  nothing, `[Stop` included, so the ship ran on at full speed: 135 tiles in about 30 s, into a harbour with an NPC
+  ship (`a tradesman foreman *lights fuse*`) and shore monsters. Turn commands and Chivalry went out in that time
+  while the runner sent nothing [INFERENCE: the user was at the helm]. Logan took 15 hits of 1-11 in 15 s and no heal
+  went out; the pet died 16 s later. The run ended `dead`. Open design question for the user: whether a pause made
+  while the ship is under way should let one `[Stop` through first.
 - **A button press must name the gump open now.** The ship hotbars are re-sent every 3 s and the Spyglass gump every
   6 s, each time under a new serial. At 22:00:51.19 the runner pressed Mariner's Fortune on hotbar `0x090CCFC7`
   (sent 22:00:47.02) 1.17 s after the server had replaced it with `0x090CD1AD`: no answer, and the ability stayed
