@@ -35,7 +35,7 @@ from dataclasses import dataclass, field, replace
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import actions  # noqa: E402
-from agent_link import SERVER_QUIET_S, Abort, Link, Mover, log, serial_of  # noqa: E402
+from agent_link import SERVER_QUIET_S, Abort, Link, Mover, WalkFailed, log, serial_of  # noqa: E402
 from humanize import Human  # noqa: E402
 import alerts  # noqa: E402
 import boat_alarm  # noqa: E402
@@ -452,6 +452,7 @@ class FishingLoop:
         self._break_seen: bool = False              # the break `wind_down` was latched for has begun
         self._wind_down_lifted: bool = False        # ... and is over: the dock trip it started is dropped
         self._hold_tried: int | None = None         # the Hold serial the at-sea upkeep has tried to open
+        self._hold_last: tuple[int | None, int, int] = (None, 0, 0)   # (Hold, its special nets, its items): _note_hold
         self._escape_route: bool = False            # self.route is OceanMap.evasion_route's legs: kept as they are
         self._escape_threats: list = []             # what those legs flee, and how far: to plan them again
         self._escape_dist: int = 0
@@ -1682,6 +1683,36 @@ class FishingLoop:
         """The Ship's Hold was opened this session, so the world model has its contents (world.containers)."""
         return self.hold_serial is not None and f"0x{self.hold_serial:08X}" in (world.get("containers") or ())
 
+    # What the Hold held when its contents were last known. The world model drops the ship and all in it when the
+    # character crosses the East-West ocean wrap a packet ahead of his ship (prune_range's distances are flat, like
+    # the client's); the ship is re-sent, what is in its Hold only when that is opened again. Live 20261231 23:20
+    # and 23:22: with 11 Special Fishing Nets aboard the count read 8 at most and the 8-net trigger came and lapsed.
+    def _hold_last_known(self) -> tuple[int, int]:
+        serial, nets, n_items = self._hold_last
+        return (nets, n_items) if serial == self.hold_serial else (0, 0)
+
+    def _nets_aboard(self, world: dict, me: int) -> int:
+        """Special Fishing Nets in the pack and the Hold; while the Hold's contents are not known, at least the
+        pack's plus what the Hold last held."""
+        total = fs.count_special_nets(world, me, self.hold_serial)
+        if self.hold_serial is None or self._hold_loaded(world):
+            return total
+        return max(total, fs.count_special_nets(world, me) + self._hold_last_known()[0])
+
+    def _hold_count(self, world: dict) -> tuple[int, int]:
+        """(items, cap) of the Hold, never below what it last held while its contents are not known."""
+        cnt, cap = fs.hold_item_count(world, self.hold_serial)
+        return (cnt if self._hold_loaded(world) else max(cnt, self._hold_last_known()[1])), cap
+
+    def _note_hold(self, world: dict, me: int) -> None:
+        """Every at-sea tick with the Hold's contents known: remember them, and let the upkeep open it again
+        should they be lost."""
+        if self._hold_loaded(world):
+            self._hold_tried = None
+            self._hold_last = (self.hold_serial,
+                               fs.count_special_nets(world, me, self.hold_serial) - fs.count_special_nets(world, me),
+                               fs.hold_item_count(world, self.hold_serial)[0])
+
     def _open_hold(self, st: dict) -> dict:
         """The Ship's Hold opened (a deck walk to within 2 tiles of its hatch, its double-click) when it never
         was: an unopened Hold is not an empty one, its nets and loot are merely unknown. Returns the state;
@@ -1977,7 +2008,8 @@ class FishingLoop:
         dropped), and the nets still with us are the count the next ones are new against."""
         self._lift_fails.clear()
         st, _ = self.io.poll()
-        self._prev_special_nets = fs.count_special_nets(st["world"], me, self.hold_serial)
+        self._hold_last = (self.hold_serial, 0, 0)
+        self._nets_hold_known = None                # the next count is a new baseline
 
     def _piggyback_shipping_crate(self, st: dict, me: int, pos: tuple[int, int], dm: dict,
                                   now: float) -> bool | None:
@@ -2096,11 +2128,11 @@ class FishingLoop:
         must = self._must_dock(world, me, now)
         if must is not None:
             return True, True, must
-        nets = fs.count_special_nets(world, me, self.hold_serial)
+        nets = self._nets_aboard(world, me)
         if nets >= self.cfg.max_nets:
             return True, False, f"{nets} special nets (>= {self.cfg.max_nets})"
         if self.hold_serial is not None:
-            cnt, cap = fs.hold_item_count(world, self.hold_serial)
+            cnt, cap = self._hold_count(world)
             if cnt >= self.cfg.hold_cap:
                 return True, False, f"hold {cnt}/{cap} (>= {self.cfg.hold_cap})"
         # a heavy pack is a dock's business only once an unload at sea (step_once: cut, Hold dump) left it heavy
@@ -2723,9 +2755,12 @@ class FishingLoop:
     def _track_special_nets_delta(self, world: dict, me: int):
         """Special Fishing Nets gained: the rise of the count in pack plus Hold. When the Hold's contents first
         become known (or stop being known) the count jumps by what was in it all along, which is no gain: live
-        20261231 22:43 a run started aboard read its Hold for the first time and counted its 11 nets as looted."""
-        cur = fs.count_special_nets(world, me, self.hold_serial)
-        known = (self.hold_serial, self._hold_loaded(world))
+        20261231 22:43 a run started aboard read its Hold for the first time and counted its 11 nets as looted.
+        While the Hold's contents are not known only the pack counts (every net goes through it): a net dropped on
+        a stack there brings the whole stack back into the world model (15 counted for 11, 23:30)."""
+        loaded = self._hold_loaded(world)
+        cur = fs.count_special_nets(world, me, self.hold_serial if loaded else None)
+        known = (self.hold_serial, loaded)
         if known != self._nets_hold_known:
             self._nets_hold_known = known
         elif self._prev_special_nets is not None and cur > self._prev_special_nets:
@@ -2797,6 +2832,17 @@ class FishingLoop:
 
     # ------------------------------------------------------------ land launch & home restock
     def _home_unpack_and_dropoff(self, h: dict) -> None:
+        # The dropoff's tomes and the shelf are in reach from the landing tile only. A recall ends on it; a run
+        # started elsewhere in the house walks there first (live 20261231 23:09:33, two tiles off it: the dropoff
+        # and the Resupply were both skipped)
+        landing = tuple(int(v) for v in (h.get("landing") or ())[:2])
+        st, _ = self.io.poll()
+        if landing and self._char_xy(st, None) != landing:
+            try:
+                self._walk_land(landing, 0, "to the home landing")
+            except WalkFailed as e:
+                log(f"home landing not reached: {e}")       # what is in reach from here is still done
+
         def _run_dropoff():
             if not h.get("dropoff"):
                 return
@@ -3157,6 +3203,7 @@ class FishingLoop:
             self._item_used = True
 
         spy, hazards, player_threats = self._collect_hazards_and_threats(w, pos, own_ser, now)
+        self._note_hold(w, me)
         if captcha_up:
             self._captcha_threat(w, me, own_ser, pos, hazards, player_threats, now)
         elif self.phase != "dock" and not self._item_used:
@@ -3165,7 +3212,8 @@ class FishingLoop:
             elif (self.hold_serial is not None and self.hold_serial != self._hold_tried and not self.cfg.dry_run
                   and not self._hold_loaded(w) and not player_threats and not self._repair_at_work()
                   and self.phase == "fish"):
-                # our Hold as now known (found late, or put right by the first 0xF6) was never opened: once,
+                # our Hold as now known (found late, or put right by the first 0xF6) was never opened, or its
+                # contents were lost over the ocean wrap (_note_hold): one try each time,
                 # so its nets and loot count; a dock stop opens it again if this did not. Only at a spot with
                 # the ship lying stopped: its deck walk and its wait for the hatch are seconds without steering.
                 if self.helm.is_stationary(now):
@@ -3732,7 +3780,7 @@ class FishingLoop:
             if not need_dock:
                 self._no_dock_since, self._no_dock_retry_t = None, 0.0     # the grace is this need's, not the next's
             if need_dock:
-                nets_cur = fs.count_special_nets(w, me, self.hold_serial)
+                nets_cur = self._nets_aboard(w, me)
                 urgent_dock = (must_dock or ("hold " in why) or ("backpack " in why)
                                or (nets_cur >= self.cfg.max_nets + ENROUTE_EXTRA_NET_CAP))
                 # Don't yank Logan away before he can board an unlocked Castaway standing at this spot,
@@ -4111,8 +4159,10 @@ class FishingLoop:
                 and self.target_spot is not None
                 and self._spawned_spot_xy == self.target_spot
             ):
-                for ca in self._castaways(w, pos, own_ser):
-                    if ca.aboard or ca.serial in self.skipped_castaways:
+                found = self._castaways(w, pos, own_ser)
+                full = sum(1 for c in found if c.aboard) >= 2       # two aboard is the most a ship takes (#12656)
+                for ca in found:
+                    if full or ca.aboard or ca.serial in self.skipped_castaways:
                         continue
                     prev_spawned = self._spawned_spot_xy
                     boarded, town, st = self._try_board_castaway(ca, st, pos, own_ser, own_boat, hazards, now)
@@ -4205,8 +4255,8 @@ class FishingLoop:
                 w, pos, mem_con=self.mem.con if self.mem else None, max_dist=11.0, exclude_lawless=True,
             )
             if near_dm is not None and (now - self.last_opportunistic_crate_t.get(near_dm["id"], -1e9)) >= 60.0:
-                hold_cnt = fs.hold_item_count(w, self.hold_serial)[0] if self.hold_serial is not None else 0
-                nets_now = fs.count_special_nets(w, me, self.hold_serial)
+                hold_cnt = self._hold_count(w)[0] if self.hold_serial is not None else 0
+                nets_now = self._nets_aboard(w, me)
                 if nets_now >= 1 or hold_cnt >= 20:
                     self._stop_ship(now)
                     if self._piggyback_shipping_crate(st, me, pos, near_dm, now) is None:

@@ -153,7 +153,7 @@ Every phase at sea can also end the run where the ship is: `stopped`, `dead`, `s
 5. The agent gate (section 13.1).
 6. A pending captcha (section 13.2).
 7. One sustain or ship-repair action if due (section 10.3, 10.4).
-8. Ship UI upkeep: Spyglass, Continuous Search, hotbars, the Hold opened once (section 8.1).
+8. Ship UI upkeep: Spyglass, Continuous Search, hotbars, the Hold opened when its contents are not known (section 8.1).
 9. Player-ship evasion (section 6.5).
 10. Route replans and the NPC-ship dodge (section 6.4).
 11. A fight (section 10.1).
@@ -325,7 +325,7 @@ With scissors in the pack (and without `--no-cut-exotic`), each exotic fish in a
 
 With the ship stopped and Logan within 2 tiles of the hatch, the top level of the backpack is moved into the Hold by an allowlist (`fishing_spot.HOLD_LOOT_GRAPHICS`, after the user's `Dump Loot to Hold.razor`): Special Fishing Nets, raw fish, crabs and lobsters, fillets and steaks, gold, doubloons, gems, spell scrolls, maps and bottles, leather, ingots, arrows and bolts, seeds, orbs, research materials; anything named "unidentified"; and anything taken from a sea corpse this run. Kit is never moved: spyglasses, repair kits, scissors, bandages, potions, the weapon, runebooks, the codex, rope, the food tray, bags. Everything goes into the Hold itself.
 
-The dump runs when a spot is fished out, after a fight, beside a Dockmaster, and for a heavy pack. The Hold is opened once before its contents are counted: its live name is plain "ship's hold", so an unopened Hold is unknown, not empty.
+The dump runs when a spot is fished out, after a fight, beside a Dockmaster, and for a heavy pack. The Hold is opened before its contents are counted: its live name is plain "ship's hold", so an unopened Hold is unknown, not empty. Crossing the East-West ocean wrap loses the contents from the world model; the Hold is then opened again at the next Fishing Spot, and until then the nets and items it last held go on counting toward the bank triggers.
 
 ### 9.5 A heavy pack
 
@@ -429,7 +429,7 @@ The nets trigger alone lets the ship fish spots on the way until it holds `--max
 
 ### 12.4 Home unpack and restock (Logan's House)
 
-`boat_dock.unpack_home_shipping_crates`, then the Storage Shelf:
+Logan first walks to the home landing tile (`homes.json` `landing`, `3575, 3251`) when he stands elsewhere in the house: the dropoff's stockpile and the shelf are in reach from there. Then `boat_dock.unpack_home_shipping_crates`, then the Storage Shelf:
 
 1. Every Shipping Crate within 3 tiles of the crate tile `3573, 3249` is opened, with the pouches in it.
 2. **Special Fishing Nets**, from the backpack and the crates, go into the pouch `0x74D47288` (`homes.json` `Logan Wolf.fishing.special_nets_pouch`; found by its contents if replaced) in the house chest `0x4AE0DD2C`. Crafted nets stay in the backpack. Nets are named before they are classed.

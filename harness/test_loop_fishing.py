@@ -1027,6 +1027,29 @@ class TestLoopFishing(unittest.TestCase):
         self.assertEqual(calls[0], 2)
         self.assertTrue(any(b"[Right" in p for p in io.sent), f"expected [Right nudge South, got {io.sent}")
 
+    def test_home_steps_start_from_the_landing_tile(self):
+        # live 20261231 23:09:33: started two tiles off the landing, the dropoff and the Resupply were skipped
+        home = {"landing": [3575, 3251, 6], "dropoff": {"steps": []}}
+        unpacked = {"nets": 0, "currency_stacks": 0, "crate_items_moved": 0, "carved": 0, "exotic_cut": 0, "batches": 1}
+        for start, walk_error, walks in (((3574, 3253), None, 1), ((3575, 3251), None, 0),
+                                         ((3574, 3253), lf.WalkFailed("no route"), 1)):
+            st = _ship_state(240, 240, facing=0)
+            st["movement"]["pos"] = [*start, 6, 0]
+            runner = _runner(ScriptedIO(st), now=[1000.0])
+            done = []
+            with mock.patch.object(runner, "_walk_land", side_effect=lambda g, r, label: done.append(("walk", g, r))
+                                   if walk_error is None else done.append(("walk", g, r)) or self._raise(walk_error)), \
+                    mock.patch.object(lf.boat_dock, "unpack_home_shipping_crates",
+                                      side_effect=lambda *a, **k: done.append("unpack") or unpacked), \
+                    mock.patch.object(lf.shelf_mod, "resupply",
+                                      side_effect=lambda *a, **k: done.append("shelf") or {"ok": True}):
+                runner._home_unpack_and_dropoff(home)
+            self.assertEqual(done, [("walk", (3575, 3251), 0)] * walks + ["unpack", "shelf"], (start, walk_error))
+
+    @staticmethod
+    def _raise(e):
+        raise e
+
     def test_home_unpack_runs_final_shelf_restock_and_resupply(self):
         st = _ship_state(240, 240, facing=0)
         io = ScriptedIO(st)
@@ -3030,6 +3053,76 @@ class TestHoldOpenedOnlyWhenStopped(unittest.TestCase):
         self.assertEqual(io.sent.count(actions.dclick(HOLD)), 1)
         i_stop = max(i for i, p in enumerate(io.sent) if p == actions.say_ascii("[Stop"))
         self.assertLess(i_stop, io.sent.index(actions.dclick(HOLD)))
+
+
+class TestHoldLostOverTheWrap(unittest.TestCase):
+    """Live 20261231 23:20:30 and 23:22:36: crossing the ocean wrap, the character's move reached the world model
+    before his ship's: the ship, its Hold and all in it were dropped, and the ship came back with no contents."""
+
+    def _with_nets(self):
+        st = _ship_state(240, 240, facing=2, hold_items=5)
+        hk = f"0x{HOLD:08X}"
+        nets = {"graphic": fs.NET_GRAPHIC, "container": hk, "amount": 8, "name": "special fishing net : 8"}
+        st["world"]["items"]["0x40000901"] = nets
+        now = [1000.0]
+        io = ScriptedIO(st)
+        runner = _runner(io, now=now)
+        runner.own_ship_serial, runner.hold_serial = SHIP, HOLD
+        runner.last_spy_open_t = now[0]
+
+        def lose():
+            lost = {k: it for k, it in st["world"]["items"].items() if it.get("container") == hk}
+            for k in lost:
+                del st["world"]["items"][k]
+            st["world"]["containers"].remove(hk)
+            return lost
+
+        return st, io, now, runner, lose
+
+    def test_the_bank_trigger_outlives_the_loss(self):
+        st, io, now, runner, lose = self._with_nets()
+        runner._note_hold(st["world"], ME)
+        self.assertEqual(runner._needs_bank(st["world"], ME, now[0]), (True, False, "8 special nets (>= 8)"))
+        lose()
+        runner._note_hold(st["world"], ME)
+        self.assertEqual(runner._needs_bank(st["world"], ME, now[0]), (True, False, "8 special nets (>= 8)"))
+        runner._crate_left(ME)                                # shipped: nothing is remembered of them
+        self.assertFalse(runner._needs_bank(st["world"], ME, now[0])[0])
+
+    def test_the_hold_is_opened_again_at_the_next_spot_each_time_it_is_lost(self):
+        st, io, now, runner, lose = self._with_nets()
+        st["world"]["items"]["0x40000901"]["amount"] = 2
+        st["world"]["items"][f"0x{SPOT_SER:08X}"] = {"graphic": 0x683E, "x": 240, "y": 232, "z": -5}
+        runner.phase, runner.target_spot, runner._fish_deck_positioned = "fish", (240, 232), True
+        lost = {}
+
+        def reopen(pkt):
+            if pkt == actions.dclick(HOLD):
+                st["world"]["items"].update(lost)
+                st["world"]["containers"].append(f"0x{HOLD:08X}")
+
+        io.on_send = reopen
+        for times in (1, 2):
+            _drive(runner, io, now, 4)
+            lost.update(lose())
+            _drive(runner, io, now, 40)
+            self.assertEqual(io.sent.count(actions.dclick(HOLD)), times)
+        self.assertEqual(runner.stats.special_nets_looted, 0)
+
+    def test_a_stack_coming_back_with_one_net_dropped_on_it_counts_one(self):
+        st, io, now, runner, lose = self._with_nets()
+        pk, hk = f"0x{PACK:08X}", f"0x{HOLD:08X}"
+        runner._track_special_nets_delta(st["world"], ME)
+        lose()
+        runner._track_special_nets_delta(st["world"], ME)
+        st["world"]["items"]["0x40000902"] = {"graphic": fs.NET_GRAPHIC, "container": pk, "amount": 1,
+                                               "name": "special fishing net"}
+        runner._track_special_nets_delta(st["world"], ME)
+        del st["world"]["items"]["0x40000902"]                # dropped on the Hold's stack: 0x25 of the stack, now 9
+        st["world"]["items"]["0x40000901"] = {"graphic": fs.NET_GRAPHIC, "container": hk, "amount": 9,
+                                               "name": "special fishing net : 9"}
+        runner._track_special_nets_delta(st["world"], ME)
+        self.assertEqual(runner.stats.special_nets_looted, 1)
 
 
 class TestBreakTaken(unittest.TestCase):
