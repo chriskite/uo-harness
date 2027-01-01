@@ -431,6 +431,7 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
     * Anywhere else: the crate, docked, home, unpacked and resupplied, and the run ends; the Seer starts the next.
     * While he waits he closes the ship's hotbars: after a docking the server may leave them open and sends them no more (capture `20261230_233551` 12:00:14), and since the patch of 2027-01-01 the ship's startup asks for none that is open. The second leg would have sailed by the last one's Hull.
     * No dock is preferred for it: a fresh start from home costs about 6 min [INFERENCE] against 3-4 ashore, too little to run farther under her guns for.
+    * 100 voyages with 4 hunters an hour (seeds 801-900): 29 went out again, 3 of those were lost later; 73 of the 100 ended docked. The crate under 20 % Hull or only under 5 %: the same endings, 82 % of the looted nets banked either way.
   * *No `LureAndReturn` score:* it is off unless asked for.
 * **Open:** in 2 of 1,000 simulated voyages without hunters an NPC ship pinned ours in narrow water for over half an hour, until its crew had killed Logan (seed 461 with other settings, at 3376,2991 and 3893,1380). That is the helm's (Phase 3), not a choice made here.
 
@@ -470,3 +471,4 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
      * Whether higher spot skill brings more monsters, and so more Special Fishing Nets. To see a rise from 9 % to 12 % takes roughly 1,500 throws on each side, about 8 hours of fishing in all.
      * Capture any live green/red Spyglass rows into `boating_gumps.json`.
   2. Feed live voyage captures back into `harness/sim/ocean.py` parity calibration and run bounded CMA-ES / Bayesian tuning on `cpu_budget.cpus()` to lock final Utility & MPC weights.
+     * Screened 2027-01-01, one setting at a time over the same 100 voyages (seeds 601-700, gold an hour against today's): `FOE_COST` 0.2 +1,000 ± 3,600 and 0.7 +900 ± 3,200, `KEEP` 1.05 -200 ± 3,400, `RING_W` 4 -1,000 ± 4,500 and 25 -1,600 ± 4,400, `KEEP_R` 24 +2,600 ± 4,700. None stands out of the noise: all stay. Further tuning waits for live voyages.
