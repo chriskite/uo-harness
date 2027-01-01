@@ -63,6 +63,41 @@ class Belief(unittest.TestCase):
         self.assertLess(tr.spread(), 8)
         self.assertGreater(tr.still_share(), 0.9)
 
+    def test_a_search_leaves_a_ship_in_view_its_own_speed(self):
+        b = self.belief()
+        self.sail(b, (1000, 1000), (0, 0), lambda i: (1040, 1000), 2)
+        tr = next(iter(b.tracks.values()))
+        tr.serial = 1
+        b._pin(tr, 1020.0, 1003.0, (-5.9, 0.0), 106.5)
+        b.scan([sight((1000, 1000), (1019, 1003))], (1000, 1000), 106.501)
+        self.assertEqual((tr.mean(), tr.rows), ((1020.0, 1003.0), 3))
+        self.assertAlmostEqual(tr.velocity()[0], -5.9)
+
+    def test_an_npc_ship_gone_out_of_view_is_thought_to_lie_still(self):
+        """Out of view is out of its leash: carried on with its last step, its place was wrong by the next search."""
+        b = self.belief()
+        self.sail(b, (1000, 1000), (0, 0), lambda i: (1040, 1000), 2)
+        tr = next(iter(b.tracks.values()))
+        tr.serial = 1
+        b._pin(tr, 1028.0, 1003.0, (-5.9, 0.0), 106.5)
+        b.update({"self": {"x": 1000, "y": 1000}}, 106.8, 2)
+        self.assertIsNone(tr.serial)
+        self.assertGreater(tr.still_share(), 0.7)
+
+    def test_a_ship_coming_into_view_is_the_one_of_its_size(self):
+        """A hunter that came by an NPC ship was taken for it, and no more for one after us."""
+        b = self.belief()
+        b._note_us(1000.0, 1000.0, 100.0)
+        b.scan([sight((1000, 1000), (1020, 1000), name="a small orc ship"),
+                sight((1000, 1000), (1024, 1000), kind="player_unknown", name="a medium dragon ship")], (1000, 1000), 100.0)
+        orc, her = sorted(b.tracks.values(), key=lambda t: t.distance)
+        hull = {"self": {"x": 1000, "y": 1000}, "items": {"0x40000099": {"data_type": 2, "graphic": 0xC, "x": 1020, "y": 1001}}}
+        b.update(hull, 100.3, 1)
+        self.assertEqual((orc.serial, her.serial), (None, 0x40000099))
+        # and what a search of the water it lies in does not name was mistaken all along
+        b.scan([sight((1000, 1000), (1020, 1000), name="a small orc ship")], (1000, 1000), 106.0)
+        self.assertEqual([t.name for t in b.tracks.values()], ["a small orc ship"])
+
     def test_across_the_seam(self):
         b = self.belief()
         self.sail(b, (4600, 1000), (20, 15), lambda i: (90, 1030), 8, kind="fishing_spot", name="a fishing spot")

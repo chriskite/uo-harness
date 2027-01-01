@@ -42,7 +42,7 @@ Status: the runner (`harness/loop_fishing.py` with `ocean_nav.py`, `boat_ctl.py`
 ./ctl.cmd --char "Logan Wolf" run fishing -- [flags]
 ```
 
-`ctl` (`harness/ctl.py`, `TASKS["fishing"]`) starts `harness/loop_fishing.py` under the task wrapper, one task per character, its output in `logs/tasks/`. `ctl` adds `--char`, `--memory`, `--control-port` and `--state-port` itself.
+`ctl` (`harness/ctl.py`, `TASKS["fishing"]`) starts `harness/loop_ocean.py` (the new runner of docs/FISHING_AI.md: the same flags and `--lure`; the loop described here is its base class) under the task wrapper, one task per character, its output in `logs/tasks/`. `ctl` adds `--char`, `--memory`, `--control-port` and `--state-port` itself.
 
 ### 2.2 Flags
 

@@ -20,6 +20,7 @@ import ocean_nav  # noqa: E402
 import uomap  # noqa: E402
 from boat_ctl import HelmAction  # noqa: E402
 from humanize import Human  # noqa: E402
+from ocean_fields import Chaser, Escape  # noqa: E402
 from ocean_pilot import Foe  # noqa: E402
 from sim import clock as simclock  # noqa: E402
 from sim import ocean, ocean_run  # noqa: E402
@@ -219,14 +220,16 @@ class AtSea(unittest.TestCase):
         need, for_good, why = run._needs_bank(run._last_st["world"], v.w.player.serial, v.clock.monotonic())
         self.assertTrue(need and not for_good, why)
 
-    def hunted(self, at, off, kind, seconds):
-        """A voyage from `at` with a player ship `off` from it, after us at once; (voyage, runner, her)."""
+    def hunted(self, at, off, kind, seconds, until=None, no_dock=None):
+        """A voyage from `at` with a player ship `off` from it, after us at once; (voyage, runner, her). `until(v, run,
+        her)` is asked every tick; `no_dock`: a listed dock where no Dockmaster stands."""
         v = Voyage(start=(at[0] - OPEN[0], at[1] - OPEN[1]))
+        v.w.docks = [d for d in v.w.docks if no_dock is None or no_dock not in d["name"]]
         name, size, wake, cs, infamy = next(t for t in v.w.sc["hunters"]["types"] if t[1] == kind)
         her = v.w.add_hunter(name, size, wake, cs, infamy)
         her.x, her.y = at[0] + off[0], at[1] + off[1]
         try:
-            run = v.sail(seconds)
+            run = v.sail(seconds, until=until and (lambda r: until(v, r, her)))
         except ocean.VoyageOver as e:
             return v, str(e), her
         return v, run, her
@@ -246,12 +249,98 @@ class AtSea(unittest.TestCase):
         self.assertEqual(run.stats.player_evasions, 1)
         self.assertGreater(ocean.cheb(her.x, her.y, v.w.x, v.w.y), 80)
 
+    def test_a_slow_hunter_coming_on_a_slant_is_no_faster_for_it(self):
+        """Her course along both axes at once read as 1.4 times her speed, and the ship ran for a dock from a galleon."""
+        v, run, _ = self.hunted(OPEN, (90, 90), "galleon", 100)
+        said = [kw["ai"]["escape"]["kind"] for _, kw in v.intents if "escape" in kw["ai"]]
+        self.assertEqual(set(said), {"open"})
+        self.assertEqual(run.stats.player_evasions, 1)
+
+    def test_a_ship_alongside_does_not_slow_us(self):
+        """A way threaded round her hull where it lay was wrong a tile on, as she came along: 2 tiles a second."""
+        v, _, _ = self.hunted(OPEN, (45, 45), "galleon", 36)
+        self.assertGreater(v.w.m["tiles"], 140)
+
+    def test_a_dock_without_its_dockmaster_is_left_for_the_next_one(self):
+        v, end, _ = self.hunted((4150, 1610), (0, 40), "small", 300, no_dock="DTF")
+        self.assertEqual(end, "docked")
+        self.assertGreater(v.w.g["hull"] / v.w.sc["ship"]["max"]["hull"], 0.3)
+
+    def test_a_captcha_does_not_stop_the_run_for_a_dock(self):
+        """It lay still 30 tiles off the berth, where the last of the way was the dock phases' own."""
+        up, there = [], []
+
+        def until(v, r, _her):
+            if not up and r._flight is not None:
+                up.append(v.clock.monotonic())
+                r._captcha = {"mode": "human"}
+                r._captcha_step = lambda *_: "wait"
+                r._captcha_threat = lambda *_: None
+            elif up and not there and ocean.cheb(v.w.x, v.w.y, *r._flight.points[-1]) <= 2:
+                there.append(v.clock.monotonic())
+                r._captcha = None
+                del r._captcha_step
+        _, end, _ = self.hunted((4150, 1610), (0, 40), "small", 300, until)
+        self.assertTrue(there)
+        self.assertEqual(end, "docked")
+
+    def test_a_hunter_lost_by_the_time_we_lie_at_the_dock_does_not_end_the_voyage(self):
+        lost = []
+
+        def until(v, r, her):
+            if not lost and r.phase == "dock":
+                lost.append(v.clock.monotonic())
+                v.w.players.remove(her)
+                v.w.near = [s for s in v.w.near if s is not her]
+                v.w._unsee(her)
+                r.belief.tracks.clear()
+            return bool(lost) and r.phase not in ("dock", "to_dock")
+        v, run, _ = self.hunted((4150, 1610), (0, 40), "small", 300, until)
+        self.assertNotIsInstance(run, str)
+        self.assertLess(v.clock.monotonic() - lost[0], 3)
+
+    def test_a_slow_ship_that_only_lies_there_ends_no_voyage(self):
+        """In the bay by Terran there is no outlasting her: the ship lies at the dock till she is no danger any more. One
+        that comes after all finds it docked."""
+        for comes in (False, True):
+            with self.subTest(comes=comes):
+                v, waited = Voyage(start=(914 - OPEN[0], 1622 - OPEN[1])), []
+                her = ocean.Ship(v.w.serial(), "a carrack", "player", 24, 898, 1682, 0, 21)
+                her.radius, her.hue, her.crew = 146, v.w.sc["player_ships"]["hue"], [(v.w.serial(), "Corvin")]
+                v.w.players.append(her)
+
+                def until(r):
+                    if r._wait is not None and not waited:
+                        waited.append(v.clock.monotonic())
+                        if comes:
+                            her.hunter = v.w.t
+                            v.w._hunt(her)
+                    return bool(waited) and r._wait is None and r._flight is None and r.phase != "dock"
+                try:
+                    run = v.sail(260, until)
+                except ocean.VoyageOver as e:
+                    run = str(e)
+                self.assertTrue(waited)
+                self.assertEqual(run == "docked", comes)
+                self.assertEqual(v.w.m["hunter_volleys"], 0)
+
+    def test_a_corpse_bound_for_is_forgotten_in_a_flight(self):
+        """Kept, no other corpse was ever looked for again."""
+        def until(_v, r, _her):
+            if r._flight is None:
+                r.phase, r.target_corpse = "loot_corpse", (0x40009999, OPEN)
+                r.looted_corpses.clear()
+            return r._flight is not None
+        _, run, _ = self.hunted(OPEN, (110, 0), "galleon", 60, until)
+        self.assertEqual((run._flight.kind, run.target_corpse), ("open", None))
+
     def test_an_npc_ship_is_drawn_off_the_only_spot_when_asked_to(self):
         loop_ocean.LURE = True
         try:
             for dx, dy in ((6, 4), (-9, 3), (2, -10)):
                 with self.subTest(ship=(dx, dy)):
                     v = Voyage(ships=[(dx, dy, "orc", "galleon")], spots=[(0, 0)])
+                    v.w.sc["spots"]["spawn_p"] = 0.0         # what is lost is lost to the ship
                     run = v.sail(400, until=lambda r: r.stats.spots_fished >= 1)
                     self.assertEqual(run.stats.spots_fished, 1)
                     self.assertGreater(v.w.g["hull"] / v.w.sc["ship"]["max"]["hull"], 0.85)
@@ -310,6 +399,37 @@ class Choices(unittest.TestCase):
                 r.helm.step = lambda *_, **__: HelmAction(stalled=True)
                 r._sail_along_route(OPEN, {"facing": 0}, [], 0.0)
                 self.assertEqual(r.route == legs, kept)
+
+    def test_a_flights_route_keeps_out_of_her_guns_where_its_way_does(self):
+        """The router's own shortest way to the end of it goes round the point she comes round."""
+        r, pos = self.run_, (1938, 118)
+        plan = r._flee_plan(pos, [Chaser(1938, 184, 4.8)], [], 0.0)
+        self.assertEqual((plan.kind, plan.fire_s), ("open", 0.0))
+        self.assertTrue(r._plan_route(pos, plan.points[-1], []))
+        self.assertGreater(r._waters.under_fire(pos, r.route, r._tile_s)[0], 0)
+        self.assertTrue(r._plan_way(pos, plan, []))
+        self.assertEqual(r._waters.under_fire(pos, r.route, r._tile_s)[0], 0)
+        self.assertLess(ocean_nav.ocean_cheb(r.route[-1], plan.points[-1]), 8)
+
+    def test_her_hull_alongside_is_no_wall_to_a_flights_route(self):
+        """She comes along: each plan led round her to the other side. Another ship's hull still is one."""
+        r = self.run_
+        r._after_us = [Chaser(OPEN[0] + 8, OPEN[1], 5.9)]
+        hulls = [ocean_nav.Hazard(OPEN[0] + dx, OPEN[1], radius=11.0, weight=250.0, hard=True, kind="ship_hull") for dx in (8, -30)]
+        npc = ocean_nav.Hazard(OPEN[0] - 30, OPEN[1], radius=loop_ocean.RING_R, weight=10.0, hard=False, kind="npc_ship")
+        kept = r._raced([*hulls, npc])
+        self.assertEqual(kept[0], hulls[1])
+        self.assertEqual([(hz.kind, hz.radius) for hz in kept[1:]], [("npc_ship", loop_ocean.NPC_NEAR_R)])
+
+    def test_an_npc_ship_by_the_dock_turns_no_run_from_a_player_ship_back(self):
+        r, dock = self.run_, {"id": "x", "name": "Quay", "x": OPEN[0], "y": OPEN[1] - 30}
+        r._flight = Escape("dock", [(OPEN[0], OPEN[1] - 20)], -5.0, 4.0, dock=dock)
+        r.phase, r.target_dock = "to_dock", dock
+        r.route, r.route_idx = [(OPEN[0], OPEN[1] - 20)], 0
+        r.foes = [Foe(OPEN[0] + 8, OPEN[1] - 12), Foe(OPEN[0] - 8, OPEN[1] - 12)]
+        self.assertTrue(r._squeezed(OPEN, r.foes))
+        self.assertFalse(r._avoid_npcs(OPEN, {"facing": 0}, [], 1000.0))
+        self.assertEqual((r.phase, r._dodging, len(r.route)), ("to_dock", False, 1))
 
     def test_an_escape_ends_out_of_every_leash(self):
         r = self.run_

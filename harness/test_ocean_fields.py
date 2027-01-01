@@ -67,6 +67,25 @@ class Escapes(unittest.TestCase):
         self.assertLess(e.margin_s, 60)
         self.assertLess(e.points[-1][0], 560)
 
+    def test_a_hunter_guessed_to_lie_on_a_lake_is_still_one(self):
+        """No water leads from there to ours: she counted as never coming."""
+        ok = np.ones((300, 300), dtype=np.bool_)
+        ok[130:170, 160:200] = False
+        ok[145:155, 165:175] = True
+        e = Waters(ocean_nav.OceanMap.from_sailable(ok)).open_water((600, 600), [Chaser(680, 600, 6.5)], tile_s=TILE_S)
+        self.assertLess(e.lasts_s, ENOUGH_S)
+        self.assertLess(e.points[-1][0], 560)
+
+    def test_the_way_to_a_dock_keeps_out_of_her_guns_as_long_as_it_can(self):
+        """She lies beside the straight way north: round the other side of her reach, not under it from the start."""
+        w, her = Waters(sea()), Chaser(546, 600, 4.8)
+        e = w.harbour((600, 600), [her], [({"name": "Quay"}, (600, 300))], tile_s=TILE_S)
+        self.assertEqual(e.fire_s, 0)
+        t, a = 0.0, (600, 600)
+        for p in e.points:
+            t, a = t + ocean_cheb(a, p) * TILE_S, p
+            self.assertLess(t, ocean_cheb(p, (her.x, her.y)) / her.tps)
+
     def test_over_the_seam_is_a_way_out_like_any(self):
         ok = np.ones((300, 1184), dtype=np.bool_)
         ok[:, 1100:1140] = False                        # land west of us
@@ -79,6 +98,9 @@ class Escapes(unittest.TestCase):
         self.assertLess(chase_tps("a galleon"), 5.0)
         self.assertEqual(chase_tps("something"), TOP_TPS)
         self.assertEqual(chase_tps("a galleon", 5.5), 5.5)
+        # her own step says it best, but not one she took sideways
+        self.assertEqual(chase_tps("a small dragon ship", 5.9), 5.9)
+        self.assertEqual(chase_tps("a small dragon ship", 3.1), TOP_TPS)
 
 
 class Drawn(unittest.TestCase):
@@ -91,7 +113,7 @@ class Drawn(unittest.TestCase):
         while lure.stage not in ("done", "off") and t < 200:
             far = any(ocean_cheb(p, foe) >= 26 for p in ((12, 0), (-12, 0), (0, 12), (0, -12)))
             o = lure.step(tuple(pos), tuple(foe), t, far_side_clear=far, hull=1.0)
-            if o.to is not None:
+            if o.to is not None and ocean_cheb(pos, o.to) > 1:        # (the helm is there a tile short)
                 self._toward(pos, o.to, 5.8 * 0.25)
             d = ocean_cheb(pos, foe)
             after = (d <= 24 or after) and d <= 28

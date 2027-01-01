@@ -1710,7 +1710,7 @@ export function MapGrid({
         ctx.arc(ex, ey, 5, 0, 2 * Math.PI);
         ctx.fill();
         ctx.font = "12px system-ui, sans-serif";
-        ctx.fillText(escapeLabel(s.escape), ex + 8, ey - 6);
+        ctx.fillText(escapeLabel(s.escape), ex + 8, ey + 16); // the goal's own label stands above
       }
       if (s.lure) {
         ctx.setLineDash([3, 4]);

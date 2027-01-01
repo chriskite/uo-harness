@@ -18,7 +18,8 @@ from ocean_nav import ocean_cheb, wrap_dx
 
 SIGHT_R, LEASH_R, GUN_R = 24, 28, 21
 ROUND_R = 28.0                    # where it goes in from, out of sight
-GRAZE_R = 24.0                    # how near the ship comes to be seen
+GRAZE_R = 20.0                    # what the ship steers for to be seen: it stops as soon as it is, and steering for the
+                                  # edge itself it lay down a tile short of that and was never seen
 HOLD_FAR = 24.0                   # the gap it keeps while it draws the other off: seen, and out of its guns
 NO_CHASE_S = 4.0                  # seen, and not come a tile nearer for this long: it lies at anchor
 DRAW_MAX_S, LURE_MAX_S = 30.0, 75.0
