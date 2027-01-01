@@ -2342,7 +2342,8 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    (until 2026-10-24 always the full 8 s). Since 2026-12-27 those 8 s are for a kind that comes back
    (`aggro.comes_back`: a scenario special that hides it or digs, the wiki's stealthers, a kind no wiki file knows) or
    while the pets fight; any other kind can hold him `loop_hunt.LOST_HOLD_S` 3 s (`HuntLoop.vanish_wait`; built, **off**:
-   8 s, docs/NIGHTLY_TODO.md reviews-20261226-morning; playbook P19;
+   8 s; no simulated Tidal Tomb 3 or Ossuary 3 run has such a target, so a batch can't judge it,
+   docs/NIGHTLY_TODO.md reviews-20261226-morning; playbook P19;
    live 2026-12-25 19:54:21, hunt-20261225-190814-f004: 8 s for a winterlands enforcer). A tree spirit blinks (with no
    emote) and keeps the 8 s.
    - It steps in only to heal that pet: below `--standoff-vet-at` (0.7) instead of `--pet-heal-at`.
@@ -4224,7 +4225,8 @@ moongate, and never near a red one).
       direction, 0.21 s a request, `DIP_REQ_S`) plus its start (`DIP_START_S` 0.15 s: live 0.07, 0.16 at most). A
       walk that would arrive after the finish gives way to the most hurt pet's tile when that one arrives in time;
       when neither does, he goes to the nearer one all the same (the next channel begins there) and the visit counts
-      `dips_late`. Built 2026-12-27, **off** (`tamer.DIP_LATE_S` None; docs/NIGHTLY_TODO.md reviews-20261226-morning): with
+      `dips_late`. Built 2026-12-27, **off** (`tamer.DIP_LATE_S` None; 192 pairs on Tidal Tomb 3 show no gain,
+      docs/NIGHTLY_TODO.md reviews-20261226-morning): with
       0.4 no step in when that is more than 0.4 s after the shortest finish, unless a pet
       it is for is dead, poisoned or under `--standoff-vet-at`: "dip: no step in for <pet> (P%): S s after the channel's
       shortest finish" once a channel, counted `dips_skipped`. Live 2026-12-26 07:50:18 (hunt-20261226-073718-ee66) eight

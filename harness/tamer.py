@@ -985,8 +985,8 @@ DIP_OVER = 0.1                # the dip steps in for a pet this far above its ve
 # finish)", lost, the same way forward again (playbook P3, P19). The slack: a channel's median is 5.16 s against
 # VET_CHANNEL_S's 4.85. Of 970 live dips (November and December's logs, the last of each channel) those up to 0.4 s late
 # by their own line ended "too far from every pet" 9 times of 49, the later ones 59 of 102. None: off, walked however late.
-# Off: with LOST_HOLD_S and PET_AWAY, 192 pairs of Tidal Tomb 3, more damage on Logan and no value (docs/NIGHTLY_TODO.md
-# reviews-20261226-morning); 0.4 is the slack measured above
+# Off: at 0.4 (the slack measured above) 192 pairs of Tidal Tomb 3 had runs with a Logan death 6 -> 7, the value and the
+# damage on him within the noise (2027-01-01, docs/NIGHTLY_TODO.md reviews-20261226-morning)
 DIP_LATE_S = None
 # The dip for a pet that went out of --vet-range in mid-channel, no wide hit round it (NIGHTLY_TODO vet-channel-out-of-
 # reach): the pets the channel was begun for (Team.vet_for) and still under their threshold. Live 2026-12-24 (hunt-
