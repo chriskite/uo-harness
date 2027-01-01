@@ -15813,6 +15813,15 @@ change takes effect at the proxy's next restart.
   tiles away and no walker was given`). `_home_unpack_and_dropoff` now walks to the landing first. The crate held two
   items because the user had unpacked it by hand at 22:57:44-22:58:22: all 12 Special Fishing Nets of the Winter
   Harbor crate went into the house pouch `0x74D47288`, 26,343 of currency onto the safe.
+- **Crossing the ocean wrap empties the Hold in the world model** (replay of 20261231_213615: 23:20:30 at x 4700 -> 32,
+  again 23:22:36, 23:23:02, 23:23:18). The character's own 0x77 arrives across the seam before the ship's 0xF6, and
+  `prune_range` (flat distances, as the client's) drops the ship with the Hold and its contents, 20 and 24 items. The
+  ship is re-sent, its Hold's contents only on a new double-click. The runner opened it again once and never after,
+  so at 23:31 it counted 8 Special Fishing Nets with 11 aboard (one per serpent, by the packets), its bank trigger
+  came five minutes late and lapsed again, and the looted tally read 15 (a net dropped on a stack brings the whole
+  stack back into the model). A restart aboard read 12 and headed for Winter Harbor at once. Now the runner opens the
+  Hold again at the next spot each time its contents are lost, and until then counts what it last held
+  (`_note_hold`, `_nets_aboard`, `_hold_count`); the tally follows the pack alone meanwhile.
 - **A button press must name the gump open now.** The ship hotbars are re-sent every 3 s and the Spyglass gump every
   6 s, each time under a new serial. At 22:00:51.19 the runner pressed Mariner's Fortune on hotbar `0x090CCFC7`
   (sent 22:00:47.02) 1.17 s after the server had replaced it with `0x090CD1AD`: no answer, and the ability stayed
