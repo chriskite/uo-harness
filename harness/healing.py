@@ -41,6 +41,7 @@ import combat
 import pouch
 
 HEAL_POTION_GRAPHIC = 0x0F0C
+POTION_SATCHEL_GRAPHIC = 0x7A1E        # worn, it holds the potions outside the backpack (know 11443; live 20270101 15:48)
 POTION_COOLDOWN_S = 10.0
 CLILOC_POTION_WAIT = 500235          # "You must wait a few seconds before using another healing potion."
 # Outlands' own refusal names the wait (live 2026-10-11 16:07:05.68, overhead on us, 10.06 s after the last drink)
@@ -77,13 +78,18 @@ def gheal_break_even(mag: float) -> int:
     return math.ceil(spell_heal_avg(HEAL, mag) * combat.spell_mana(GREATER_HEAL) / combat.spell_mana(HEAL))
 
 
+def carried(world: dict, me: int) -> list[tuple[str, dict]]:
+    """(key, item) of what is in the backpack at any bag depth and in a Potion Satchel worn. A potion is drunk from there by
+    the same double-click."""
+    items, mine = world.get("items") or {}, f"0x{me:08X}"
+    bags = [combat.backpack(items, me)] + [combat._serial(k) for k, it in items.items()
+                                           if it.get("graphic") == POTION_SATCHEL_GRAPHIC and it.get("container") == mine]
+    return [kv for bag in bags if bag is not None for kv in combat.pack_items(items, bag)]
+
+
 def heal_potions(world: dict, me: int) -> list[tuple[str, dict]]:
-    """(key, item) of the heal potions in the backpack at any depth, smallest stack first."""
-    items = world["items"]
-    pack = combat.backpack(items, me)
-    if pack is None:
-        return []
-    found = [(k, it) for k, it in combat.pack_items(items, pack) if it.get("graphic") == HEAL_POTION_GRAPHIC]
+    """(key, item) of the heal potions carried, smallest stack first."""
+    found = [(k, it) for k, it in carried(world, me) if it.get("graphic") == HEAL_POTION_GRAPHIC]
     return sorted(found, key=lambda kv: (kv[1].get("amount") or 1, kv[0]))
 
 
@@ -200,15 +206,11 @@ class Aid:
 
 
 def in_pack(world: dict, me: int, graphic: int, hue: int | None = None) -> list[tuple[int, dict]]:
-    """(serial, item) of the items of `graphic` (and `hue`) in the backpack at any bag depth, smallest stack
-    first, then by serial. Razor's `findtype … backpack` and `potion` do the same (Razor CE
+    """(serial, item) of the items of `graphic` (and `hue`) in the backpack at any bag depth and in a Potion Satchel worn
+    (carried), smallest stack first, then by serial. Razor's `findtype … backpack` and `potion` do the same (Razor CE
     Item.FindItemsById(recurse: true), PlayerData.UseItem): they search the client's known pack tree and
     double-click the item by serial (one 0x06), no bag opened (user 2026-10-07)."""
-    items = world.get("items") or {}
-    pack = combat.backpack(items, me)
-    if pack is None:
-        return []
-    found = [(combat._serial(k), it) for k, it in combat.pack_items(items, pack)
+    found = [(combat._serial(k), it) for k, it in carried(world, me)
              if it.get("graphic") == graphic and (hue is None or it.get("hue") == hue)]
     return sorted(found, key=lambda kv: (kv[1].get("amount") or 1, kv[0]))
 
