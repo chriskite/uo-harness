@@ -845,6 +845,26 @@ class TestLoopFishing(unittest.TestCase):
             runner._sail_along_route((240, 240), st["world"]["boats"][f"0x{SHIP:08X}"], [hull], 1000.0)
             self.assertTrue(_cmds(runner.io._inner.sent)[-1].startswith(cmd), (d, _cmds(runner.io._inner.sent)))
 
+    def test_a_run_for_a_dock_dodges_an_npc_ship_until_the_dock_is_near_and_then_goes_on(self):
+        # live 20270101 00:25:29: the run for Saltshore sailed beside a tradesman ship, hull 100 -> 85 % in 25 s
+        for dock_x, dodges in ((60, True), (270, False)):
+            st = _aboard_ready(_ship_state(300, 240, facing=6, special_nets=8))
+            npc = st["world"]["boats"]["0x76B69726"] = {"x": 300, "y": 258, "z": -5, "facing": 0, "moving": 0, "speed": 38}
+            io = ScriptedIO(st)
+            now = [1000.0]
+            runner = _runner(io, now=now)
+            runner.own_ship_serial = SHIP
+            runner.last_spy_open_t = now[0]
+            dock = {"id": "allied_test", "name": "Test Dock", "kind": "allied", "x": dock_x, "y": 240}
+            runner.phase, runner.target_dock = "to_dock", dock
+            runner.route, runner.route_idx, runner.route_goal = [(dock_x + 6, 240)], 0, (dock_x + 6, 240)
+            with mock.patch.object(lf.dockmasters_mod, "load_dockmasters", return_value=[dict(dock, facet=0)]):
+                self.assertEqual(_drive(runner, io, now, 1), "sail" if dodges else "to_dock")
+                self.assertEqual(runner._npc_dodging, dodges)
+                npc["y"] = 300                                  # clear of it: the run for the dock is taken up again
+                _drive(runner, io, now, 24)
+                self.assertEqual((runner.phase, runner.target_dock["id"]), ("to_dock", "allied_test"))
+
     def test_a_spot_in_a_far_player_ships_sight_is_given_up_at_the_first_evasion(self):
         # live 20270101 00:02:17-00:04:18: a carrack lying 112 tiles south of the spot, seen at 118-126 from beside it
         for spot, kept in (((240, 246), False), ((240, 214), True)):

@@ -242,7 +242,7 @@ A ship in view is a friend's when a green player (notoriety 2: guild or alliance
 
 - NPC cannons reach 21 tiles on the larger axis between the two ships' origins (118 volleys in the captures of 2026-12-30 and 31, none from farther). The distances of this section are measured that way.
 - Beyond 25 tiles the cost rings and the replans of 6.2 curve the route round the ship.
-- Within 25 tiles (in any phase but `to_dock` and `dock`) the runner breaks off: a spot within 24 tiles of the ship is given up, and unless the route already leads away, a 48-tile escape is planned and sailed in `sail`; with no water away from the ship it stops rather than sail on toward it.
+- Within 25 tiles the runner breaks off (not in `dock`, nor in `to_dock` within 45 tiles of the dock, where it goes on and docks): a spot within 24 tiles of the ship is given up, and unless the route already leads away, a 48-tile escape is planned and sailed in `sail`; with no water away from the ship it stops rather than sail on toward it.
 - An escape that ends within 30 tiles of an NPC ship (`NPC_LEASH_R`: a few tiles deeper into a cove) is none. The ship then breaks out past the NPC ships to open water instead (`_plan_breakout`), their hulls the only walls, planned again every 4 s as they follow.
 - A dodge, once begun, lasts until every NPC ship is more than 30 tiles off (`NPC_CLEAR_R`; for 60 s at most, then 25 tiles again) and 4 s more. A Fishing Spot the ship is driven off twice, on the way to it or at it, is given up. Live 2026-12-31 the dodge ended at 22 tiles and the leg to the spot went straight back under the cannons, four times in 35 s.
 - NPC ships are never attacked, and their crews are never picked as targets.
