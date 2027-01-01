@@ -15766,6 +15766,14 @@ change takes effect at the proxy's next restart.
   as not aboard; each repeat got `You must wait a moment before you may accept this passenger.` The runner now
   remembers whom it took aboard (`FishingLoop._castaways`, `_boarded_castaways`) and takes the Castaway's own
   `I thank thee` as the boarding.
+- **`pub_sunken_city` (447, 572) has no Dockmaster**: open water, nothing but our crew in view from 4 tiles off
+  (22:33, `ctl npcs dockmaster` empty). The seed rows come from the DTF library's dock tomes and nothing had checked
+  that a Dockmaster stands at each. At 8 Special Fishing Nets the runner sailed there, entered `dock` with no
+  Dockmaster in view, tried two crates and three Dock Ships (`no dockmaster mobile within 18 tiles`) and aborted with
+  the ship afloat. Now: the seed row is `hidden` (the seed loader reads `hidden`), and a listed dock where no
+  Dockmaster is in view on arrival is left out for the run (`_dock_without_dockmaster`, job event
+  `dock_without_dockmaster`) and another is picked. The other seed rows are unchecked: a Dockmaster seen at a dock is
+  learned by `dockmaster_used`; one found empty shows as that job event.
 - **A button press must name the gump open now.** The ship hotbars are re-sent every 3 s and the Spyglass gump every
   6 s, each time under a new serial. At 22:00:51.19 the runner pressed Mariner's Fortune on hotbar `0x090CCFC7`
   (sent 22:00:47.02) 1.17 s after the server had replaced it with `0x090CD1AD`: no answer, and the ability stayed

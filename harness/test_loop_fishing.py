@@ -3349,6 +3349,20 @@ class TestStuckShip(unittest.TestCase):
         self.assertEqual(_drive(runner, io, now, 40), "to_dock")
         self.assertEqual(runner.end_reason, "done")
 
+    def test_listed_dock_with_no_dockmaster_is_left_out_and_nothing_is_tried_there(self):
+        # live 20261231 22:33: pub_sunken_city is open water; two crates and three Dock Ships were tried at the
+        # empty place and the run aborted with the ship afloat
+        st, io, now, runner = self._sailing()
+        dock = {"id": "pub_nobody_home", "name": "Nobody Home", "kind": "public", "x": 244, "y": 240}
+        runner.phase, runner.target_dock = "to_dock", dock
+        runner.route, runner.route_idx, runner.route_goal = [(240, 240)], 0, (240, 240)
+        _drive(runner, io, now, 8)
+        self.assertIn("pub_nobody_home", runner._dead_docks)
+        self.assertIsNone(runner.target_dock)
+        self.assertNotIn(runner.phase, ("dock", "to_dock"))
+        self.assertEqual(runner.end_reason, "done")
+        self.assertFalse([p for p in io.sent if p[0] in (0xB1, 0xBF)], _cmds(io.sent))   # no menu, no gump button
+
     def test_route_ending_beside_a_moored_hull_still_docks(self):
         # OceanMap.route with a hull over the approach cell ends on free water beside it, not on the goal
         st, io, now, runner = self._sailing()

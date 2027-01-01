@@ -23,7 +23,7 @@
     {"id": "pub_smoking_pyre", "name": "Smoking Pyre", "kind": "public", "facet": 0, "x": 3235, "y": 190, "source": "dtf_library"},
     {"id": "pub_snakes_eye", "name": "Snake's Eye", "kind": "public", "facet": 0, "x": 1943, "y": 2886, "source": "dtf_library"},
     {"id": "pub_southreach_inn", "name": "Southreach Inn", "kind": "public", "facet": 0, "x": 4058, "y": 1399, "source": "dtf_library"},
-    {"id": "pub_sunken_city", "name": "Sunken City", "kind": "public", "facet": 0, "x": 447, "y": 572, "source": "dtf_library"},
+    {"id": "pub_sunken_city", "name": "Sunken City", "kind": "public", "facet": 0, "x": 447, "y": 572, "source": "dtf_library", "hidden": true, "note": "no Dockmaster: open water, none in view from 4 tiles off (live 2026-12-31 22:33)"},
     {"id": "pub_terran", "name": "Terran", "kind": "public", "facet": 0, "x": 678, "y": 1551, "source": "dtf_library"},
     {"id": "pub_terran_moongate", "name": "Terran Moongate", "kind": "public", "facet": 0, "x": 895, "y": 1605, "source": "dtf_library"},
     {"id": "pub_tidal_tomb", "name": "Tidal Tomb", "kind": "public", "facet": 0, "x": 3848, "y": 3727, "source": "dtf_library"},

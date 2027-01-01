@@ -354,6 +354,7 @@ class FishingLoop:
         self.castaway_towns: dict[int, str] = {}
         self.skipped_castaways: set[int] = set()
         self._boarded_castaways: set[int] = set()   # taken aboard by us: the ship's passenger list lags (_castaways)
+        self._dead_docks: set[str] = set()          # listed docks found with no Dockmaster (_dock_without_dockmaster)
         self.castaway_board_attempts: dict[int, int] = {}
         self._spawned_spot_xy: tuple[int, int] | None = None
         self.last_opportunistic_crate_t: dict[str, float] = {}
@@ -1789,6 +1790,22 @@ class FishingLoop:
         self.phase = "castaway"
         log(f"escorting castaway 0x{ca.serial:08X} -> {town} ({town_dm['name']})")
         return True
+
+    def _dock_without_dockmaster(self, dm: dict, pos: tuple[int, int], now: float) -> str:
+        """We lie at the listed dock and no Dockmaster is in view: the list is wrong about it. The dock is left out
+        for the rest of the run and another is picked from `sail`; nothing is tried at the empty place. Live
+        20261231 22:33: `pub_sunken_city` (447, 572) is open water with no Dockmaster; two crates and three Dock
+        Ships were tried there and the run aborted with the ship afloat and eight Special Fishing Nets aboard."""
+        log(f"no Dockmaster in view at {dm.get('name')} ({dm.get('x')},{dm.get('y')}) from {pos}: "
+            f"leaving this dock out and picking another")
+        self._dead_docks.add(dm.get("id"))
+        self._job_event("dock_without_dockmaster", pos, dock=dm.get("name"), dock_id=dm.get("id"))
+        self.target_dock = None
+        self.route, self.route_idx, self.route_goal = [], 0, None
+        self._crate_fails = 0
+        self._stop_ship(now)
+        self.phase = "sail"
+        return self.phase
 
     def _castaways(self, world: dict, pos, own_ser: int | None) -> list[fs.CastawayInfo]:
         """fs.find_castaways, with the Castaways we took aboard counted as aboard. The ship's passenger list is
@@ -3701,9 +3718,10 @@ class FishingLoop:
                         connected.append(ap_c)
                         return self._plan_route(pos, ap_c, hazards)
 
+                    docks = [d for d in dockmasters_mod.load_dockmasters(self.mem.con if self.mem else None)
+                             if d.get("id") not in self._dead_docks]
                     pick = boat_dock.pick_nearest_dock(
-                        pos, self.om, mem_con=self.mem.con if self.mem else None, avoid_points=avoid_pts,
-                        reachable=can_sail_to,
+                        pos, self.om, dock_list=docks, avoid_points=avoid_pts, reachable=can_sail_to,
                     )
                     if (pick is not None and (self.route_goal != pick[1] or not self.route)
                             and not can_sail_to(pick[1])):
@@ -3858,6 +3876,8 @@ class FishingLoop:
                     # Approach point was still outside Dockmaster interaction range: close onto tighter water
                     tight = self.om.approach_point(dm_xy, min_clearance=1, max_radius=11, prefer_from=pos)
                     if not (tight and tight != self.route_goal and self._route_to(pos, tight, hazards)):
+                        if dm_in_view is None:
+                            return self._dock_without_dockmaster(dm, pos, now)
                         self._stop_ship(now)
                         self.phase = "dock"
             return self.phase
@@ -3925,6 +3945,8 @@ class FishingLoop:
                 self._crate_left(me)
                 if refused_here and not docking:
                     return self.phase
+            elif crate_failed is not None and "no dockmaster mobile" in crate_failed and self.target_dock is not None:
+                return self._dock_without_dockmaster(self.target_dock, pos, now)
             elif crate_failed is not None:
                 self._crate_fails += 1
                 log(f"Shipping Crate at {dock_name} not sent ({crate_failed}); try {self._crate_fails}")

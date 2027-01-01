@@ -72,7 +72,7 @@ def load_seed(path: str = SEED_PATH) -> list[dict]:
             "source": str(r.get("source") or "seed"),
             "note": r.get("note"),
             "last_used_t": None,
-            "hidden": False,
+            "hidden": bool(r.get("hidden")),      # a seed row kept for the record but never used (no Dockmaster there)
         })
     _seed_cache = (path, mtime, out)
     return [dict(r) for r in out]
