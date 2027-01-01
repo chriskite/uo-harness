@@ -8,18 +8,22 @@ import os
 import random
 import sys
 import unittest
+from dataclasses import replace
+from unittest import mock
 
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import escape  # noqa: E402
+import fishing_spot as fs  # noqa: E402
 import loop_fishing as lf  # noqa: E402
 import loop_ocean  # noqa: E402
 import ocean_nav  # noqa: E402
 import uomap  # noqa: E402
 from boat_ctl import HelmAction  # noqa: E402
 from humanize import Human  # noqa: E402
+from ocean_belief import Sight  # noqa: E402
 from ocean_pilot import Foe  # noqa: E402
 from sim import clock as simclock  # noqa: E402
 from sim import ocean, ocean_run  # noqa: E402
@@ -65,14 +69,14 @@ class Voyage:
         sp.x, sp.y = 1000, 3900
         return sp
 
-    def sail(self, seconds, until=None):
+    def sail(self, seconds, until=None, **cfg):
         """The runner for `seconds`; returns it."""
         c = self.clock
         patched, state = simclock.install(c), random.getstate()
         random.seed(3)
         out, sys.stdout = sys.stdout, open(os.devnull, "w")
         try:
-            run = loop_ocean.OceanLoop(escape.LinkIO(self.link), OM, lf.FishingConfig(max_min=0), clock=c.monotonic,
+            run = loop_ocean.OceanLoop(escape.LinkIO(self.link), OM, lf.FishingConfig(max_min=0, **cfg), clock=c.monotonic,
                                        wall=c.time, sleep=c.sleep, human=Human("off", seed=3),
                                        intent_fn=lambda text, **kw: self.intents.append((text, kw)))
             st, evs = run.io.poll()
@@ -198,6 +202,86 @@ class AtSea(unittest.TestCase):
         self.assertLessEqual(v.w.m["throws"] - at[0][1], 1)
         self.assertEqual(len(v.w.castaways), 1)
 
+    def test_the_nets_of_a_fight_wait_when_the_voyage_is_over(self):
+        v, at = Voyage(spots=[(0, 0)]), []
+        v.w.sc["spots"]["spawn_p"] = 0.0
+
+        def until(r):
+            if not at and r.fisher.throws >= 2:
+                w = v.w
+                w.add_mob("husk crab").hits = 50_000        # aboard: it is fought on, dock or no dock
+                w.send(ocean.boat_move(w.sc["ship"]["serial"], 16, 0, w.facing, w.x, w.y, w._aboard()))
+                r.cfg = replace(r.cfg, max_min=0.01)
+                at.append((v.clock.monotonic(), v.w.m["throws"]))
+            return bool(at) and v.clock.monotonic() - at[0][0] > 15
+        v.sail(200, until=until)
+        self.assertLessEqual(v.w.m["throws"] - at[0][1], 1)
+
+    def test_a_heal_potion_due_right_after_a_throw_is_drunk(self):
+        """The server takes no item for half a second after a net; taken for drunk, the next potion was 10 s off."""
+        v, hurt = Voyage(spots=[(0, 0)]), []
+        v.w.sc["spots"]["spawn_p"] = 0.0
+
+        def until(r):
+            if not hurt and r.fisher.throws >= 3 and r.fisher.next_throw_t - v.clock.monotonic() > 3.3:
+                v.w.hurt(40, "test")
+                hurt.append((v.clock.monotonic(), v.w.m["heal_potions"]))
+            return bool(hurt) and v.clock.monotonic() - hurt[0][0] > 2
+        v.sail(200, until=until)
+        self.assertTrue(hurt)
+        self.assertEqual(v.w.m["heal_potions"] - hurt[0][1], 1)
+
+    def test_a_spot_begun_is_fished_out_before_the_way_to_a_dock(self):
+        """It was left in the middle, found again on the way, and begun anew; one already fished out was sailed to again."""
+        v, docking = Voyage(spots=[(0, 0)]), []
+        v.w.sc["spots"]["spawn_p"] = 0.0
+        given = []
+
+        def until(r):
+            if not given and r.fisher.throws >= 3:
+                v.w._item(ocean.NET, 40, v.w.hold, name="special fishing net : 40")
+                v.w._show(next(reversed(v.w.items)))
+                given.append(1)
+            if any("Heading to" in text for text, _ in v.intents):
+                docking.append((v.w.m["throws"], r.stats.spots_fished))
+            return bool(docking)
+        v.sail(200, until=until)
+        self.assertEqual(docking, [(10, 1)])
+
+    def test_a_voyage_ends_at_the_town_of_the_castaway_aboard(self):
+        """200 tiles south of DTF's dock with one bound for Terran aboard: docked at the nearest he would be lost."""
+        v, sent = Voyage(start=(4150 - OPEN[0], 1640 - OPEN[1])), []
+
+        def until(r):
+            if not sent and r._last_st is not None:
+                w = v.w
+                ser = w._new_castaway(w.spots[0])
+                w.castaways[ser].update(town="Terran", aboard=True)
+                w._carry()
+                w._aboard()
+                c = w.castaways[ser]
+                w.send(ocean.P.mobile(ser, 400, c["x"], c["y"], -2, noto=7),
+                       ocean.P.name(ser, "Nona the castaway (Terran)"))
+                r._boarded_castaways.add(ser)
+                r.castaway_towns[ser] = "Terran"
+                r.cfg = replace(r.cfg, max_min=0.01)
+                sent.append(ser)
+            return False
+        with self.assertRaises(ocean.VoyageOver) as e:
+            v.sail(400, until=until)
+        self.assertEqual(e.exception.why, "docked")
+        self.assertEqual(v.w.m["castaways"], 1)
+
+    def test_a_number_of_nets_asked_for_is_kept_to(self):
+        """Eight too, which is the legacy's own number when none is asked for."""
+        try:
+            for argv, given, kept in ((["--max-nets", "8"], 8, 8), (["--max-nets=5"], 5, 5), ([], 8, 10_000)):
+                with self.subTest(argv=argv), mock.patch.object(lf, "main", return_value=0):
+                    loop_ocean.main(argv)
+                    self.assertEqual(Voyage().sail(0.1, max_nets=given).cfg.max_nets, kept)
+        finally:
+            loop_ocean.OceanLoop.NETS_ASKED = False
+
     def test_of_two_ways_it_takes_the_one_with_two_spots(self):
         """One spot 70 tiles west; two beside each other 85 tiles east."""
         v = Voyage(spots=[(-70, 0), (85, 0), (100, 12)], start=(0, 0))
@@ -209,9 +293,9 @@ class AtSea(unittest.TestCase):
         self.assertEqual(len(ai["options"]), 3)
 
     def test_what_is_aboard_goes_to_a_dock_only_once_it_is_worth_the_way(self):
-        """No number of nets: 200 tiles from a dock nine are not worth it, with a hunter about lately they are."""
+        """No number of nets: 200 tiles from a dock eleven are not worth it, with a hunter about lately they are."""
         v = Voyage(start=(4150 - OPEN[0], 1640 - OPEN[1]))
-        v.w._item(ocean.NET, 9, v.w.hold, name="special fishing net : 9")
+        v.w._item(ocean.NET, 11, v.w.hold, name="special fishing net : 11")
         run = v.sail(30)
         self.assertNotIn(run.phase, ("to_dock", "dock"))
         self.assertGreater(run._bank["aboard"], 70_000)
@@ -284,6 +368,52 @@ class Choices(unittest.TestCase):
         self.assertLessEqual(ocean_nav.ocean_cheb((x, y), OPEN), loop_ocean.SPOT_FAR)
         r.foes = [Foe(OPEN[0] + dx, OPEN[1] + dy) for dx, dy in ((18, 0), (-18, 0), (0, 18), (0, -18))]
         self.assertIsNone(r._lie_at(OPEN, OPEN, ()))
+
+    def page(self, origin, *places):
+        """A Spyglass page with just these spots, each known to the tile."""
+        r, rows = self.run_, []
+        r.belief.tracks.clear()
+        r.belief.pos = origin
+        for i, (x, y) in enumerate(places):
+            d = int(ocean_nav.ocean_cheb(origin, (x, y)))
+            way = ocean.COMPASS[ocean.compass(*origin, x, y)]
+            tr = r.belief._new(Sight("fishing_spot", "a fishing spot", d, fs.COMPASS_ANGLES[way.lower()]), origin, r.wall())
+            r.belief._pin(tr, float(x), float(y), (0.0, 0.0), r.wall())
+            r.belief.tracks[tr.id] = tr
+            rows.append(fs.SpyglassRow(i, "fishing_spot", "a fishing spot", d, way, 28837, 2603, 100 + i, 200 + i))
+        r._last_st = {**r._last_st, "world": {**r._last_st["world"], "tracking": {}}}
+        return fs.SpyglassParsed(1, True, 97, 194, rows)
+
+    def test_two_spots_as_far_off_as_each_other_are_two(self):
+        r = self.run_
+        spots = [(OPEN[0] + 80, OPEN[1] - 25), (OPEN[0] + 80, OPEN[1] + 25)]
+        r._pick_spot(self.page(OPEN, *spots), OPEN)
+        self.assertEqual(sorted(r._tour), spots)
+
+    def test_the_spot_the_arrow_points_at_is_not_clicked_again(self):
+        """A spot the click was for and the caller has a reason to leave was clicked every few seconds till it was passed."""
+        r = self.run_
+        page = self.page(OPEN, (OPEN[0] + 80, OPEN[1]))
+        self.assertIsNotNone(r._pick_spot(page, OPEN))
+        r._last_st["world"]["tracking"] = {"arrow": {"x": OPEN[0] + 80, "y": OPEN[1], "text": "[Spyglass] A Fishing Spot"}}
+        self.assertIsNone(r._pick_spot(page, OPEN))
+        self.assertEqual(r._tour, [(OPEN[0] + 80, OPEN[1])])
+
+    def test_a_spot_over_a_headland_is_not_on_the_way(self):
+        """Seed 402: 24 s out of the way in a straight line, 230 s by water; the ship took 131 s to get there."""
+        r, pos, dest = self.run_, (3927, 505), (3762, 446)
+        page = self.page(pos, (3763, 599))
+        self.assertIsNone(r._pick_spot(page, pos, toward=dest))
+        here = OPEN[0], OPEN[1]
+        self.assertIsNotNone(r._pick_spot(self.page(here, (OPEN[0] + 60, OPEN[1] + 10)), here, toward=(OPEN[0] + 200, OPEN[1])))
+
+    def test_what_has_left_in_a_crate_sends_nobody_to_a_dock(self):
+        r, now = self.run_, self.run_.clock()
+        r._bank, r._bank_t = {"aboard": 200_000, "at": 70_000, "dock_s": 5}, now
+        me = int(r._last_st["world"]["self"]["serial"], 16)
+        self.assertTrue(r._needs_bank(r._last_st["world"], me, now)[0])
+        r._crate_left(me)
+        self.assertFalse(r._needs_bank(r._last_st["world"], me, now)[0])
 
     def test_a_berth_is_on_the_spots_own_side_of_the_seam(self):
         """Nothing is seen across it: the ship lay at 4697 with the spot at 33 and had nothing to throw at."""

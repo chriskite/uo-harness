@@ -15,14 +15,16 @@ NET_GP = 8_000.0
 DOUBLOON_GP = 0.85
 CASTAWAY_GP = 20_000.0          # a delivered one's contract or upgrade, [INFERENCE]: the good ones sell for 5-40 times this
 CRATE_GP = 250.0                # a Shipping Crate costs (docs/BOATING.md)
-NET_PER_THROW = 0.068           # special nets a throw at a Fishing Spot brings (the simulator's yardstick: 19 an hour, 280 throws)
+NET_PER_THROW = 0.068           # special nets a throw at a Fishing Spot brings (the simulator's yardstick: 21 an hour, 315 throws)
 GOLD_PER_THROW = 68.0
-THROWS_PER_S = 270 / 3600.0     # what an hour at sea comes to, sailing and fights and docks in it (the same yardstick)
+THROWS_PER_S = 315 / 3600.0     # what an hour at sea comes to, sailing and fights and docks in it (the same yardstick)
 LOSS_PER_S = 1.0 / 36_000.0     # the ship lost once in 10 h at sea, [INFERENCE]: no player ship attacked in 7 h of captures
-LOSS_SEEN_PER_S = 1.0 / 1_500.0  # and with a player ship that came after us in the last WARY_S: most such hunts sink us
-WARY_S = 900.0
+LOSS_SEEN_PER_S = 1.0 / 10_000.0  # and in the WARY_S after one came our way: about a third of the time at sea is that, and
+WARY_S = 900.0                  # nearly all of the risk has to lie in it
+CASTAWAY_WAIT_GP_S = 5.0        # what each second costs a castaway aboard, [INFERENCE]: the voyage may end first (20k in an
+                                # hour), and with two aboard the next is left at his spot
 TOUR_MAX = 8
-SPOT_THROWS, THROW_S = 10, 7.2   # a fresh spot's throws, and the seconds each takes with its share of the fights and the loot
+SPOT_THROWS, THROW_S = 10, 6.1   # a fresh spot's throws, and the seconds each takes with its share of the fights and the loot
 KEEP = 1.2                      # another tour has to be this much better before the spot we are bound for is given up
 
 
@@ -52,6 +54,18 @@ def tour(stops: list[Stop], first_s: list[float], between_s, *, rate: float = RA
     if n == 0:
         return []
     net = [s.value - rate * s.service_s for s in stops]
+    top = _best_order(net, first_s, between_s, rate)
+    held = next((i for i, s in enumerate(stops) if s.key == bound_for), None) if bound_for is not None else None
+    if held is not None and top[1][:1] != [held]:
+        kept = _best_order(net, [f if i == held else math.inf for i, f in enumerate(first_s)], between_s, rate)
+        if kept[0] > 0 and top[0] <= KEEP * kept[0]:
+            top = kept
+    return top[1]
+
+
+def _best_order(net: list[float], first_s, between_s, rate: float) -> tuple[float, list[int]]:
+    """(its worth, the order) of the best tour, by every set of stops and the last of them; (0, []): none is worth it."""
+    n = len(net)
     full = 1 << n
     best = [[-math.inf] * n for _ in range(full)]
     prev = [[-1] * n for _ in range(full)]
@@ -70,33 +84,29 @@ def tour(stops: list[Stop], first_s: list[float], between_s, *, rate: float = RA
                 if v > best[mask | 1 << j][j]:
                     best[mask | 1 << j][j], prev[mask | 1 << j][j] = v, i
 
-    def order(mask: int, i: int) -> list[int]:
-        out = []
-        while i >= 0:
-            out.append(i)
-            mask, i = mask & ~(1 << i), prev[mask][i]
-        return out[::-1]
+    worth, mask, i = max((best[mask][i], mask, i) for mask in range(1, full) for i in range(n))
+    if worth <= 0:
+        return 0.0, []
+    out = []
+    while i >= 0:
+        out.append(i)
+        mask, i = mask & ~(1 << i), prev[mask][i]
+    return worth, out[::-1]
 
-    # the best tour, and the best of those that go on to where we are bound
-    top, kept = (0.0, None), (-math.inf, None)
-    held = next((i for i, s in enumerate(stops) if s.key == bound_for), None) if bound_for is not None else None
-    for mask in range(1, full):
-        for i in range(n):
-            v = best[mask][i]
-            if v > top[0]:
-                top = v, (mask, i)
-            if held is not None and v > kept[0] and order(mask, i)[0] == held:
-                kept = v, (mask, i)
-    if kept[1] is not None and kept[0] > 0 and top[0] <= KEEP * kept[0]:
-        top = kept
-    return order(*top[1]) if top[1] is not None else []
+
+def wait_gp_s(aboard_gp: float, loss_per_s: float, castaways: int) -> float:
+    """What a second costs on the way to a dock or a castaway's town: what it earns otherwise, the risk to what is aboard,
+    and the castaways."""
+    return RATE + aboard_gp * loss_per_s + castaways * CASTAWAY_WAIT_GP_S
 
 
 def hold_gp(nets: int, gold: int, doubloons: int, castaways: int) -> float:
     return nets * NET_GP + gold + doubloons * DOUBLOON_GP + castaways * CASTAWAY_GP
 
 
-def bank_at(detour_s: float, loss_per_s: float, rate: float = RATE) -> float:
+def bank_at(detour_s: float, loss_per_s: float, left_s: float = math.inf) -> float:
     """The gold aboard from which a detour to a dock pays. Going every T seconds costs (crate + rate x detour) / T, and what
-    lies aboard between, half of it on average, is at risk: V x loss / 2. The best V is where the two are even."""
-    return math.sqrt(2.0 * rate * (CRATE_GP + rate * detour_s) / loss_per_s)
+    lies aboard between, half of it on average, is at risk: V x loss / 2. The best V is where the two are even. `left_s`:
+    the voyage ends at a dock that soon anyway, and the risk till then has to be worth the detour."""
+    cost = CRATE_GP + RATE * detour_s
+    return max(math.sqrt(2.0 * RATE * cost / loss_per_s), cost / (loss_per_s * left_s) if left_s > 0 else math.inf)

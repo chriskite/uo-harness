@@ -15667,6 +15667,9 @@ rewritten against that code afterwards; this section keeps the measurements behi
 - **Net throws:** the server refuses a click up to 3.50-3.52 s after an accepted throw (~3,019 refusals) and none later;
   the throws are a flat 3.55 s apart. No humanized delay on them (user 2026-12-31: "net throwing doesn't need humanized
   delay since players use razor scripts for that"); the review's F-15 jitter was taken out again.
+- **A net is an item use** (2027-01-01, five captures): every one of 24 items clicked within 0.45 s after a throw was refused
+  (500119). A potion and a net have to be 0.55 s apart (`fishing_combat.ACTION_GAP_S`); `loop_ocean` keeps them so, the
+  legacy runner doesn't. A throw costs Logan no shot: 245 swings with one in the air, 2.18 s apart like the 1,407 without.
 - **Own weapon reach aboard: 10 tiles** (1,157 swings, none farther than 10; two counts of those at exactly 10 tiles
   disagree, 23 here and 26 in the comment at `fishing_combat.WEAPON_REACH`, not re-counted).
 - **Net names** (the `names` events): "special fishing net[ : N]" is special; "exceptional leather fishing net",
