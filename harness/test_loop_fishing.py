@@ -152,7 +152,7 @@ def _cmds(sent: list[bytes]) -> list[str]:
 class TestLoopFishing(unittest.TestCase):
     def test_ctl_registers_fishing_task(self):
         self.assertIn("fishing", ctl.TASKS)
-        self.assertTrue(os.path.basename(ctl.TASKS["fishing"]) == "loop_fishing.py")
+        self.assertTrue(os.path.basename(ctl.TASKS["fishing"]) == "loop_ocean.py")
 
     def test_spot_lock_sail_fight_fish_and_player_evasion(self):
         om = _synthetic_ocean()

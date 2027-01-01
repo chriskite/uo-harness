@@ -200,7 +200,7 @@ class OceanWorld:
             "nets_banked", "nets_looted", "gold", "doubloons", "crates", "castaways", "contracts", "net_breaks", "spyglasses",
             "scans", "repairs", "volleys", "balls", "hull_lost", "sails_lost", "guns_lost", "hits_lost", "blocked", "tiles",
             "turns", "commands", "heal_potions", "bandages", "npc_engaged", "player_contacts", "hunters", "hunter_volleys", "swings")}
-        self.m.update(min_hull=1.0, docked=False, deaths=0, sunk=False, sunk_by=None, skill_sum=0.0, hull_lost_to={},
+        self.m.update(min_hull=1.0, min_hits=1.0, docked=False, deaths=0, sunk=False, sunk_by=None, skill_sum=0.0, hull_lost_to={},
                       hits_lost_to={}, kills_by={})
         sh, me = sc["ship"], sc["logan"]
         self.player = Player(me["serial"], me["hits"])
@@ -679,7 +679,8 @@ class OceanWorld:
     def _dclick(self, ser: int):
         sp = next((s for s in self.near_spots if any(p[0] == ser for p in s.props)), None)
         if sp is not None:
-            self._throw(sp, ser)
+            if not self._busy():            # a net is an item use too: 24 of 24 items used within 0.45 s of one were refused live
+                self._throw(sp, ser)
             return
         if self._dock_by(ser):
             self._dock_gump()
@@ -802,6 +803,7 @@ class OceanWorld:
             return
         n = min(n, pl.hits)
         pl.hits -= n
+        self.m["min_hits"] = min(self.m["min_hits"], pl.hits / pl.hits_max)
         self.m["hits_lost"] += n
         self.m["hits_lost_to"][by] = self.m["hits_lost_to"].get(by, 0) + round(n, 1)
         self._hits()

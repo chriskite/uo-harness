@@ -378,29 +378,42 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
 
 ### Phase 5: Dual-Utility AI, Multi-Spot Orienteering (PCTSP), & Separate `V_hold` / `V_salvage` Economics — done 2027-01-01
 * **Goal:** which spot next, what to fish on the way, when to bank: decided by gold, not by fixed distances and counts.
-* **Files:** `harness/fishing_brain.py` (pure arithmetic), `harness/loop_ocean.py` (`_pick_spot`, `_needs_bank`, `_aboard_gp`, `_throw_in_fight`), `harness/ocean_fields.py` (`sail_s`), `harness/test_fishing_brain.py`, staged voyages in `harness/test_loop_ocean.py`, the panel's bars and the map's numbered tour (`viz/src/fishingjob.ts`), `home_gp_per_hour` in `harness/sim/ocean_run.py`.
-* **What things are worth** (Outlands Discord trade posts of 2026, know #17490): a special net 8,000 gold, a doubloon 0.85, a castaway brought home 20,000 `[INFERENCE]` (good contracts and upgrades sell for 100-800k, most for far less). A throw is worth 670 gold and an average second at sea 50: nets are nine tenths of it.
-* **Tours:** the best order of up to 8 known spots by exact search (1 ms), each worth its ten throws less what its time earns otherwise; a spot not worth its time is left out and the ship searches on. The spot it is bound for is kept unless another tour is 20 % better. Ways round land come from the flood of Phase 4. On the way to a dock or a castaway's town a spot may cost 300 tiles of detour, about what it is worth (the legacy: 95).
-* **Banking:** the trip to the nearest dock pays from `sqrt(2 x rate x (250 + rate x detour) / loss)` of gold's worth aboard: about 8 nets with a dock beside us, 16 with one 80 s out of the way; 2 and 3 for 15 minutes after a player ship was after us. The ship lost once in 10 hours is `[INFERENCE]`: no player ship attacked in 7 h of captures. `--max-nets N` is still obeyed.
-* **Nets through a fight.** Found on the way, and the largest gain: a throw costs Logan no shot. In five captures over 200 throws landed between two of his shots, which kept their 2.2-2.9 s (know #17491). So the nets fly on while he shoots: with one monster up at most, his hits and the Hull at 70 % or better, and not at a castaway's spot before he is aboard (the throw that fishes it out deletes him).
+* **Files:** `harness/fishing_brain.py` (pure arithmetic), `harness/loop_ocean.py` (`_pick_spot`, `_detour_s`, `_detour_pays`, `_needs_bank`, `_aboard_gp`, `_end_at_castaways_town`, `_throw_in_fight`), `harness/ocean_fields.py` (`sail_s`), `harness/test_fishing_brain.py`, staged voyages in `harness/test_loop_ocean.py`, the panel's bars and the map's numbered tour (`viz/src/fishingjob.ts`), `home_gp_per_hour` and `min_hits` in `harness/sim/ocean_run.py`.
+* **What things are worth** (Outlands Discord trade posts of 2026, know #17490): a special net 8,000 gold, a doubloon 0.85, a castaway brought home 20,000 `[INFERENCE]` (good contracts and upgrades sell for 100-800k, most for far less). A throw is worth 670 gold and an average second at sea 59: nets are nine tenths of it.
+* **Tours:** the best order of up to 8 known spots by exact search (3 ms), each worth its ten throws less what its time earns otherwise; a spot not worth its time is left out and the ship searches on. The spot it is bound for is kept unless another tour is 20 % better. Ways round land come from the flood of Phase 4.
+* **On the way to a dock or a castaway's town** a spot is fished when it is worth what it costs: its throws and its detour by water, at 59 gold a second, plus the risk to what is aboard, plus 5 gold a second for each castaway aboard `[INFERENCE]`. That is a detour of about 50 s with an empty ship, 30 s with 19 nets and a player ship about lately, 37 s with two castaways.
+* **Banking:** the trip to the nearest dock pays from `sqrt(2 x rate x (250 + rate x detour) / loss)` of gold's worth aboard: about 10 nets for a detour of 20 s, 18 for one of 80 s; 5 and 10 for 15 minutes after a player ship came our way. A spot begun is fished out first, and with `--max-min` near its end no detour is made: the voyage ends at a dock anyway. The ship lost once in 10 hours is `[INFERENCE]`: no player ship attacked in 7 h of captures. `--max-nets N` is obeyed whatever they are worth, 8 too: the fishing-shift skill's default command names 8, which has to go when this runner takes over.
+* **The end of a voyage with a castaway aboard** (time up, supplies low) is at his town, where that is at most 340 s farther than the nearest dock: docked anywhere else he is lost.
+* **Nets through a fight.** Found on the way, and the largest gain: a throw costs Logan no shot. In five captures 245 throws were in the air between two of his shots at one monster, 2.18 s apart and as hard as the 1,407 without (know #17491). So the nets fly on while he shoots: with one monster up at most, his hits and the Hull at 85 % or better, no dock to go to, and not at a castaway's spot before he is aboard (the throw that fishes it out deletes him). The server takes no other item for half a second after a net, so a potion waits that long instead of being lost.
 
-| An hour at sea, 200 voyages each (seeds 401-600) | Phase 4 | Phase 5 |
-|---|---|---|
-| Gold's worth that got home | 213,100 | 234,200 |
-| Special nets banked | 18.0 | 20.8 |
-| Spots | 26.4 | 31.7 |
-| Throws | 272 | 323 |
-| Castaways brought home | 1.71 | 1.30 |
-| Hull lost | 921 | 1,081 |
-| Hits Logan lost | 1,152 | 1,604 |
-| Voyages docked | 200 of 200 | 200 of 200 |
+| An hour at sea, 200 voyages each (seeds 401-600) | Phase 4 | Phase 5 | Reviewed |
+|---|---|---|---|
+| Gold's worth that got home | 213,100 | 234,200 | 242,300 |
+| Special nets banked | 18.0 | 20.8 | 20.2 |
+| Spots | 26.4 | 31.7 | 30.6 |
+| Throws | 272 | 323 | 311 |
+| Castaways brought home | 1.71 | 1.30 | 2.05 |
+| Hull lost | 921 | 1,081 | 1,140 |
+| Hits Logan lost | 1,152 | 1,604 | 1,536 |
+| Voyages docked | 200 of 200 | 200 of 200 | 200 of 200 |
 
-* **What it costs:** more monsters an hour, so more hits and more heal potions (22 an hour against 16). The simulator's Logan sails with 30, and about one voyage in five turned home early for want of them: a live shift should carry 40.
+* **Nets through a fight against none,** 100 voyages each: 248,100 gold an hour against 226,500; Logan's lowest hits of a voyage 51 % against 56 % in the middle, under 40 % in 11 voyages against 7. From 85 % instead of 70 % there are as many throws, 53 % in the middle, and 17 voyages in 100 turn home early for heal potions instead of 26. The simulator's Logan sails with 30: a live shift should carry 40.
+* **With four hunters an hour,** 200 voyages each: 27 lost against 21 before the review, which is within chance (standard error 6.5), and 189,600 gold home an hour against 185,800. The 16 losses looked at were all to small and medium ships met 74 s and more from a dock.
+* **What the review found** (2027-01-01), each shown first and kept by a test:
+  * Castaways sailed about for an hour: every spot on the way could cost 300 tiles, measured from wherever the last one had led, and a voyage that ended docked at the nearest dock.
+  * "On the way" was measured in straight lines: a spot over a headland read as 24 s and cost 230 s.
+  * A dock was decided on in the middle of a spot, which was then found again "on the way" and begun anew, or sailed to once more though fished out.
+  * The risk after a player ship was seen was set so high (one sinking in 25 minutes) that it contradicted the one in 10 hours: two nets were carried 100 s to a dock because a galleon had passed.
+  * The tour that keeps the spot it is bound for was not always found; two spots equally far off counted as one place twice; Track was clicked again and again for a spot not taken; the Hold was still weighed full after a crate.
+  * A heal potion within half a second of a net was refused and taken for drunk: the next was 10 s off. The simulator did not know that rule, and does now.
 * **How it differs from the plan, and why:**
-  * *No scoreboard over all actions.* Fights, loot, castaways at hand and supplies keep their fixed order: each is worth more than the 50 gold a second of anything else, and the safety rails must not be up for a vote. The choices that were open are scored.
+  * *No scoreboard over all actions.* Fights, loot, castaways at hand and supplies keep their fixed order: each is worth more than the 59 gold a second of anything else, and the safety rails must not be up for a vote. The choices that were open are scored.
+  * *The castaway's town and the dock are no stops of the tour.* They are sailed to at once, with the spots that pay on the way: put into the tour they would come last for ever, for new spots keep turning up.
   * *`r_earn` is what an average hour brings, not what this voyage has brought.* After a lucky hour every spot would seem not worth its time.
-  * *`V_salvage` decides nothing.* Only docking the ship secures it, which ends the voyage (no multi-voyage loop), and a hunted ship is docked anyway.
+  * *`V_salvage` decides nothing and is not shown.* Only docking the ship secures it, which ends the voyage (no multi-voyage loop), and a hunted ship is docked anyway.
+  * *No Touch-and-Go* (dock and launch again on the spot): whether the server allows it is a question for Phase 7.
   * *No `LureAndReturn` score:* it is off unless asked for.
+* **Open:** in 2 of 1,000 simulated voyages without hunters an NPC ship pinned ours in narrow water for over half an hour, until its crew had killed Logan (seed 461 with other settings, at 3376,2991 and 3893,1380). That is the helm's (Phase 3), not a choice made here.
 
 ### Phase 6: Tactical Combat Micro, Fray-Reset Repair Scheduler, & Cross-Voyage Spatial Sector Bandit — done 2027-01-01
 * **Goal:** fights that cost less, and an ocean known better with every voyage.

@@ -82,6 +82,9 @@ class OceanSim(unittest.TestCase):
         link.send(actions.dclick(prop))
         self.assertIn("You must be closer to that fishing spot to use it.", texts(link))
         sp.x, sp.props = w.player.x + 12, [(prop, w.player.x + 12, y, 0x70B9, -3)]
+        link.clock.advance(0.3)
+        link.send(actions.dclick(prop))             # within the 0.5 s between item uses: no throw either
+        link.clock.advance(0.6)
         link.send(actions.dclick(prop))
         link.clock.advance(3.0)
         link.send(actions.dclick(prop))

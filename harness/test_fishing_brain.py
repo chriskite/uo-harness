@@ -46,6 +46,20 @@ class Tours(unittest.TestCase):
         order = fb.tour(stops, *line([-700, 300, 330]), rate=42.0)
         self.assertEqual([stops[i].key for i in order], ["b", "c"])
 
+    def test_the_best_tour_that_goes_on_to_where_we_are_bound(self):
+        r = random.Random(1)
+        for _ in range(60):
+            n = r.randint(2, 5)
+            at = [(r.uniform(0, 900), r.uniform(0, 900)) for _ in range(n)]
+            stops = [fb.Stop(i, r.uniform(500, 9000), r.uniform(10, 120)) for i in range(n)]
+            d = lambda a, b: max(abs(a[0] - b[0]), abs(a[1] - b[1])) / 5.8  # noqa: E731
+            first = [d((450, 450), p) if r.random() > 0.15 else math.inf for p in at]
+            between = [[d(p, q) for q in at] for p in at]
+            worth = {o: self.worth(o, stops, first, between, rate=42.0) for k in range(n + 1) for o in itertools.permutations(range(n), k)}
+            top, kept = max(worth.values()), max(v for o, v in worth.items() if o[:1] == (0,))
+            got = self.worth(fb.tour(stops, first, between, rate=42.0, bound_for=0), stops, first, between, rate=42.0)
+            self.assertAlmostEqual(got, kept if kept > 0 and top <= fb.KEEP * kept else top, places=6)
+
     def test_it_keeps_the_spot_it_is_bound_for_unless_another_is_clearly_better(self):
         stops = [fb.spot_stop(k, 10, 9.0) for k in "ab"]
         first, between = [30.0, 28.0], [[0, math.inf], [math.inf, 0]]
@@ -63,7 +77,20 @@ class Banking(unittest.TestCase):
     def test_a_near_dock_and_a_hunter_lower_the_bar(self):
         self.assertLess(fb.bank_at(20, fb.LOSS_PER_S), fb.bank_at(240, fb.LOSS_PER_S))
         self.assertGreater(fb.bank_at(80, fb.LOSS_PER_S), 8 * fb.NET_GP)
-        self.assertLess(fb.bank_at(80, fb.LOSS_SEEN_PER_S), 4 * fb.NET_GP)
+        self.assertLess(fb.bank_at(80, fb.LOSS_SEEN_PER_S), 0.7 * fb.bank_at(80, fb.LOSS_PER_S))
+
+    def test_a_voyage_about_to_end_at_a_dock_makes_no_detour_to_one(self):
+        """Seed 401 sent a crate half a minute before its time was up and docked a minute later."""
+        whole = fb.bank_at(80, fb.LOSS_PER_S)
+        self.assertEqual(fb.bank_at(80, fb.LOSS_PER_S, 7200.0), whole)
+        self.assertGreater(fb.bank_at(80, fb.LOSS_PER_S, 300.0), 3 * whole)
+        self.assertEqual(fb.bank_at(80, fb.LOSS_PER_S, 0.0), math.inf)
+
+    def test_waiting_costs_more_with_more_to_lose(self):
+        plain = fb.wait_gp_s(0, fb.LOSS_PER_S, 0)
+        self.assertEqual(plain, fb.RATE)
+        self.assertGreater(fb.wait_gp_s(200_000, fb.LOSS_SEEN_PER_S, 0), 1.2 * plain)
+        self.assertGreater(fb.wait_gp_s(0, fb.LOSS_PER_S, 2), fb.wait_gp_s(0, fb.LOSS_PER_S, 1))
 
     def test_a_fresh_spot_near_by_is_worth_its_time_and_one_far_off_is_not(self):
         s = [fb.spot_stop("a", fb.SPOT_THROWS, fb.THROW_S)]

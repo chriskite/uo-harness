@@ -162,14 +162,14 @@ def aggregate(results: list[dict]) -> dict:
         hull.update(r["hull_lost_to"])
         hits.update(r["hits_lost_to"])
     secs = sum(phases.values()) or 1
-    # what got home, in gold: what a ship that is lost had aboard is lost
-    home = sum(brain.hold_gp(r["nets_banked"], 0, 0, r["castaways"])
-               + (r["gold"] + r["doubloons"] * brain.DOUBLOON_GP) * (not r["sunk"]) for r in ok)
+    # what got home, in gold: a ship never docked has lost what was aboard and its castaways' contracts (pending salvage)
+    home = sum(brain.hold_gp(r["nets_banked"], 0, 0, 0)
+               + r["docked"] * brain.hold_gp(0, r["gold"], r["doubloons"], r["castaways"]) for r in ok)
     return {"runs": len(results), "hours": round(hours, 1), "outcomes": dict(collections.Counter(r["outcome"] for r in results)),
             "per_hour": {k: round(sum(r[k] for r in ok) / hours, 2) for k in RATES},
             "nets_dropped_se": round(sd / n ** 0.5, 2), "home_gp_per_hour": round(home / hours),
             "sunk": sum(bool(r["sunk"]) for r in ok), "deaths": sum(r["deaths"] for r in ok),
-            "min_hull": min((r["min_hull"] for r in ok), default=None),
+            "min_hull": min((r["min_hull"] for r in ok), default=None), "min_hits": min((r["min_hits"] for r in ok), default=None),
             "skill": round(sum(r["skill"] for r in ok) / n, 1),
             "phase_share": {k: round(v / secs, 3) for k, v in phases.most_common()},
             "hull_lost_to": dict(hull.most_common()), "hits_lost_to": {k: round(v) for k, v in hits.most_common()},
