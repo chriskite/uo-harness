@@ -12,18 +12,24 @@ import {
   detectFishingOverlay,
   isBoatLandNpc,
   isShipMulti,
+  matchTracks,
   oceanDistance,
   parseShipHud,
   parseShipRepairStatus,
   parseSpyglassGump,
   radarHitMatchesExact,
+  seamX,
+  skillBar,
+  spotShownExactly,
   stepPlayerShipAlarm,
+  trackChips,
+  trackHeading,
   type PlayerShipAlarmState,
   type SpyglassHit,
 } from "./boating.ts";
 import { fishingPhase } from "./fishingjob.ts";
 import captured from "./fixtures/boating_gumps.json";
-import type { Gump, Snapshot } from "./types.ts";
+import type { BeliefTrack, FisherState, Gump, Snapshot } from "./types.ts";
 
 /** A gump as the server sent it (fixtures/boating_gumps.json: live captures 20261230_*). */
 function capturedGump(id: number, g: { lines: string[]; layout: string }): Gump {
@@ -585,6 +591,115 @@ describe("boating helpers", () => {
     });
     // 0 first sighting, 4 inside 60 tiles, 12 the carrack, 15 a galleon 151 t NW 6 s after one 118 t NE
     expect(rang).toEqual([0, 4, 12, 15]);
+  });
+});
+
+function mkTrack(over: Partial<BeliefTrack>): BeliefTrack {
+  return {
+    id: 1,
+    kind: "player_unknown",
+    name: "a galleon",
+    pos: [1000, 500],
+    vel: [0, 0],
+    spread: 0.3,
+    still: 1,
+    distance: 100,
+    rows: 3,
+    range_rate: null,
+    age_s: 1,
+    in_view: false,
+    tier: null,
+    why: "",
+    infamy: 0,
+    cpa: null,
+    cpa_s: null,
+    cloud: [],
+    ...over,
+  };
+}
+
+describe("ocean belief", () => {
+  it("pairs rows with tracks of the same name and kind, nearest distances first, each track once", () => {
+    const hits = [mkHit("npc_ship", 50, "a medium pirate ship"), mkHit("npc_ship", 90, "a medium pirate ship"), mkHit("player_unknown", 90)];
+    const tracks = [
+      mkTrack({ id: 1, kind: "npc_ship", name: "a medium pirate ship", distance: 88 }),
+      mkTrack({ id: 2, kind: "npc_ship", name: "a medium pirate ship", distance: 70 }),
+      mkTrack({ id: 3, kind: "npc_ship", name: "a galleon", distance: 90 }),
+    ];
+    expect(matchTracks(hits, tracks).map((t) => t?.id ?? null)).toEqual([2, 1, null]);
+    // Two rows, one track: the nearer reading has it
+    expect(matchTracks(hits, [tracks[0]!]).map((t) => t?.id ?? null)).toEqual([null, 1, null]);
+  });
+
+  it("says what the belief adds to a row", () => {
+    const texts = (over: Partial<BeliefTrack>) => trackChips(mkTrack(over)).map((c) => c.text);
+    expect(texts({})).toEqual([]);
+    expect(texts({ tier: "evade", why: "closing, 12 s off", infamy: 4, range_rate: -5.8, spread: 11.6 })).toEqual([
+      "EVADE",
+      "INF ≥ 4",
+      "-5.8/s",
+      "±12",
+    ]);
+    expect(texts({ tier: "watch", range_rate: 2.1 })).toEqual(["WATCH", "+2.1/s"]);
+    expect(texts({ kind: "npc_ship", tier: "passive_npc", range_rate: -0.4 })).toEqual(["PASSIVE"]);
+    expect(texts({ kind: "npc_ship", tier: "hostile_npc" })).toEqual([]);
+    const [evade, infamy] = trackChips(mkTrack({ tier: "evade", why: "red", infamy: 30 }));
+    expect(evade!.title).toBe("red");
+    expect(infamy!.title).toContain("inferred");
+  });
+
+  it("points an arrow 15 s along the course of a ship under way only", () => {
+    expect(trackHeading(mkTrack({ vel: [4, -2], still: 0.1 }))).toEqual([1060, 470]);
+    expect(trackHeading(mkTrack({ vel: [4, -2], still: 0.6 }))).toBeNull();
+    expect(trackHeading(mkTrack({ vel: [0.5, 0.5], still: 0 }))).toBeNull();
+  });
+
+  it("carries places across the ocean seam to our side", () => {
+    expect(seamX(40, 4690)).toBe(4708);
+    expect(seamX(4690, 40)).toBe(22);
+    expect(seamX(1200, 1000)).toBe(1200);
+  });
+
+  it("leaves a fishing spot to its exact marker, across the seam too", () => {
+    const spot = mkTrack({ kind: "fishing_spot", pos: [33, 500] });
+    expect(spotShownExactly(spot, [{ x: 4699, y: 503 }])).toBe(true);
+    expect(spotShownExactly(spot, [{ x: 60, y: 500 }])).toBe(false);
+    expect(spotShownExactly(mkTrack({ pos: [33, 500] }), [{ x: 33, y: 500 }])).toBe(false);
+  });
+});
+
+describe("spot skill bar", () => {
+  const fisher = (values: Array<number | null>, age_s = 60): FisherState => ({
+    skill: null,
+    with_fortune: null,
+    target: 205,
+    fortune: false,
+    aspect_full: false,
+    net: null,
+    parts: (["fishing", "links", "harvest", "ship", "net"] as const).map((part, i) => ({
+      part,
+      value: values[i]!,
+      age_s: values[i] === null ? null : age_s,
+    })),
+  });
+
+  it("stacks the known parts against the target and names the unknown ones", () => {
+    const bar = skillBar(fisher([102.5, null, 8, 20.5, null]))!;
+    expect(bar.segments.map((s) => [s.part, Math.round(s.pct * 10) / 10])).toEqual([["fishing", 50], ["harvest", 3.9], ["ship", 10]]);
+    expect(bar.unknown).toEqual(["links", "net"]);
+    expect(bar.targetPct).toBe(100);
+  });
+
+  it("keeps a sum over the target on the bar, with the target inside it", () => {
+    const bar = skillBar(fisher([120, 40, 13, 57, 20]))!;
+    expect(bar.segments.reduce((n, s) => n + s.pct, 0)).toBeCloseTo(100);
+    expect(bar.targetPct).toBeCloseTo(82);
+  });
+
+  it("marks parts read over an hour ago, and is nothing without a part", () => {
+    expect(skillBar(fisher([120, 40, 13, 57, 20], 3601))!.segments.every((s) => s.old)).toBe(true);
+    expect(skillBar(fisher([120, 40, 13, 57, 20], 3600))!.segments.some((s) => s.old)).toBe(false);
+    expect(skillBar(fisher([null, null, null, null, null]))).toBeNull();
   });
 });
 

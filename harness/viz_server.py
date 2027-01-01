@@ -59,6 +59,10 @@ live only, replay ignores it; without one the proxy serves its only session or e
                       newest plan at once (only the first one waits); the Jobs page loads it on its own
   GET  /api/fos/reapers  the Field of Souls reaper heatmap (fos_field.reaper_map: field geometry,
                       per-cell time watched / spawns / in-view deaths, spawn points), cached 30 s
+  GET  /api/ocean/belief  (?char=) while the character is aboard a ship and a Spyglass search was seen:
+                      {"available": true, t, player_radius, other_radius, tracks} (ocean_belief.OceanBelief.to_json),
+                      else {"available": false}; aboard, also "fisher": the spot skill's parts (fisher.FisherProfile
+                      .to_json). Each request feeds both the character's current state
   GET  /api/winterlands  the Winterlands 2026 event score per session (winterlands_stats: the proxy captures
                       and the runner's task logs in --logdir): {event, sessions, timeline, aggregates, sources,
                       scanning}; the last answer at once, refreshed in the background every 15 s (the Events page)
@@ -159,6 +163,7 @@ import sys
 import threading
 import time
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
@@ -525,6 +530,92 @@ class OverseerDB:
                 )
                 return {"ok": True, "dockmaster": row, "dockmasters": mem.dockmasters()}
             raise ValueError(f"unknown action {action!r}")
+
+
+@dataclass
+class Sailor:
+    """What OceanView keeps of one character."""
+    t: float                        # the state's clock at the last request
+    profile: "fisher.FisherProfile"
+    belief: "ocean_belief.OceanBelief | None" = None
+    searched: bool = False          # the belief has seen a Spyglass search
+    next_seq: int = 0               # the first feed event the profile hasn't heard
+
+
+class OceanView:
+    """GET /api/ocean/belief: one ocean_belief.OceanBelief and one fisher.FisherProfile per feed (character), fed the
+    feed's current state at each request. Everything runs under one lock; the ocean map is loaded once, on the first
+    request from aboard a ship."""
+    JUMP_S = 600.0      # a clock this far ahead of the last request: another voyage, a new belief
+
+    def __init__(self, om=None):
+        self.lock = threading.Lock()
+        self.om = om                # ocean_nav.OceanMap
+        self.load_error = None      # a map that failed to load is not tried again
+        self.sailors: dict = {}     # feed -> Sailor
+
+    def get(self, feed) -> dict:
+        try:
+            with self.lock:
+                return self._get(feed)
+        except Exception as e:      # an observer's extra: the page goes on without it, polling every 2 s
+            print(f"[viz] ocean belief: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+            return {"available": False}
+
+    def _get(self, feed) -> dict:
+        away = {"available": False}
+        with feed.lock:
+            raw, ring, cursor = feed.state_json, list(feed.ring), feed.cursor
+        if raw is None or self.load_error is not None:
+            return away
+        state = json.loads(raw)
+        world = state.get("world") or {}
+        me = (world.get("self") or {}).get("serial")
+        if me is None:
+            return away
+        playback = (state.get("viz") or {}).get("playback")
+        now = playback["t"] if playback else time.time()
+        try:
+            import fisher           # both need numpy: only when somebody sails
+            import ocean_belief
+        except Exception as e:
+            self.load_error = e
+            raise
+        sailor = self.sailors.get(feed)
+        if sailor is None or playback and now < sailor.t:   # a replay went back: nothing it had seen has happened yet
+            sailor = self.sailors[feed] = Sailor(now, fisher.FisherProfile())
+        if now - sailor.t > self.JUMP_S:
+            sailor.belief, sailor.searched = None, False
+        sailor.t = now
+        self._hear(sailor, world, ring, cursor, now)
+        ship = next((k for k, b in (world.get("boats") or {}).items() if me in (b.get("passengers") or ())), None)
+        if ship is None:
+            return away
+        try:
+            if self.om is None:
+                self.om = ocean_belief.OceanMap.load()
+        except Exception as e:
+            self.load_error = e
+            raise
+        if sailor.belief is None:
+            sailor.belief = ocean_belief.OceanBelief(self.om)
+        sailor.searched |= sailor.belief.update(world, now, int(ship, 16))
+        seen = {"available": True, **sailor.belief.to_json(now)} if sailor.searched else away
+        return {**seen, "fisher": sailor.profile.to_json(now)}
+
+    @staticmethod
+    def _hear(sailor: Sailor, world: dict, ring: list, cursor: int, now: float):
+        """Give the profile the state and the feed's events since the last request, each at its own time (the first
+        request hears the whole ring)."""
+        if cursor < sailor.next_seq:                    # the proxy restarted: its events count from 0 again
+            sailor.next_seq = 0
+        fresh = [e for e in ring if e["seq"] >= sailor.next_seq]
+        sailor.next_seq = cursor
+        sailor.profile.observe(world, (), now)          # the nets in the pack, which a net's click line is checked against
+        if fresh:
+            for e in fresh:
+                sailor.profile.hear(e["data"], e["t"])
+            sailor.profile.observe(world, (), now)      # what is open now outranks what was heard before
 
 
 class DiscordDB:
@@ -906,6 +997,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, self.server.overseer.fos_reapers())
         elif url.path == "/api/dockmasters":
             self._json(200, self.server.overseer.dockmasters())
+        elif url.path == "/api/ocean/belief":
+            self._json(200, self.server.ocean.get(self._feed(url)))
         elif url.path.startswith("/api/sound/") and url.path.endswith(".wav"):
             name = url.path[len("/api/sound/"):-len(".wav")]
             if name not in alerts_mod._BUILDERS:
@@ -1509,6 +1602,7 @@ class VizServer(ThreadingHTTPServer):
         super().__init__(addr, Handler)
         self.feed = feed
         self.winterlands = winterlands_stats.Stats(logdir)
+        self.ocean = OceanView()
         self.char_feeds: dict = {}       # charsel.parse(char) -> StatePortPoller for ?char=
         self.char_feeds_lock = threading.Lock()
         self.dist = dist

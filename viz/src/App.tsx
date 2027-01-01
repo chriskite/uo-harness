@@ -31,12 +31,14 @@ import { TrafficPanel } from "./components/TrafficPanel.tsx";
 import {
   classifyMultis,
   fetchDockmasters,
+  fetchOceanBelief,
   parseShipHud,
   playFoghorn,
   stepPlayerShipAlarm,
   type Dockmaster,
   type PlayerShipAlarmState,
 } from "./boating.ts";
+import { useChar } from "./character.ts";
 import { runnerActive } from "./crawl.ts";
 import { truePosition } from "./walk.ts";
 import { runningHunt } from "./huntjob.ts";
@@ -45,6 +47,7 @@ import { runningLumber } from "./lumberjob.ts";
 import { runningMining } from "./miningjob.ts";
 import { runningFishing } from "./fishingjob.ts";
 import { useViz } from "./store.ts";
+import type { OceanBeliefResponse } from "./types.ts";
 
 const TABS = ["Inspector", "Gumps", "Census", "Diagnostics", "Movement", "Events"] as const;
 type Tab = (typeof TABS)[number];
@@ -55,6 +58,8 @@ const MAIN_VIEW_KEY = "uo-viz-main";
 const NYSTUL_OPEN_KEY = "uo-viz-nystul-open";
 const TRACKED_DOCK_KEY = "uo-viz-tracked-dock";
 const BOAT_ALARM_KEY = "uo-viz-boat-alarm";
+const BOAT_KEY = "viz.mapBoat";
+const BELIEF_POLL_MS = 2000;
 const LEFT_HIDDEN_KEY = "uo-viz-left-hidden";
 const RIGHT_HIDDEN_KEY = "uo-viz-right-hidden";
 const JOB_KEY = "uo-viz-job";
@@ -95,6 +100,30 @@ function SideRail({ side, hidden, label, onToggle }: { side: "left" | "right"; h
       <span className="rail-label">{label}</span>
     </button>
   );
+}
+
+/** The ocean belief and spot skill of the shown character, polled while `on`; null when off or unreachable. */
+function useOceanBelief(on: boolean): OceanBeliefResponse | null {
+  const char = useChar();
+  const [belief, setBelief] = useState<OceanBeliefResponse | null>(null);
+  useEffect(() => {
+    if (!on) return;
+    let alive = true;
+    let timer: number | undefined;
+    const load = async () => {
+      const b = await fetchOceanBelief().catch(() => null);
+      if (!alive) return;
+      setBelief(b);
+      timer = window.setTimeout(load, BELIEF_POLL_MS);
+    };
+    void load();
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      setBelief(null);
+    };
+  }, [on, char]);
+  return belief;
 }
 
 /** The page and the Jobs date range live in the URL hash (#jobs, #jobs/hunt, #jobs/mining, #jobs/fishing, #events/winterlands-2026,
@@ -206,10 +235,18 @@ export function App() {
       playFoghorn();
     }
   }, [viz.state?.viz?.mode, viz.events, shipHud, spyHits, spyScanT, boatAlarmOn]);
+  const [boatOn, setBoatOn] = useState(() => localStorage.getItem(BOAT_KEY) !== "off");
+  const toggleBoat = () => {
+    localStorage.setItem(BOAT_KEY, boatOn ? "off" : "on");
+    setBoatOn(!boatOn);
+  };
   const [mainView, setMainView] = useState<MainView>(() => (localStorage.getItem(MAIN_VIEW_KEY) === "live" ? "live" : "map"));
   // The live view exists only in live mode; a replay always centres the map.
   const hasLive = viz.state?.viz?.mode === "live";
   const liveMain = hasLive && mainView === "live";
+  // Aboard, with something on the page that shows it: the Ship panel (left column) or the centred map's boat layer.
+  const ocean = useOceanBelief(page === "Live" && shipHud !== null && (!leftHidden || (!liveMain && boatOn)));
+  const belief = ocean?.available ? ocean : null;
   const swap = () => {
     const next: MainView = liveMain ? "map" : "live";
     localStorage.setItem(MAIN_VIEW_KEY, next);
@@ -307,6 +344,8 @@ export function App() {
             <ShipPanel
               hud={shipHud}
               truth={truth}
+              belief={belief}
+              fisher={ocean?.fisher ?? null}
               trackedDock={trackedDock}
               onClearDock={() => handleTrackDock(null)}
               alarmOn={boatAlarmOn}
@@ -319,6 +358,9 @@ export function App() {
               <MapGrid
                 viz={viz}
                 onSwap={swap}
+                boatOn={boatOn}
+                onToggleBoat={toggleBoat}
+                belief={belief}
                 dockmasters={dockmasters}
                 trackedDockId={trackedDockId}
                 onTrackDock={handleTrackDock}
@@ -344,6 +386,9 @@ export function App() {
           <MapGrid
             viz={viz}
             onSwap={hasLive ? swap : undefined}
+            boatOn={boatOn}
+            onToggleBoat={toggleBoat}
+            belief={belief}
             dockmasters={dockmasters}
             trackedDockId={trackedDockId}
             onTrackDock={handleTrackDock}

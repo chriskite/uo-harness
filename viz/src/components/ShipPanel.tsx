@@ -2,13 +2,17 @@ import { DIR_NAMES } from "../format.ts";
 import {
   DOCKMASTER_COLORS,
   OCEAN_WRAP_THRESHOLD,
+  SKILL_PARTS,
   SPYGLASS_COLORS,
   compassBearing,
+  matchTracks,
   oceanDistance,
+  skillBar,
+  trackChips,
   type Dockmaster,
   type ShipHud,
 } from "../boating.ts";
-import type { Tile } from "../types.ts";
+import type { FisherState, OceanBelief, Tile } from "../types.ts";
 import { Badge, Bar, Panel } from "./common.tsx";
 
 function barColor(pct: number, base: string): string {
@@ -17,9 +21,56 @@ function barColor(pct: number, base: string): string {
   return base;
 }
 
+/** The spot skill as a bar of its parts against the skill at which small fish stop; nothing while no part is known. */
+function SpotSkill({ fisher }: { fisher: FisherState }) {
+  const bar = skillBar(fisher);
+  if (!bar) return null;
+  return (
+    <div className="ship-skill">
+      <div className="ship-subhead ship-spy-head">
+        <span>
+          Spot skill{" "}
+          {fisher.aspect_full && (
+            <Badge kind="warn" title="the Harvest tier is at its xp cap: it earns nothing until it is upgraded">
+              Harvest tier full
+            </Badge>
+          )}
+        </span>
+        <span className="mono" title={`plain / with Mariner's Fortune${fisher.fortune ? " (running now)" : ""}; small fish stop at ${fisher.target}`}>
+          <span className={fisher.fortune ? "dim" : ""}>{fisher.skill ?? "?"}</span>
+          <span className="dim"> / </span>
+          <span className={fisher.fortune ? "" : "dim"}>{fisher.with_fortune ?? "?"}</span>
+        </span>
+      </div>
+      <div className="ship-skill-track">
+        {bar.segments.map((s) => (
+          <span
+            key={s.part}
+            className={s.old ? "ship-skill-seg old" : "ship-skill-seg"}
+            style={{ width: `${s.pct}%`, background: SKILL_PARTS[s.part].color }}
+            title={s.title}
+          />
+        ))}
+        {bar.targetPct < 100 && <span className="ship-skill-target" style={{ left: `${bar.targetPct}%` }} title={`target ${fisher.target}`} />}
+      </div>
+      {bar.unknown.length > 0 && (
+        <div className="ship-skill-unknown dim">
+          {bar.unknown.map((p) => (
+            <span key={p} title={`not seen yet: ${SKILL_PARTS[p].where}`}>
+              {SKILL_PARTS[p].label} ?
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ShipPanel({
   hud,
   truth,
+  belief,
+  fisher,
   trackedDock,
   onClearDock,
   alarmOn = true,
@@ -28,6 +79,10 @@ export function ShipPanel({
 }: {
   hud: ShipHud;
   truth: Tile | null;
+  /** The ocean belief (/api/ocean/belief): chips on the Spyglass rows. Null: plain rows. */
+  belief: OceanBelief | null;
+  /** The character's spot skill (same route). Null: no row. */
+  fisher: FisherState | null;
   trackedDock?: Dockmaster | null;
   onClearDock?: () => void;
   alarmOn?: boolean;
@@ -44,6 +99,7 @@ export function ShipPanel({
   const trackDist = hud.tracking && truth ? oceanDistance(truth, [hud.tracking.x, hud.tracking.y]) : null;
   const dockDist = trackedDock && truth ? oceanDistance(truth, [trackedDock.x, trackedDock.y]) : null;
   const dockDir = trackedDock && truth ? compassBearing(truth, [trackedDock.x, trackedDock.y]) : null;
+  const tracks = spy && belief ? matchTracks(spy.hits, belief.tracks) : [];
   const playerHits = spy?.hits.filter((h) => h.kind === "player_unknown" || h.kind === "player_infamous") ?? [];
 
   return (
@@ -119,6 +175,8 @@ export function ShipPanel({
           </span>
         )}
       </div>
+
+      {fisher && <SpotSkill fisher={fisher} />}
 
       {hud.hold && (hud.hold.doubloons > 0 || hud.hold.gold > 0 || hud.hold.fishCount > 0) && (
         <div className="inline-kv ship-hold-loot">
@@ -242,14 +300,21 @@ export function ShipPanel({
             <ul className={`ship-radar-list${spy.stale ? " stale" : ""}`}>
               {spy.hits.map((h, i) => {
                 const col = SPYGLASS_COLORS[h.kind];
+                const track = tracks[i];
                 return (
                   <li key={`${h.name}-${h.distance}-${i}`} className={`ship-radar-row kind-${h.kind}`}>
                     <span className="ship-radar-dot" style={{ background: col.stroke }} />
-                    <span className="ship-radar-name" style={{ color: col.text }}>
+                    <span className="ship-radar-name" style={{ color: col.text }} title={h.name}>
                       {h.kind === "player_unknown" || h.kind === "player_infamous" ? `${col.tag}: ` : ""}
                       {h.name}
                     </span>
-                    <span className="mono dim">
+                    {track &&
+                      trackChips(track).map((c) => (
+                        <span key={c.kind} className={`ship-chip ship-chip-${c.kind}`} title={c.title}>
+                          {c.text}
+                        </span>
+                      ))}
+                    <span className="mono dim ship-radar-dist">
                       {h.distance}t {h.dirShort}
                     </span>
                   </li>

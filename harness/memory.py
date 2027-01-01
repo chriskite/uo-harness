@@ -31,6 +31,7 @@ Tables
                     role user|overseer|system, kind message|thought|action|memory
   meta              key/value: schema_version, overseer_heartbeat, captcha_mode
                     (human|auto, default human; set from the viz header)
+  fishing_throws    net throws: the spot, what came up, the spot skill and its parts (harness/fisher.py)
   job_events        job analytics facts other than trips: death, theft
                     (suspected loss), pk_seen, flee, mob_attack, resurrect, ...
   teleporters       invisible server teleporter tiles learned by walking onto
@@ -95,7 +96,7 @@ import nav  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_DB = os.path.join(ROOT, "harness", "data", "harness.db")
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 UNKNOWN_Z = -32768
 
 SCHEMA = """
@@ -203,6 +204,10 @@ CREATE TABLE IF NOT EXISTS prices(
     id INTEGER PRIMARY KEY, item TEXT NOT NULL, price_gp REAL NOT NULL, t REAL NOT NULL,
     source TEXT NOT NULL, note TEXT);
 CREATE INDEX IF NOT EXISTS prices_item_t ON prices(item, t);
+CREATE TABLE IF NOT EXISTS fishing_throws(
+    t REAL NOT NULL, char_serial INTEGER NOT NULL, x INTEGER, y INTEGER, n INTEGER NOT NULL,
+    outcome TEXT NOT NULL, skill REAL, fortune INTEGER NOT NULL DEFAULT 0, parts TEXT, source TEXT NOT NULL,
+    PRIMARY KEY(char_serial, t)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS mine_attempts(
     t REAL NOT NULL, facet INTEGER NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL,
     z INTEGER NOT NULL, outcome TEXT NOT NULL, amount INTEGER NOT NULL DEFAULT 0);

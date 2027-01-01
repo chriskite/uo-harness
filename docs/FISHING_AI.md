@@ -51,7 +51,8 @@ Measured 2026-12-31 over captures `20261230_181501`, `_205751`, `_215327`, `_233
      * **Hull Class Speed & Wake (`#11871`, `#11872`, `#8476`):** Small (`6.25 t/s`, `50%` wake) and Medium (`5.56 t/s`, `75%` wake; up to `6.5 t/s` upgraded) ships can match/catch `Prom Night` (`6.23 t/s`); Large (`5.0 t/s`, `100%` wake), Carrack (`4.55 t/s`, `150%` wake), Galleon (`4.17 t/s`, `200%` wake), and Ship of the Line (`3.52 t/s`, `250%` wake) are substantially slower and appear far out due to wake multipliers.
      * **Inferred Hidden Infamy (`1..29`) from Excess Detection Range (`#12535`):** Every point of Infamy adds `+10` flat tiles to Spyglass detection distance after wake scalar. An Orange ship of hull wake $W_{\text{hull}}$ detected at distance $D$ has this minimum Infamy, if the wake table holds:
        $$\text{Infamy}_{\min} = \max\left(0,\; \left\lceil \frac{D - \max(50,\, R_{\text{player}} \cdot W_{\text{hull}})}{10} \right\rceil\right)$$
-       Any Orange contact with $\text{Infamy}_{\min} > 0$ is treated as a PK threat. **The wake table is not settled:** `#11871` (wiki) and `#8426` (2020 patch) differ for every hull but the galleon. The one contact that exceeded its limit, a large dragonship at `162t` with a `97t` radius, gives Infamy `>= 7` by the first and `>= 2` by the second. No galleon or carrack exceeded its limit under either. The UI shows the value as inferred, never as fact.
+       Any Orange contact with $\text{Infamy}_{\min} > 0$ is treated as a PK threat. **The wake table is the wiki's, `#11871`:** twice on 2026-12-31 (23:34:53, 23:53:57) a small ship showed at exactly `50t`, the least a search reaches, with our radius at `97t`. Half of 97 is under 50, so that is what 50 % wake gives; the 2020 patch's 100 % (`#8426`) would have shown it from `97t`. By the wiki's table the one contact beyond its limit, a large dragonship at `162t`, has Infamy `>= 7`. The UI shows the value as inferred, never as fact.
+     * **A small ship gives under `50t` of warning.** At `6.25 t/s` against our `5.8` it can be alongside in well under a minute, and both of those showed in one search only. Distance and hull are all there is to judge it by, so any small player hull in the Spyglass is treated as a threat at once.
      * **Particle-Filter Closing Kinematics (CBDR):** Across consecutive `6.0 s` scans, distinguish stationary/tangential PvM ships ($\dot{R} \ge -1.0\text{ t/s}$) from **Constant-Bearing, Decreasing-Range** intercept courses ($\dot{R} < -2.5\text{ t/s}$).
    * **Tier 1 — Immediate Evade / Safe-Harbor Race-to-Crate:** Any **Red (`30+` Infamy)**, any **Orange with $\text{Infamy}_{\min} > 0$**, any **Orange Small/Medium inside `75t`**, any **Orange ship on a closing vector ($T_{\text{CPA}} < 18\text{ s}$ or `dist < 65t`)**, or any hostile player mobile in view.
    * **Tier 2 — Bow-Ready Watch (finish current spot, avoid sector next):** Distant (`> 85-95t`) slow Orange `Carrack`/`Galleon`/`Large` with $\text{Infamy}_{\min} = 0$ and non-closing range-rate. Pre-orient `Prom Night`'s bow along the escape route (`0 s` turn latency if they pivot toward us), finish the active spot, and exclude their sector from the next spot selection.
@@ -163,10 +164,13 @@ flowchart TB
 ## 4. Core Algorithms & Mathematical Specifications
 
 ### 4.1 Spyglass Particle Filter, Infamy/Hull Classifier, & Coverage Grid
-* **Per-Contact Track State:** Each unlinked Spyglass ship contact maintains $K = 48$ particles $p^{(k)} = (x, y, \theta \in \{0..7\}, v \in [0,\, 7.5])$, initialized uniformly over sailable cells (`clearance >= 1`) in the 45-degree annular wedge around `world.spyglass_scan`.
-* **Prediction & Negative Visual Culling:** Between `6.0 s` scans, advance particles along $\theta$ at speed $v$ (wrapping at `x = 32 <-> 4700`). Zero weights of particles hitting land or entering `<= 18t` of `Prom Night` without a matching `0xF3`/`0xF6` ship multi.
-* **JPDA / Hungarian Association & Update:** On a new Spyglass gump, match rows to tracks by `(kind, ship_class_name, hue)` and kinematic reachability; reweight particles inside the new `(R +- 3t, sector +- 22.5 deg)` wedge and resample (systematic resampling when $N_{\text{eff}} < K/2$). Output: mean position $(\hat{x}, \hat{y})$, velocity $(\hat{v}_x, \hat{v}_y)$, closing speed $-\dot{R}$, Closest Point of Approach $(\text{CPA}, T_{\text{CPA}})$, `infamy_min`, and `threat_tier` (`evade` | `watch` | `hostile_npc` | `passive_npc` | `friendly`).
-* **Negative-Evidence Sweep Grid:** `uint32` timestamp array of shape `(258, 296)` (`16x16`-tile cells over `4736 x 4128`). Every Spyglass refresh stamps `now` onto cells within `other_radius` as the gump reports it. Patrol and Orienteering score candidate trajectories by fresh unswept area gained.
+Built in Phase 2 (`harness/ocean_belief.py`), and better than first planned: a row's distance is **exact** (Chebyshev tiles), so a row puts a contact on a line, not in a wide wedge, and our own sailing pins a still one.
+* **Per-contact track:** 160 places with velocities, drawn on water along the row's line within 22.5 degrees of its compass word; NPC ships 90 % still, player ships 35 %, Fishing Spots always. Fishing Spots are tracked like ships, without a click on Track.
+* **Between searches** the moving places sail on, across the seam too. A new row is matched to a track of its name and kind that could have got there; places are weighed by how far off the row's line they are, moving ones put back on it, and drawn again when fewer than half count.
+* **What a search did not show:** places it should have shown are ruled out, as far as the page reaches (to its eighth row when full). A track with none left is dropped.
+* **In view,** a ship's own place and course replace its cloud.
+* **Out:** place, velocity, spread, the share lying still, closest approach, least Infamy, and a tier: `evade`, `watch`, `hostile_npc`, `passive_npc`, `friendly`.
+* **Searched water:** when each 16-tile square was last searched, for patrols.
 
 ### 4.2 Kinodynamic 4-Heading Lattice A\* & Rail-Aware Goal Poses
 * **Precomputed Footprint Clearances (`logs/ocean_grid_f0.npz` v3):**
@@ -263,7 +267,21 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
   * New `harness/test_ocean_sim.py`.
 * **Acceptance Gate:** Unmodified current `FishingLoop` runs 50 simulated 60-minute voyages in under 5 minutes on upper-chiplet workers, establishing baseline `nets/hr`, `gp/hr`, `hull_dmg/hr`, `stalls/hr`, `false_evades/hr`, and `sink_rate`.
 
-### Phase 2: Spyglass Particle Filter, Infamy/Hull Threat Classifier, Passive NPC Filter, & Live Radar UI
+### Phase 2: Spyglass Particle Filter, Infamy/Hull Threat Classifier, Passive NPC Filter, & Live Radar UI — done 2027-01-01
+* **Result:** `harness/ocean_belief.py`, `harness/fisher.py`, the `fishing_throws` table, `GET /api/ocean/belief`, and the Live page's clouds, courses, threat chips and spot-skill bar. The same answer serves manual sailing and replays. `harness/sim/belief_grade.py` is the gate.
+* **Where things are,** median error in tiles against the simulator's true places (six voyages):
+
+  | Searches seen in | Fishing Spot | NPC ship | Legacy reading (spot / NPC ship) |
+  |---|---|---|---|
+  | 1 | 33 | 33 | 45 / 49 |
+  | 2-3 | 14 | 14 | 40 / 41 |
+  | 4-7 | 3.0 | 3.0 | 29 / 30 |
+  | 8-15 | 0.8 | 1.3 | 25 / 31 |
+
+  The worst tenth stays 20-30 tiles out up to the 15th search: sailing along a contact's line says nothing new about it. The cloud's spread shows this, and the new runner should sail so as to learn. Live, 208 spots were 1.4-4.6 tiles from where their props then showed (after one search 7.9).
+* **Player ships are hardly better placed than before:** they move, and after 8-15 searches the median is 13 tiles out against the legacy reading's 11; over all 422 rows the belief is the better one (after 16 searches 7 against 14). Their distance is exact all the same, and that, their hull and how fast the distance closes decide who is dangerous.
+* **Who is dangerous:** of 33 player ships in the captures 9 are called so, where the legacy rule flees all 33; of 29 simulated passers-by 1; of 12 simulated hunters all 12, at their first search. Every galleon and carrack row gives Infamy 0, the large dragonship 7. No tradesman is passive.
+* **Throws:** 1,845 in the five captures, which had grown since section 2.0 counted 1,675. The profile reads 181.8 / 191.8 at the end of `20261230_233551`, and 182.8 / 192.8 once the Harvest tier went to 4. The ship's bonus was first read late in the fourth capture, so 1,127 earlier throws have no known skill and are left out of the fit, which puts the end of small fish at 197.5.
 * **Goal:** Turn quantized 6 s Spyglass wedges into tracked velocity vectors, inferred Infamy, tiered Orange threat posture (`Evade` vs `Bow-Ready Watch`), passive NPC ship filtering, and negative-coverage sweep memory—and render all of it on the Live page.
 * **Files:**
   * New `harness/ocean_belief.py`: `ShipParticleFilter` ($K = 48$ water-constrained particles, JPDA association, negative visual culling, CBDR/CPA calculation), `infer_min_infamy`, `hull_kinematics_table`, `is_passive_npc_ship`, and `CoverageGrid` (`16x16`-tile `last_swept_t` array + online Spyglass hue learner).
@@ -271,7 +289,7 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
   * `viz/src/boating.ts`, `viz/src/types.ts`, `viz/src/components/ShipPanel.tsx`, `viz/src/components/MapGrid.tsx`: add shared hull/wake/Infamy math, `INF >= N` + `CBDR` + `PASSIVE` chips in `ShipPanel`, and particle cloud + velocity vector + passive/hostile NPC ring rendering on `MapGrid`.
   * Parity fixture update in `harness/testdata/boating_gumps.json` (= `viz/src/fixtures/boating_gumps.json`) + `harness/test_ocean_belief.py` + `viz/src/boating.test.ts`.
 * **Also here, because every later phase learns from it:** `harness/fisher.py` (`FisherProfile`, the spot-skill formula, the outcome fit), the `fishing_throws` table, and the spot-skill bar. The new runner writes the throw rows once it fishes. A backfill script reads the five captures into the table.
-* **Acceptance Gate:** The backfill gives 1,675 throws and the small-fish rates of section 2.0. `FisherProfile` gives `181.8` / `191.8` on the last capture. Replaying the 29 sightings of section 2.0, every galleon and carrack row infers Infamy 0, the large dragonship infers above 0 under both wake tables, and the number of evasions (29 today) is reported per rule. No tradesman ship is ever classed passive. In the simulator, against the ships' true places: the track's error against the wedge midpoint's, how soon a hunter is told from a passer-by, and how many harmless ships are called dangerous.
+* **Acceptance Gate:** The backfill gives 1,675 throws and the small-fish rates of section 2.0. `FisherProfile` gives `181.8` / `191.8` on the last capture. Replaying the 29 sightings of section 2.0, every galleon and carrack row infers Infamy 0, the large dragonship infers above 0, and the number of evasions (29 today) is reported per rule. No tradesman ship is ever classed passive. In the simulator, against the ships' true places: the track's error against the wedge midpoint's, how soon a hunter is told from a passer-by, and how many harmless ships are called dangerous.
 
 ### Phase 3: 4-Heading Kinodynamic Lattice A\*, Rail-Aware Goal Poses, & 11-Action Discrete MPC Helm
 * **Goal:** Time-optimal routing in $(cx, cy, \text{facing}, t)$ with `5x13` directional clearances, lawless-water cost, predicted NPC broadside/wake tubes, opposite-side spot standoffs (**Layer B**), proactive polygon-sweep MPC steering, and Live route/MPC visualization.

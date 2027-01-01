@@ -1058,6 +1058,18 @@ table.evtable {
   border: 1.5px solid #22d3ee;
   background: rgba(34, 211, 238, 0.25);
 }
+.lg-cloud {
+  border-radius: 50%;
+  border: 2px dotted #cbd5e1;
+}
+.lg-ring-passive {
+  border: 1px solid #94a3b8;
+  border-radius: 50%;
+}
+.lg-ring-hostile {
+  border: 1px solid #ff7f6e;
+  border-radius: 50%;
+}
 .lg-dock-owned {
   background: #facc15;
   border: 1.5px solid #fef08a;
@@ -1107,6 +1119,33 @@ table.evtable {
 }
 .ship-cd {
   color: #fbbf24;
+}
+.ship-skill {
+  margin-top: 6px;
+}
+.ship-skill-track {
+  position: relative;
+  display: flex;
+  height: 9px;
+  background: #070504;
+  border: 1px solid #4a3620;
+  overflow: hidden;
+}
+.ship-skill-seg.old {
+  opacity: 0.4;
+}
+.ship-skill-target {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #fff;
+}
+.ship-skill-unknown {
+  display: flex;
+  gap: 10px;
+  margin-top: 2px;
+  font-size: 11px;
 }
 .ship-castaway {
   margin-top: 6px;
@@ -1210,6 +1249,44 @@ table.evtable {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.ship-radar-dist {
+  flex: 0 0 auto;
+}
+/* what the ocean belief adds to a row (boating.ts trackChips) */
+.ship-chip {
+  flex: 0 0 auto;
+  padding: 0 3px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 9.5px;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.ship-chip-infamy {
+  color: #fdba74;
+}
+.ship-chip-evade {
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.35);
+  border-color: #ef4444;
+}
+.ship-chip-watch {
+  color: #fbbf24;
+}
+.ship-chip-passive {
+  color: #94a3b8;
+}
+.ship-chip-nearing,
+.ship-chip-leaving,
+.ship-chip-spread {
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+.ship-chip-nearing {
+  color: #fca5a5;
 }
 .ship-empty {
   font-size: 11.5px;

@@ -5,8 +5,22 @@
  * - Classifies Spyglass radar contacts (Fishing Spots, NPC ships, Player ships, Bosses)
  * - Clusters in-view Fishing Spot water items and detects active 3x3 fishing nets
  */
+import { withChar } from "./character.ts";
 import type { FootprintTile, House } from "./multis.ts";
-import type { BoatState, Gump, HexSerial, Item, Snapshot, SpyglassScan, Tile, TrackingArrow } from "./types.ts";
+import type {
+  BeliefTrack,
+  BoatState,
+  FisherState,
+  Gump,
+  HexSerial,
+  Item,
+  OceanBeliefResponse,
+  SkillPart,
+  Snapshot,
+  SpyglassScan,
+  Tile,
+  TrackingArrow,
+} from "./types.ts";
 
 export const GUMP_SHIP_STATUS = 0x492824c5;
 export const GUMP_SHIP_ABILITIES = 0x69c42589;
@@ -481,6 +495,137 @@ export function radarHitMatchesExact(
   return false;
 }
 
+export async function fetchOceanBelief(): Promise<OceanBeliefResponse> {
+  const res = await fetch(withChar("/api/ocean/belief"));
+  if (!res.ok) throw new Error(`/api/ocean/belief ${res.status}`);
+  return (await res.json()) as OceanBeliefResponse;
+}
+
+/** A track is known to lie within this many tiles (`spread`): drawn as a place, not an area. */
+export const BELIEF_PINNED_TILES = 6;
+/** A cloud wider than this (about a search's reach) says nothing about where the contact is: not drawn. */
+export const BELIEF_LOST_TILES = 150;
+/** Seconds of travel its course arrow shows. */
+export const BELIEF_ARROW_S = 15;
+/** Passive NPC ships: room for the hull only (docs/FISHING_AI.md §2, Layer A). */
+export const PASSIVE_RING_TILES = 14;
+/** Hostile NPC ships: how far their shots have been seen from; they may reach farther. */
+export const HOSTILE_RING_TILES = 18;
+
+/** Each Spyglass row's track, in row order: same name and kind, the nearest distances paired first, and no track
+ *  given to two rows. Null for a row the belief has no track for. */
+export function matchTracks(hits: readonly SpyglassHit[], tracks: readonly BeliefTrack[]): Array<BeliefTrack | null> {
+  const pairs: Array<{ hit: number; track: BeliefTrack; off: number }> = [];
+  hits.forEach((h, hit) => {
+    for (const track of tracks) {
+      if (track.name === h.name && track.kind === h.kind) pairs.push({ hit, track, off: Math.abs(track.distance - h.distance) });
+    }
+  });
+  pairs.sort((a, b) => a.off - b.off);
+  const out = new Array<BeliefTrack | null>(hits.length).fill(null);
+  const taken = new Set<number>();
+  for (const { hit, track } of pairs) {
+    if (out[hit] || taken.has(track.id)) continue;
+    out[hit] = track;
+    taken.add(track.id);
+  }
+  return out;
+}
+
+export interface TrackChip {
+  kind: "infamy" | "evade" | "watch" | "nearing" | "leaving" | "passive" | "spread";
+  text: string;
+  title: string;
+}
+
+/** What the belief adds to a contact's Spyglass row. */
+export function trackChips(t: BeliefTrack): TrackChip[] {
+  const out: TrackChip[] = [];
+  const player = t.kind === "player_unknown" || t.kind === "player_infamous" || t.kind === "player_friendly";
+  if (t.tier === "evade") out.push({ kind: "evade", text: "EVADE", title: t.why });
+  else if (t.tier === "watch") out.push({ kind: "watch", text: "WATCH", title: t.why || "nothing says it is after us" });
+  else if (t.tier === "passive_npc") out.push({ kind: "passive", text: "PASSIVE", title: t.why });
+  if (player && t.infamy > 0) {
+    out.push({
+      kind: "infamy",
+      text: `INF ≥ ${t.infamy}`,
+      title: `inferred from how far off it showed, by the wiki's wake table`,
+    });
+  }
+  if (t.range_rate !== null && Math.abs(t.range_rate) >= 0.5) {
+    const nearing = t.range_rate < 0;
+    out.push({
+      kind: nearing ? "nearing" : "leaving",
+      text: `${nearing ? "" : "+"}${t.range_rate.toFixed(1)}/s`,
+      title: `${nearing ? "nearing" : "drawing away"}, tiles a second between its last two readings (our own sailing included)`,
+    });
+  }
+  const spread = Math.round(t.spread);
+  if (spread >= 1) out.push({ kind: "spread", text: `±${spread}`, title: `its place is known to about ${spread} tiles` });
+  return out;
+}
+
+/** The tile a track's course leads to in BELIEF_ARROW_S, or null while it seems to lie still. */
+export function trackHeading(t: BeliefTrack): Tile | null {
+  const [vx, vy] = t.vel;
+  if (t.still >= 0.5 || Math.hypot(vx, vy) <= 1) return null;
+  return [t.pos[0] + vx * BELIEF_ARROW_S, t.pos[1] + vy * BELIEF_ARROW_S];
+}
+
+/** A fishing spot track the map already shows exactly: a spot in view, or the tracked arrow, on its place. */
+export function spotShownExactly(t: BeliefTrack, exact: ReadonlyArray<{ x: number; y: number }>): boolean {
+  if (t.kind !== "fishing_spot") return false;
+  return exact.some((e) => Math.max(Math.abs(seamX(t.pos[0], e.x) - e.x), Math.abs(t.pos[1] - e.y)) <= BELIEF_PINNED_TILES);
+}
+
+/** A spot skill part's name, tint and where the game shows it. */
+export const SKILL_PARTS: Record<SkillPart, { label: string; color: string; where: string }> = {
+  fishing: { label: "Fishing", color: "#38bdf8", where: "read from the skill list on login" },
+  links: { label: "links", color: "#a78bfa", where: "open the chain menu" },
+  harvest: { label: "harvest", color: "#4ade80", where: "open [aspect" },
+  ship: { label: "ship", color: "#fbbf24", where: "open the Ship Menu's stats, page 2" },
+  net: { label: "net", color: "#f472b6", where: "click the net" },
+};
+const SKILL_PART_OLD_S = 3600;
+
+export interface SkillSegment {
+  part: SkillPart;
+  /** Share of the bar, in percent. */
+  pct: number;
+  /** Read over an hour ago. */
+  old: boolean;
+  title: string;
+}
+
+export interface SkillBar {
+  segments: SkillSegment[];
+  unknown: SkillPart[];
+  /** Where the target stands on the bar, in percent (100 until the parts add up to more). */
+  targetPct: number;
+}
+
+/** The spot skill's parts as a stacked bar against the target; null while none has been seen. */
+export function skillBar(f: FisherState): SkillBar | null {
+  const known = f.parts.filter((p) => p.value !== null);
+  if (known.length === 0) return null;
+  const scale = Math.max(f.target, known.reduce((n, p) => n + p.value!, 0));
+  return {
+    segments: known.map((p) => {
+      const notes = [`${SKILL_PARTS[p.part].label} ${p.value}`];
+      if (p.part === "net" && f.net) {
+        const { leather, exceptional, mastercrafted } = f.net;
+        notes.push(`${mastercrafted ? "mastercrafted " : ""}${exceptional ? "exceptional " : ""}${leather}`);
+        if (mastercrafted === null) notes.push("click the net to see whether it is mastercrafted (+8)");
+      }
+      const old = p.age_s !== null && p.age_s > SKILL_PART_OLD_S;
+      if (old) notes.push(`read ${Math.floor(p.age_s! / SKILL_PART_OLD_S)} h ago: ${SKILL_PARTS[p.part].where}`);
+      return { part: p.part, pct: (p.value! / scale) * 100, old, title: notes.join(" · ") };
+    }),
+    unknown: f.parts.filter((p) => p.value === null).map((p) => p.part),
+    targetPct: (f.target / scale) * 100,
+  };
+}
+
 function parseGauge(lines: string[], label: string): Gauge | null {
   const idx = lines.indexOf(label);
   if (idx < 0 || idx + 1 >= lines.length) return null;
@@ -740,13 +885,17 @@ export function oceanDistance(from: Tile, to: Tile): { tiles: number; wrapped: b
   return { tiles: Math.round(Math.hypot(dx, dy)), wrapped: false };
 }
 
+/** `x` as seen from `refX`, the short way round the ocean: past the seam it runs on beyond the map's edge. */
+export function seamX(x: number, refX: number): number {
+  const dx = x - refX;
+  if (Math.abs(dx) <= OCEAN_WRAP_THRESHOLD) return x;
+  return dx > 0 ? x - OCEAN_WRAP_WIDTH : x + OCEAN_WRAP_WIDTH;
+}
+
 /** Shortest 8-way compass direction from `from` to `to`, accounting for East-West ocean wrap. */
 export function compassBearing(from: Tile, to: Tile): string {
-  let dx = to[0] - from[0];
+  const dx = seamX(to[0], from[0]) - from[0];
   const dy = to[1] - from[1];
-  if (Math.abs(dx) > OCEAN_WRAP_THRESHOLD) {
-    dx = dx > 0 ? dx - OCEAN_WRAP_WIDTH : dx + OCEAN_WRAP_WIDTH;
-  }
   const deg = ((Math.atan2(dy, dx) * 180) / Math.PI + 90 + 360) % 360;
   const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
   return dirs[Math.round(deg / 45) % 8] ?? "N";

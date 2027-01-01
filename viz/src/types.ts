@@ -1,6 +1,7 @@
 // Types for the state-port contract (docs/VISUALIZER.md §1, §1.4, §2.1).
 // Snapshot serials are '0x%08X' strings; event serials are ints (serial.ts normalizes).
 
+import type { SpyglassKind } from "./boating.ts";
 import type { FieldClock } from "./fieldtimer.ts";
 import type { GroundsStatus } from "./grounds.ts";
 
@@ -168,6 +169,70 @@ export interface SpyglassScan {
   z: number;
   t: number | null;
 }
+
+/** Who a ship is to us (harness/ocean_belief.py OceanBelief.assess). */
+export type BeliefTier = "evade" | "watch" | "hostile_npc" | "passive_npc" | "friendly";
+
+/** One contact as the ocean belief follows it over the Spyglass searches (harness/ocean_belief.py to_json). */
+export interface BeliefTrack {
+  id: number;
+  kind: SpyglassKind;
+  name: string;
+  /** The middle of its cloud, and the cloud's mean velocity in tiles/s. */
+  pos: [number, number];
+  vel: [number, number];
+  /** Root mean square distance of the cloud from `pos`, in tiles. */
+  spread: number;
+  /** Share (0..1) of the cloud that lies still. */
+  still: number;
+  /** Its last reading (tiles) and how many searches have shown it. */
+  distance: number;
+  rows: number;
+  /** Tiles/s between its last two readings, negative = nearing; null with one reading. */
+  range_rate: number | null;
+  /** Seconds since a search or our own eyes last showed it. */
+  age_s: number;
+  /** A ship multi in view: `pos` is exact and `cloud` empty. */
+  in_view: boolean;
+  tier: BeliefTier | null;
+  why: string;
+  /** The least Infamy that explains how far off it showed, by the wiki's wake table. */
+  infamy: number;
+  /** Player ships: the mean closest approach (tiles) and the time to it (s). */
+  cpa: number | null;
+  cpa_s: number | null;
+  /** Up to 24 places it may be. */
+  cloud: Array<[number, number]>;
+}
+
+export interface OceanBelief {
+  available: true;
+  t: number;
+  player_radius: number | null;
+  other_radius: number | null;
+  tracks: BeliefTrack[];
+}
+
+export type SkillPart = "fishing" | "links" | "harvest" | "ship" | "net";
+
+/** The fishing character's spot skill from its parts as the game last showed them (harness/fisher.py to_json). */
+export interface FisherState {
+  /** The sum of the parts, plain and with Mariner's Fortune; null until every part was seen. */
+  skill: number | null;
+  with_fortune: number | null;
+  /** The skill at which small fish stop. */
+  target: number;
+  /** Mariner's Fortune runs now. */
+  fortune: boolean;
+  /** The Harvest tier earns nothing more until it is upgraded. */
+  aspect_full: boolean;
+  /** `mastercrafted` null: not shown yet (a click on the net shows it). */
+  net: { leather: string; exceptional: boolean; mastercrafted: boolean | null } | null;
+  parts: Array<{ part: SkillPart; value: number | null; age_s: number | null }>;
+}
+
+/** GET /api/ocean/belief: `fisher` whenever the character is aboard a ship, the belief once a search was seen too. */
+export type OceanBeliefResponse = (OceanBelief | { available: false }) & { fisher?: FisherState };
 
 export interface Snapshot {
   self: SelfState;

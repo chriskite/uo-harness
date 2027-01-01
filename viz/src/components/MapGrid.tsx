@@ -8,22 +8,32 @@ import { runningMining } from "../miningjob.ts";
 import { fetchOre, oreText, type BlockState, type OreResponse } from "../ore.ts";
 import { MultiFootprints, houseAt, type FootprintTile, type House } from "../multis.ts";
 import {
+  BELIEF_LOST_TILES,
+  BELIEF_PINNED_TILES,
   DOCKMASTER_COLORS,
   FISHING_CAST_RANGE,
+  HOSTILE_RING_TILES,
   OCEAN_WRAP_JUMP,
   OCEAN_WRAP_THRESHOLD,
+  PASSIVE_RING_TILES,
   SPYGLASS_COLORS,
   classifyMultis,
   compassBearing,
   detectFishingOverlay,
   isBoatLandNpc,
+  matchTracks,
   oceanDistance,
   parseShipHud,
   radarHitMatchesExact,
+  seamX,
+  shortenSpyglassName,
+  spotShownExactly,
+  trackHeading,
   type Dockmaster,
   type FishingOverlay,
   type ShipHud,
   type ShipMulti,
+  type SpyglassKind,
 } from "../boating.ts";
 import { fieldTimer } from "../fieldtimer.ts";
 import { VERDICT_COLORS, buckCaption, groundsView, type GroundsStatus } from "../grounds.ts";
@@ -44,7 +54,7 @@ import {
 import { screenDeltaToWorld, toScreen, toWorld, worldBounds, type Projection } from "../projection.ts";
 import { hpColor, hpFraction, intentGoal } from "../intent.ts";
 import { vizStore, type VizSnapshot } from "../store.ts";
-import type { HexSerial, Tile, TrackingArrow } from "../types.ts";
+import type { BeliefTrack, HexSerial, OceanBelief, Tile, TrackingArrow } from "../types.ts";
 import { DIR_DELTAS, buildWalkLayer, divergence, truePosition, type WalkLayer } from "../walk.ts";
 
 export const MIN_ZOOM = 0.5;
@@ -59,7 +69,6 @@ const SPOT_POLL_MS = 15_000;
 const REAPERS_KEY = "viz.mapReapers";
 const REAPER_MODE_KEY = "viz.mapReaperMode";
 const GROUNDS_KEY = "viz.mapGrounds";
-const BOAT_KEY = "viz.mapBoat";
 const NO_LIVE: LiveWalk = { steps: [], blocked: [] };
 
 /** Grove layer tree colours per harvest-memory state (legend: .lg-tree-*). */
@@ -139,6 +148,8 @@ interface Scene {
   trackedDock: Dockmaster | null;
   /** Whether the boating/spyglass radar overlay is enabled. */
   boatOverlay: boolean;
+  /** What the ocean belief follows (/api/ocean/belief) while the overlay is on; empty without a belief. */
+  tracks: BeliefTrack[];
   selected: HexSerial | null;
   /** The agent intent's target tile, phase kind, and optional planned waypoint route. */
   goal: Tile | null;
@@ -166,6 +177,7 @@ function buildScene(
   boatOn: boolean,
   allDockmasters: Dockmaster[],
   trackedDockId: string | null,
+  belief: OceanBelief | null,
 ): Scene {
   const st = viz.state;
   const world = st?.world;
@@ -250,6 +262,7 @@ function buildScene(
     dockmasters,
     trackedDock,
     boatOverlay,
+    tracks: boatOverlay && belief ? belief.tracks : [],
     selected: viz.selected,
     goal: intentGoal(st?.intent, world),
     goalKind: st?.intent && intentGoal(st.intent, world) ? (st.intent.kind ?? "target") : null,
@@ -328,12 +341,19 @@ function useSpotPoll<T extends { error?: string }>(
 export function MapGrid({
   viz,
   onSwap,
+  boatOn,
+  onToggleBoat,
+  belief,
   dockmasters = [],
   trackedDockId = null,
   onTrackDock,
 }: {
   viz: VizSnapshot;
   onSwap?: () => void;
+  /** The boat layer's switch, kept by App (it polls the belief only while something shows it). */
+  boatOn: boolean;
+  onToggleBoat: () => void;
+  belief: OceanBelief | null;
   dockmasters?: Dockmaster[];
   trackedDockId?: string | null;
   onTrackDock?: (dm: Dockmaster | null) => void;
@@ -419,7 +439,6 @@ export function MapGrid({
   // Hunting Grounds advice (§2.22): the proxy state's `grounds` while in a run; the overlay can be switched off.
   const groundsState = viz.state?.grounds ?? null;
   const [groundsOn, setGroundsOn] = useState(localStorage.getItem(GROUNDS_KEY) !== "off");
-  const [boatOn, setBoatOn] = useState(localStorage.getItem(BOAT_KEY) !== "off");
 
   const scene = useMemo(
     () =>
@@ -433,8 +452,9 @@ export function MapGrid({
         boatOn,
         dockmasters,
         trackedDockId,
+        belief,
       ),
-    [viz, layers, groveOn, grove, oreOn, ore, reaperLayer, groundsOn, groundsState, boatOn, dockmasters, trackedDockId],
+    [viz, layers, groveOn, grove, oreOn, ore, reaperLayer, groundsOn, groundsState, boatOn, dockmasters, trackedDockId, belief],
   );
   const boatingActive = scene.shipHud !== null || scene.ships.length > 0;
   // Field of Souls: the time left before the ejection (§2.18; the proxy state's `field`, null outside the field).
@@ -951,8 +971,51 @@ export function MapGrid({
         }
       }
 
+      // A radar contact's marker by kind: diamond, double ring, circle or triangle. -> how far right its label starts
+      const contactMarker = (kind: SpyglassKind, mx: number, my: number, hollow = false): number => {
+        const col = SPYGLASS_COLORS[kind];
+        const danger = kind === "player_unknown" || kind === "player_infamous" || kind === "boss";
+        const mr = danger ? 6.5 : 5;
+        ctx.beginPath();
+        if (kind === "fishing_spot") {
+          ctx.moveTo(mx, my - mr);
+          ctx.lineTo(mx + mr, my);
+          ctx.lineTo(mx, my + mr);
+          ctx.lineTo(mx - mr, my);
+          ctx.closePath();
+        } else if (kind === "npc_ship") {
+          ctx.moveTo(mx, my - mr);
+          ctx.lineTo(mx + mr * 0.9, my + mr * 0.8);
+          ctx.lineTo(mx - mr * 0.9, my + mr * 0.8);
+          ctx.closePath();
+        } else {
+          ctx.arc(mx, my, mr, 0, Math.PI * 2);
+        }
+        if (!hollow) {
+          ctx.fillStyle = col.fill;
+          ctx.fill();
+        }
+        ctx.strokeStyle = col.stroke;
+        ctx.lineWidth = kind === "fishing_spot" ? 1.75 : kind === "npc_ship" ? 1.5 : 2;
+        ctx.stroke();
+        if (kind === "player_unknown" || kind === "player_infamous" || kind === "player_friendly") {
+          ctx.beginPath();
+          ctx.arc(mx, my, mr + 4, 0, Math.PI * 2);
+          ctx.lineWidth = 1.25;
+          ctx.stroke();
+          return mr + 7;
+        }
+        return mr + (kind === "boss" ? 5 : 4);
+      };
+      const contactCaption = (kind: SpyglassKind, shortName: string) =>
+        kind === "fishing_spot" ? "Spot" : kind === "npc_ship" ? shortName : `${SPYGLASS_COLORS[kind].tag}: ${shortName}`;
+      const priority = (k: SpyglassKind) =>
+        k === "player_infamous" ? 4 : k === "player_unknown" || k === "boss" ? 3 : k === "fishing_spot" || k === "player_friendly" ? 2 : 1;
+      const pendingLabels: Array<{ text: string; x: number; y: number; color: string; prio: number; alpha: number }> = [];
+
       // Spyglass continuous-tracking radar: search-radius rings + 45-degree contact arcs
       const spy = s.shipHud?.spyglass;
+      const beliefOf = spy ? matchTracks(spy.hits, s.tracks) : [];
       const origin = spy?.scanOrigin ?? (s.truth ? { x: s.truth[0], y: s.truth[1], z: -2, t: null } : null);
       if (spy && origin) {
         ctx.save();
@@ -974,17 +1037,16 @@ export function MapGrid({
           ctx.setLineDash([]);
         }
 
+        // Only the contacts the belief has no track for; the rest are drawn below.
         const halfSector = Math.PI / 8; // 22.5 deg each side of 8-way compass ray (45 deg sector)
-        const priority = (k: string) =>
-          k === "player_infamous" ? 4 : k === "player_unknown" || k === "boss" ? 3 : k === "fishing_spot" || k === "player_friendly" ? 2 : 1;
-        const orderedHits = [...spy.hits].sort((a, b) => priority(a.kind) - priority(b.kind) || b.distance - a.distance);
-        const pendingLabels: Array<{ text: string; x: number; y: number; color: string; prio: number }> = [];
+        const orderedHits = spy.hits
+          .filter((_, i) => !beliefOf[i])
+          .sort((a, b) => priority(a.kind) - priority(b.kind) || b.distance - a.distance);
 
         for (const hit of orderedHits) {
           if (hit.estX === null || hit.estY === null) continue;
           if (radarHitMatchesExact(hit, origin, s.tracking, s.ships)) continue;
           const col = SPYGLASS_COLORS[hit.kind];
-          const isPlayer = hit.kind === "player_unknown" || hit.kind === "player_infamous" || hit.kind === "player_friendly";
           const isDanger = hit.kind === "player_unknown" || hit.kind === "player_infamous" || hit.kind === "boss";
 
           // 45-degree uncertainty arc at exact spyglass distance around scan origin
@@ -998,64 +1060,107 @@ export function MapGrid({
           const [mx, my] = C(hit.estX, hit.estY);
           const onView = mx >= -20 && mx <= W + 20 && my >= -20 && my <= H + 20;
           if (onView) {
-            const mr = isDanger ? 6.5 : 5;
-            if (hit.kind === "fishing_spot") {
-              ctx.beginPath();
-              ctx.moveTo(mx, my - mr);
-              ctx.lineTo(mx + mr, my);
-              ctx.lineTo(mx, my + mr);
-              ctx.lineTo(mx - mr, my);
-              ctx.closePath();
-              ctx.fillStyle = col.fill;
-              ctx.fill();
-              ctx.strokeStyle = col.stroke;
-              ctx.lineWidth = 1.75;
-              ctx.stroke();
-              pendingLabels.push({ text: `Spot ${hit.distance}t`, x: mx + mr + 4, y: my + 4, color: col.text, prio: priority(hit.kind) });
-            } else if (isPlayer) {
-              ctx.beginPath();
-              ctx.arc(mx, my, mr, 0, Math.PI * 2);
-              ctx.fillStyle = col.fill;
-              ctx.fill();
-              ctx.strokeStyle = col.stroke;
-              ctx.lineWidth = 2;
-              ctx.stroke();
-              ctx.beginPath();
-              ctx.arc(mx, my, mr + 4, 0, Math.PI * 2);
-              ctx.lineWidth = 1.25;
-              ctx.stroke();
-              pendingLabels.push({ text: `${col.tag}: ${hit.shortName} ${hit.distance}t`, x: mx + mr + 7, y: my + 4, color: col.text, prio: priority(hit.kind) });
-            } else if (hit.kind === "boss") {
-              ctx.beginPath();
-              ctx.arc(mx, my, mr, 0, Math.PI * 2);
-              ctx.fillStyle = col.fill;
-              ctx.fill();
-              ctx.strokeStyle = col.stroke;
-              ctx.lineWidth = 2;
-              ctx.stroke();
-              pendingLabels.push({ text: `BOSS: ${hit.shortName} ${hit.distance}t`, x: mx + mr + 5, y: my + 4, color: col.text, prio: priority(hit.kind) });
-            } else {
-              // NPC ship
-              ctx.beginPath();
-              ctx.moveTo(mx, my - mr);
-              ctx.lineTo(mx + mr * 0.9, my + mr * 0.8);
-              ctx.lineTo(mx - mr * 0.9, my + mr * 0.8);
-              ctx.closePath();
-              ctx.fillStyle = col.fill;
-              ctx.fill();
-              ctx.strokeStyle = col.stroke;
-              ctx.lineWidth = 1.5;
-              ctx.stroke();
-              if (z >= 1.2 || hit.distance <= 90) {
-                pendingLabels.push({ text: `${hit.shortName} ${hit.distance}t`, x: mx + mr + 4, y: my + 4, color: col.text, prio: priority(hit.kind) });
-              }
+            const off = contactMarker(hit.kind, mx, my);
+            if (hit.kind !== "npc_ship" || z >= 1.2 || hit.distance <= 90) {
+              pendingLabels.push({
+                text: `${contactCaption(hit.kind, hit.shortName)} ${hit.distance}t`,
+                x: mx + off,
+                y: my + 4,
+                color: col.text,
+                prio: priority(hit.kind),
+                alpha: ctx.globalAlpha,
+              });
             }
           } else if (isDanger) {
             drawOffscreenChevron(hit.estX, hit.estY, `${col.tag} ${hit.distance}t`, col.stroke);
           }
         }
+        ctx.restore();
+      }
 
-        // Place Spyglass contact labels highest-priority first, stacking vertically to avoid overlap.
+      // The ocean belief's contacts: where each may be (its cloud), its likeliest place, its course, the NPC ships'
+      // reach. A ship in view is drawn from its multi, so it gets its ring only.
+      if (s.tracks.length > 0) {
+        ctx.save();
+        const refX = s.truth ? s.truth[0] : v.camX;
+        const exactSpots = s.tracking && /fishing spot/i.test(s.tracking.text) ? [...s.fishing.spots, s.tracking] : s.fishing.spots;
+        const shown = s.tracks
+          .filter((t) => t.spread <= BELIEF_LOST_TILES && !spotShownExactly(t, exactSpots))
+          .sort((a, b) => priority(a.kind) - priority(b.kind) || b.distance - a.distance);
+        for (const t of shown) {
+          const col = SPYGLASS_COLORS[t.kind];
+          const isDanger = t.kind === "player_unknown" || t.kind === "player_infamous" || t.kind === "boss";
+          // unseen for some searches: remembered, and dimmer
+          const alpha = t.age_s <= 15 ? 1 : 0.55;
+          const px = seamX(t.pos[0], refX);
+          const py = t.pos[1];
+          ctx.globalAlpha = alpha;
+          const reach = t.tier === "hostile_npc" ? HOSTILE_RING_TILES : t.tier === "passive_npc" ? PASSIVE_RING_TILES : 0;
+          // a ring round a ship whose place is less certain than the ring is wide would mislead
+          if (reach > 0 && t.spread <= reach) {
+            traceWorldArc(px, py, reach, 0, Math.PI * 2, 48);
+            ctx.strokeStyle = t.tier === "hostile_npc" ? "#ff7f6e" : "#94a3b8";
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+          if (t.in_view) continue;
+
+          ctx.fillStyle = col.stroke;
+          ctx.globalAlpha = alpha * 0.45;
+          const dr = Math.max(1.75, Math.min(3, z * 0.5));
+          for (const [x, y] of t.cloud) {
+            const [sx, sy] = C(seamX(x, refX), y);
+            ctx.beginPath();
+            ctx.arc(sx, sy, dr, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          if (t.spread > BELIEF_PINNED_TILES) {
+            // the wider the cloud, the fainter its ring
+            ctx.globalAlpha = alpha * Math.max(0.12, 0.5 - t.spread / 150);
+            traceWorldArc(px, py, t.spread, 0, Math.PI * 2, 48);
+            ctx.strokeStyle = col.stroke;
+            ctx.lineWidth = 1.25;
+            ctx.stroke();
+          }
+          ctx.globalAlpha = alpha;
+
+          const [mx, my] = C(px, py);
+          const heading = trackHeading(t);
+          if (heading) {
+            const [hx, hy] = C(px + heading[0] - t.pos[0], heading[1]);
+            const a = Math.atan2(hy - my, hx - mx);
+            ctx.strokeStyle = col.stroke;
+            ctx.lineWidth = 1.75;
+            ctx.beginPath();
+            ctx.moveTo(mx, my);
+            ctx.lineTo(hx, hy);
+            ctx.moveTo(hx - 7 * Math.cos(a - 0.45), hy - 7 * Math.sin(a - 0.45));
+            ctx.lineTo(hx, hy);
+            ctx.lineTo(hx - 7 * Math.cos(a + 0.45), hy - 7 * Math.sin(a + 0.45));
+            ctx.stroke();
+          }
+          if (mx >= -20 && mx <= W + 20 && my >= -20 && my <= H + 20) {
+            const off = contactMarker(t.kind, mx, my, t.kind === "fishing_spot" && t.spread > BELIEF_PINNED_TILES);
+            if (t.kind !== "npc_ship" || z >= 1.2 || t.distance <= 90) {
+              pendingLabels.push({
+                text: `${contactCaption(t.kind, shortenSpyglassName(t.name, t.kind))} ${t.distance}t`,
+                x: mx + off,
+                y: my + 4,
+                color: col.text,
+                prio: priority(t.kind),
+                alpha,
+              });
+            }
+          } else if (isDanger) {
+            drawOffscreenChevron(px, py, `${col.tag} ${t.distance}t`, col.stroke);
+          }
+        }
+        ctx.restore();
+      }
+
+      // Place Spyglass contact labels highest-priority first, stacking vertically to avoid overlap.
+      if (pendingLabels.length > 0) {
+        ctx.save();
         const radarPlaced: Array<[number, number, number, number]> = [];
         ctx.font = "11px ui-sans-serif, system-ui, sans-serif";
         for (const pl of pendingLabels.sort((a, b) => b.prio - a.prio)) {
@@ -1065,6 +1170,7 @@ export function MapGrid({
             const free = radarPlaced.every(([x, y, pw, ph]) => pl.x + tw < x || pl.x > x + pw || ly < y || ly - 11 > y + ph);
             if (free || (pl.prio >= 3 && dy === 42)) {
               radarPlaced.push([pl.x, ly - 11, tw, 13]);
+              ctx.globalAlpha = pl.alpha;
               label(pl.text, pl.x, ly, pl.color);
               break;
             }
@@ -1803,11 +1909,8 @@ export function MapGrid({
           <button
             type="button"
             className={boatOn ? "active" : ""}
-            title="Boating: ships, Fishing Spots, active 3x3 nets, Spyglass continuous-tracking radar arcs & search radii"
-            onClick={() => {
-              localStorage.setItem(BOAT_KEY, boatOn ? "off" : "on");
-              setBoatOn(!boatOn);
-            }}
+            title="Boating: ships, Fishing Spots, active 3x3 nets, Spyglass search radii and where its contacts are and head"
+            onClick={onToggleBoat}
           >
             boat
           </button>
@@ -1867,6 +1970,19 @@ export function MapGrid({
           <span className="lg lg-dock-owned" /> owned dock
           <span className="lg lg-dock-allied" /> allied dock
           <span className="lg lg-dock-public" /> public dock
+          {scene.tracks.length > 0 && (
+            <>
+              <span title="a Spyglass contact followed over the searches: the dots are the places it may be, the arrow 15 s of its course">
+                <span className="lg lg-cloud" /> may be here
+              </span>
+              <span title={`room for the hull (${PASSIVE_RING_TILES} tiles): its crew never fires`}>
+                <span className="lg lg-ring-passive" /> passive NPC
+              </span>
+              <span title={`${HOSTILE_RING_TILES} tiles: as far as their shots have been seen from; they may reach farther`}>
+                <span className="lg lg-ring-hostile" /> hostile NPC, {HOSTILE_RING_TILES} tiles
+              </span>
+            </>
+          )}
         </div>
       )}
       {groundsState && groundsOn && (
