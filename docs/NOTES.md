@@ -15735,3 +15735,12 @@ change takes effect at the proxy's next restart.
   stale intent. `_set_intent` now logs one line per phase, monster, dock and destination.
 - **A hard `ctl stop` and a new `ctl run fishing` aboard is a clean way to change the runner's code mid-voyage:** the
   ship stays afloat, and the new run starts with "already onboard ship" and carries on.
+- **Mariner's Fortune was never pressed** (user, same run). The abilities hotbar `0x69C42589` live had two small buttons
+  the captures lack, 8 and 9 (art 2223 / 2224) at (68, 249) and (89, 249) under the ability's name, and the status
+  `Ready` beside them at (113, 245) instead of (70, 245); `find_ready_ship_ability` wanted the status within 4 px of the
+  name's x. It now takes the nearest text under the name up to 60 px to its right (`ABILITY_STATUS_DX`; the repair column
+  starts at 234). Fixture `abilities_fortune_ready_arrows` in `harness/testdata/ship_gumps.json`. What buttons 8 and 9 do
+  is not known; the runner presses neither. A press that leaves the status at Ready is repeated at most 3 times, 6 s
+  apart, then left for 300 s, so a refused press cannot keep the nets in the pack.
+- **The Seer's note:** the launch-cooldown intent read "(51s)" while the server said "2 minutes 51 seconds"; the wait
+  itself was the full cooldown. Not looked at yet.
