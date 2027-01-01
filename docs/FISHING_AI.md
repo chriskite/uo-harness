@@ -426,7 +426,7 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
   * *The castaway's town and the dock are no stops of the tour.* They are sailed to at once, with the spots that pay on the way: put into the tour they would come last for ever, for new spots keep turning up.
   * *`r_earn` is what an average hour brings, not what this voyage has brought.* After a lucky hour every spot would seem not worth its time.
   * *`V_salvage` decides nothing and is not shown.* Only docking the ship secures it, which ends the voyage (no multi-voyage loop), and a hunted ship is docked anyway.
-  * *No Touch-and-Go* (dock and launch again on the spot): whether the server allows it is a question for Phase 7.
+  * *No Touch-and-Go* (dock and launch again on the spot): not built yet. The server allows it 60 s after the docking (user's test 2027-01-01).
   * *No `LureAndReturn` score:* it is off unless asked for.
 * **Open:** in 2 of 1,000 simulated voyages without hunters an NPC ship pinned ours in narrow water for over half an hour, until its crew had killed Logan (seed 461 with other settings, at 3376,2991 and 3893,1380). That is the helm's (Phase 3), not a choice made here.
 
@@ -456,7 +456,7 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
   0. The gates above are targets, not predictions: the percentages in Phases 2-6 are replaced by simulator numbers once Phase 1 has a baseline.
   1. Run watched short live shifts (`--max-spots 1`, then `--max-spots 5`) with Viz Live `ai` overlay open to verify:
      * Whether `0xF6` ship translation during `#11877` cancels an active Ship Repair (locking helm `[Stop` during repairs if so).
-     * Whether `Dock Ship -> immediate Launch` at an open Dockmaster triggers any travel lockout under `#7198` (enabling `15 s` Touch-and-Go Pending Salvage banking if clear).
+     * ~~Whether a ship docked at a Dockmaster can be launched again on the spot.~~ Yes, 60 s after the docking (user's test, capture `20270101_140933`; before that "You have been onboard another ship too recently to launch another ship"). Open: what the Hold, damage and crew are like afterwards.
      * Whether the ship can move at all with a hostile aboard: `#8425` says it should not. Evasion, strafing and sailing for a dock with a boarder all depend on it.
      * Whether NPC ships follow a lure, how far, and how far away their cannons still hit (Hull drops with no cannonball in view).
      * Whether a boarder on deck keeps after Logan when he stays 3 tiles from it (most reach 1-2), and what the shots lost to walking cost.
