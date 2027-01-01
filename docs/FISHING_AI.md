@@ -431,7 +431,7 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
     * Anywhere else: the crate, docked, home, unpacked and resupplied, and the run ends; the Seer starts the next.
     * *What a docking and a launch do* (captures `20261230_181501` to `20270101_140933`): the server closes the ship's hotbars and the Spyglass in the same moment as the docking (15 of 15), so the second leg's startup opens its own; no docking with them open has been seen since the patch of 2027-01-01. At the guild house he stands at (4156,1425), inside, and leaves by Eject. The launched ship lies on the very tile asked for (18 of 18) and he stays on the shore until `[Embark`.
     * No dock is preferred for it: a fresh start from home costs about 6 min [INFERENCE] against 3-4 ashore, too little to run farther under her guns for.
-    * 100 voyages with 4 hunters an hour (seeds 801-900): 29 went out again, 3 of those were lost later; 73 of the 100 ended docked. The crate under 20 % Hull or only under 5 %: the same endings, 82 % of the looted nets banked either way.
+    * 100 voyages with 4 hunters an hour (seeds 801-900): 29 went out again, 3 of those were lost later; 73 of the 100 ended docked. The crate under 20 % Hull or only under 5 %: the same endings, 82 % of the looted nets banked either way. After the review of 2027-01-01, with the way out of the guild house simulated (seeds 901-1000, 4 hunters an hour): 34 out again, 77 docked (73 before, within chance); without hunters 100 of 100 docked, as before.
   * *No `LureAndReturn` score:* it is off unless asked for.
 * **Open:** in 2 of 1,000 simulated voyages without hunters an NPC ship pinned ours in narrow water for over half an hour, until its crew had killed Logan (seed 461 with other settings, at 3376,2991 and 3893,1380). That is the helm's (Phase 3), not a choice made here.
 
@@ -465,6 +465,7 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
      * Whether the ship can move at all with a hostile aboard: `#8425` says it should not. Evasion, strafing and sailing for a dock with a boarder all depend on it.
      * Whether NPC ships follow a lure, how far, and how far away their cannons still hit (Hull drops with no cannonball in view).
      * Whether a boarder on deck keeps after Logan when he stays 3 tiles from it (most reach 1-2), and what the shots lost to walking cost.
+     * Whether the ship's hotbars read as before the client patch of 2027-01-01: no capture since shows them. On the first voyage Hull, Sails and Guns have to show on the Live page within a few seconds of the launch; and that the server closes them at a docking as it did (15 of 15).
      * Whether the ship still moves with Sails at 0 % (user: he believes not), and whether the Tillerman announces Sails or Guns below 33 %.
      * From any meeting with a player ship that fires, the user's own sailing too: how fast Hull, Sails and Guns fall (the Status hotbar every 3 s is in every capture), whether she boards, and at what percent. Then look at `HUNTED_REPAIR` again.
      * Whether a repair fired just before the fray ends also loses its cooldown [INFERENCE from `#17464`].
