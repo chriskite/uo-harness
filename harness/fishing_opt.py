@@ -1,0 +1,248 @@
+"""What the ocean is like, learned over voyages: where Fishing Spots lie thick, where NPC ships and player ships came for us
+(docs/FISHING_AI.md §4.5, §6 Phase 6).
+
+    python harness/fishing_opt.py CAPTURE [CAPTURE ...] [--db PATH]     # learn from captures (--db: store it, else print)
+
+The ocean is cut into sectors of 256 x 256 tiles. A voyage leaves one row for each it searched (`ocean_sectors`): how much
+of its water the Spyglass showed, in whole sectors' worth (the same water again counts in full only after ocean_belief.RENEW_S: till then
+it shows the same spots), how many spots that turned up, and how many ships came for us there. Its `source` names the voyage,
+so learning it twice changes nothing. Read together a row's weight halves every HALF_LIFE_DAYS, as in lumber_opt.
+
+Spots a sector searched are Gamma-Poisson: every sector starts from what the whole ocean shows, and as much as PRIOR_SWEPT
+sectors' worth of searching is needed before its own record weighs more. `plan` is what `ctl fishing plan` prints.
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import math
+import os
+import random
+import sys
+import time
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from ocean_nav import OCEAN_X_MAX, OCEAN_Y_MAX, OceanMap, ocean_cheb  # noqa: E402
+
+SECTOR = 256
+HALF_LIFE_DAYS = 14.0
+PRIOR_SWEPT = 8.0               # the best fit to five captures (332 sectors' worth searched, 392 spots): their counts vary 1.6
+                                # times as much as chance has them, and a sector rich in one was so in another (r 0.33 +- 0.10)
+SAME_SPOT_R = 24                # a spot found again this near is the same one
+WORTH = (0.5, 2.0)              # how little and how much a sector's water may count against the average's
+HUNT_COST = 3.0                 # a hunt a sector searched makes its water worth 1 / (1 + this)
+NEAR_HOME_R, NEAR_HOME_DAYS = 400, 2.0      # a player ship after us this near the dock this lately is a warning
+
+
+class SectorWatch:
+    """One voyage's record."""
+
+    def __init__(self, om: OceanMap):
+        self.water = water_share(om)
+        self.spots: dict[int, tuple[float, float]] = {}
+        self.npc: list[tuple[float, float]] = []
+        self.hunted: list[tuple[float, float]] = []
+
+    def searched(self, belief) -> None:
+        """After every search: the spots it knows, each where it is thought to lie by now."""
+        for tr in belief.spots():
+            if tr.rows >= 2:
+                self.spots[tr.id] = tr.mean()
+
+    def rows(self, looked: np.ndarray) -> list[tuple]:
+        """(sx, sy, swept, spots, npc, hunted) of each sector searched. `looked`: Coverage.looked."""
+        k = SECTOR // 16
+        h, w = looked.shape
+        part = np.zeros((-(-h // k) * k, -(-w // k) * k))
+        part[:h, :w] = looked * self.water
+        swept = part.reshape(part.shape[0] // k, k, part.shape[1] // k, k).sum(axis=(1, 3)) / (k * k)
+        found: list[tuple[float, float]] = []
+        for at in self.spots.values():
+            if all(ocean_cheb(at, f) > SAME_SPOT_R for f in found):
+                found.append(at)
+        n = [collections.Counter(sector(*at) for at in v) for v in (found, self.npc, self.hunted)]
+        at = {(int(sx), int(sy)) for sy, sx in np.argwhere(swept > 0.01)} | set().union(*n)
+        return [(sx, sy, round(float(swept[sy, sx]), 3), *(c[(sx, sy)] for c in n)) for sx, sy in sorted(at)]
+
+
+def sector(x: float, y: float) -> tuple[int, int]:
+    return int(x % OCEAN_X_MAX) // SECTOR, int(min(max(y, 0), OCEAN_Y_MAX - 1)) // SECTOR
+
+
+def water_share(om: OceanMap) -> np.ndarray:
+    """The share of water in each of Coverage's 16-tile squares."""
+    wet = om.clearance > 0
+    h, w = wet.shape
+    k = 16 // om.cell
+    pad = np.zeros((-(-h // k) * k, -(-w // k) * k), dtype=np.float32)
+    pad[:h, :w] = wet
+    return pad.reshape(pad.shape[0] // k, k, pad.shape[1] // k, k).mean(axis=(1, 3))
+
+
+def store(con, source: str, t: float, rows) -> None:
+    """A voyage's rows, in place of any it left before."""
+    with con:
+        con.execute("DELETE FROM ocean_sectors WHERE source = ?", (source,))
+        con.executemany("INSERT INTO ocean_sectors(source, t, sx, sy, swept, spots, npc, hunted) VALUES(?,?,?,?,?,?,?,?)",
+                        [(source, t, *r) for r in rows])
+
+
+def sectors(con, now: float) -> dict[tuple[int, int], dict]:
+    """Every sector on record: what was seen there by weight, and the spots a whole sector's search of it shows (`density`,
+    give or take `sd`)."""
+    tot: dict[tuple[int, int], list[float]] = {}
+    for t, sx, sy, *v in con.execute("SELECT t, sx, sy, swept, spots, npc, hunted FROM ocean_sectors"):
+        w = 0.5 ** (max(0.0, now - t) / 86_400.0 / HALF_LIFE_DAYS)
+        at = tot.setdefault((sx, sy), [0.0] * 4)
+        for i, n in enumerate(v):
+            at[i] += w * n
+    swept = sum(v[0] for v in tot.values())
+    if swept <= 0:
+        return {}
+    mean = sum(v[1] for v in tot.values()) / swept
+    out = {}
+    for k, (s, spots, npc, hunted) in tot.items():
+        a, b = PRIOR_SWEPT * mean + spots, PRIOR_SWEPT + s
+        out[k] = {"swept": s, "spots": spots, "npc": npc, "hunted": hunted, "a": a, "b": b, "density": a / b,
+                  "sd": math.sqrt(a) / b, "worth": a / b / mean if mean > 0 else 1.0}
+    return out
+
+
+class Richness:
+    """How much a sector's water counts for the patrol, against the ocean's average: drawn once a voyage from what is known
+    of it, so that one little is known of gets its turn."""
+
+    def __init__(self, known: dict[tuple[int, int], dict], rng: random.Random):
+        swept = sum(v["swept"] for v in known.values())
+        self.mean = sum(v["spots"] for v in known.values()) / swept if swept > 0 else 0.0
+        self._known, self._rng, self._drawn = known, rng, {}
+
+    def at(self, x: float, y: float) -> float:
+        if self.mean <= 0:
+            return 1.0
+        k = sector(x, y)
+        got = self._drawn.get(k)
+        if got is None:
+            v = self._known.get(k) or {"a": PRIOR_SWEPT * self.mean, "b": PRIOR_SWEPT, "hunted": 0.0}
+            w = self._rng.gammavariate(v["a"], 1.0 / v["b"]) / self.mean
+            got = self._drawn[k] = min(WORTH[1], max(WORTH[0], w)) / (1.0 + HUNT_COST * v["hunted"] / (PRIOR_SWEPT + v["b"]))
+        return got
+
+
+# ------------------------------------------------------------ the plan
+def skill_view(con, now: float) -> dict | None:
+    """The spot skill as last thrown with, and what each part could still bring (docs/FISHING_AI.md §2)."""
+    import json
+
+    import fisher
+    row = con.execute("SELECT t, skill, fortune, parts FROM fishing_throws WHERE skill IS NOT NULL ORDER BY t DESC LIMIT 1").fetchone()
+    if row is None:
+        return None
+    t, skill, fortune, parts = row
+    parts = json.loads(parts or "{}")
+    base = skill - fisher.FORTUNE_SKILL * bool(fortune)
+    fit = fisher.fit_small(con.execute("SELECT skill, outcome FROM fishing_throws WHERE skill IS NOT NULL").fetchall())
+    need = max(0.0, fisher.TARGET_SKILL - base - fisher.FORTUNE_SKILL)
+    best_made = fisher.EXCEPTIONAL_SKILL + fisher.MASTERCRAFTED_SKILL
+    leather = next((k for k, v in fisher.LEATHERS.items() if v + best_made >= (parts.get("net") or 0) + need), None)
+    prices = dict(con.execute("SELECT item, price_gp FROM prices WHERE item LIKE '%hide' OR item = 'leather' ORDER BY t"))
+    return {"skill": base, "with_fortune": base + fisher.FORTUNE_SKILL, "target": fisher.TARGET_SKILL, "parts": parts,
+            "age_h": round((now - t) / 3600, 1), "small_zero_at": round(fit[0]) if fit else None,
+            "short_by": round(need, 1),
+            "leather": leather, "leather_gp": prices.get(leather) if leather else None}
+
+
+def plan(con, now: float, home: tuple[int, int] | None = None, top: int = 6) -> dict:
+    """Where to fish and what to mind, from the store. `home`: the dock the ship leaves from."""
+    known = sectors(con, now)
+    seen = [(k, v) for k, v in known.items() if v["swept"] >= 0.5]
+    at = lambda k: [k[0] * SECTOR + SECTOR // 2, k[1] * SECTOR + SECTOR // 2]      # noqa: E731
+    brief = lambda k, v: {"at": at(k), "density": round(v["density"], 2), "sd": round(v["sd"], 2), "worth": round(v["worth"], 2),  # noqa: E731
+                          "swept": round(v["swept"], 1), "spots": round(v["spots"], 1), "npc": round(v["npc"], 1),
+                          "hunted": round(v["hunted"], 1)}
+    best = sorted(seen, key=lambda kv: -(kv[1]["density"] - 0.5 * kv[1]["sd"]))[:top]
+    warnings = []
+    for t, sx, sy, n in con.execute("SELECT t, sx, sy, hunted FROM ocean_sectors WHERE hunted > 0 AND t > ? ORDER BY t DESC",
+                                    (now - NEAR_HOME_DAYS * 86_400,)):
+        if home is not None and ocean_cheb(home, at((sx, sy))) <= NEAR_HOME_R:
+            warnings.append(f"a player ship was after us near {at((sx, sy))[0]},{at((sx, sy))[1]} {(now - t) / 3600:.0f} h ago, "
+                            "close to the dock the ship leaves from")
+    voyages = con.execute("SELECT COUNT(DISTINCT source) FROM ocean_sectors").fetchone()[0]
+    return {"voyages": voyages, "sectors": len(known), "best": [brief(k, v) for k, v in best],
+            "hunted": [brief(k, v) for k, v in known.items() if v["hunted"] >= 0.2], "warnings": warnings,
+            "skill": skill_view(con, now)}
+
+
+def heat(con, now: float) -> dict:
+    """GET /api/fishing/plan: the plan, with every sector for the map."""
+    known = sectors(con, now)
+    return {"size": SECTOR, "sectors": [[*k, round(v["worth"], 2), round(v["swept"], 2), round(v["npc"], 2), round(v["hunted"], 2)]
+                                        for k, v in sorted(known.items())], "voyages": plan(con, now)["voyages"]}
+
+
+def plan_text(p: dict) -> str:
+    """The plan in lines a person reads."""
+    out = [f"{p['voyages']} voyages on record, {p['sectors']} sectors"]
+    out += [f"! {w}" for w in p["warnings"]]
+    for b in p["best"]:
+        out.append(f"  {b['at'][0]},{b['at'][1]}: {b['density']} spots a sector searched (±{b['sd']}, {b['worth']}x the average; "
+                   f"searched {b['swept']}x, {b['npc']:.0f} NPC ships came, {b['hunted']:.0f} player ships)")
+    s = p["skill"]
+    if s is None:
+        out.append("spot skill: no throws on record with all its parts known")
+    else:
+        out.append(f"spot skill {s['skill']} ({s['with_fortune']} with Mariner's Fortune), {s['age_h']} h ago; "
+                   + (f"small fish end at {s['target']:.0f}: {s['short_by']} short" if s["short_by"] else "no small fish with Fortune"))
+        if s["short_by"] and s["leather"]:
+            price = f"{s['leather_gp']:.0f} gold" if s["leather_gp"] else "price not known: ctl lumber price"
+            out.append(f"  an exceptional, mastercrafted {s['leather']} net makes up for it ({price})")
+        elif s["short_by"]:
+            out.append("  no leather makes up for that alone: a Harvest tier brings 1, a leather up 2, the crew the rest")
+    return "\n".join(out)
+
+
+def learn(base: str) -> tuple[float, list[tuple]]:
+    """(its end, its rows) of a capture's time at sea."""
+    import replay
+    from ocean_belief import OceanBelief
+    om = OceanMap.load()
+    belief, watch = OceanBelief(om), SectorWatch(om)
+    now, last = [0.0], 0.0
+    rt = replay.ReplayRuntime(clock=lambda: now[0])
+    for t, d, _src, p in replay.iter_packets(base):
+        now[0] = t
+        try:
+            rt.feed_packet(d, p)
+        except Exception:  # noqa: BLE001 - a packet the model can't read costs the record nothing
+            continue
+        rt.drain_events()
+        if t - last < 0.5 or not rt.state.boats:
+            continue
+        last = t
+        if belief.update(rt.state.snapshot(), t):
+            watch.searched(belief)
+    return last, watch.rows(belief.coverage.looked)
+
+
+def main(argv=None) -> int:
+    import cpu_budget
+    import memory
+    cpu_budget.confine()
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("captures", nargs="+", help="a session's path without its suffix")
+    ap.add_argument("--db", help="the store to learn them into")
+    a = ap.parse_args(argv)
+    con = memory.connect(a.db or ":memory:")
+    for base in a.captures:
+        t, rows = learn(base)
+        store(con, os.path.basename(base), t, rows)
+        print(f"{os.path.basename(base)}: {len(rows)} sectors, {sum(r[2] for r in rows):.1f} searched, {sum(r[3] for r in rows)} spots")
+    print(plan_text(plan(con, time.time())))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -56,7 +56,7 @@ class Voyage:
         self.clock = simclock.SimClock(epoch=ocean_run.EPOCH)
         self.link = SimLink(w, self.clock)
         self.clock.on_advance = w.run_until
-        self.intents = []
+        self.intents, self.mem = [], None
 
     @staticmethod
     def _far(sp):
@@ -73,7 +73,7 @@ class Voyage:
         out, sys.stdout = sys.stdout, open(os.devnull, "w")
         try:
             run = loop_ocean.OceanLoop(escape.LinkIO(self.link), OM, lf.FishingConfig(max_min=0), clock=c.monotonic,
-                                       wall=c.time, sleep=c.sleep, human=Human("off", seed=3),
+                                       wall=c.time, sleep=c.sleep, human=Human("off", seed=3), mem=self.mem,
                                        intent_fn=lambda text, **kw: self.intents.append((text, kw)))
             st, evs = run.io.poll()
             st = run._ensure_launched(st)

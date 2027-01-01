@@ -32,6 +32,7 @@ Tables
   meta              key/value: schema_version, overseer_heartbeat, captcha_mode
                     (human|auto, default human; set from the viz header)
   fishing_throws    net throws: the spot, what came up, the spot skill and its parts (harness/fisher.py)
+  ocean_sectors     what each fishing voyage saw of each 256-tile sector of the ocean (harness/fishing_opt.py)
   job_events        job analytics facts other than trips: death, theft
                     (suspected loss), pk_seen, flee, mob_attack, resurrect, ...
   teleporters       invisible server teleporter tiles learned by walking onto
@@ -96,7 +97,7 @@ import nav  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_DB = os.path.join(ROOT, "harness", "data", "harness.db")
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 UNKNOWN_Z = -32768
 
 SCHEMA = """
@@ -208,6 +209,10 @@ CREATE TABLE IF NOT EXISTS fishing_throws(
     t REAL NOT NULL, char_serial INTEGER NOT NULL, x INTEGER, y INTEGER, n INTEGER NOT NULL,
     outcome TEXT NOT NULL, skill REAL, fortune INTEGER NOT NULL DEFAULT 0, parts TEXT, source TEXT NOT NULL,
     PRIMARY KEY(char_serial, t)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS ocean_sectors(
+    source TEXT NOT NULL, t REAL NOT NULL, sx INTEGER NOT NULL, sy INTEGER NOT NULL, swept REAL NOT NULL,
+    spots INTEGER NOT NULL DEFAULT 0, npc INTEGER NOT NULL DEFAULT 0, hunted INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY(source, sx, sy)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS mine_attempts(
     t REAL NOT NULL, facet INTEGER NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL,
     z INTEGER NOT NULL, outcome TEXT NOT NULL, amount INTEGER NOT NULL DEFAULT 0);

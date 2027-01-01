@@ -10,12 +10,16 @@ loot, Castaways, docks). Its own here:
 - a player ship after us is outrun where there is water to do it in, else it runs for the dock with the least fire on
   the way and is docked there (`ocean_fields`);
 - which spot is fished next, and when what is aboard is worth a way to a dock, is weighed in gold (`fishing_brain`);
+- every throw is stored with the spot skill it was made with (`fisher`), and what each part of the ocean showed
+  (`fishing_opt`), which later voyages' searches go by;
 - with --lure, an NPC ship on the only spot known is drawn off it (`ocean_lure`; never tried at sea);
 - the helm is `ocean_pilot.Pilot`.
 """
 from __future__ import annotations
 
 import math
+import random
+import sqlite3
 import sys
 from dataclasses import replace
 
@@ -27,7 +31,9 @@ import boat_dock
 import combat
 import dockmasters as dockmasters_mod
 import fishing_brain as brain
+import fisher
 import fishing_combat as fc
+import fishing_opt
 import fishing_spot as fs
 import hull
 import loop_fishing as lf
@@ -86,6 +92,7 @@ STILL_HUNTED_R, STILL_HUNTED_S = 80.0, 60.0     # a ship that was after us is af
 HOME_S = 20.0                     # a Shipping Crate's stop at a dock: lying to, the pack into the Hold, the gumps
 WARY_S = 900.0                    # so long after a player ship was after us the next is reckoned with
 BANK_EVERY_S = 5.0
+KEEP_LOG_S = 300.0                # the voyage's throws and sectors are stored this often, and at its end
 LURE = False                      # draw an NPC ship off a spot (--lure)
 HARBOUR_IN_R = 30                 # this near its dock a flight is a docking like any other
 
@@ -135,12 +142,65 @@ class OceanLoop(FishingLoop):
         self._bank_t = -math.inf
         self._tour: list[tuple[int, int]] = []   # the spots to fish next, in order
         self._options: list[dict] = []           # what was weighed for it, best first
+        self._angler = fisher.FisherProfile()
+        self._throw_watch = fisher.ThrowWatch(self._angler)
+        self._throws: list[fisher.Throw] = []    # not stored yet
+        self._sectors = fishing_opt.SectorWatch(self._water)
+        self._voyage, self._kept_t = f"voyage-{self.wall():.0f}", self.clock()
+        known = {}
+        if self.mem is not None:
+            try:
+                known = fishing_opt.sectors(self.mem.con, self.wall())
+            except sqlite3.Error as e:
+                log(f"the ocean's record can't be read, searching as if there were none: {e}")
+        self._rich = fishing_opt.Richness(known, random.Random(self._voyage))
+
+    # ------------------------------------------------------------ what later voyages go by
+    def observe_events(self, evs, times=None, st=None) -> None:
+        batch = self._last_batch
+        super().observe_events(evs, times, st)
+        if not evs or evs is batch:
+            return
+        now = self.wall()
+        if self.target_spot is not None:
+            self._throw_watch.at(self.target_spot)
+        for e in evs:
+            self._angler.hear(e, now)
+            th = self._throw_watch.hear(e, now)
+            if th is not None:
+                self._throws.append(th)
+
+    def _tick(self, st, evs, now: float) -> str:
+        res = super()._tick(st, evs, now)
+        self._angler.observe(st["world"], (), self.wall())
+        if now - self._kept_t >= KEEP_LOG_S:
+            self._keep_log()
+        return res
+
+    def _keep_log(self) -> None:
+        self._kept_t = self.clock()
+        if self.mem is None or self.cfg.dry_run:
+            return
+        try:
+            me = ((self._last_st or {}).get("movement") or {}).get("self_serial")
+            fisher.store(self.mem.con, me, self._throws, self._voyage)
+            self._throws = []
+            fishing_opt.store(self.mem.con, self._voyage, self.wall(), self._sectors.rows(self.belief.coverage.looked))
+        except sqlite3.Error as e:
+            log(f"this voyage's record is not stored: {e}")
+
+    def run(self) -> dict:
+        try:
+            return super().run()
+        finally:
+            self._keep_log()
 
     # ------------------------------------------------------------ what is out there
     def _collect_hazards_and_threats(self, world: dict, pos, own_ser, now: float):
         t = self.wall()
         self._own_ser = own_ser
-        self.belief.update(world, t, own_ser)
+        if self.belief.update(world, t, own_ser):
+            self._sectors.searched(self.belief)
         self.threats = self.belief.threats()
         self._note_shots(world, pos, now)
         by_serial = {a.track.serial: a for a in self.threats if a.track.serial is not None}
@@ -312,6 +372,7 @@ class OceanLoop(FishingLoop):
         if fl is None:
             self.stats.player_evasions += 1
             self._job_event("player_ship_evade", pos, count=len(chasers))
+            self._sectors.hunted.append((chasers[0].x, chasers[0].y))
             self._lure = None
             self._dodging, self._dodge_goal, self._closing_in, self._evade_direct = False, None, False, False
             self.route, self.route_idx, self.route_goal = [], 0, None
@@ -653,7 +714,7 @@ class OceanLoop(FishingLoop):
                     continue
                 if any(ocean_dist((x, y), v) < 20 for v in self.visited_patrol[-3:]):
                     continue                # one we were at, or had no route to
-                new = self.belief.coverage.fresh((x, y), radius, t)
+                new = self.belief.coverage.fresh((x, y), radius, t) * self._rich.at(x, y)
                 s = new / (dist * 0.17 + PATROL_START_S)
                 if any(ocean_dist((x, y), (hz.x, hz.y)) < hz.radius for hz in hazards):
                     s -= 1.0
@@ -748,6 +809,7 @@ class OceanLoop(FishingLoop):
                 if self.target_spot is not None and self.phase in ("fish", "to_spot") and self._start_lure(pos, now):
                     return self._draw_off(pos, own_boat, hazards, now)
             self._dodging = True
+            self._sectors.npc.append(pos)
             self._dodge_goal, self._dodge_plan_t = None, -math.inf
             if self.target_spot is not None:
                 log(f"leaving Fishing Spot {self.target_spot[0]},{self.target_spot[1]}: an NPC ship "

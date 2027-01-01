@@ -54,6 +54,7 @@ import {
   type ReaperMap,
   type ReaperMode,
 } from "../reapers.ts";
+import { fetchSectors, sectorColor, type SectorMap, sectorText } from "../sectors.ts";
 import { screenDeltaToWorld, toScreen, toWorld, worldBounds, type Projection } from "../projection.ts";
 import { hpColor, hpFraction, intentGoal } from "../intent.ts";
 import { vizStore, type VizSnapshot } from "../store.ts";
@@ -71,6 +72,8 @@ const ORE_KEY = "viz.mapOre";
 const SPOT_POLL_MS = 15_000;
 const REAPERS_KEY = "viz.mapReapers";
 const REAPER_MODE_KEY = "viz.mapReaperMode";
+const SECTORS_KEY = "viz.mapSectors";
+const SECTORS_POLL_MS = 30_000;
 const GROUNDS_KEY = "viz.mapGrounds";
 const NO_LIVE: LiveWalk = { steps: [], blocked: [] };
 
@@ -173,6 +176,8 @@ interface Scene {
   mainFacet: boolean;
   /** The Field of Souls reaper heatmap (/api/fos/reapers) while shown in or near the field, else null. */
   reapers: ReaperLayer | null;
+  /** What past fishing voyages found in each part of the ocean (/api/fishing/plan) while shown, else null. */
+  sectors: SectorMap | null;
   /** The Hunting Grounds run (state `grounds`) while in it with the overlay on, else null. */
   grounds: GroundsStatus | null;
 }
@@ -188,6 +193,7 @@ function buildScene(
   allDockmasters: Dockmaster[],
   trackedDockId: string | null,
   belief: OceanBelief | null,
+  sectors: SectorMap | null,
 ): Scene {
   const st = viz.state;
   const world = st?.world;
@@ -285,6 +291,7 @@ function buildScene(
     ore: ore?.spot && (ore.spot.facet ?? 0) === (self?.map ?? 0) ? ore : null,
     mainFacet: (self?.map ?? 0) === 0,
     reapers,
+    sectors: boatOverlay ? sectors : null,
     grounds,
   };
 }
@@ -454,6 +461,25 @@ export function MapGrid({
   const groundsState = viz.state?.grounds ?? null;
   const [groundsOn, setGroundsOn] = useState(localStorage.getItem(GROUNDS_KEY) !== "off");
 
+  // The ocean's sectors (docs/FISHING_AI.md §5.2): polled while the pill is on.
+  const [sectorMap, setSectorMap] = useState<SectorMap | null>(null);
+  const [sectorsOn, setSectorsOn] = useState(localStorage.getItem(SECTORS_KEY) === "on");
+  useEffect(() => {
+    if (!sectorsOn) return;
+    let live = true;
+    const load = () =>
+      fetchSectors().then(
+        (m) => live && setSectorMap(m),
+        () => {},               // the last picture stays
+      );
+    load();
+    const t = setInterval(load, SECTORS_POLL_MS);
+    return () => {
+      live = false;
+      clearInterval(t);
+    };
+  }, [sectorsOn]);
+
   const scene = useMemo(
     () =>
       buildScene(
@@ -467,8 +493,9 @@ export function MapGrid({
         dockmasters,
         trackedDockId,
         belief,
+        sectorsOn ? sectorMap : null,
       ),
-    [viz, layers, groveOn, grove, oreOn, ore, reaperLayer, groundsOn, groundsState, boatOn, dockmasters, trackedDockId, belief],
+    [viz, layers, groveOn, grove, oreOn, ore, reaperLayer, groundsOn, groundsState, boatOn, dockmasters, trackedDockId, belief, sectorsOn, sectorMap],
   );
   const boatingActive = scene.shipHud !== null || scene.ships.length > 0;
   // Field of Souls: the time left before the ejection (§2.18; the proxy state's `field`, null outside the field).
@@ -700,6 +727,32 @@ export function MapGrid({
           if (!visible(sx + dx, sy + dy)) continue;
           ctx.beginPath();
           ctx.arc(...C(sx + dx, sy + dy), Math.max(3, z * 0.35), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // The ocean's sectors: gold where past voyages found more Fishing Spots than on average, blue where fewer, a red
+    // rim where a player ship came for us.
+    if (s.sectors) {
+      const n = s.sectors.size;
+      for (const [sx, sy, worth, , , hunted] of s.sectors.sectors) {
+        const [x, y] = [sx * n, sy * n];
+        if (x + n < x0 || x > x1 || y + n < y0 || y > y1) continue;
+        ctx.beginPath();
+        ctx.moveTo(...P(x, y));
+        ctx.lineTo(...P(x + n, y));
+        ctx.lineTo(...P(x + n, y + n));
+        ctx.lineTo(...P(x, y + n));
+        ctx.closePath();
+        const col = sectorColor(worth);
+        if (col) {
+          ctx.fillStyle = col;
+          ctx.fill();
+        }
+        if (hunted >= 0.2) {
+          ctx.strokeStyle = "rgba(248, 113, 113, 0.7)";
+          ctx.lineWidth = 2;
           ctx.stroke();
         }
       }
@@ -1714,13 +1767,15 @@ export function MapGrid({
       hud.push(`cursor ${Math.floor(hx)},${Math.floor(hy)}`);
     }
     const extra: string[] = [];
-    if (v.hover && (s.grove || s.ore || s.reapers)) {
+    if (v.hover && (s.grove || s.ore || s.reapers || s.sectors)) {
       const [hx, hy] = toWorld(v.proj, v, v.hover.mx, v.hover.my);
       const t = s.grove ? treeAt(s.grove, Math.floor(hx), Math.floor(hy)) : null;
       if (t) extra.push(treeText(t, Date.now() / 1000));
       if (s.ore) extra.push(...oreText(s.ore, Math.floor(hx), Math.floor(hy), Date.now() / 1000));
       const r = s.reapers ? cellText(s.reapers.map, Math.floor(hx), Math.floor(hy)) : null;
       if (r) extra.push(r);
+      const sea = s.sectors ? sectorText(s.sectors, hx, hy) : null;
+      if (sea) extra.push(sea);
     }
     if (hoveredDock) {
       const dInfo = s.truth ? oceanDistance(s.truth, [hoveredDock.x, hoveredDock.y]) : null;
@@ -2028,6 +2083,19 @@ export function MapGrid({
             }}
           >
             reapers
+          </button>
+        )}
+        {boatingActive && (
+          <button
+            type="button"
+            className={sectorsOn ? "active" : ""}
+            title="the ocean as past fishing voyages found it: gold where Fishing Spots lay thicker than on average, blue where thinner, a red rim where a player ship came for us"
+            onClick={() => {
+              localStorage.setItem(SECTORS_KEY, sectorsOn ? "off" : "on");
+              setSectorsOn(!sectorsOn);
+            }}
+          >
+            sectors
           </button>
         )}
         {boatingActive && (

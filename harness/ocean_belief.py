@@ -42,6 +42,7 @@ SPEED_TPS = {"small": 6.25, "medium": 5.56, "large": 5.0, "carrack": 4.55, "gall
 MIN_PLAYER_RADIUS = 50                  # know 4863
 INFAMY_TILES = 10                       # know 12535: each point of Infamy shows a ship this much farther off
 RED_INFAMY = 30
+RENEW_S = 600.0                         # the same water shows new spots about this much later, [INFERENCE]
 
 # Crews that never fired on us (5 ships, 213 s within 26 tiles: docs/NOTES.md "Who fires on us at sea"). Every other
 # crew is taken for hostile, tradesmen too: 47 of their shots landed on us.
@@ -175,6 +176,7 @@ class Coverage:
     def __init__(self):
         self.h, self.w = -(-OCEAN_Y_MAX // self.CELL), -(-OCEAN_X_MAX // self.CELL)
         self.swept = np.full((self.h, self.w), -np.inf)
+        self.looked = np.zeros((self.h, self.w), dtype=np.float32)     # how often, a look sooner than RENEW_S counting less
 
     def sweep(self, origin, radius: float, now: float):
         """A search from `origin` that would have shown anything within `radius`."""
@@ -184,7 +186,9 @@ class Coverage:
         ys = np.arange(max(0, int(oy // c) - n), min(self.h, int(oy // c) + n + 1))
         xs = np.arange(int(ox // c) - n, int(ox // c) + n + 1)
         xs = np.unique(_wrap(xs * c + c // 2) // c)
-        self.swept[np.ix_(ys, xs)] = now
+        at = np.ix_(ys, xs)
+        self.looked[at] += np.minimum(now - self.swept[at], RENEW_S) / RENEW_S
+        self.swept[at] = now
 
     def age(self, x: float, y: float, now: float) -> float:
         """Seconds since (x, y) was searched; inf: never."""

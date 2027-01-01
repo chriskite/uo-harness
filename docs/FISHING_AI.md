@@ -389,14 +389,20 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
   * *`V_salvage` decides nothing.* Only docking the ship secures it, which ends the voyage (no multi-voyage loop), and a hunted ship is docked anyway.
   * *No `LureAndReturn` score:* it is off unless asked for.
 
-### Phase 6: Tactical Combat Micro, Fray-Reset Repair Scheduler, & Cross-Voyage Spatial Sector Bandit
-* **Goal:** Smarter spot combat (`9-10t` rail kiting, EV/TTK focus fire, Fray-expiry free repair resets `#17464`), persistent `256x256` ocean-sector learning (`harness.db`), the read-only `ctl fishing plan`, and the Live `sectors` heatmap.
-* **Files:**
-  * `harness/fishing_combat.py`: empirical DPS/TTK target utility scorer, rail-tile positioning scorer (`9-10t` swimmer standoff, crew aggro buffering, `#11877` repair stationary lock), and `FrayRepairScheduler` (pre-expiry free repair + `< 6 s` net-throw hold for cooldown wipe).
-  * New `harness/fishing_opt.py` + `harness/memory.py` schema migration + `harness/ctl.py` (`ctl fishing plan`): `256x256` sector posteriors (`14-day` half-life, UTC time-of-day PK factors, Thompson-sampled patrol targets, a warning for a recent PK near DTF). The report also names the cheapest net leather for today's spot skill, from the `prices` table (hide prices have to be entered there first), and what a tier, a crew change or a leather would add. It recommends; the user crafts.
-  * `harness/viz_server.py` (`GET /api/fishing/plan`) + `viz/src/components/MapGrid.tsx` (`sectors` heatmap & swept-water layer) + `viz/src/components/ShipPanel.tsx` (`fray` reset badge).
-  * `harness/test_fishing_opt.py` & `harness/test_fishing_combat.py`.
-* **Acceptance Gate:** Lower hull/player damage per spot, verified free repair resets in sim & replay, calibrated sector posteriors after simulated multi-shift campaigns, and responsive `< 2 ms` canvas rendering of the `sectors` layer.
+### Phase 6: Tactical Combat Micro, Fray-Reset Repair Scheduler, & Cross-Voyage Spatial Sector Bandit — done 2027-01-01
+* **Goal:** fights that cost less, and an ocean known better with every voyage.
+* **Files:** `harness/fishing_opt.py` (sectors, `plan`, learning from captures), tables `ocean_sectors` and `fishing_throws` in `harness/memory.py`, the runner's record (`_keep_log`, every 5 minutes and at the end) and its patrol (`_patrol_to`) in `harness/loop_ocean.py`, `ctl fishing plan`, `GET /api/fishing/plan`, the map's **sectors** pill (`viz/src/sectors.ts`), `harness/test_fishing_opt.py`.
+* **The combat half was measured first, and none of it was worth building.** From the five captures and the simulator:
+  * *No safe distance on deck.* A sea serpent makes three quarters of the hits Logan loses. It swims to 3 tiles from him and bites from there: 343 of 445 hits came at exactly 3 tiles, 4 from 8 or more (know #17492). It follows along the hull within seconds, and no deck tile is farther than 3 from the water. A rail kept at 9-10 tiles lasts one or two shots.
+  * *The shooting order is right already.* By harm a second over hits left (a hit at 15 gold of potions, a Hull point at 3): giant, colossal and plain termites, then serpents and the drowned, then the rest. That is `fc.pick_sea_target`'s order.
+  * *No cooldown to outwit.* 0.74 ship repairs an hour, Hull never under 66 % in 200 voyages. So no fray scheduler, and no fray badge.
+  * What did help in a fight, throwing on through it, is in Phase 5.
+* **Sectors.** The ocean in squares of 256 tiles. A voyage leaves one row for each it searched: how much of its water the Spyglass showed, the spots found, the NPC ships and player ships that came for us. Rows are kept per voyage, so learning one twice changes nothing; their weight halves every 14 days.
+  * *Is there anything to learn?* Yes. Over five captures (332 sectors' worth of water searched, 392 spots) the counts vary 1.6 times as much as chance has them, and a sector rich in one capture was rich in another (correlation 0.33 +- 0.10, 105 pairs). Part of it may be the same spots still lying there an hour later.
+  * *How it is used:* a sector starts at the ocean's average, and 8 sectors' worth of searching, the best fit, weighs as much as that start. Each voyage draws a value for each sector once (Thompson sampling), between half and twice the average, and less where player ships hunted us; the patrol counts fresh water by it. Patrols are 7 % of the time at sea, so expect little from it in an hour.
+* **Throws.** Each is stored with its outcome and the spot skill's parts at that moment (policy 5).
+* **`ctl fishing plan`** (reads only): the richest sectors with their uncertainty, a warning when a player ship was after us within 400 tiles of the dock in the last two days, the spot skill, and the leather that would make up what it lacks with its price if one is on record.
+* **Left out, and why:** hunters by the hour of the day (no hunt is on record yet: a rate for each hour would be noise), the layer of recently searched water (the belief's own layer on the Live page shows what matters of it), sectors by catch quality (with the throws stored it can be asked of the data once there are some hundreds).
 
 ### Phase 7: Controlled Live Validation & Offline Parameter Calibration
 * **Goal:** Settle the open server questions below and tune Utility/MPC weights against live telemetry.

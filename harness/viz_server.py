@@ -63,6 +63,8 @@ live only, replay ignores it; without one the proxy serves its only session or e
                       {"available": true, t, player_radius, other_radius, tracks} (ocean_belief.OceanBelief.to_json),
                       else {"available": false}; aboard, also "fisher": the spot skill's parts (fisher.FisherProfile
                       .to_json). Each request feeds both the character's current state
+  GET  /api/fishing/plan  what past voyages found in each 256-tile sector of the ocean (fishing_opt.heat):
+                      {size, voyages, sectors: [[sx, sy, worth, swept, npc, hunted], ...]}, cached 30 s
   GET  /api/winterlands  the Winterlands 2026 event score per session (winterlands_stats: the proxy captures
                       and the runner's task logs in --logdir): {event, sessions, timeline, aggregates, sources,
                       scanning}; the last answer at once, refreshed in the background every 15 s (the Events page)
@@ -255,6 +257,7 @@ class OverseerDB:
     FOS_CACHE_S = 30.0         # the reaper map changes only while someone is in the Field of Souls
     REGROW_CACHE_S = 60.0      # the grove layer's regrowth window: a fit over all history, moves slowly
     STANDS_CACHE_S = 600.0     # the ore layer's stands: the map's, less the guard points learned since
+    SECTORS_CACHE_S = 30.0
     PAGE = 200
 
     def __init__(self, path: str):
@@ -268,7 +271,8 @@ class OverseerDB:
         self.plan_refresh = set()  # jobs whose stale plan is being recomputed in the background
         self.plan_state = threading.Lock()  # plan_cache and plan_refresh
         self.fos_cache = None      # (monotonic, body) of fos_reapers
-        self.grove_lock = threading.Lock()  # grove_mem, regrow_cache and stands_cache
+        self.grove_lock = threading.Lock()  # grove_mem, regrow_cache, stands_cache and sectors_cache
+        self.sectors_cache: tuple[float, dict] | None = None
         self.grove_mem = None
         self.regrow_cache = None   # (monotonic, lumber_opt.store_regrowth)
         self.stands_cache = {}     # {(facet, centre, radius, cells): (monotonic, mining_opt.spot_stands)}
@@ -452,6 +456,17 @@ class OverseerDB:
             if view is None:
                 return {"spot": None, "store": True, "error": f"no map files for facet {spot.get('facet') or 0}"}
             return {**view, "store": True}
+
+    def fishing_plan(self) -> dict:
+        """fishing_opt.heat of the store, cached SECTORS_CACHE_S: it changes every few minutes of a voyage at most."""
+        import fishing_opt
+        with self.grove_lock:
+            now = time.monotonic()
+            if self.sectors_cache is None or now - self.sectors_cache[0] >= self.SECTORS_CACHE_S:
+                mem = self._map_mem()
+                self.sectors_cache = (now, fishing_opt.heat(mem.con, time.time()) if mem is not None
+                                      else {"size": fishing_opt.SECTOR, "voyages": 0, "sectors": []})
+            return self.sectors_cache[1]
 
     def ore(self, spot_id: str | None, facet: int, x: int | None, y: int | None) -> dict:
         """mining_opt.ore_view of mining spot `spot_id`, else of the one whose area holds (x, y) on `facet`;
@@ -997,6 +1012,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, self.server.overseer.fos_reapers())
         elif url.path == "/api/dockmasters":
             self._json(200, self.server.overseer.dockmasters())
+        elif url.path == "/api/fishing/plan":
+            self._json(200, self.server.overseer.fishing_plan())
         elif url.path == "/api/ocean/belief":
             self._json(200, self.server.ocean.get(self._feed(url)))
         elif url.path.startswith("/api/sound/") and url.path.endswith(".wav"):

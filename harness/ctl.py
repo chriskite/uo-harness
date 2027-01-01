@@ -3587,6 +3587,16 @@ def cmd_runes(a, mem):
     raise CtlError(f"unknown runes op {a.runes_op}")
 
 
+def cmd_fishing(a, mem):
+    """`plan`: where past voyages found the most Fishing Spots, what came for the ship there, and the spot skill with what
+    it still lacks (harness/fishing_opt.py). Reads the store only."""
+    import dockmasters
+    import fishing_opt
+    home = next(((d["x"], d["y"]) for d in dockmasters.load_dockmasters(mem.con) if d.get("id") == a.dock), None)
+    out = fishing_opt.plan(mem.con, time.time(), home)
+    return {**out, "text": fishing_opt.plan_text(out).splitlines()}
+
+
 def cmd_lumber(a, mem):
     """The self-optimizing lumber job (harness/lumber_opt.py, docs/LUMBER_LOOP.md §6):
     `plan` picks the spot (Thompson sampling), trip size and hatchet for the next
@@ -3999,6 +4009,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(fn=cmd_lootbag, lootbag_op="show")
     _know_parser(sub)
     _lumber_parser(sub)
+    p = sub.add_parser("fishing", help="ship fishing: what past voyages learned")
+    fs_ = p.add_subparsers(dest="fishing_op", required=True)
+    q = fs_.add_parser("plan", help="the waters richest in Fishing Spots, recent hunters near the dock, the spot skill "
+                                    "and the net that would make up what it lacks (reads only)")
+    q.add_argument("--dock", default="allied_dtf_gh", help="the dock the ship leaves from, a dockmaster id")
+    q.set_defaults(fn=cmd_fishing)
     _mining_parser(sub)
     return ap
 
