@@ -1,4 +1,4 @@
-"""Sea-monster combat, MVP Pooner sustain/buffs, weapon auto-equip & Ship Repair Kit (docs/FISHING_LOOP.md §3.5).
+"""Sea-monster combat, MVP Pooner sustain/buffs, weapon auto-equip & Ship Repair Kit (docs/FISHING_LOOP.md §10).
 
 Pure decision helpers + lightweight state trackers operating on state-port `world` snapshots
 so they work identically in `loop_fishing.py` and offline tests.

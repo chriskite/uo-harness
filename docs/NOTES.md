@@ -15644,9 +15644,9 @@ later, so its fight clock had 9 s for a giant one that takes 18.7 s from the fir
 
 A whole-subsystem review of the fishing runner (22 findings) was fixed the same day, then probed three times by read-only
 verifiers that drove the real `FishingLoop` through the test fakes and replayed captures `20261230_173243`, `_181501`,
-`_205751`, `_215327`, `_233551`; each round's findings were fixed too. The 10 doc contradictions the review listed in
-`docs/FISHING_LOOP.md` / `docs/BOATING.md` are NOT fixed (user: "leave the docs contradictions alone for now"), and neither
-file describes the behaviour below yet.
+`_205751`, `_215327`, `_233551`; each round's findings were fixed too. `docs/FISHING_LOOP.md` (the runner as built, its
+"Not built" list and open questions) and `docs/BOATING.md` (packets, game systems, world-model and viz support) were
+rewritten against that code afterwards; this section keeps the measurements behind their numbers.
 
 **Measured from the captures (the numbers the code now uses):**
 
@@ -15667,7 +15667,8 @@ file describes the behaviour below yet.
 - **Net throws:** the server refuses a click up to 3.50-3.52 s after an accepted throw (~3,019 refusals) and none later;
   the throws are a flat 3.55 s apart. No humanized delay on them (user 2026-12-31: "net throwing doesn't need humanized
   delay since players use razor scripts for that"); the review's F-15 jitter was taken out again.
-- **Own weapon reach aboard: 10 tiles** (1,157 swings: 23 at 10, none farther).
+- **Own weapon reach aboard: 10 tiles** (1,157 swings, none farther than 10; two counts of those at exactly 10 tiles
+  disagree, 23 here and 26 in the comment at `fishing_combat.WEAPON_REACH`, not re-counted).
 - **Net names** (the `names` events): "special fishing net[ : N]" is special; "exceptional leather fishing net",
   "fishing net", "exceptional bronzehide fishing net" are crafted. Hue never decides; a container packet carries no name, so
   unnamed nets are asked about (`actions.item_query`) before anything classifies them.

@@ -778,8 +778,9 @@ def cmd_stop(a, mem):
                "mining": "the run ends its leg at home in the house (ingots into the resource stockpile) and "
                          "exits 0",
                "hg": "the Hunting Grounds runner plays out this run (permit) and starts no other; exits 0 in town",
-               "fishing": "the fishing run finishes its current fight/corpse, sails to the nearest friendly dockmaster, "
-                          "sends a Shipping Crate, docks the ship, recalls home to deposit Special Fishing Nets & drop off, and exits 0"}.get(
+               "fishing": "the fishing run breaks off a fight with anything not aboard, leaves corpses and spots, sails "
+                          "to the nearest friendly dockmaster, sends a Shipping Crate, docks the ship, recalls home, "
+                          "unpacks its crates and exits 0"}.get(
             e.get("task"),
             "the hunt finishes the fight on us and its loot, leaves the way it leaves at time up and exits 0 at home")
         return {"ok": True, "task_id": tid, "after_trip": True, "next": f"{how}: wait for its task_done"}

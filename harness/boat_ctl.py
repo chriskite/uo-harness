@@ -1,4 +1,4 @@
-"""Closed-loop ship helm controller (docs/FISHING_LOOP.md §3.2).
+"""Closed-loop ship helm controller (docs/FISHING_LOOP.md §7).
 
 Translates world waypoints into Outlands ship `[`-steering commands (`[Forward`, `[ForwardLeft`,
 `[ForwardRight`, `[Left`, `[Right`, `[Backward`, `[BackwardLeft`, `[BackwardRight`,

@@ -3123,6 +3123,24 @@ class TestStuckShip(unittest.TestCase):
             finally:
                 mem.close()
 
+    def test_dry_run_whose_ship_lies_still_on_a_dock_leg_has_not_stalled(self):
+        with tempfile.TemporaryDirectory() as td:
+            mem = Memory(os.path.join(td, "test.db"))
+            try:
+                st = _ship_state(240, 240, facing=2)
+                io = ScriptedIO(st)
+                now = [1000.0]
+                runner = _runner(io, lf.FishingConfig(dry_run=True), now=now, mem=mem)
+                runner.own_ship_serial = SHIP
+                runner.phase = "to_dock"
+                runner.target_dock = {"id": "allied_test", "name": "Test Dock", "kind": "allied", "x": 400, "y": 240}
+                runner.route, runner.route_idx, runner.route_goal = [(396, 240)], 0, (396, 240)
+                self.assertEqual(_drive(runner, io, now, int(120 / lf.TICK_S)), "to_dock")
+                self.assertEqual((runner.end_reason, runner.stats.stalls, io.sent), ("done", 0, []))
+                self.assertEqual(mem.con.execute("SELECT COUNT(*) FROM junctures").fetchone()[0], 0)
+            finally:
+                mem.close()
+
     def test_server_silence_counts_no_stalls_and_ends_no_dock_run(self):
         # N4-6: 36 s without a packet from the server has been seen live; a turn sent into it is not refused
         st, io, now, runner = self._sailing()

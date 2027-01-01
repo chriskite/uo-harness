@@ -1,4 +1,4 @@
-"""Ocean navigability grid, East-West wrap A* router, ship avoidance & patrol (docs/FISHING_LOOP.md §3.1).
+"""Ocean navigability grid, East-West wrap A* router, ship avoidance & patrol (docs/FISHING_LOOP.md §6).
 
 Built on Outlands' read-only `map0.uoo` + tiledata (`harness/uomap.py`). Samples the entire
 playable ocean (x in [0, 4736), y in [0, 4128)) at 4x4-tile resolution, accounts for both

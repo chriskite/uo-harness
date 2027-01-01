@@ -1,10 +1,11 @@
 """Automated ocean ship fishing runner (docs/FISHING_LOOP.md).
 
     python harness/loop_fishing.py [--dock dtf|"Winter Harbor"] [--ship "Prom Night"]
-        [--max-nets 8] [--hold-cap 100] [--max-spots 0] [--max-min 0] [--char "Logan Wolf"]
+        [--max-nets 8] [--hold-cap 100] [--max-spots 0] [--max-min 0] [--max-crates 0]
+        [--no-cut-exotic] [--no-castaways] [--dry-run] [--char "Logan Wolf"]
     (normally started via `./ctl.cmd --char "Logan Wolf" run fishing -- [args]`)
 
-Drives Logan Wolf aboard Prom Night:
+Drives Logan Wolf aboard Prom Night for one voyage (the run ends at home after its Dock Ship):
   1. Launch from any friendly Dockmaster (DTF BigDockEnergy or any DTF-tome dockmaster),
      handling the 3-minute post-travel launch cooldown and running Boat Startup.
   2. Sweep the ocean with Continuous Spyglass (0xAC42384C), lock exact Fishing Spot
@@ -14,10 +15,12 @@ Drives Logan Wolf aboard Prom Night:
      (termite > sea serpent > other) with Trident/Harpoon + MVP Pooner sustain & Ship Repair Kit;
      loot corpses (Special Fishing Nets first), cut exotic fish with scissors, dump loot to Hold,
      and rescue Castaways to their listed town.
-  4. On Orange/Red player ship spotted: sail directly away into open water until clear >= 30 s.
+  4. On Orange/Red player ship spotted: sail an escape route away from it until clear >= 6 s
+     (EVADE_CLEAR_S).
   5. At >= 8 Special Fishing Nets (or >= 100/125 Hold items): sail to nearest friendly non-lawless
      Dockmaster, send a Shipping Crate (250 gp, no launch cooldown) to Logan's House, and keep
-     sailing; only Dock Ship + recall home when supplies run low, hull is critical, or stop requested.
+     sailing; Dock Ship + recall home, which ends the run, only when supplies run low, the hull is
+     critical, a shift limit or `ctl stop --after-trip` asks for it, or the agent gate winds down.
 """
 from __future__ import annotations
 
@@ -1374,7 +1377,10 @@ class FishingLoop:
         )
         if act.command and not self.cfg.dry_run:
             boat_ctl.send_cmd(self.io, act.command)
-        if act.stalled:
+        if act.stalled and self.cfg.dry_run:
+            # nothing was sent, so a ship that did not do what the helm wanted has not stalled
+            self.helm.reset()
+        elif act.stalled:
             self.stats.stalls += 1
             if self.helm.stall_count >= STALL_ABORT_LIMIT:
                 return False, True

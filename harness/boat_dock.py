@@ -1,4 +1,4 @@
-"""Dockmaster gump automation, multi-dock launching, Shipping Crate, docking & supply checks (docs/FISHING_LOOP.md §3.3).
+"""Dockmaster gump automation, multi-dock launching, Shipping Crate, docking & supply checks (docs/FISHING_LOOP.md §5, §12).
 
 IO-agnostic like `escape.py` and `dropoff.py`: `io` exposes `send(pkt)` and
 `poll() -> (state, new_world_events)`. All waits accept injectable `clock` and `sleep`

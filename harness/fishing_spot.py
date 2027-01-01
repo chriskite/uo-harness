@@ -1,6 +1,6 @@
 """Fishing Spot discovery, net throwing, corpse looting, exotic fish cutting, Hold dumping & Castaways.
 
-Pure state-snapshot helpers + lightweight state machines (docs/FISHING_LOOP.md §3.4 & §3.6),
+Pure state-snapshot helpers + lightweight state machines (docs/FISHING_LOOP.md §8, §9 & §11),
 matching the user's `Minimum Viable Pooner` Razor scripts and grounded in captures
 `20261230_181501` and `20261230_205751`.
 """
