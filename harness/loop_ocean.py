@@ -27,6 +27,7 @@ from dataclasses import replace
 import numpy as np
 
 import actions
+import aspects
 import boat_ctl
 import boat_dock
 import combat
@@ -88,6 +89,8 @@ CROWD_R = 36
 TURNBACK_MAX, TURNBACK_S = 4, 150.0       # turned back this often in this time, it is not drawn off: past it then
 BOXED_CALL_S = 20.0
 BOXED_TILES, BOXED_S = 5, 12.0    # a dodge that gets no farther than this in this time
+ASPECT_CORE, ASPECT_DISTILLATION = 0x0F91, 0x4516
+ASPECT_CLEAR_R = 45.0
 HAND_JITTER_S = 0.12              # no steering command goes out on the loop's tick itself
 TILE_S = 0.172                    # our ship's seconds a tile, bow on (docs/NOTES.md)
 FIGHT_THROW_HITS = 0.85           # nets are thrown through a fight with Logan's hits and the Hull no lower than this (at
@@ -190,6 +193,8 @@ class OceanLoop(FishingLoop):
         self._hunted_t = -math.inf               # when any ship was
         self._wait: tuple[dict, float] | None = None    # (the dock we lie at till a slow ship is gone, since when)
         self._guards_at: tuple[int, int] | None = None  # where the town guards' protection began, while we are in it
+        self._aspects_left: set[str] = set()     # not to be tried again this run
+        self._aspect_full: str | None = None     # the worn aspect whose level has all its XP, till it is raised
         self._relaunched = False                 # this voyage has been ashore from a player ship once
         self._mend_t: float | None = None        # launched again with a broken Hull: at the dock to repair, since when
         self._steps: dict[int, tuple[float, float]] = {}        # track id -> (the fastest it went in view, when)
@@ -229,6 +234,8 @@ class OceanLoop(FishingLoop):
             if e.get("ev") == "cliloc" and e.get("cliloc") in (ENTER_GUARDS, LEAVE_GUARDS):
                 at = self._char_xy(st or self._last_st or {}, None)
                 self._guards_at = at if e["cliloc"] == ENTER_GUARDS else None
+            if e.get("ev") == "speech_heard" and aspects.full(e.get("text")) and combat._serial(e.get("serial") or 0) == self._me_serial():
+                self._aspect_full = next(iter({aspects.full(e["text"])} - self._aspects_left), self._aspect_full)
             if "arrived home!" in (e.get("text") or "").lower() and e.get("serial") is not None:
                 self.skipped_castaways.add(combat._serial(e["serial"]))     # he is a moment longer on the deck: no new delivery
             self._angler.hear(e, t)
@@ -656,6 +663,35 @@ class OceanLoop(FishingLoop):
             self._set_intent(f"Ashore at {dock['name']} till {name} is gone ({now - since:.0f} s)", "dock", spot=dock["name"])
             self.sleep(1.0)
             st = self._ashore_guard()
+
+    def _me_serial(self) -> int:
+        s = ((self._last_st or {}).get("world") or {}).get("self") or {}
+        return combat._serial(s["serial"]) if s.get("serial") else -1
+
+    def _raise_aspect(self, world, me, pos, now: float) -> bool:
+        """Raises the tier of the aspect he wears once its XP is full and the cores and distillations are in his pack (user
+        2027-01-01). The menu takes some seconds: with the ship lying still at a spot, and nobody hostile about."""
+        if self.phase != "fish" or not self.helm.is_stationary(now) or self._flight is not None or self.cfg.dry_run or any(
+                ocean_cheb(pos, (f.x, f.y)) <= ASPECT_CLEAR_R for f in self.foes) or any(
+                m.get("notoriety") in combat.ATTACKABLE_NOTORIETY and m.get("x") is not None
+                and ocean_cheb(pos, (m["x"], m["y"])) <= fc.COMBAT_RANGE for m in (world.get("mobiles") or {}).values()):
+            return False
+        items = world.get("items") or {}
+        carried = {it.get("graphic") for _, it in combat.pack_items(items, combat.backpack(items, me) or -1)}
+        name, self._aspect_full = self._aspect_full, None
+        if not {ASPECT_CORE, ASPECT_DISTILLATION} <= carried:
+            self._aspects_left.add(name)
+            log(f"{name} aspect: the level's XP is full, and no cores and distillation in the pack to raise it")
+            return False
+        try:
+            res = aspects.upgrade(self.io, name, self.human)
+        except aspects.AspectError as e:
+            res = {"ok": False, "error": str(e)}
+        if not res["ok"]:
+            self._aspects_left.add(name)
+        log(f"{name} aspect: " + (f"raised to tier {res['tier'] + 1}" if res["ok"] else f"not raised ({res.get('error')})"))
+        self._job_event("aspect_raised" if res["ok"] else "aspect_not_raised", pos, aspect=name, tier=res.get("tier"), texts=res.get("texts"))
+        return True
 
     def _mend(self, world, me, now: float) -> bool:
         """Launched again with a broken Hull: she lies at the dock till it is whole enough to sail with."""
@@ -1152,6 +1188,8 @@ class OceanLoop(FishingLoop):
 
     def _work(self, st, me, pos, s_xy, own_ser, own_boat, spy, hazards, captcha_up, captcha_stop, now) -> str:
         if self._mend_t is not None and self._mend(st["world"], me, now):
+            return self.phase
+        if self._aspect_full is not None and not captcha_up and self._raise_aspect(st["world"], me, pos, now):
             return self.phase
         was, spot, throws = self.phase, self.target_spot, self.fisher.throws
         if now - self.sustain.last_action_t < fc.ACTION_GAP_S:

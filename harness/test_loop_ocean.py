@@ -465,6 +465,27 @@ class AtSea(unittest.TestCase):
         self.assertTrue(seen and v.w.m["docked"])
         self.assertLess(ocean.cheb(v.w.x, v.w.y, 4156, 1425), 20)
 
+    def test_a_full_aspect_is_raised_at_a_spot_and_not_in_a_fight(self):
+        v, asked, up = Voyage(spots=[(0, 0)]), [], []
+        v.w.sc["spots"]["spawn_p"] = 0.0
+        v.w._item(loop_ocean.ASPECT_CORE, 2, v.w.pack, name="Harvest Aspect Core")
+        v.w._item(loop_ocean.ASPECT_DISTILLATION, 1, v.w.pack, name="Harvest Aspect Distillation")
+
+        def raised(io, name, human):
+            asked.append((name, v.w.t, v.w.rel, bool(v.w.mobs)))
+            return {"ok": True, "aspect": name, "tier": 4, "texts": []}
+
+        def until(r):
+            if not up and r.fisher.throws >= 2:
+                m = v.w.add_mob("husk crab")
+                m.hits = 2_000
+                v.w.send(P.says(v.w.player.serial, "Logan Wolf", "(Harvest Aspect 2,500.0/2500 xp)"))
+                up.append(v.w.t)
+            return bool(asked) and v.w.t - asked[0][1] > 20
+        with mock.patch.object(loop_ocean.aspects, "upgrade", raised):
+            v.sail(240, until=until)
+        self.assertEqual([(a[0], a[2], a[3]) for a in asked], [("Harvest", None, False)])
+
     def test_a_crash_leaves_no_ship_sailing_on(self):
         v, moving = Voyage(spots=()), []
         run = v.sail(60, until=lambda r: v.w.rel is not None)

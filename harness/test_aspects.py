@@ -120,6 +120,52 @@ class Server:
         return {"movement": {"self_serial": ME}, "world": {"items": {}}}, evs
 
 
+class UpgradeServer(Server):
+    """The user's own level-up (20261231_213615 22:59:53-23:00:01): Upgrade Tier, confirm, Upgrade Tier."""
+
+    def __init__(self, short=False):
+        super().__init__()
+        self.up, self.short = False, short
+
+    def gump(self):
+        return {"ev": "gump_open", "serial": 0x5400000 + len(self.sent), "gump_id": aspects.ASPECT_GUMP,
+                **G["upgraded" if self.up else "upgrade"]}
+
+    def send(self, pkt):
+        if pkt[0] == 0xAD:
+            return super().send(pkt)
+        button = int.from_bytes(pkt[11:15], "big")
+        self.sent.append(button)
+        if button in (7, 12, 16) and self.short:
+            self.say("You do not have the required materials.")
+        elif button in (7, 12, 16):
+            self.up = self.confirm
+            self.say("Harvest aspect tier level increased!" if self.confirm else aspects.CONFIRM_TEXT)
+            self.confirm = True
+        if button:
+            self.queue.append(self.gump())
+
+
+def test_upgrade():
+    print("== a level with all its XP ==")
+    check("the line over his head: full, not full, another line",
+          [aspects.full(t) for t in ("(Harvest Aspect 2,500.0/2500 xp)", "(Harvest Aspect 2,499.9/2500 xp)", "Harvest aspect activated.")]
+          == ["Harvest", None, None])
+    s, now_ = parse("upgrade")["sections"], parse("upgraded")["sections"]
+    check("its buttons, and none once raised", [s[k]["upgrade"] for k in aspects.SECTIONS] == [7, 12, 16]
+          and now_["armor"]["upgrade"] is None and now_["armor"]["tier"] == 4, (s, now_["armor"]))
+    check("nor below the full XP", parse("before")["sections"]["armor"]["upgrade"] is None)
+    srv = UpgradeServer()
+    r = aspects.upgrade(srv, "Harvest", Human())
+    check("raised: pressed twice, then closed", r["ok"] and srv.sent == ["[aspect", 16, 16, 0] and r["tier"] == 3, (r, srv.sent))
+    srv = UpgradeServer(short=True)
+    r = aspects.upgrade(srv, "Harvest", Human())
+    check("refused: pressed once, no second time", not r["ok"] and srv.sent == ["[aspect", 16, 0], (r, srv.sent))
+    srv = Server()
+    r = aspects.upgrade(srv, "Harvest", Human())
+    check("not full after all: nothing pressed", not r["ok"] and srv.sent == ["[aspect", 0], (r, srv.sent))
+
+
 def test_flow():
     print("== reading and activating, as the user did it ==")
     s = Server()
@@ -206,6 +252,7 @@ def test_locked_section():
 if __name__ == "__main__":
     test_gump()
     test_lines()
+    test_upgrade()
     test_flow()
     test_suit()
     test_armor_check()

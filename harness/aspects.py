@@ -8,7 +8,11 @@ the aspect's icon in its hue, two arrows that step through the aspects (left,
 right), and "Activate" with its button. Activating takes two presses: the first
 gets "Click again to confirm." and the same gump again, the second
 "<Aspect> aspect armor activated." Activation applies the aspect to the gear
-worn in that slot (every armor piece for armor). Gear that leaves the
+worn in that slot (every armor piece for armor). A level whose XP is full (the
+line over the character's head reads "(Harvest Aspect 2,000.0/2000 xp)") shows
+"Upgrade Tier" and its button in each section in place of the XP; pressed twice as
+Activate is, it takes the cores and distillations from the backpack: "Harvest aspect
+tier level increased!" (live 2026-12-31 23:00:01). Gear that leaves the
 character's backpack/body (dropped, put in the bank, death, stolen) loses its
 aspect; the name drops "<aspect> aspect" and the hue reverts (the shadowhide
 chest: 2086 with Harvest, 2406 without).
@@ -38,6 +42,8 @@ WAIT_S = 4.0                      # a press -> the server's answer (the gump com
 MAX_STEPS = 30                    # arrow presses while looking for an aspect (23 aspects + Chromatic)
 _TOKEN = re.compile(r"\{([^}]*)\}")
 _TIER = re.compile(r"^Tier (\d+)$")
+# what the server shows over the character's head with each gain of aspect XP
+_GAIN = re.compile(r"^\((\w[\w ]*?) Aspect ([\d,]+(?:\.\d+)?)/([\d,]+) xp\)$")
 _XP = re.compile(r"^(\d[\d,]*)/(\d[\d,]*)xp$")
 
 
@@ -90,6 +96,8 @@ def parse(layout: str, lines) -> dict:
         xp = next((_XP.match(s) for x, y, s in band if _XP.match(s)), None)
         if xp:
             sec["xp"], sec["xp_max"] = _num(xp.group(1)), _num(xp.group(2))
+        up = next(((x, y) for x, y, s in band if s == "Upgrade Tier"), None)
+        sec["upgrade"] = next((bid for bx, by, bid in buttons if up is not None and 0 < up[0] - bx <= 60 and abs(by - up[1]) <= 8), None)
         if not sec["locked"]:       # the button by "Unlock Aspect" unlocks; never press it as Activate
             act = [(abs(bx - ax), bid) for bx, by, bid in buttons if ay - 10 <= by <= ay + 25 and 0 < ax - bx <= 60]
             sec["activate"] = min(act)[1] if act else None
@@ -217,6 +225,36 @@ def read(io, human) -> dict:
     m = _Menu(io, human)
     try:
         return m.open()
+    finally:
+        m.close()
+
+
+def full(text: str) -> str | None:
+    """The aspect whose level has all its XP, by the server's line over the character's head; None for any other line."""
+    m = _GAIN.match(text or "")
+    return m.group(1) if m and float(m.group(2).replace(",", "")) >= _num(m.group(3)) else None
+
+
+def upgrade(io, aspect: str, human) -> dict:
+    """Raises the tier of `aspect`, like a player: Upgrade Tier, "Click again to confirm.", Upgrade Tier, in a section that shows
+    it. {ok, aspect, tier (before), texts, error?}; the menu is closed afterwards."""
+    m = _Menu(io, human)
+    try:
+        secs = m.open()["sections"]
+        name = next((k for k in reversed(SECTIONS) if (secs.get(k) or {}).get("aspect", "") == aspect), None)
+        if name is None or secs[name]["upgrade"] is None:
+            return {"ok": False, "aspect": aspect, "tier": secs[name]["tier"] if name else None, "texts": m.texts,
+                    "error": "no section shows it" if name is None else "no Upgrade Tier"}
+        out = {"aspect": aspect, "tier": secs[name]["tier"]}
+        for _ in range(2):
+            button = (m.menu()["sections"].get(name) or {}).get("upgrade") if m.g is not None else None
+            if button is None:
+                break
+            m.press(button, until=lambda evs: _has_gump(evs) and any(e.get("ev") == "speech_heard" for e in evs))
+            if CONFIRM_TEXT not in m.texts:
+                break                               # refused: the cores or distillations are short
+        ok = any("aspect tier level increased" in t for t in m.texts)
+        return {**out, "ok": ok, "texts": m.texts, **({} if ok else {"error": f"not raised: {m.texts[-1:]}"})}
     finally:
         m.close()
 
