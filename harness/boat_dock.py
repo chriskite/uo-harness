@@ -97,6 +97,7 @@ _STARTUP_GUMP_BY_CMD = {
     "[AbilitiesHotbar": 0x69C42589,
 }
 
+OWN_DOCK_R = 15                   # a dock's Dockmaster stands this near its listed place at most
 LAWLESS_DOCK_IDS = frozenset({"pub_corpse_creek"})
 DTF_DOCK_TOME_TITLES = ("Public Dockmasters", "Alliance Dockmasters 2")
 DTF_LAUNCH_STAND = (4156, 1419)           # outside NE shoreline gap between willow/cedar trees (6t from BigDockEnergy; 38 LOS-clear water tiles)
@@ -312,8 +313,10 @@ def parse_wait_seconds(text: str) -> float | None:
 
 
 # ---------------------------------------------------------------- Dockmaster & launch target selection
-def find_dockmaster_mobile(world: dict, ref_pos: tuple[float, float] | None = None, *, max_range: int = DOCKMASTER_RANGE) -> tuple[int, dict, str] | None:
-    """Find the closest Dockmaster NPC (`notoriety 7`, label contains 'dockmaster') within `max_range` tiles."""
+def find_dockmaster_mobile(world: dict, ref_pos: tuple[float, float] | None = None, *, max_range: int = DOCKMASTER_RANGE,
+                           of: dict | None = None) -> tuple[int, dict, str] | None:
+    """Find the closest Dockmaster NPC (`notoriety 7`, label contains 'dockmaster') within `max_range` tiles. `of`: only that
+    dock's own (OWN_DOCK_R), not one of a stranger's house on the way, who serves nobody else (live 20270101 16:31:35)."""
     s = world.get("self") or {}
     if ref_pos is None and s.get("x") is not None and s.get("y") is not None:
         ref_pos = (s["x"], s["y"])
@@ -329,6 +332,8 @@ def find_dockmaster_mobile(world: dict, ref_pos: tuple[float, float] | None = No
             continue
         x, y = m.get("x"), m.get("y")
         if x is None or y is None:
+            continue
+        if of is not None and max(abs(x - of["x"]), abs(y - of["y"])) > OWN_DOCK_R:
             continue
         d = max(abs(x - ref_pos[0]), abs(y - ref_pos[1]))
         if d <= max_range and d < best_d:

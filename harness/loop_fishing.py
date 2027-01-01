@@ -4147,7 +4147,7 @@ class FishingLoop:
                     return self.phase
                 self._set_intent(f"Delivering castaway -> {self.castaway_escort_town}", "castaway",
                                  target=self.castaway_dest, spot=dm["name"] if dm else self.castaway_escort_town)
-                dm_in_view = boat_dock.find_dockmaster_mobile(w, pos) if dm is not None else None
+                dm_in_view = boat_dock.find_dockmaster_mobile(w, pos, of=dm) if dm is not None else None
                 at_town_dm = (dm is not None and dm_in_view is not None
                               and ocean_nav.ocean_dist(pos, (dm["x"], dm["y"])) <= self.TOWN_DOCK_R)
                 arrived, stall_abort = (True, False) if at_town_dm else self._sail_along_route(
@@ -4210,7 +4210,7 @@ class FishingLoop:
         if self.phase == "to_dock" and self.target_dock is not None:
             dm = self.target_dock
             ap = self.route_goal or (dm["x"], dm["y"])
-            dm_in_view = boat_dock.find_dockmaster_mobile(w, pos)
+            dm_in_view = boat_dock.find_dockmaster_mobile(w, pos, of=dm)
             dm_xy = (
                 (int(dm_in_view[1]["x"]), int(dm_in_view[1]["y"]))
                 if (dm_in_view is not None and dm_in_view[1].get("x") is not None and dm_in_view[1].get("y") is not None)
