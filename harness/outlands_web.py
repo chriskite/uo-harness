@@ -13,19 +13,26 @@ Captures three public sources for the knowledge base:
           FORUM_NODES. A thread is refetched when its last-post time or reply count
           changes. Quoted text is kept in the stored HTML; to_blocks(strip_quotes=True)
           drops it when rendering.
+  doc     one official staff forum thread (e.g. a new patch-notes or event post in
+          Patches / Announcements before or without a WordPress news mirror), stored in
+          `docs` under `forum:<thread_id>` with its BBCode sized headings promoted to
+          <h2>..<h4> so `web_kb.py sync` chunks it verbatim per section.
 
 All requests are plain HTTPS GETs paced per host (PACE) with a browser User-Agent; 429/5xx
 back off and retry. Nothing here talks to the game, the client or the proxy.
 
   python harness/outlands_web.py crawl wiki|news|forums|all [--limit N]
+  python harness/outlands_web.py doc URL_OR_ID [--file HTML_PATH]
   python harness/outlands_web.py stats
-  python harness/outlands_web.py text KEY          # wiki:<pageid> / news:<postid> / thread:<id>
+  python harness/outlands_web.py text KEY          # wiki:<pageid> / news:<postid> / forum:<id> / thread:<id>
 
 harness/web_kb.py turns wiki and news into knowledge entries; harness/forum_kb.py turns the
 forum posts into vetted facts (the Discord KB pipeline).
 """
 
 import argparse
+import datetime
+import hashlib
 import html as htmllib
 import json
 import os
@@ -464,6 +471,90 @@ def crawl_thread(con, f, t, node_id):
     return len(posts)
 
 
+_XF_SIZE_TAG = {"26px": "h2", "22px": "h3", "18px": "h4"}
+
+
+def normalize_xf_doc_html(body_html: str) -> str:
+    """Clean XenForo BBCode post HTML for section chunking: drop embedded <video>/<audio>
+    fallback noise and promote standalone sized bold heading lines (26/22/18px) to h2/h3/h4."""
+    h = re.sub(r"<(video|audio)\b.*?</\1>", "", body_html or "", flags=re.S | re.I)
+    out = []
+    for line in h.splitlines():
+        m = re.search(r"font-size:\s*(26px|22px|18px)", line)
+        if m and ("<b>" in line or "<strong" in line) and "<li" not in line:
+            txt = " ".join(htmllib.unescape(re.sub(r"<[^>]+>", " ", line)).split())
+            if txt and len(txt) <= 100 and not txt.endswith("."):
+                tag = _XF_SIZE_TAG[m.group(1)]
+                out.append(f"<{tag}>{htmllib.escape(txt)}</{tag}>")
+                continue
+        out.append(line)
+    return "\n".join(out)
+
+
+def parse_thread_doc(page_html: str, fallback_url: str = "") -> dict:
+    """Extract an official staff forum announcement/patch doc from its first thread page."""
+    canon = re.search(r'<link\s+rel="canonical"\s+href="([^"]+)"', page_html)
+    url = htmllib.unescape(canon.group(1)) if canon else fallback_url
+    m_id = re.search(r"\.(\d+)/?(?:page-\d+/?)?(?:#.*)?$", url) or re.search(r"\bthreads/(\d+)\b", url)
+    if not m_id:
+        raise ValueError(f"cannot determine thread id from {url!r}")
+    tid = int(m_id.group(1))
+    m_h1 = re.search(r'<h1[^>]*class="[^"]*\bp-title-value\b[^"]*"[^>]*>(.*?)</h1>', page_html, re.S)
+    if not m_h1:
+        raise ValueError(f"missing p-title-value h1 in thread {tid}")
+    raw_h1 = re.sub(r'<span[^>]*class="[^"]*\blabel-append\b[^"]*"[^>]*>.*?</span>', ": ", m_h1.group(1), flags=re.S)
+    title = " ".join(htmllib.unescape(re.sub(r"<[^>]+>", " ", raw_h1)).split())
+    title = re.sub(r"\s*:\s*", ": ", title, count=1) if "<span" in m_h1.group(1) and ":" in title else title
+    posts = parse_posts(page_html)
+    if not posts:
+        raise ValueError(f"no posts found in thread {tid}")
+    if not posts[0]["staff"]:
+        raise ValueError(f"thread {tid} opening post by {posts[0]['author']!r} is not marked staff")
+    lead = [posts[0]]
+    for p in posts[1:]:
+        if p["staff"] and p["author"] == posts[0]["author"]:
+            lead.append(p)
+        else:
+            break
+    html = "\n".join(normalize_xf_doc_html(p["html"]) for p in lead)
+    ts = posts[0]["ts"]
+    published = datetime.datetime.fromtimestamp(ts, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S") if ts else None
+    changed = hashlib.sha1(html.encode("utf-8")).hexdigest()[:16]
+    return {
+        "key": f"forum:{tid}",
+        "source": "forum",
+        "kind": news_kind(title),
+        "title": title,
+        "url": url,
+        "rev": str(posts[0]["id"]),
+        "changed": changed,
+        "published": published,
+        "html": html,
+        "posts": len(lead),
+    }
+
+
+def ingest_thread_doc(con, url_or_id: str, f=None, html_text: str | None = None) -> dict:
+    """Fetch (or read) one staff forum thread and store its opening staff post(s) in `docs`."""
+    s = str(url_or_id).strip()
+    if s.isdigit():
+        url = f"{FORUM}/index.php?threads/{s}/"
+    elif s.startswith("forum:") or s.startswith("thread:"):
+        url = f"{FORUM}/index.php?threads/{s.split(':', 1)[1]}/"
+    else:
+        url = s
+    if html_text is None:
+        f = f or Fetcher(con)
+        html_text = f.get(url)
+    doc = parse_thread_doc(html_text, fallback_url=url)
+    con.execute("INSERT OR REPLACE INTO docs VALUES (?,?,?,?,?,?,?,?,?,?)",
+                (doc["key"], doc["source"], doc["kind"], doc["title"], doc["url"], doc["rev"],
+                 doc["changed"], doc["published"], doc["html"], time.time()))
+    con.commit()
+    log(f"doc {doc['key']} ({doc['kind']}): {doc['title']} ({doc['posts']} staff post(s), {len(doc['html'])} B)")
+    return {k: doc[k] for k in ("key", "kind", "title", "url", "published", "posts")}
+
+
 def crawl_forums(con, f, nodes=None, limit=None):
     nodes = nodes or list(FORUM_NODES)
     stats = {"threads": 0, "fetched": 0, "posts": 0, "failed": 0}
@@ -537,6 +628,9 @@ def main(argv=None):
     p.add_argument("what", choices=("wiki", "news", "forums", "all"))
     p.add_argument("--limit", type=int, help="at most N pages/posts/threads (a trial)")
     p.add_argument("--nodes", help="forum node ids, comma-separated (default: all of FORUM_NODES)")
+    p = sub.add_parser("doc", help="capture one official staff forum thread into docs (for web_kb.py sync)")
+    p.add_argument("url", help="forum thread URL or numeric thread id")
+    p.add_argument("--file", help="read already-fetched HTML from a local file instead of HTTPS")
     sub.add_parser("stats")
     p = sub.add_parser("text")
     p.add_argument("key")
@@ -544,6 +638,9 @@ def main(argv=None):
     con = connect(a.db)
     if a.cmd == "stats":
         print(json.dumps(stats(con), indent=1))
+    elif a.cmd == "doc":
+        raw = open(a.file, encoding="utf-8").read() if a.file else None
+        print(json.dumps(ingest_thread_doc(con, a.url, html_text=raw), indent=1))
     elif a.cmd == "text":
         if a.key.startswith("thread:"):
             for author, staff, ts, h in con.execute("SELECT author, staff, ts, html FROM posts WHERE thread_id=? "

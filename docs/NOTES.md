@@ -2542,11 +2542,15 @@ Code: `harness/outlands_web.py` (capture), `harness/web_kb.py` (wiki + news → 
 `harness/forum_kb.py` (forums → the Discord KB pipeline). Tests: `test_web_kb.py`, `test_forum_kb.py`.
 
 - **Run (system Python, from the repo root):**
-  - `python harness/outlands_web.py crawl wiki|news|forums|all [--limit N] [--nodes 3,16]`; `stats`;
-    `text wiki:<pageid>|news:<postid>|thread:<id>` prints a stored doc as the pipelines read it. Log:
-    `logs/outlands_web.log`. A first full crawl takes hours: launch it detached (`Start-Process`
-    with `-RedirectStandardOutput`, as for discord_kb), one process per host is fine; re-runs fetch
-    only what changed.
+  - `python harness/outlands_web.py crawl wiki|news|forums|all [--limit N] [--nodes 3,16]`;
+    `python harness/outlands_web.py doc URL_OR_ID [--file HTML]` captures one official staff forum
+    thread (e.g. a `Patches` or event announcement thread before or without a WordPress news post)
+    into `docs` as `forum:<thread_id>` with its XenForo 26/22/18px bold headings promoted to
+    `<h2>`..`<h4>` and `<video>` fallbacks stripped; `stats`;
+    `text wiki:<pageid>|news:<postid>|forum:<id>|thread:<id>` prints a stored doc as the pipelines
+    read it. Log: `logs/outlands_web.log`. A first full crawl takes hours: launch it detached
+    (`Start-Process` with `-RedirectStandardOutput`, as for discord_kb), one process per host is
+    fine; re-runs fetch only what changed.
   - `python harness/web_kb.py sync [--dry-run] [--db PATH]` (always wiki and news together),
     `chunks <doc key>` (preview a doc's entries), `stats`.
   - `python harness/forum_kb.py run [--max-cost 40]` (or the stages `extract [--nodes] [--limit]`,
@@ -15874,3 +15878,43 @@ change takes effect at the proxy's next restart.
   after it. The tick's state was older than the refresh [INFERENCE: a blocking step earlier in the same tick, such
   as a bandage's cursor wait]. The ability press and the Spyglass click now read the state again right before
   sending (`FishingLoop._live_gump`); the Spyglass click waits for a later tick when the gump it was chosen from is gone.
+
+## Patch Notes for January 1, 2027 (thread 6432, ingested `#17498`–`#17534`): protocol & harness watch-items
+
+Source: `https://forums.uooutlands.com/index.php?threads/patch-notes-for-january-1-2027.6432/` (staff post `34078` by
+`tranq_`, 2027-01-01; ingested into `outlands_web.db` as `forum:6432` and synced via `web_kb.py` into `harness.db`
+`#17498`–`#17534`, superseding the duplicate `2026-07-14` beta `Thief's target (1/2)` chunk). Nothing below is verified
+on the wire yet — verify on the first post-patch capture:
+
+- **Overhead damage & healing numbers have their own packet (`#17520`).** Previously mobs/players showed damage and
+  heals as type-0 overhead speech (`"-57"`, `"+34"`). Now: *"Overhead damage and healing numbers are now sent through
+  their own packet and drawn by the client"*, categorized into 15 types (melee, spell, poison, special, follower,
+  provocation, damage taken, follower damage taken, healing dealt/received, follower healing, cannon damage, crew
+  damage/taken). `uo/s2c.py` frames per Huffman flush segment so unknown S2C packets will not desync the proxy, **but**
+  every consumer reading `"-N"` from `speech_heard` (`damage_review.py`, `play_review.py`, `tamer.py`, `loop_hunt.py`,
+  `fishing_combat.py`) will stop seeing overhead numbers once this packet replaces type-0 speech until the new packet is
+  identified in a post-patch capture and decoded in `world/`.
+- **Server-side action pacing & lift-reject serial (`#17505`).**
+  - Uses, lifts and bandage targets arriving up to **200 ms** before action delay ends (and spell casts up to **200 ms**
+    before spell recovery ends) are held by the server and executed when the delay expires instead of being rejected
+    with `"You must wait to perform another action"`.
+  - *"The server now lets the client know whenever an action delay starts, including the ones the client didn't start
+    itself (e.g. stealing, the adventurer's rope or commands like [Rope)."* Watch for a new S2C packet or `0xFF` sub.
+  - *"When the server rejects a lift, it now tells the client which item it rejected, so the correct item gets bounced
+    back."* Check whether S2C `0x27` (`LAYOUTS_S2C[0x27]`, currently 2 B: `reason: u8`) was widened with an item serial
+    or replaced by an extended packet.
+- **Journal `"Manually typing"` vs `"Automated speech"` (`#17529`).** Journal tabs can filter player messages by
+  `"Manually typing"` vs `"Automated speech"` (*"everything players send with client hotkeys, scripts and Razor
+  macros"*). Check on the first post-patch capture whether C2S `0xAD` (or S2C `0xAE`/`0x1C` / an `0xFF` extension) now
+  carries a flag distinguishing chat-bar `Enter` speech from hotkey/macro/Razor speech (see `ANTICHEAT.md` §10 A15).
+- **Loot bag vs grab bag (`#17511`–`#17512`).** Grab bag split into `lootbag` (grid loot + dclick loot; valid inside
+  backpack **or when set to a ship's hold within 2 tiles**) and `grabbag`; new option `"Reset loot bag on death"`. The
+  harness manages its own `ctl lootbag` drop container (`pouch.py`) and explicit `0x07`/`0x08` drops.
+- **Server gumps & codex hotbars (`#17523`).** Server gumps opened via `[command` (including ship, chivalry, necromancy
+  and codex hotbars) reopen automatically on next login, and each codex now has its own hotbar (`[CodexHotbar <skill>`).
+- **Client-side targeting & auto-open corpses (`#17518`–`#17519`, `#17534`).** Optional client-side range-ring and LOS
+  checks under `Options => Combat & Spells => Targeting` block out-of-range / no-LOS ground targets in the client UI
+  (off unless enabled; agent `0x6C` packets bypass the client UI, so keep agent range/LOS checks aligned). Client
+  `Auto open corpses` no longer spams repeated open requests while waiting or after a server refusal (cf. `ANTICHEAT.md`
+  §10 A14; harness still keeps client Auto Open Corpses off). Ships no longer move unevenly or lose their hull on
+  screen, and Razor no longer loses track of items aboard a moving ship (`#17534`).

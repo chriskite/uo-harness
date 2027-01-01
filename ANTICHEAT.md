@@ -638,6 +638,28 @@ aggressive actions in that location.", docs/NOTES.md "Traffic audit"), each lift
 refusal; a human might try the same once, the runner does it every time [INFERENCE, low]. Looting
 a blue (notoriety 1) corpse is a criminal act the server blocks (user, 2026-10-03), and every
 refused corpse was blue in its `0xDEAD`, so the runner can skip them before walking over.
+*(Note: the 2027-01-01 patch `#17534` fixed the stock client's `Auto open corpses` so it no longer
+sends repeated open requests while waiting or after a refusal; keeping it off in the client still
+avoids client/agent action-delay collisions.)*
+
+**A15 (watch-item from 2027-01-01 patch notes, thread 6432 / `#17529` & `#17518`–`#17519`, unverified on wire): "Manually typing" vs "Automated speech" and client-side target gating.**
+1. The 2027-01-01 patch added a journal tab filter separating player messages sent by **"Manually
+   typing"** from **"Automated speech"** (*"everything players send with client hotkeys, scripts and
+   Razor macros"*). **[UNVERIFIED ON WIRE / INFERENCE, medium]:** For another player's client (or
+   even the local client after a server echo) to classify speech this way, C2S speech (`0xAD` /
+   `0x03`, or a new packet/flag) likely marks whether a line came from the interactive chat bar vs a
+   hotkey/macro/script. Until verified on a post-patch capture:
+   - Pet commands (`All Kill`, `All Guard Me`, `All Follow Me`) and `[`-commands (`[Forward`,
+     `[Embark`, …) are legitimately sent via Razor/client hotkeys by human players, whereas conversational
+     replies during a `speech_nearby` / GM check (`ctl act say`) represent manual typing.
+   - Audit the first post-patch capture comparing a manually typed chat-bar line against a Razor `say`
+     hotkey and a client `Say` macro to ensure `actions.say_unicode` / `tamer.py` set the exact byte
+     shape for each context.
+2. The same patch added optional client-side targeting checks (`Options => Combat & Spells =>
+   Targeting`): when enabled, the client refuses to send `0x6C` for out-of-range tiles or no-LOS
+   ground targets. Because those options are opt-in ("Each of the options needs to be enabled"),
+   server-visible out-of-range/no-LOS targets remain possible from stock clients with the options off,
+   but agent targeting should continue checking range and LOS first.
 
 ---
 

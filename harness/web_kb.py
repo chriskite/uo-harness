@@ -21,7 +21,7 @@ The wiki and the official news posts are authoritative text, so they go into the
            fastembed, so the first `ctl know search` doesn't pay for thousands of vectors.
 
   python harness/web_kb.py sync [--db harness/data/harness.db] [--dry-run]
-  python harness/web_kb.py chunks KEY                # wiki:<pageid> / news:<postid>
+  python harness/web_kb.py chunks KEY                # wiki:<pageid> / news:<postid> / forum:<threadid>
   python harness/web_kb.py stats [--db ...]
 """
 
@@ -138,12 +138,12 @@ def _slug(s):
 
 def doc_chunks(key, source, kind, title, url, published, html):
     """The knowledge entries of one doc: [{key, topic, content, tags, entities, source, ref}]."""
-    if source == "news" and kind == "video":
+    if source in ("news", "forum") and kind == "video":
         return []
     if source == "wiki" and title in SKIP_TITLES:
         return []
     head = title if source == "wiki" else f"{(published or '')[:10]} {title}".strip()
-    tags = ["wiki"] if source == "wiki" else ["news", kind]
+    tags = ["wiki"] if source == "wiki" else [source, kind]
     out, seen = [], collections.Counter()
     for path, anchor, lines in sections(ow.to_blocks(html)):
         base = f"{key}/" + "/".join(_slug(p) for p in path) if path else f"{key}/_"
