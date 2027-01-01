@@ -26,17 +26,19 @@ import math
 import os
 import sys
 import time
+from collections import OrderedDict
 from dataclasses import dataclass, field
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import actions  # noqa: E402
-from agent_link import Abort, Link, Mover, log, serial_of  # noqa: E402
+from agent_link import SERVER_QUIET_S, Abort, Link, Mover, log, serial_of  # noqa: E402
 from humanize import Human  # noqa: E402
 import alerts  # noqa: E402
 import boat_alarm  # noqa: E402
 import boat_ctl  # noqa: E402
 import boat_dock  # noqa: E402
+import captcha  # noqa: E402
 import combat  # noqa: E402
 import dockmasters as dockmasters_mod  # noqa: E402
 import dropoff as dropoff_mod  # noqa: E402
@@ -50,8 +52,8 @@ import ocean_nav  # noqa: E402
 import places  # noqa: E402
 import shelf as shelf_mod  # noqa: E402
 import speech_guard
-import threats  # noqa: E402
 import task_wrap as tw  # noqa: E402
+from uo.gumps import parse_layout  # noqa: E402
 
 TICK_S = 0.25
 EVADE_CLEAR_S = 6.0
@@ -65,6 +67,11 @@ WAYPOINT_ARRIVAL_R = 8.0
 RECENT_SPOTS_MAX = 18
 VISITED_PATROL_MAX = 24
 STALL_ABORT_LIMIT = 6
+# Patrol: a leg given up at the helm's stall limit with the ship less than DEAD_LEG_MOVE tiles from where the leg
+# began is a dead leg; DEAD_LEGS_MAX of them in a row (DEAD_LEGS_MAX * STALL_ABORT_LIMIT stalls, far more than a
+# world save's one unconfirmed turn) end the run stuck at sea
+DEAD_LEG_MOVE = 8.0
+DEAD_LEGS_MAX = 4
 IN_VIEW_NPC_RADIUS = 32.0
 NPC_CLOSE_DANGER_R = 22.0
 NPC_ROUTE_LOOKAHEAD_TILES = 75.0
@@ -76,6 +83,105 @@ ENROUTE_MIN_DEST_DIST = 35.0
 ENROUTE_MAX_DETOUR = 95.0
 ENROUTE_MAX_BACKTRACK = 25.0
 ENROUTE_EXTRA_NET_CAP = 4
+# Our ship absent from the world (both world.boats and world.items; a stationary turn's 0x1D + 0xF3 pair is back
+# within one packet) or the character off its deck for this long: the ship is lost. A few ticks, so one torn read
+# never ends a voyage.
+SHIP_GONE_CONFIRM_S = 1.0
+SHIP_FIND_S = 10.0                # a ship never yet identified under the character is given this long to show up
+OFF_SHIP_TILES = 8                # the deck reaches 4 tiles from the ship's origin; farther than this isn't aboard
+# "You must be closer to that fishing spot": refusals per spot before it is given up (recent_spots), and the ship's
+# close-in move (a real move: at least CLOSE_IN_MIN_MOVE tiles, arrival within CLOSE_IN_ARRIVAL_R, at most CLOSE_IN_MAX_S)
+CLOSE_IN_MAX = 3
+CLOSE_IN_ARRIVAL_R = 1.0
+CLOSE_IN_MIN_MOVE = 2.5
+CLOSE_IN_NUDGE = 3.0
+CLOSE_IN_MAX_S = 20.0
+SPOT_KEEP_OFF = 5.0               # the ship's origin stays this far from a spot's centre (its props are solid)
+SPOT_SIGHT_R = 24                 # a spot prop farther than fs.FISHING_RANGE but within this is in view, out of reach
+# Evasion with no waypoint or route (straits, harbours): straight away from the nearest threat for up to
+# EVADE_DIRECT_RUN tiles of clear water, at least EVADE_DIRECT_MIN, re-planned every EVADE_DIRECT_REPLAN_S
+EVADE_DIRECT_RUN = 48
+EVADE_DIRECT_MIN = 12
+EVADE_DIRECT_REPLAN_S = 1.5
+# The agent gate (harness/agent_gate.py). Its daily budget at or below GATE_CAP_MARGIN_S of active time winds the
+# voyage down (sail to a dock, crate, dock, home: more than loop_lumber's CAP_MARGIN_S recall home); a break about to
+# start by itself within GATE_BRAKE_S, or the budget down to GATE_LAST_S, stops the ship first: a closed gate holds
+# or refuses every action, [Stop too
+GATE_CAP_MARGIN_S = 900.0
+GATE_BRAKE_S = 20.0
+GATE_LAST_S = 45.0
+CRATE_TRIES = 2                   # a Shipping Crate that failed at a dock we needn't dock at is tried this often
+# No dock with a route though water reaches one (a search's budget, hard hazards in the way): the ship stops and
+# the pick is retried every NO_DOCK_RETRY_S for NO_DOCK_GRACE_S before the run ends stuck
+NO_DOCK_RETRY_S = 5.0
+NO_DOCK_GRACE_S = 60.0
+SHIP_UI_RETRY_S = 8.0             # between tries to bring a missing ship hotbar back up (doubling, to 5 min)
+SPYGLASS_RETRY_S = 5.0
+SEEN_EVENTS_MAX = 4096            # events remembered by identity, so one is never observed twice
+# The staff queue holds only what speech_guard reads (speech and our own 0x09 clicks). It is scanned by the sink
+# itself at most every STAFF_SCAN_S, whoever polled (a helper's wait loop, a walk), and at once at HEARD_MAX
+# lines: no line is ever dropped unscanned
+STAFF_EVENT_KINDS = ("speech_heard", "query")
+STAFF_SCAN_S = 1.0
+HEARD_MAX = 2000
+LIFTS_PER_TICK = 3                # drag-drops and fish cuts one tick may spend (~1 s each): the rest wait a tick
+LOOT_TICK_S = 2.0                 # no new drag-drop or cut starts later than this into a tick
+HEAVY_SETTLE_S = 3.0              # after an unload at sea, for the server's new weight, before a dock is the answer
+CORPSE_DIRECT_MAX = 12.0          # a straight leg beside a corpse only this short, over water checked tile by tile
+DOCK_SHIP_TRIES = 3               # a Dock Ship that errors is tried this often, the state re-read between
+TOWN_CLICK_TRIES = 3              # clicks on a castaway whose town stays unknown before it is skipped
+FIGHT_ABOARD_DOCK_S = 60.0        # with a reason to dock, a boarder not hurt for this long is fought under way
+BOARDER_STALL_S = 180.0           # a boarder nothing has hurt for this long: the ship heads for a dock with it
+# Half-width and half-length (tiles) of the box a ship's crew stand in around its multi's origin, for a ship
+# that has sent no 0xF6 passenger list. [INFERENCE] sized for the largest player ship; no capture measures it.
+HULL_HALF_WIDTH = 3
+HULL_HALF_LENGTH = 8
+# Names (the server names an item only when asked): the unnamed loot is looked for at most every NAME_CHECK_S and
+# asked about dropoff.NAME_BATCH serials a query, NAME_BATCHES_MAX queries a pass; a serial is asked once
+NAME_CHECK_S = 5.0
+NAME_BATCHES_MAX = 3
+LIFT_FAILS_MAX = 3                # passes on which a corpse's or a Hold-bound item's lift may be refused before it is left
+# A fight with a monster off our ship: no damage either way for FIGHT_STALL_S and it is left alone for
+# FIGHT_IGNORE_S; a deck walk toward one beyond fc.WEAPON_REACH at most every FIGHT_STEP_S; a fight counts as the
+# spot's spawn only within FIGHT_SPOT_R tiles of the spot
+FIGHT_STALL_S = 20.0
+FIGHT_IGNORE_S = 120.0
+FIGHT_STEP_S = 2.0
+FIGHT_SPOT_R = 16.0
+WAR_OFF_RETRY_S = 3.0             # between tries to leave war mode after a fight (WAR_OFF_TRIES of them)
+WAR_OFF_TRIES = 3
+# Backpack weight within this of the cap is a reason to unload: one more unique catch can weigh that much
+# (docs/BOATING.md §3.4: a Barracuda, 198.4 stones) and an overweight character can't walk the deck
+PACK_WEIGHT_MARGIN = 200
+# The harvest captcha (ANTICHEAT.md §8.8/§8.13): the knowledge loop_lumber and loop_mining use, and their waits
+CAPTCHA_KNOWLEDGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "loops", "lumber.json")
+CAPTCHA_TIMEOUT_S = 600.0
+CAPTCHA_BEEP_S = 30.0
+CAPTCHA_MAX_STRIKES = 2
+CAPTCHA_REPLY_WAIT_S = 12.0
+CAPTCHA_MODE_READ_S = 1.0         # how often the store's captcha mode is read again while the human is waited for
+# end reasons main() reports as a failed task (exit 1, "ABORTED: ..."): task_wrap.post_end posts task_failed
+FAILED_END_REASONS = ("dead", "stalled", "ship_sunk", "staff_hold", "out_of_supplies")
+_captcha_knowledge: dict | None = None
+
+
+def captcha_knowledge() -> dict:
+    """The harvest captcha's shape (gump id, answer entry, Guide button, the solved line), read once."""
+    global _captcha_knowledge
+    if _captcha_knowledge is None:
+        import json
+        with open(CAPTCHA_KNOWLEDGE, encoding="utf-8") as f:
+            cap = json.load(f)["captcha"]
+        _captcha_knowledge = {**cap, "gump_id": int(cap["gump_id"], 16)}
+    return _captcha_knowledge
+
+
+class EndAshore(Exception):
+    """The run ends ashore without launching: `reason` is its end_reason (out_of_supplies, break_due, daily_cap)."""
+
+    def __init__(self, reason: str, text: str):
+        super().__init__(text)
+        self.reason = reason
 
 
 @dataclass
@@ -125,6 +231,40 @@ class FishingStats:
         }
 
 
+class _TapIO:
+    """The runner's IO: the given one, with every poll's events handed to `sink(evs, times)` first, so no wait loop
+    here or in a helper that polls it (boat_dock, escape, dropoff, shelf) can drop a world event. `times`: each
+    event's own time (agent_link.Link.event_t) when the IO is over a Link, else None."""
+
+    def __init__(self, inner, sink):
+        self._inner = inner
+        self._sink = sink
+
+    def send(self, pkt: bytes):
+        self._inner.send(pkt)
+
+    def poll(self):
+        st, evs = self._inner.poll()
+        times = getattr(getattr(self._inner, "link", None), "event_t", None) if evs else None
+        self._sink(evs, times[-len(evs):] if times is not None and len(times) >= len(evs) else None, st)
+        return st, evs
+
+    def __getattr__(self, name):
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return getattr(self._inner, name)
+
+
+class _EventFeed:
+    """The `events=` list a helper fills (boat_dock.paced_drag_drop), handed straight to the runner's sink."""
+
+    def __init__(self, sink):
+        self._sink = sink
+
+    def extend(self, evs):
+        self._sink(list(evs))
+
+
 class FishingLoop:
     """End-to-end closed-loop ocean fishing runner."""
 
@@ -142,7 +282,7 @@ class FishingLoop:
         intent_fn=None,
         human: Human | None = None,
     ):
-        self.io = io
+        self.io = _TapIO(io, self.observe_events)
         self.om = ocean_map
         self.cfg = cfg
         self.mem = mem
@@ -154,8 +294,9 @@ class FishingLoop:
         self.human = human if human is not None else Human("normal")
 
         self.helm = boat_ctl.BoatHelm()
-        self.fisher = fs.SpotFisher()
+        self.fisher = fs.SpotFisher(human=self.human)
         self.sustain = fc.BoaterSustain()
+        self.repair_clock = fc.RepairClock()      # one per voyage: no kit opened while a repair is at work
         self.stats = FishingStats()
 
         self.started_wall: float = wall()
@@ -207,6 +348,96 @@ class FishingLoop:
         self.last_ability_t: float = 0.0
         self.last_intent_key = None
         self._prev_special_nets: int | None = None
+        # the event sink (observe_events) and the staff check it feeds
+        self.speech = speech_guard.SpeechGuard(now=wall)
+        self.speech.upto = 0                 # the sink only ever holds events polled by this run: none is history
+        self._seen_events: OrderedDict[int, dict] = OrderedDict()
+        self._last_batch = None              # the list last observed: handed in again, it is skipped whole
+        self._last_st: dict | None = None    # the state of the last poll (the staff scan's world)
+        self._heard: list[dict] = []
+        self._heard_t: list[float] = []
+        self._staff_who: list[dict] = []
+        self._staff_reason: str | None = None   # possible staff seen or heard this run (latched)
+        self._staff_scan_t: float = -1e9
+        self._ship_confirmed: bool = False   # a 0xF6 carrying us has named own_ship_serial
+        self._ashore: bool = False           # on land or launching: no ship is ours yet
+        self._impacts: int = 0               # ship impacts the helm's watch saw (observe_events)
+        self._helm_pos: tuple[int, int] | None = None
+        self._helm_facing: int = 0
+        # ship lost / agent gate
+        self._ship_missing_since: float | None = None
+        self.wind_down: str | None = None    # why the gate ends the voyage at home ("break due", "daily cap near")
+        self._gate_held: str | None = None   # the gate state ("paused", "break") that holds or last held us
+        self._stop_memo: tuple[float, tuple[bool, bool]] | None = None
+        # "must be closer" close-in, per spot
+        self._closer_spot: tuple[int, int] | None = None
+        self._closer_n: int = 0
+        self._closing_in: bool = False
+        self._close_in_t: float = 0.0
+        self._spot_done: bool = False        # this spot's fished-out bookkeeping is done
+        # evasion without a waypoint, ship UI upkeep, the dock's crate
+        self._evade_direct: bool = False
+        self._evade_plan_t: float = -1e9
+        self._ui_next_t: float = 0.0
+        self._ui_tries: int = 0
+        self._spy_retry_s: float = SPYGLASS_RETRY_S
+        self._crate_fails: int = 0
+        self._dock_retry_t: float = 0.0
+        self._no_dock_since: float | None = None
+        self._no_dock_retry_t: float = 0.0
+        # item names, lifts
+        self._event_feed = _EventFeed(self.observe_events)
+        self._names_asked: set[int] = set()
+        self._names_checked_t: float = -1e9
+        self._lift_fails: dict[int, int] = {}       # corpse or item serial -> passes with a refused lift
+        # the fight under way
+        self._fight_from: str = "sail"
+        self._hits_seen: int | None = None          # our own hits at the last tick that looked for a fight
+        self._boarder_stuck: str | None = None      # a boarder nothing has hurt for BOARDER_STALL_S: dock with it
+        self._fight_step_t: float = -1e9
+        self._fight_ignore: dict[int, float] = {}   # serial -> ignored until
+        self._ignored_in_reach: set[int] = set()    # of those: ignored while within the weapon's reach
+        self._war_off_t: float = -1e9
+        self._war_off_tries: int = 0
+        # the harvest captcha that is up
+        self._captcha: dict | None = None
+        self._captcha_ok: bool = False              # the server's "Captcha successful." was heard (the sink)
+        self._captcha_strikes: int = 0              # rejected answers since the last success
+        self._captcha_resume_t: float = 0.0
+        self.captchas: int = 0
+        # this tick's budgets (step_once)
+        self._in_tick: bool = False
+        self._tick_lifts: int = LIFTS_PER_TICK
+        self._item_used: bool = False               # an item was used this tick: the next use waits a tick
+        self._loot_progress: set[int] = set()       # corpses this tick's pass took something from or was cut on
+        self._loot_took: set[int] = set()           # corpses something was taken from on any pass
+        self._loot_cut: bool = False                # this tick's corpse loot stopped at the tick's budget
+        self._dock_crated: bool = False             # this stop at a dock has sent its Shipping Crate
+        self._castaway_arrived: bool = False        # stopped at the castaway's town dock (its dump under way)
+        self._castaway_stalls: dict[int, int] = {}  # castaway -> deliveries given up at the helm's stall limit
+        self._tick_t0: float = 0.0                  # when this tick began (the loot's time budget)
+        self._cut_tries: dict[int, int] = {}        # exotic fish -> cuts that left it whole
+        self._heavy_unloaded_t: float | None = None  # a heavy pack was unloaded at sea at this time
+        self._unloading: bool = False               # that unload is under way (a few items a tick)
+        self._town_clicks: dict[int, int] = {}
+        self._fight_track: dict[int, list] = {}     # serial -> [last damage either way, its last hits, last dealt]
+        self._aboard_last: bool = False
+        self._gate_blocked_last: bool = False
+        self._break_seen: bool = False              # the break `wind_down` was latched for has begun
+        self._wind_down_lifted: bool = False        # ... and is over: the dock trip it started is dropped
+        self._hold_tried: int | None = None         # the Hold serial the at-sea upkeep has tried to open
+        self._escape_route: bool = False            # self.route is OceanMap.evasion_route's legs: kept as they are
+        self._escape_threats: list = []             # what those legs flee, and how far: to plan them again
+        self._escape_dist: int = 0
+        self._server_quiet: bool = False            # movement.server_quiet_s says the server is silent
+        self._dead_leg_at: tuple[int, int] | None = None    # where the last dead patrol leg ended
+        self._leg_from: tuple[int, int] | None = None   # where the patrol leg under way began
+        self._dead_legs: int = 0                    # patrol legs in a row aborted without the ship moving
+        self._break_expected: bool = False
+        self._docked_heard: bool = False            # the server's "You dock the ship ..." line (the sink)
+        link = getattr(io, "link", None)
+        if link is not None and hasattr(link, "on_gate_wait"):
+            link.on_gate_wait = self._on_gate_wait   # a pause or break that held an action inside a tick
 
     # ------------------------------------------------------------ intent & stop helpers
     def _set_intent(self, text: str, kind: str, target: tuple[int, int] | None = None,
@@ -227,12 +458,16 @@ class FishingLoop:
             extra["route"] = route_pts
         self._intent_fn(text, kind=kind, target=list(target) if target else None, **extra)
 
-    def _stop_requested(self) -> tuple[bool, bool]:
-        """Return `(hard_stop, finish_after_trip)` from task_wrap meta keys."""
+    def _stop_requested(self, now: float | None = None) -> tuple[bool, bool]:
+        """Return `(hard_stop, finish_after_trip)` from task_wrap meta keys (read once per tick `now`)."""
         if self.mem is None or not self.task_id:
             return False, False
+        if now is not None and self._stop_memo is not None and self._stop_memo[0] == now:
+            return self._stop_memo[1]
         hard = bool(tw.meta_get(self.mem, tw.stop_key(self.task_id)))
         finish = bool(tw.meta_get(self.mem, tw.finish_key(self.task_id)))
+        if now is not None:
+            self._stop_memo = (now, (hard, finish))
         return hard, finish
 
     def _time_up(self, now: float) -> bool:
@@ -255,6 +490,446 @@ class FishingLoop:
             return
         self.mem.juncture("loop_fishing", kind, summary, severity=severity, data=data)
 
+    # ------------------------------------------------------------ the one event sink
+    def observe_events(self, evs, times=None, st: dict | None = None) -> None:
+        """The one place every world event of the run passes, once each and in arrival order: the tick's own poll,
+        every inner wait loop of this file and every poll a helper makes on `self.io` (_TapIO). It feeds the
+        observers that keep state across ticks (kills, spot and castaway cues, sustain, the net thrower, the helm's
+        impact watch), queues what speech_guard reads, each line with its own time (`times`, else the event's `t`,
+        else now), and has the staff queue scanned (_staff_scan: throttled, with the poll's own state `st`), so a
+        staff line is acted on whichever wait loop polled it. A list of events polled elsewhere may be fed in as
+        it is: an event already seen is skipped, and so is a whole list handed in a second time."""
+        if st is not None:
+            self._last_st = st
+        if evs and evs is not self._last_batch:
+            self._last_batch = evs
+            seen = self._seen_events
+            fresh: list[dict] = []
+            for i, ev in enumerate(evs):
+                if id(ev) in seen:
+                    continue
+                seen[id(ev)] = ev
+                fresh.append(ev)
+                if ev.get("ev") in STAFF_EVENT_KINDS:
+                    t = times[i] if times is not None and i < len(times) else ev.get("t")
+                    self._heard.append(ev)
+                    self._heard_t.append(float(t) if isinstance(t, (int, float)) and t else self.wall())
+            # never evicted within the batch being fed (it may be handed in again by the tick)
+            while len(seen) > max(SEEN_EVENTS_MAX, 2 * len(evs)):
+                seen.popitem(last=False)
+            if fresh:
+                now = self.clock()
+                self._note_deaths(fresh)
+                self.sustain.observe(fresh, now)
+                if self.fisher.observe(fresh, now).net_broke:
+                    self.stats.net_breaks += 1
+                if self.helm.observe(fresh, self._helm_pos, self._helm_facing, now):
+                    self._impacts += 1
+        self._staff_scan()
+
+    def _staff_scan(self, world: dict | None = None, *, force: bool = False) -> None:
+        """Possible staff, read as the other loops read it (speech_guard.SpeechGuard; loop_lumber.staff_in_view /
+        staff_said): a mobile with a staff mark come into view, or a queued line said by one sighted this run or
+        that is itself a staff check, each judged at its event's own time. Run at most every STAFF_SCAN_S (`force`
+        or a full queue: now) with the last poll's world; a find is alerted at once (_staff_alert) and latched in
+        `_staff_reason` for whoever drives the run to end it."""
+        now = self.clock()
+        if not force and (now - self._staff_scan_t) < STAFF_SCAN_S and len(self._heard) < HEARD_MAX:
+            return
+        world = world if world is not None else (self._last_st or {}).get("world")
+        if world is None or not world.get("self"):
+            return
+        self._staff_scan_t = now
+        seen = self.speech.sightings(world)
+        heard, times = self._heard, self._heard_t
+        self._heard, self._heard_t = [], []
+        self.speech.upto = 0
+        said = []
+        for who in self.speech.scan(world, heard, times):
+            if who["serial"] in self.speech.sighted or speech_guard.staff_check_speech(who):
+                self.speech.sighted.add(who["serial"])
+                said.append(who)
+        if not seen and not said:
+            return
+        self._staff_who += seen + said
+        first = (seen + said)[0]
+        name = first.get("label") or first.get("name") or first.get("serial")
+        reason = f"{'sighting' if first.get('type') == 'sighting' else 'speech'}: {name} {speech_guard.what(first)}"
+        if self._staff_reason is None:
+            self._staff_reason = reason
+        self._staff_alert(reason, self._char_xy(self._last_st, None) if self._last_st else None)
+
+    # ------------------------------------------------------------ agent gate & ship lost
+    def _check_gate(self, st: dict) -> str | None:
+        """The agent gate as this state read shows it (harness/agent_gate.py; st["gate"]). A break announced
+        (break_due_at) or the daily budget down to GATE_CAP_MARGIN_S latches `wind_down`: the voyage ends at a dock
+        and at home (_must_dock), as loop_lumber's check_gate ends a trip. What this tick may send:
+          None     anything
+          "brake"  the break starts by itself within GATE_BRAKE_S: [Stop, then nothing, so a held Link.act never
+                   leaves the ship under way
+          "last"   the budget is down to GATE_LAST_S: [Stop and the run ends
+          "hold"   paused or on its break: nothing (Link.act would block until it reopens)
+          "end"    killed or budget exhausted: nothing, every action is refused; the run ends"""
+        gate = st.get("gate") or {}
+        left = gate.get("daily_remaining_s")
+        if self.wind_down is None:
+            if gate.get("break_due_at") is not None:
+                self.wind_down = "break due"
+                soon = gate.get("break_starts_in_s")
+                log("break due" + (f" (it starts in {soon:.0f} s)" if soon is not None else "")
+                    + ": ending the voyage at a dock and at home")
+            elif left is not None and left <= GATE_CAP_MARGIN_S:
+                self.wind_down = "daily cap near"
+                log(f"daily cap near ({left / 60:.0f} min of agent time left): ending the voyage at a dock and at home")
+        if self.wind_down == "break due":
+            # the latch is the announced break's: taken (the gate seen on it, or an action of ours held through
+            # it: _on_gate_wait), with the gate running again and no new one announced, it is over
+            if gate.get("blocked") and gate.get("state") == "break":
+                self._break_seen = True
+            elif (not gate.get("blocked") and gate.get("break_due_at") is None
+                  and (self._break_seen or self._gate_held == "break")):
+                log("the break has been taken: the voyage goes on")
+                self.wind_down, self._break_seen = None, False
+                self._wind_down_lifted = True
+        self._gate_blocked_last = bool(gate.get("blocked"))
+        self._break_expected = gate.get("break_due_at") is not None
+        if gate.get("blocked"):
+            return "hold" if gate.get("state") in ("paused", "break") else "end"
+        if left is not None and left <= GATE_LAST_S:
+            return "last"
+        soon = gate.get("break_starts_in_s")
+        if soon is not None and soon <= GATE_BRAKE_S:
+            return "brake"
+        return None
+
+    def _on_gate_wait(self, waited: float) -> None:
+        """Link.on_gate_wait: the gate (a pause, a break) held one of our actions for `waited` s inside a tick
+        and has let it through. The same as a hold seen at a tick's start: the next tick drops the latched helm
+        command and the route, and a ship gone meanwhile is the gate holder's doing, not a sinking. A break was
+        announced beforehand (break_due_at); a hold with none announced is the user's pause."""
+        if self._gate_held is None:
+            self._gate_held = "break" if self._break_expected else "paused"
+        log(f"agent gate held an action for {waited:.0f} s ({self._gate_held})")
+
+    def _gate_ashore(self, st: dict) -> None:
+        """Before and while launching: a break already due or a daily budget nearly spent ends the run ashore
+        (EndAshore), and a gate closed for good aborts it, rather than a launch, its 3-minute cooldown and a
+        voyage that would turn straight back for the dock."""
+        mode = self._check_gate(st)
+        if mode == "end":
+            raise Abort(f"agent gate closed ({(st.get('gate') or {}).get('reason') or 'closed'})")
+        if self.wind_down is not None:
+            reason = "break_due" if self.wind_down == "break due" else "daily_cap"
+            log(f"{self.wind_down}: not launching")
+            raise EndAshore(reason, f"{self.wind_down}: not launching")
+
+    def _ashore_guard(self) -> dict:
+        """Between the steps ashore (home unpack, recalls, walks): a fresh state with the stop key, possible
+        staff and the gate checked, so none of them waits for the first tick at sea."""
+        st, _ = self.io.poll()
+        hard, _ = self._stop_requested()
+        if hard:
+            raise Abort("stop requested")
+        staff = self._check_staff(st["world"], 0, (), self.clock())
+        if staff is not None:
+            raise Abort(f"staff suspected: {staff}")
+        self._gate_ashore(st)
+        return st
+
+    def _walk_watch(self, st) -> None:
+        """Mover's guard during a walk ashore: the events its own state reads brought in go through the sink (and
+        its staff scan) step by step, not in one batch when the walk is over."""
+        inner = self.io._inner
+        link = getattr(inner, "link", None)
+        if link is None or not hasattr(inner, "cursor"):
+            return
+        new, times = link.events[inner.cursor:], link.event_t[inner.cursor:]
+        inner.cursor = len(link.events)
+        self.observe_events(new, times, st)
+        if self._staff_reason is not None:
+            raise Abort(f"staff suspected: {self._staff_reason}")
+
+    @staticmethod
+    def _char_xy(st: dict, pos: tuple[int, int] | None) -> tuple[int, int] | None:
+        """The character's own tile (movement truth, else world.self), which the server measures ranges from;
+        `pos` (the ship's origin) only when neither is known."""
+        mpos = (st.get("movement") or {}).get("pos")
+        if mpos and len(mpos) >= 2:
+            return int(mpos[0]), int(mpos[1])
+        s = (st.get("world") or {}).get("self") or {}
+        if s.get("x") is not None and s.get("y") is not None:
+            return int(s["x"]), int(s["y"])
+        return pos
+
+    def _ship_lost(self, s_xy: tuple[int, int] | None, own_boat: dict | None, now: float) -> tuple[bool, str | None]:
+        """`(pending, why)`: our ship is gone from the world (sunk, or we were taken out of its view) or the
+        character stands off its deck. `pending` while that has lasted less than SHIP_GONE_CONFIRM_S (send nothing
+        meanwhile), then `why`. Docking and the recall home are the runner's own and end the run before the next
+        tick; death is checked before this."""
+        why = None
+        window = SHIP_GONE_CONFIRM_S
+        if own_boat is None:
+            # only a ship a 0xF6 has confirmed as ours can be lost; before that there is merely none found yet
+            why = "the ship is gone from the world" if self._ship_confirmed else "no ship under us"
+            if not self._ship_confirmed:
+                window = SHIP_FIND_S
+        elif s_xy is not None and own_boat.get("x") is not None and own_boat.get("y") is not None:
+            off = max(abs(ocean_nav.wrap_dx(int(own_boat["x"]), s_xy[0])), abs(s_xy[1] - int(own_boat["y"])))
+            if off > OFF_SHIP_TILES:
+                why = f"off the ship, {off:.0f} tiles from it"
+        if why is None:
+            self._ship_missing_since = None
+            return False, None
+        if self._ship_missing_since is None:
+            self._ship_missing_since = now
+        if now - self._ship_missing_since < window:
+            return True, None
+        return False, why
+
+    # ------------------------------------------------------------ names, cursors, war mode
+    def _name_loot(self, st: dict, me: int, now: float, *, force: bool = False) -> dict:
+        """Ask the server for the names the nets and gear in the pack and the Hold lack (fs.unnamed_loot), as the
+        client's hover does: actions.item_query, dropoff.NAME_BATCH serials a query, each waited for at most
+        dropoff.NAME_WAIT_S, NAME_BATCHES_MAX queries a pass. A net is special or crafted, and gear
+        `unidentified`, only by its name, so this runs before nets are counted and a Hold dump is planned; the
+        look for unnamed items is one pass over the world's items, made at most every NAME_CHECK_S (`force`: now),
+        and a serial is asked about once. Returns the state, re-read when something was asked."""
+        if not force and (now - self._names_checked_t) < NAME_CHECK_S:
+            return st
+        self._names_checked_t = now
+        unnamed = fs.unnamed_loot(st["world"], me, self.hold_serial)
+        self._names_asked.intersection_update(unnamed)
+        ask = [ser for ser in unnamed if ser not in self._names_asked][:dropoff_mod.NAME_BATCH * NAME_BATCHES_MAX]
+        if not ask or self.cfg.dry_run:
+            return st
+        for i in range(0, len(ask), dropoff_mod.NAME_BATCH):
+            batch = ask[i:i + dropoff_mod.NAME_BATCH]
+            self._names_asked.update(batch)
+            self.io.send(actions.item_query(*batch))
+            end = self.clock() + dropoff_mod.NAME_WAIT_S
+            answered = False
+            while not answered and self.clock() < end:
+                self.sleep(0.05)
+                _, evs = self.io.poll()
+                answered = any(
+                    ev.get("ev") == "names"
+                    and any(combat._serial(e.get("serial") or 0) in batch for e in ev.get("entries") or ())
+                    for ev in evs
+                )
+        st, _ = self.io.poll()
+        return st
+
+    def _await_new_cursor(self, prev_id, timeout_s: float) -> tuple[dict | None, dict | None]:
+        """`(cursor, state)`: the target cursor that came up after our click, within `timeout_s`. One that was
+        already up before it (`prev_id`, None when none was) is never ours to answer."""
+        end = self.clock() + timeout_s
+        while self.clock() < end:
+            self.sleep(0.1)
+            st, evs = self.io.poll()
+            for ev in evs:
+                if ev.get("ev") == "target" and ev.get("active") and ev.get("cursor_id") is not None:
+                    return ev, st
+            cur = st["world"].get("target") or {}
+            if cur.get("active") and cur.get("cursor_id") is not None and cur["cursor_id"] != prev_id:
+                return cur, st
+        return None, None
+
+    @staticmethod
+    def _cursor_up(world: dict):
+        cur = world.get("target") or {}
+        return cur.get("cursor_id") if cur.get("active") else None
+
+    def _leave_war_mode(self, world: dict, now: float) -> None:
+        """Out of war mode once nothing is being fought, as a player's own toggle (0x72): in war mode a
+        double-click on a mobile attacks it, so nothing after a fight may count on being at peace."""
+        if not (world.get("self") or {}).get("warmode"):
+            self._war_off_tries = 0
+            return
+        if self._war_off_tries >= WAR_OFF_TRIES or (now - self._war_off_t) < WAR_OFF_RETRY_S:
+            return
+        if (now - self.last_attack_t) < self.human.reaction("hotkey"):
+            return
+        self._war_off_t = now
+        self._war_off_tries += 1
+        if not self.cfg.dry_run:
+            self.io.send(actions.war_mode(False))
+
+    def _pack_heavy(self, world: dict) -> str | None:
+        """The backpack within PACK_WEIGHT_MARGIN stones of the cap (world.self weight, stats.weight_max)."""
+        s = world.get("self") or {}
+        weight, cap = s.get("weight"), (s.get("stats") or {}).get("weight_max")
+        if weight is None or not cap or weight < cap - PACK_WEIGHT_MARGIN:
+            return None
+        return f"backpack {weight}/{cap} stones"
+
+    # ------------------------------------------------------------ the harvest captcha
+    @staticmethod
+    def _open_captcha(world: dict) -> dict | None:
+        """The real harvest captcha when it is open: the captcha gump id with its answer entry and a reply
+        button besides Guide. The decoys every harvest opens (same words, no buttons) never match."""
+        cap = captcha_knowledge()
+        for g in reversed(world.get("gumps") or ()):
+            if not g.get("open") or fs.gump_id_int(g) != cap["gump_id"]:
+                continue
+            lay = parse_layout(g.get("layout") or "")
+            if cap["answer_entry_id"] in lay["entries"] and any(b != cap["guide_button"] for b in lay["buttons"]):
+                return g
+        return None
+
+    def _captcha_step(self, world: dict, pos: tuple[int, int], now: float) -> str | None:
+        """The captcha rail of loop_lumber (captcha_handoff / captcha_auto), a tick at a time. None when no
+        captcha is pending; "wait" while one is (the tick then sends only what keeps the ship and the character
+        alive); "timeout" when it stayed unsolved for CAPTCHA_TIMEOUT_S: the run ends.
+
+        A captcha is over only on the server's own word ("Captcha successful.", heard by the sink): the world
+        model closes the gump on any reply, ours or the user's, so a gump gone means answered, not solved. A fresh
+        captcha gump after an answer is a rejection: a strike, counted until the next success. Who answers is the
+        store's captcha mode, read at every captcha: `human` (the default) posts the urgent `captcha` juncture and
+        beeps (alerts.handoff) until it is solved in the client; `auto` answers from the layout (captcha.solve)
+        after a person's solving time; an unreadable layout, more than CAPTCHA_MAX_STRIKES strikes or an answer
+        the server says nothing to for CAPTCHA_REPLY_WAIT_S fall back to the human. While the human is waited
+        for the mode is read again: switched to auto, the open captcha goes to the solver."""
+        g = self._open_captcha(world)
+        c = self._captcha
+        if self._captcha_ok:
+            self._captcha_ok = False
+            self._captcha_strikes = 0
+            if c is not None:
+                log(f"captcha solved after {now - c['t0']:.0f} s ({c['mode']}); resuming")
+                if self.mem is not None:
+                    for jid in (c.get("jid"), c.get("threat_jid")):
+                        if jid is not None:
+                            self.mem.juncture_ack(jid)
+                self._captcha = c = None
+                self._captcha_resume_t = now + self.human.reaction("read")
+        if c is None:
+            if g is None:
+                return "wait" if now < self._captcha_resume_t else None
+            self.captchas += 1
+            mode = self.mem.captcha_mode() if self.mem is not None else "human"
+            if self.cfg.dry_run:
+                mode = "human"                     # a dry run answers nothing
+            c = self._captcha = {"t0": now, "mode": mode, "serial": None, "jid": None, "threat_jid": None,
+                                 "answer_at": None, "answered_t": None, "next_beep": now, "auto_failed": False,
+                                 "mode_read_t": now, "hits": (world.get("self") or {}).get("hits")}
+            self._job_event("captcha", pos, mode=mode)
+        elif (c["mode"] == "human" and not c["auto_failed"] and g is not None and self.mem is not None
+              and not self.cfg.dry_run and (now - c["mode_read_t"]) >= CAPTCHA_MODE_READ_S):
+            # the mode is read again while the human is waited for (loop_lumber.captcha_handoff does on every
+            # poll): switched to auto, the open captcha goes to the solver
+            c["mode_read_t"] = now
+            if self.mem.captcha_mode() == "auto":
+                log("captcha mode switched to auto while waiting")
+                c.update(mode="auto", serial=None, answered_t=None)
+        serial = combat._serial(g["serial"]) if g is not None else None
+        if g is not None and serial != c["serial"]:
+            # a new captcha gump: the first, or the server's answer to a wrong reply
+            if c["answered_t"] is not None:
+                self._captcha_strikes += 1
+                log(f"captcha answer rejected (strike {self._captcha_strikes})")
+            c.update(serial=serial, answer_at=None, answered_t=None)
+            if c["mode"] == "auto":
+                layout = g.get("layout") or ""
+                digits = captcha.solve(layout)
+                submit = captcha.submit_button(layout, captcha_knowledge()["guide_button"])
+                if digits is None or submit is None or self._captcha_strikes > CAPTCHA_MAX_STRIKES:
+                    log("captcha auto-solve gave up: "
+                        + ("too many rejected answers" if self._captcha_strikes > CAPTCHA_MAX_STRIKES
+                           else "no submit button" if submit is None else "layout unreadable"))
+                    c.update(mode="human", auto_failed=True)
+                else:
+                    c.update(digits=digits, submit=submit, answer_at=now + self.human.reaction("captcha"))
+        elif g is None and c["answered_t"] is None:
+            c["answered_t"] = now                  # answered in the client: its verdict is awaited like ours
+        if c["mode"] == "auto":
+            if g is not None and c["answered_t"] is None and now >= c["answer_at"]:
+                cap = captcha_knowledge()
+                c["answered_t"] = now
+                log(f"captcha answered {c['digits']!r} (auto-solved from the layout)")
+                self.io.send(actions.gump_reply(serial, cap["gump_id"], c["submit"], g.get("layout") or "",
+                                                g.get("lines") or [], texts={cap["answer_entry_id"]: c["digits"]}))
+            elif c["answered_t"] is not None and (now - c["answered_t"]) > CAPTCHA_REPLY_WAIT_S:
+                # neither "Captcha successful." nor a new captcha: the human is asked (the juncture below), with
+                # potions and evasion going on, rather than the run ended at sea
+                log(f"captcha answer got no server reply within {CAPTCHA_REPLY_WAIT_S:.0f} s: over to the human")
+                c.update(mode="human", auto_failed=True)
+        if c["mode"] == "human":
+            if c["jid"] is None and not c.get("told"):
+                c["told"] = True
+                log("CAPTCHA up: fishing paused, waiting for the solve in the client")
+                if self.mem is not None:
+                    c["jid"] = self.mem.juncture(
+                        "loop_fishing", "captcha",
+                        ("Captcha up; auto-solve did not get it through. " if c["auto_failed"] else "Captcha up; ")
+                        + "fishing paused until it is solved in the client. Meanwhile only potions, "
+                        "evasion and hull repair go out (no bandage: its target cursor would come up in the "
+                        "client you are clicking in)",
+                        severity="urgent", data={"mode": "human", "phase": self.phase,
+                                                 "auto_failed": c["auto_failed"]})
+            if now >= c["next_beep"]:
+                c["next_beep"] = now + CAPTCHA_BEEP_S
+                alerts.handoff()
+        self._set_intent("Captcha up: fishing paused until it is solved", self.phase)
+        return "timeout" if (now - c["t0"]) > CAPTCHA_TIMEOUT_S else "wait"
+
+    def _captcha_threat(self, world: dict, me: int, own_ser: int | None, pos: tuple[int, int],
+                        hazards: list[ocean_nav.Hazard], player_threats: list, now: float) -> None:
+        """Human captcha mode: an attack on us or a threat while the gump waits for the user raises one urgent
+        juncture saying so (loop_lumber's captcha wait looks for threats the same way)."""
+        c = self._captcha
+        if c is None or c["mode"] != "human" or c.get("threat_jid") is not None:
+            return
+        hits = (world.get("self") or {}).get("hits")
+        what = None
+        if player_threats:
+            what = f"{len(player_threats)} player ship(s) near: evading"
+        elif any(hz.kind == "npc_ship" and ocean_nav.ocean_dist(pos, (hz.x, hz.y)) <= NPC_CLOSE_DANGER_R
+                 for hz in hazards):
+            what = "an NPC ship within cannon range: steering clear"
+        elif hits is not None and c.get("hits") is not None and hits < c["hits"]:
+            what = f"under attack (hits {c['hits']} -> {hits}): drinking potions, not fighting back"
+        else:
+            mob = self._pick_fight_target(world, me, own_ser, now)
+            if mob is not None:
+                what = f"{mob[2]} in reach: not fighting back"
+        if hits is not None and (c.get("hits") is None or hits > c["hits"]):
+            c["hits"] = hits
+        if what is None:
+            return
+        log(f"CAPTCHA up and {what}")
+        c["threat_jid"] = True
+        if self.mem is not None:
+            c["threat_jid"] = self.mem.juncture(
+                "loop_fishing", "captcha", f"Captcha still up and {what}. Solve it in the client now",
+                severity="urgent", data={"mode": "human", "phase": self.phase, "threat": what, "pos": list(pos)})
+
+    def _hull_retreat(self, world: dict, me: int, now: float) -> bool:
+        """fc.emergency_hull_retreat on the repair clock plan_ship_repair keeps (one time base)."""
+        return fc.emergency_hull_retreat(world, me, hull_floor=self.cfg.hull_retreat_at,
+                                         clock=self.repair_clock, now=now)
+
+    def _repair_at_work(self) -> bool:
+        """A ship repair is under way: it needs the character to stand still (~10 s) and fails when he walks,
+        so no deck walk starts meanwhile."""
+        return bool(self.repair_clock.working and self.repair_clock.holding(self.clock()))
+
+    def _must_dock(self, world: dict, me: int, now: float) -> str | None:
+        """Why the ship has to be docked and the run ended at home, else None: finish requested, the shift's
+        limit, the agent gate's wind-down, a critical hull, low supplies."""
+        _, finish = self._stop_requested(now)
+        if finish or self._time_up(now):
+            return "shift limit / finish requested"
+        if self.wind_down is not None:
+            return self.wind_down
+        if self._hull_retreat(world, me, now):
+            return "critical hull"
+        if self._boarder_stuck is not None:
+            return self._boarder_stuck
+        sup = boat_dock.supply_check(world, me)
+        if not sup.ok:
+            return "low supplies: " + ", ".join(sup.missing)
+        return None
+
     # ------------------------------------------------------------ world state helpers
     def _me_and_boat(self, st: dict) -> tuple[int, tuple[int, int] | None, int | None, dict | None]:
         w = st["world"]
@@ -270,56 +945,61 @@ class FishingLoop:
 
         own_ser = None
         own_boat = None
-        for bk, b in (w.get("boats") or {}).items():
-            if me_key and me_key in (b.get("passengers") or ()):
-                own_ser = combat._serial(bk)
-                own_boat = dict(b)
-                break
-        if own_ser is None and self.own_ship_serial is not None:
-            bk = f"0x{self.own_ship_serial:08X}"
-            if bk in (w.get("boats") or {}):
-                own_ser = self.own_ship_serial
-                own_boat = dict(w["boats"][bk])
+        boats = w.get("boats") or {}
+        known = self.own_ship_serial if self._ship_confirmed else None
+
+        def from_multi(it: dict) -> dict:
+            # a ship with no 0xF6 yet: its multi graphic's low 2 bits are its facing (N/E/S/W)
+            return {
+                "facing": (int(it.get("graphic") or 0) & 3) * 2, "moving": 0, "speed": 0,
+                "x": it.get("x"), "y": it.get("y"), "z": it.get("z"),
+                "passengers": [me_key] if me_key else [],
+            }
+
+        if known is not None:
+            # Our ship, once a 0xF6 carrying us has named it, is that serial: gone from both world.boats and
+            # world.items it is gone (sunk, or we were taken away from it), and no other ship is taken for it.
+            bk = f"0x{known:08X}"
+            if bk in boats:
+                own_ser = known
+                own_boat = dict(boats[bk])
             elif bk in items and items[bk].get("data_type") == 2:
-                # Stationary turns send 0x1D + 0xF3: boat leaves world['boats'] until next 0xF6,
-                # while world['items'][bk] holds the updated multi graphic (low 2 bits = N/E/S/W).
-                it = items[bk]
-                own_ser = self.own_ship_serial
-                own_boat = {
-                    "facing": (int(it.get("graphic") or 0) & 3) * 2,
-                    "moving": 0,
-                    "speed": 0,
-                    "x": it.get("x"),
-                    "y": it.get("y"),
-                    "z": it.get("z"),
-                    "passengers": [me_key] if me_key else [],
-                }
-        if own_ser is None and self_pos is not None:
-            # First tick after starting already onboard a stopped ship: find our ship multi underneath us
-            best_d = 9
+                own_ser = known                  # first seen stationary, or re-sent after leaving view
+                own_boat = from_multi(items[bk])
+        if me_key and (own_boat is None or me_key not in (own_boat.get("passengers") or ())):
+            # A 0xF6 that carries us names the ship we ride: it confirms the serial
+            for bk, b in boats.items():
+                if me_key in (b.get("passengers") or ()):
+                    own_ser = combat._serial(bk)
+                    own_boat = dict(b)
+                    if not self._ship_confirmed:
+                        self._ship_confirmed = True
+                        # its passenger list names our Hold too: a Hold guessed before now is looked for again
+                        listed = fs.find_hold(w, own_ser, None)
+                        if listed is not None and listed != self.hold_serial:
+                            if self.hold_serial is not None:
+                                log(f"our Hold is 0x{listed:08X} (the ship's 0xF6), not 0x{self.hold_serial:08X}")
+                            self.hold_serial = listed
+                    break
+        if own_ser is None and not self._ship_confirmed and self_pos is not None:
+            # No 0xF6 has carried us yet (aboard a ship that hasn't moved since we saw it): the ship multi whose
+            # deck we stand on. A guess, made afresh on every read until a 0xF6 confirms it, and never a ship we
+            # merely stand beside (another's at the same dock).
             for k, it in items.items():
                 if it.get("container") is not None or it.get("data_type") != 2 or it.get("z") != -5:
                     continue
                 if (it.get("graphic") or 0) >= 0x60:
                     continue
-                x, y = it.get("x"), it.get("y")
-                if x is None or y is None:
+                if it.get("x") is None or it.get("y") is None:
                     continue
-                d = max(abs(x - self_pos[0]), abs(y - self_pos[1]))
-                if d < best_d:
-                    best_d = d
-                    own_ser = combat._serial(k)
-                    own_boat = {
-                        "facing": (int(it.get("graphic") or 0) & 3) * 2,
-                        "moving": 0,
-                        "speed": 0,
-                        "x": x,
-                        "y": y,
-                        "z": -5,
-                        "passengers": [me_key] if me_key else [],
-                    }
+                guess = from_multi(it)
+                x0, x1, y0, y1 = self._deck_bounds(guess)
+                if x0 <= self_pos[0] <= x1 and y0 <= self_pos[1] <= y1:
+                    own_ser, own_boat = combat._serial(k), guess
+                    break
         if own_ser is not None:
-            self.own_ship_serial = own_ser
+            if self._ship_confirmed or not self._ashore:
+                self.own_ship_serial = own_ser   # ashore or launching, a guess is never kept
             it = items.get(f"0x{own_ser:08X}")
             if own_boat is not None and it and it.get("data_type") == 2 and it.get("graphic") is not None:
                 # 0xF3 graphic updates immediately on stationary turns even if world['boats'] lags
@@ -331,8 +1011,10 @@ class FishingLoop:
             pos = (int(own_boat["x"]), int(own_boat["y"]))
         else:
             pos = self_pos
-        if self.hold_serial is None and pos is not None:
-            self.hold_serial = fs.find_hold(w, own_ser, pos)
+        if self.hold_serial is None and self_pos is not None and own_ser is not None and not self._ashore:
+            # our own ship's (its 0xF6 list, else the hatch on the footprint of the ship under our tile), never
+            # one seen from the shore or on a ship alongside; None until the world model has it
+            self.hold_serial = boat_dock.find_own_hold(w, self_pos)
         return me, pos, own_ser, own_boat
 
     def _in_view_ship_hazards(self, world: dict, own_ser: int | None) -> list[ocean_nav.Hazard]:
@@ -345,6 +1027,7 @@ class FishingLoop:
         items = world.get("items") or {}
         seen: set[str] = set()
         # 1. Live moving/tracked boats from S2C 0xF6
+        mobiles = world.get("mobiles") or {}
         for k, b in boats.items():
             if k == own_key:
                 continue
@@ -353,6 +1036,13 @@ class FishingLoop:
                 continue
             seen.add(k)
             hazards.append(ocean_nav.Hazard(x, y, radius=14.0, weight=250.0, hard=True, kind="ship_hull"))
+            # A ship carrying a friendly player (notoriety 2: our guild or alliance, green) and no hostile one
+            # (3 gray, 4 criminal, 5 enemy, 6 murderer) is a friend's: its hull is in the way, its cannons aren't
+            # a danger to keep clear of or flee from
+            players = [m for m in (mobiles.get(p) for p in b.get("passengers") or ())
+                       if m and (m.get("flags") or 0) & 0x20]
+            if self._friends_ship(players):
+                continue
             hazards.append(ocean_nav.Hazard(x, y, radius=IN_VIEW_NPC_RADIUS, weight=85.0, hard=False, kind="npc_ship"))
         # 2. Stationary ship multis seen via S2C 0xF3 that haven't sent 0xF6 yet
         for k, it in items.items():
@@ -363,8 +1053,24 @@ class FishingLoop:
                 x, y = it.get("x"), it.get("y")
                 if x is not None and y is not None:
                     hazards.append(ocean_nav.Hazard(x, y, radius=14.0, weight=250.0, hard=True, kind="ship_hull"))
+                    # no 0xF6, so no passenger list: its crew are the players standing within its hull (a box
+                    # along the facing its multi graphic's low 2 bits give)
+                    hw, hl = HULL_HALF_WIDTH, HULL_HALF_LENGTH
+                    rx, ry = (hw, hl) if (g & 1) == 0 else (hl, hw)
+                    crew = [m for m in mobiles.values()
+                            if (m.get("flags") or 0) & 0x20 and m.get("x") is not None and m.get("y") is not None
+                            and abs(ocean_nav.wrap_dx(x, m["x"])) <= rx and abs(m["y"] - y) <= ry]
+                    if self._friends_ship(crew):
+                        continue
                     hazards.append(ocean_nav.Hazard(x, y, radius=IN_VIEW_NPC_RADIUS, weight=85.0, hard=False, kind="npc_ship"))
         return hazards
+
+    @staticmethod
+    def _friends_ship(players: list[dict]) -> bool:
+        """A ship's players make it a friend's: one of ours aboard (notoriety 2: guild or alliance, green) and
+        no attackable one (3 gray, 4 criminal, 5 enemy, 6 murderer)."""
+        return (any(m.get("notoriety") == 2 for m in players)
+                and not any(m.get("notoriety") in combat.ATTACKABLE_NOTORIETY for m in players))
 
     @staticmethod
     def _route_hits_npc(
@@ -519,15 +1225,73 @@ class FishingLoop:
 
     # ------------------------------------------------------------ routing & helm execution
     def _plan_route(self, pos: tuple[int, int], goal: tuple[int, int], hazards: list[ocean_nav.Hazard]) -> bool:
+        """Plan `self.route` to `goal`. One OceanMap.route call: its min_clearance is a cost, not a wall, so it
+        takes a one-cell channel where that is the way, and a failure is remembered there (asking again is a
+        lookup). A search that soft zones (ships' danger rings, remembered player ships) spent its budget on is
+        asked once more with the hard obstacles only: a way through a zone to keep clear of beats none."""
         pts = self.om.route(pos, goal, hazards=hazards, min_clearance=2, allow_wrap=True)
         if not pts:
-            pts = self.om.route(pos, goal, hazards=hazards, min_clearance=1, allow_wrap=True)
+            hard = [hz for hz in hazards if hz.hard]
+            if len(hard) != len(hazards):
+                pts = self.om.route(pos, goal, hazards=hard, min_clearance=2, allow_wrap=True)
         if not pts:
             return False
         self.route = pts
         self.route_idx = 1 if len(pts) > 1 and ocean_nav.ocean_dist(pos, pts[0]) <= WAYPOINT_ARRIVAL_R else 0
         self.route_goal = goal
+        self._escape_route = False
         return True
+
+    def _route_to(self, pos: tuple[int, int], goal: tuple[int, int], hazards: list[ocean_nav.Hazard]) -> bool:
+        """Water connects us to `goal` (OceanMap.reachable: a label lookup) and a route to it is planned: it is
+        `self.route` then. The `reachable=` of the dock pickers, so the dock picked is one we can sail to; the
+        ship is never pointed straight at a goal no route reaches."""
+        return bool(self.om.reachable(pos, goal)) and self._plan_route(pos, goal, hazards)
+
+    def _corpse_leg(self, boat_xy: tuple[int, int], goal: tuple[int, int], hazards: list[ocean_nav.Hazard]) -> bool:
+        """The ship's move beside a corpse: a planned route; where the planner has none (its start or goal inside
+        a spot's hard zone), one straight leg, but only up to CORPSE_DIRECT_MAX tiles and with every tile of its
+        line on sailable water. False when neither is to be had: the caller leaves the corpse."""
+        if self._plan_route(boat_xy, goal, hazards):
+            return True
+        dist = ocean_nav.ocean_dist(boat_xy, goal)
+        if dist > CORPSE_DIRECT_MAX:
+            return False
+        dx, dy = ocean_nav.wrap_dx(boat_xy[0], goal[0]), goal[1] - boat_xy[1]
+        steps = max(1, int(math.ceil(dist)))
+        for i in range(1, steps + 1):
+            if not self.om.is_sailable(boat_xy[0] + dx * i / steps, boat_xy[1] + dy * i / steps):
+                return False
+        self.route, self.route_idx, self.route_goal = [goal], 0, goal
+        return True
+
+    def _unreachable_spot(self, xy: tuple[int, int]) -> None:
+        """No route to this Fishing Spot: into recent_spots at once, so its arrow isn't planned for every tick."""
+        log(f"no route to Fishing Spot {xy}: skipping it")
+        self.recent_spots = (self.recent_spots + [xy])[-RECENT_SPOTS_MAX:]
+
+    def _stuck(self, pos: tuple[int, int], now: float, why: str) -> str:
+        """The ship cannot be sailed from here: stop and hand over (`stuck_at_sea`, end_reason `stalled`)."""
+        self._stop_ship(now)
+        log(f"stuck at {pos} ({why}): stopped")
+        self._juncture("stuck_at_sea", "attention",
+                       f"{self.cfg.ship_name} is stuck at {pos[0]},{pos[1]}: {why}; stopped",
+                       pos=list(pos), why=why, phase=self.phase)
+        self._job_event("stuck_at_sea", pos, why=why, phase=self.phase)
+        self.end_reason = "stalled"
+        self._set_intent("Stopped: stuck at sea", "stopped")
+        return "stopped"
+
+    def _no_dock(self, pos: tuple[int, int], now: float, why: str) -> str:
+        """No friendly dock can be sailed to from here: stop and hand over, never sail blind at one."""
+        self._stop_ship(now)
+        log(f"no reachable dock from {pos} ({why}): stopped")
+        self._juncture("stuck_at_sea", "attention",
+                       f"No friendly dock is reachable from {pos[0]},{pos[1]} ({why}); {self.cfg.ship_name} stopped",
+                       pos=list(pos), why=why, phase=self.phase)
+        self.end_reason = "stalled"
+        self._set_intent("Stopped: no reachable dock", "stopped")
+        return "stopped"
 
     def _spot_standoff_goal(
         self,
@@ -568,6 +1332,17 @@ class FishingLoop:
         """Advance along `self.route`. Returns `(arrived, stalled_abort)`."""
         if not self.route:
             return False, False
+        if self._server_quiet:
+            # the server is silent (a hitch: 36 s seen live): what the helm sent is neither refused nor confirmed,
+            # so nothing is sent into it and no stall is counted; the tick that hears it again resets the helm
+            return False, False
+        if (self._escape_route and self._escape_threats and (now - self._evade_plan_t) >= EVADE_DIRECT_REPLAN_S
+                and self._legs_covered(pos, self.route[self.route_idx:], hazards)):
+            # a hull has come to lie on the escape's legs (any hull: a friend's is as solid): the escape is
+            # planned again with it known, since these legs are not replanned like an ordinary route's
+            if not self._plan_escape(pos, self._escape_threats, hazards, now, dist=self._escape_dist):
+                self._stop_ship(now)
+                return False, False
         facing = int((boat or {}).get("facing") or 0)
         speed = boat_ctl.boat_speed_tps(boat)
         while self.route_idx < len(self.route) - 1 and ocean_nav.ocean_dist(pos, self.route[self.route_idx]) <= WAYPOINT_ARRIVAL_R:
@@ -603,7 +1378,9 @@ class FishingLoop:
             self.stats.stalls += 1
             if self.helm.stall_count >= STALL_ABORT_LIMIT:
                 return False, True
-            if self.route_goal is not None:
+            # (an escape's legs each keep their distance from the threat: a route planned afresh to their end
+            # would not; the evade phase plans the escape again itself)
+            if self.route_goal is not None and not self._escape_route:
                 self._plan_route(pos, self.route_goal, hazards + self.helm.blocked_hazards(now))
         if act.arrived and is_last:
             self.route = []
@@ -611,10 +1388,266 @@ class FishingLoop:
             return True, False
         return False, False
 
+    @staticmethod
+    def _legs_covered(pos: tuple[int, int], legs: list[tuple[int, int]], hazards: list[ocean_nav.Hazard]) -> bool:
+        """A hard hazard we are not already inside of lies on the way from `pos` along `legs`."""
+        hard = [hz for hz in hazards if hz.hard and ocean_nav.ocean_dist(pos, (hz.x, hz.y)) > hz.radius]
+        if not hard:
+            return False
+        a = (float(pos[0]), float(pos[1]))
+        for b in legs:
+            dx, dy = ocean_nav.wrap_dx(a[0], b[0]), b[1] - a[1]
+            seg2 = dx * dx + dy * dy
+            for hz in hard:
+                adx, ady = ocean_nav.wrap_dx(a[0], hz.x), hz.y - a[1]
+                t = 0.0 if seg2 <= 1e-6 else max(0.0, min(1.0, (adx * dx + ady * dy) / seg2))
+                if math.hypot(adx - t * dx, ady - t * dy) <= hz.radius:
+                    return True
+            a = (float(b[0]), float(b[1]))
+        return False
+
     def _stop_ship(self, now: float):
         cmd = self.helm.stop(now)
         if cmd and not self.cfg.dry_run:
             boat_ctl.send_cmd(self.io, cmd)
+
+    # ------------------------------------------------------------ evasion without a waypoint
+    def _escape_heading(
+        self,
+        pos: tuple[int, int],
+        threats: list[tuple[float, float]],
+        hazards: list[ocean_nav.Hazard],
+    ) -> tuple[int, int] | None:
+        """A waypoint straight away from the nearest of `threats`, for when there is no evasion waypoint or no
+        route to it (a strait, a harbour): the 8-way heading directly away, else the one 45 degrees to either
+        side, the first with EVADE_DIRECT_MIN tiles of sailable water clear of hard hazards ahead, as far along
+        it as that holds (to EVADE_DIRECT_RUN). None when all three run into land."""
+        nearest = min(threats, key=lambda t_xy: ocean_nav.ocean_dist(pos, t_xy))
+        away = ocean_nav.ocean_dir(nearest, pos)
+        hard = [hz for hz in hazards if hz.hard]
+        x_max, y_max = self.om.w * self.om.cell, self.om.h * self.om.cell
+        for d in (away, (away + 1) & 7, (away - 1) & 7):
+            dx, dy = ocean_nav.DIR_DELTAS[d]
+            run = 0
+            for step in range(4, EVADE_DIRECT_RUN + 1, 4):
+                px, py = pos[0] + dx * step, pos[1] + dy * step
+                if not (0 <= px < x_max and 0 <= py < y_max) or not self.om.is_sailable(px, py):
+                    break
+                if any(ocean_nav.ocean_dist((px, py), (hz.x, hz.y)) <= hz.radius for hz in hard):
+                    break
+                run = step
+            if run >= EVADE_DIRECT_MIN:
+                return int(pos[0] + dx * run), int(pos[1] + dy * run)
+        return None
+
+    def _plan_escape(
+        self,
+        pos: tuple[int, int],
+        threats: list[tuple[float, float]],
+        hazards: list[ocean_nav.Hazard],
+        now: float,
+        *,
+        dist: int,
+    ) -> bool:
+        """Plan the route away from `threats`: the legs of OceanMap.evasion_route, followed as they are (each
+        keeps its distance from every threat; a route of our own to their end point knows the threats only as a
+        cost and may pass them), else straight along _escape_heading (`_evade_direct`). False, with the route
+        emptied, when neither is to be had: the caller stops the ship rather than keep its last heading."""
+        self._evade_plan_t = now
+        self._escape_route = True
+        self._escape_threats, self._escape_dist = list(threats), dist
+        legs = self.om.evasion_route(pos, threats, hazards=tuple(hazards), dist=dist)
+        if legs:
+            self.route = [(int(x), int(y)) for x, y in legs]
+            # the first point is the start cell's centre: behind us already
+            self.route_idx = 1 if (len(legs) > 1
+                                   and ocean_nav.ocean_dist(pos, self.route[0]) <= WAYPOINT_ARRIVAL_R) else 0
+            self.route_goal = self.route[-1]
+            self._evade_direct = False
+            return True
+        self._evade_direct = True
+        wp = self._escape_heading(pos, threats, hazards)
+        if wp is None:
+            self.route, self.route_idx, self.route_goal = [], 0, None
+            return False
+        self.route, self.route_idx, self.route_goal = [wp], 0, wp
+        return True
+
+    # ------------------------------------------------------------ a spot out of reach
+    def _spot_phase(self) -> str:
+        """Back to the spot we hold (its fish phase also closes a fished-out one, with the bookkeeping), else sail."""
+        return "fish" if self.target_spot is not None else "sail"
+
+    def _abandon_spot(self) -> None:
+        """Give the spot up: into recent_spots so the Spyglass doesn't pick it again, and back to sailing."""
+        if self.target_spot is not None:
+            self.recent_spots = (self.recent_spots + [self.target_spot])[-RECENT_SPOTS_MAX:]
+        self.target_spot = None
+        self._spawned_spot_xy = None
+        self._closing_in = False
+        self._spot_done = False
+        self.fisher.reset()
+        self.route, self.route_idx, self.route_goal = [], 0, None
+        self.phase = "sail"
+
+    def _closer_standoff(
+        self,
+        pos: tuple[int, int],
+        spot: tuple[int, int],
+        hazards: list[ocean_nav.Hazard],
+    ) -> tuple[int, int] | None:
+        """Where the ship moves to bring the character into reach of `spot`: a standoff tile nearer the spot than
+        we are, else CLOSE_IN_NUDGE tiles straight toward it; a real move either way (CLOSE_IN_MIN_MOVE tiles from
+        here) and never within SPOT_KEEP_OFF of the spot's centre. None when the ship can't get closer."""
+        d_now = ocean_nav.ocean_dist(pos, spot)
+        ring_max = min(7.5, d_now - CLOSE_IN_MIN_MOVE)
+        if ring_max >= SPOT_KEEP_OFF:
+            pt = self.om.spot_standoff_point(
+                spot, min_dist=SPOT_KEEP_OFF, max_dist=ring_max, ideal_dist=min(6.0, ring_max),
+                min_clearance=2, prefer_from=pos, hazards=hazards,
+            )
+            if pt is not None and ocean_nav.ocean_dist(pos, pt) >= CLOSE_IN_MIN_MOVE:
+                return pt
+        step = min(CLOSE_IN_NUDGE, d_now - SPOT_KEEP_OFF)
+        if step >= CLOSE_IN_MIN_MOVE:
+            dx, dy = ocean_nav.wrap_dx(pos[0], spot[0]), spot[1] - pos[1]
+            gx, gy = int(round(pos[0] + dx / d_now * step)), int(round(pos[1] + dy / d_now * step))
+            if self.om.is_sailable(gx, gy):
+                return gx, gy
+        return None
+
+    def _close_in_on_spot(
+        self,
+        w: dict,
+        pos: tuple[int, int],
+        s_xy: tuple[int, int],
+        own_boat: dict | None,
+        hazards: list[ocean_nav.Hazard],
+        now: float,
+    ) -> str:
+        """The spot is out of the character's reach (the server's "You must be closer", or its props in view
+        beyond fs.FISHING_RANGE of his tile). At most CLOSE_IN_MAX times per spot, then it is given up: a few deck
+        steps toward the prop first; when those don't bring him nearer, the ship to a closer standoff (`to_spot`
+        with `_closing_in`, which hands back only after the ship moved, stalled or timed out)."""
+        if self._repair_at_work():
+            return self.phase                  # a repair needs him still: the close-in waits, uncounted
+        spot = self.target_spot
+        if self._closer_spot != spot:
+            self._closer_spot, self._closer_n = spot, 0
+        self._closer_n += 1
+        self.fisher.need_closer = False
+        if self._closer_n >= CLOSE_IN_MAX:
+            log(f"Fishing Spot {spot} still out of reach on try {self._closer_n}: leaving it")
+            self._abandon_spot()
+            return self.phase
+        far = fs.find_spot_target(w, s_xy, max_range=SPOT_SIGHT_R, spot_pos=spot)
+        aim = (int(far[1]["x"]), int(far[1]["y"])) if far is not None else spot
+        d_before = max(abs(aim[0] - s_xy[0]), abs(aim[1] - s_xy[1]))
+        p_after = self._step_on_deck_toward(aim, own_boat=own_boat, max_steps=6, allow_sidestep=True, stop_dist=4)
+        if p_after is not None and max(abs(aim[0] - p_after[0]), abs(aim[1] - p_after[1])) < d_before:
+            return self.phase
+        goal = self._closer_standoff(pos, spot, hazards)
+        if goal is None:
+            log(f"Fishing Spot {spot} out of reach and no closer water for the ship: leaving it")
+            self._abandon_spot()
+            return self.phase
+        if not self._plan_route(pos, goal, hazards):
+            self.route, self.route_idx, self.route_goal = [goal], 0, goal
+        self._closing_in = True
+        self._close_in_t = now
+        self.phase = "to_spot"
+        return self.phase
+
+    # ------------------------------------------------------------ ship hotbars, Hold & Spyglass upkeep
+    @staticmethod
+    def _gump_open(world: dict, gump_id: int) -> bool:
+        return any(g.get("open") and fs.gump_id_int(g) == gump_id for g in world.get("gumps") or ())
+
+    def _ready_ship_aboard(self, st: dict) -> dict:
+        """Started aboard: bring up what boat_dock.startup_ship does after a launch and is missing now. The ship
+        hotbars (Hull/Sails/Guns and the repair cooldown are read from them) only when their gumps aren't open,
+        and the Hold opened once so its contents are known; the Spyglass and Continuous Search are the per-tick
+        upkeep's (_ship_ui_upkeep)."""
+        if self.cfg.dry_run:
+            return st
+        for cmd, gump_id in (("[ShipHotbars", fc.GUMP_SHIP_STATUS), ("[AbilitiesHotbar", fc.GUMP_SHIP_ABILITIES)):
+            if self._gump_open(st["world"], gump_id):
+                continue
+            boat_ctl.send_cmd(self.io, cmd)
+            self.sleep(0.3 + self.human.reaction("hotkey"))
+            st, _ = self.io.poll()
+        st = self._open_pack(st)
+        return self._open_hold(st)
+
+    def _open_pack(self, st: dict) -> dict:
+        """The backpack opened, as a player opens it (its double-click, answered by the server's 0x24), when the
+        client has neither opened it this session nor been sent anything in it: until then the world model shows
+        an empty pack, and every supply would read as missing."""
+        w = st["world"]
+        me = combat._serial((w.get("self") or {}).get("serial") or 0)
+        items = w.get("items") or {}
+        pack = combat.backpack(items, me)
+        if pack is None or self.cfg.dry_run:
+            return st
+        pk = f"0x{pack:08X}"
+        if pk in (w.get("containers") or ()) or any(it.get("container") == pk for it in items.values()):
+            return st
+        log("backpack not opened this session: opening it")
+        return boat_dock._open_container_wait(self.io, pack, clock=self.clock, sleep=self.sleep)
+
+    def _hold_loaded(self, world: dict) -> bool:
+        """The Ship's Hold was opened this session, so the world model has its contents (world.containers)."""
+        return self.hold_serial is not None and f"0x{self.hold_serial:08X}" in (world.get("containers") or ())
+
+    def _open_hold(self, st: dict) -> dict:
+        """The Ship's Hold opened (a deck walk to within 2 tiles of its hatch, its double-click) when it never
+        was: an unopened Hold is not an empty one, its nets and loot are merely unknown. Returns the state;
+        _hold_loaded tells whether it opened."""
+        hold = self.hold_serial
+        if hold is None or self.cfg.dry_run or self._hold_loaded(st["world"]):
+            return st
+        _, _, _, own_boat = self._me_and_boat(st)
+        hit = (st["world"].get("items") or {}).get(f"0x{hold:08X}") or {}
+        if hit.get("x") is not None and hit.get("y") is not None:
+            self._step_on_deck_toward((int(hit["x"]), int(hit["y"])), own_boat=own_boat, max_steps=10)
+        st = boat_dock._open_container_wait(self.io, hold, clock=self.clock, sleep=self.sleep)
+        if not self._hold_loaded(st["world"]):
+            log(f"the Ship's Hold 0x{hold:08X} did not open")
+        return st
+
+    def _ship_ui_upkeep(self, w: dict, me: int, spy, now: float) -> bool:
+        """Every at-sea tick, at most one packet: the Spyglass reopened when its gump is gone and Continuous
+        Search turned back on (the 82-tile player-ship radar), then a missing ship hotbar brought back up (tries
+        SHIP_UI_RETRY_S apart, doubling). True when it used an item (the Spyglass's double-click)."""
+        if spy is None:
+            self._spy_pending = None
+            if (now - self.last_spy_open_t) >= self._spy_retry_s:
+                spies = healing.in_pack(w, me, fs.SPYGLASS_GRAPHIC)
+                if spies:
+                    self.last_spy_open_t = now
+                    self._spy_retry_s = SPYGLASS_RETRY_S + self.human.reaction("use")
+                    if not self.cfg.dry_run:
+                        self.io.send(actions.dclick(spies[0][0]))
+                    return True
+        elif not spy.continuous and (now - self.last_spy_open_t) >= self._spy_retry_s:
+            spy_g = fs.find_spyglass_gump(w)
+            if spy_g and self._humanized_spyglass_click(spy, spy_g, spy.toggle_continuous_button, now):
+                self.last_spy_open_t = now
+                self._spy_retry_s = SPYGLASS_RETRY_S + self.human.reaction("use")
+            return False
+        if now < self._ui_next_t:
+            return False
+        for cmd, gump_id in (("[ShipHotbars", fc.GUMP_SHIP_STATUS), ("[AbilitiesHotbar", fc.GUMP_SHIP_ABILITIES)):
+            if not self._gump_open(w, gump_id):
+                self._ui_tries += 1
+                self._ui_next_t = (now + min(300.0, SHIP_UI_RETRY_S * 2 ** (self._ui_tries - 1))
+                                   + self.human.reaction("use"))
+                if not self.cfg.dry_run:
+                    boat_ctl.send_cmd(self.io, cmd)
+                return False
+        self._ui_tries = 0
+        self._ui_next_t = now + 2.0
+        return False
 
     # ------------------------------------------------------------ Castaway rescue & opportunistic crate
     def _resolve_castaway_town(self, ca: fs.CastawayInfo, world: dict) -> str | None:
@@ -627,7 +1660,12 @@ class FishingLoop:
         if self.cfg.dry_run:
             return None
         ck = f"0x{ca.serial:08X}"
+        # A click on a mobile as the stock client sends it (agent_link.look_at): 0x09 with its 0x34 status
+        # request, and the 0x98 name request while the client has no name for it
         self.io.send(actions.single_click(ca.serial))
+        self.io.send(actions.status_request(ca.serial))
+        if not ((world.get("mobiles") or {}).get(ck) or {}).get("name"):
+            self.io.send(actions.name_request(ca.serial))
         deadline = self.clock() + 1.2
         while self.clock() < deadline:
             self.sleep(0.15)
@@ -645,7 +1683,37 @@ class FishingLoop:
             if town:
                 self.castaway_towns[ca.serial] = town
                 return town
+        # still unknown: a bounded number of clicks, then this castaway is left alone
+        clicks = self._town_clicks[ca.serial] = self._town_clicks.get(ca.serial, 0) + 1
+        if clicks >= TOWN_CLICK_TRIES:
+            log(f"castaway 0x{ca.serial:08X} names no town after {clicks} clicks: skipping it")
+            self.skipped_castaways.add(ca.serial)
         return None
+
+    def _dock_ship(self, st: dict, dm_xy: tuple[int, int] | None, own_boat: dict | None, now: float) -> None:
+        """Dock Ship at the Dockmaster, DOCK_SHIP_TRIES times at most. A DockError that is not about range (a
+        reply or a menu lost in a world save) must not end the run with the ship afloat: the state is read again
+        first, for the server may have docked the ship all the same (its line heard by the sink, or our ship gone
+        from the world), and only otherwise is the click made again."""
+        self._docked_heard = False
+        for attempt in range(1, DOCK_SHIP_TRIES + 1):
+            try:
+                self._dock_action_with_close_in(
+                    lambda: boat_dock.dock_ship(self.io, clock=self.clock, sleep=self.sleep),
+                    st, dm_xy, own_boat, now,
+                )
+                return
+            except boat_dock.DockTooFarError:
+                raise
+            except boat_dock.DockError as e:
+                st, _ = self.io.poll()
+                if self._docked_heard or self._me_and_boat(st)[3] is None:
+                    log(f"Dock Ship: {e}; the ship is docked all the same")
+                    return
+                if attempt == DOCK_SHIP_TRIES:
+                    raise
+                log(f"Dock Ship failed ({e}); trying again ({attempt + 1} of {DOCK_SHIP_TRIES})")
+                self.sleep(2.0 + self.human.reaction("between"))
 
     def _start_castaway_delivery(
         self,
@@ -661,12 +1729,14 @@ class FishingLoop:
             return False
         pick = boat_dock.pick_town_dock(
             town, pos, self.om, mem_con=self.mem.con if self.mem else None, exclude_lawless=True,
+            reachable=lambda ap_c: self._route_to(pos, ap_c, hazards),
         )
         if pick is None:
             return False
         town_dm, ap = pick
-        if not self._plan_route(pos, ap, hazards):
+        if (self.route_goal != ap or not self.route) and not self._route_to(pos, ap, hazards):
             return False
+        self._castaway_arrived = False
         self.castaway_escort_town = town
         self.castaway_dock = town_dm
         self.castaway_dest = ap
@@ -783,39 +1853,67 @@ class FishingLoop:
                 self._step_on_deck_toward(dm_xy, own_boat=boat_c, max_steps=10, allow_sidestep=True, stop_dist=4)
         raise last_err
 
-    def _piggyback_shipping_crate(self, st: dict, me: int, pos: tuple[int, int], dm: dict, now: float) -> bool:
+    def _crate_left(self, me: int) -> None:
+        """A Shipping Crate has emptied the Hold: what a full Hold refused may go in now (the refusal counts are
+        dropped), and the nets still with us are the count the next ones are new against."""
+        self._lift_fails.clear()
+        st, _ = self.io.poll()
+        self._prev_special_nets = fs.count_special_nets(st["world"], me, self.hold_serial)
+
+    def _piggyback_shipping_crate(self, st: dict, me: int, pos: tuple[int, int], dm: dict,
+                                  now: float) -> bool | None:
         """Whenever already stopped beside a friendly (non-lawless) Dockmaster, dump backpack loot
-        to Hold and fire a Shipping Crate (250 gp, zero launch cooldown) if Hold has loot."""
+        to Hold and fire a Shipping Crate (250 gp, zero launch cooldown) if Hold has loot. True: a crate left;
+        False: none did; None: the dump is not finished (a few items a tick), call again next tick: the crate
+        goes out with everything in it, not part-filled."""
         if dm.get("id") in boat_dock.LAWLESS_DOCK_IDS:
             return False
         w = st["world"]
-        self._organize_loot(w, me)
+        if self._organize_loot(w, me):
+            return None
         if not self.cfg.dry_run:
             st, _ = self.io.poll()
+            st = self._open_hold(st)            # an unopened Hold is not an empty one
             w = st["world"]
         hold_cnt = fs.hold_item_count(w, self.hold_serial)[0] if self.hold_serial is not None else 0
         nets = fs.count_special_nets(w, me, self.hold_serial)
         if hold_cnt <= 0 and nets <= 0:
             return False
-        if not self.cfg.dry_run:
-            _, _, _, boat_now = self._me_and_boat(st)
-            dm_xy = (int(dm["x"]), int(dm["y"])) if (dm.get("x") is not None and dm.get("y") is not None) else None
-            try:
-                self._dock_action_with_close_in(
-                    lambda: boat_dock.send_shipping_crate(self.io, clock=self.clock, sleep=self.sleep),
-                    st, dm_xy, boat_now, now,
-                )
-            except Exception as e:
-                log(f"piggyback shipping crate skipped at {dm.get('name')}: {e}")
-                return False
+        if dm.get("id"):
+            self.last_opportunistic_crate_t[dm["id"]] = now
+        if self.cfg.dry_run:
+            log(f"[dry-run] would send a Shipping Crate at {dm.get('name')} ({hold_cnt} hold items, {nets} nets)")
+            return False
+        _, _, _, boat_now = self._me_and_boat(st)
+        dm_xy = (int(dm["x"]), int(dm["y"])) if (dm.get("x") is not None and dm.get("y") is not None) else None
+        try:
+            res = self._dock_action_with_close_in(
+                lambda: boat_dock.send_shipping_crate(self.io, clock=self.clock, sleep=self.sleep),
+                st, dm_xy, boat_now, now,
+            )
+        except Exception as e:
+            log(f"piggyback shipping crate skipped at {dm.get('name')}: {e}")
+            return False
+        if not self._crate_sent(res):
+            log(f"piggyback shipping crate at {dm.get('name')}: nothing sent ({self._crate_refusal(res)})")
+            return False
         self.stats.crates_sent += 1
         self._job_event("shipping_crate", pos, dock=dm.get("name"), crates=self.stats.crates_sent,
                         special_nets=self.stats.special_nets_looted, opportunistic=True)
-        self._prev_special_nets = 0
-        if dm.get("id"):
-            self.last_opportunistic_crate_t[dm["id"]] = now
+        self._crate_left(me)
         log(f"piggyback Shipping Crate sent at {dm.get('name')} ({hold_cnt} hold items, {nets} nets)")
         return True
+
+    @staticmethod
+    def _crate_sent(res) -> bool:
+        """boat_dock.send_shipping_crate's result is a crate that left: `ok` and not `empty`."""
+        return bool(res) and bool(res.get("ok")) and not res.get("empty")
+
+    @staticmethod
+    def _crate_refusal(res) -> str:
+        res = res or {}
+        return ("the Hold is empty" if res.get("empty") else "no gold for it" if res.get("no_gold")
+                else res.get("message") or "no confirmation")
 
     def _try_enroute_fishing_spot(
         self,
@@ -851,6 +1949,7 @@ class FishingLoop:
                         self.phase = "to_spot"
                         log(f"en-route Fishing Spot {(ax, ay)} ({d_to:.0f}t, +{extra:.0f}t detour)")
                         return True
+                    self._unreachable_spot((ax, ay))
 
         # 2. Otherwise click Track on the best on-route Spyglass Fishing Spot (keeps sailing while delay ticks!)
         if spy is not None and spy.continuous and (now - self.last_track_click_t) >= 2.5:
@@ -875,14 +1974,9 @@ class FishingLoop:
     # ------------------------------------------------------------ bank trigger & loot helpers
     def _needs_bank(self, world: dict, me: int, now: float) -> tuple[bool, bool, str]:
         """Return `(should_head_to_dock, must_dock_after_crate, reason)`."""
-        hard, finish = self._stop_requested()
-        if finish or self._time_up(now):
-            return True, True, "shift limit / finish requested"
-        if fc.emergency_hull_retreat(world, me, hull_floor=self.cfg.hull_retreat_at):
-            return True, True, "critical hull"
-        sup = boat_dock.supply_check(world, me)
-        if not sup.ok:
-            return True, True, "low supplies: " + ", ".join(sup.missing)
+        must = self._must_dock(world, me, now)
+        if must is not None:
+            return True, True, must
         nets = fs.count_special_nets(world, me, self.hold_serial)
         if nets >= self.cfg.max_nets:
             return True, False, f"{nets} special nets (>= {self.cfg.max_nets})"
@@ -890,48 +1984,110 @@ class FishingLoop:
             cnt, cap = fs.hold_item_count(world, self.hold_serial)
             if cnt >= self.cfg.hold_cap:
                 return True, False, f"hold {cnt}/{cap} (>= {self.cfg.hold_cap})"
+        # a heavy pack is a dock's business only once an unload at sea (step_once: cut, Hold dump) left it heavy
+        heavy = self._pack_heavy(world)
+        if (heavy is not None and self._heavy_unloaded_t is not None
+                and (now - self._heavy_unloaded_t) >= HEAVY_SETTLE_S):
+            return True, False, heavy
         return False, False, ""
 
-    def _run_sustain_and_repair(self, world: dict, me: int, evs: list[dict], now: float) -> bool:
-        """Run one sustain or ship-repair action if due. Returns True if an action was sent."""
-        self.sustain.observe(evs, now)
-        act = self.sustain.step(world, me, now)
+    def _run_sustain_and_repair(self, world: dict, me: int, evs: list[dict], now: float,
+                                captcha: str | None = None) -> bool:
+        """Run one sustain or ship-repair action if due. Returns True if an action was sent.
+        `captcha` ("human" / "auto"): a harvest captcha is open. Only survival goes out then: the cure and heal
+        potions, [Holylight and the refresh potion (no cursor, no gump), the bandage only in auto mode (its
+        target cursor comes up in the client the user is solving the captcha in), and the hull's repair."""
+        self.observe_events(evs)
+        sus = self.sustain
+        before = (sus.last_action_t, dict(sus.last_drink), sus.holy_light_ready_t, sus.bandaging_until,
+                  sus.bandage_sent_t)
+        act = sus.step(world, me, now)
+        if act is not None and captcha is not None and act.kind not in (
+                ("cure", "heal_pot", "holy_light", "refresh") + (("bandage",) if captcha == "auto" else ())):
+            # not sent: what step() noted for it is taken back, so it is due again once the captcha is solved
+            (sus.last_action_t, sus.last_drink, sus.holy_light_ready_t, sus.bandaging_until,
+             sus.bandage_sent_t) = before
+            act = None
         if act is not None:
-            if not self.cfg.dry_run:
-                for p in act.packets:
-                    self.io.send(p)
+            if self.cfg.dry_run:
                 if act.needs_self_target:
-                    # Wait briefly for bandage 0x6C cursor and target self
-                    s = world.get("self") or {}
-                    end = self.clock() + 1.5
-                    while self.clock() < end:
-                        self.sleep(0.1)
-                        st2, _ = self.io.poll()
-                        cur = (st2["world"].get("target") or {})
-                        if cur.get("active"):
-                            self.io.send(actions.target_object(
-                                cur["cursor_id"], me, s.get("x") or 0, s.get("y") or 0, s.get("z") or 0,
-                                s.get("graphic") or 400, cur.get("cursor_type") or 0,
-                            ))
-                            break
+                    self.sustain.cancel_bandage()       # nothing was clicked: nothing is pending
+                return True
+            prev_cursor = self._cursor_up(world)        # a cursor already up isn't the bandage's
+            for p in act.packets:
+                self.io.send(p)
+            if act.needs_self_target:
+                # The bandage's own cursor, answered with ourselves where we stand now (the ship moves us)
+                cur, st2 = self._await_new_cursor(prev_cursor, fc.BANDAGE_RETRY_S)
+                if cur is not None and cur.get("cursor_type") != 1:      # 1: a harmful cursor is no bandage's
+                    s2 = st2["world"].get("self") or {}
+                    mpos = (st2.get("movement") or {}).get("pos") or ()
+                    at = (tuple(int(v) for v in mpos[:3]) if len(mpos) >= 3
+                          else (s2.get("x") or 0, s2.get("y") or 0, s2.get("z") or 0))
+                    self.io.send(combat.target_self(cur, me, at, s2.get("body") or 400))
+                    self.sustain.confirm_bandage(self.clock())
+                else:
+                    self.sustain.cancel_bandage()       # the click came to nothing: the next step may click again
             return True
 
         if (now - self.last_repair_t) >= 2.0:
             rep = fc.plan_ship_repair(
                 world, me,
                 hull_at=self.cfg.hull_repair_at,
-                sails_at=self.cfg.sails_repair_at,
-                guns_at=self.cfg.guns_repair_at,
+                sails_at=self.cfg.sails_repair_at if captcha is None else -1.0,
+                guns_at=self.cfg.guns_repair_at if captcha is None else -1.0,
+                clock=self.repair_clock,
+                now=now,
             )
             if rep is not None:
-                what, pkt = rep
+                what, pkt = rep                         # `close_repair_kit` is sent like the rest, and is no repair
                 self.last_repair_t = now
                 if not self.cfg.dry_run:
                     self.io.send(pkt)
-                if what.startswith("repair_"):
-                    self.stats.repairs += 1
+                    if what.startswith("repair_"):
+                        self.stats.repairs += 1
                 return True
         return False
+
+    def _attack(self, w: dict, tser: int, now: float) -> None:
+        """The attack on `tser` (war mode on, then 0x05), said again every 2.5 s and at once for a new target."""
+        if not self.cfg.dry_run and (tser != self.last_attack_serial or (now - self.last_attack_t) >= 2.5):
+            for pkt in fc.attack_sequence(w, tser):
+                self.io.send(pkt)
+            self.last_attack_serial = tser
+            self.last_attack_t = now
+
+    def _pick_fight_target(self, w: dict, me: int, own_ser: int | None, now: float, *,
+                           s_xy: tuple[int, int] | None = None, hurt: bool = False, aboard_only: bool = False):
+        """fc.pick_sea_target, without the monsters given up on a while ago (FIGHT_IGNORE_S). The ignore is
+        lifted as soon as one has come aboard our ship, COMES within the weapon's reach of the character
+        (`s_xy`: it was outside when ignored, or has been outside since), or is in combat range when we lose
+        hits (`hurt`): it is never left to bite unanswered. One ignored while already in reach (behind the mast,
+        not aggressive) stays ignored for its time: lifting it at once would be the endless fight again.
+        `aboard_only`: among what rides our own ship only (a boarder, whatever swims beside us)."""
+        own_key = f"0x{own_ser:08X}" if own_ser is not None else None
+        aboard = set(((w.get("boats") or {}).get(own_key) or {}).get("passengers") or ())
+        if self._fight_ignore:
+            self._fight_ignore = {ser: t for ser, t in self._fight_ignore.items() if t > now}
+            self._ignored_in_reach &= self._fight_ignore.keys()
+        if self._fight_ignore and s_xy is not None:
+            mobs = w.get("mobiles") or {}
+            for ser in list(self._fight_ignore):
+                m = mobs.get(f"0x{ser:08X}") or {}
+                if m.get("x") is None or m.get("y") is None:
+                    continue
+                d = max(abs(int(m["x"]) - s_xy[0]), abs(int(m["y"]) - s_xy[1]))
+                if d > fc.WEAPON_REACH:
+                    self._ignored_in_reach.discard(ser)
+                if ((d <= fc.WEAPON_REACH and ser not in self._ignored_in_reach)
+                        or (hurt and d <= fc.COMBAT_RANGE)):
+                    del self._fight_ignore[ser]
+                    self._ignored_in_reach.discard(ser)
+        if self._fight_ignore or aboard_only:
+            skip = {f"0x{ser:08X}" for ser in self._fight_ignore} - aboard
+            w = {**w, "mobiles": {k: m for k, m in (w.get("mobiles") or {}).items()
+                                  if k not in skip and (not aboard_only or k in aboard)}}
+        return fc.pick_sea_target(w, me, own_ship_serial=own_ser)
 
     def _find_distant_corpse(self, world: dict, pos: tuple[int, int]) -> tuple[int, tuple[int, int]] | None:
         """Return `(corpse_serial, (x, y))` for the closest unlooted sea-monster corpse within 20 tiles."""
@@ -1132,8 +2288,13 @@ class FishingLoop:
         """Walk across our own ship's deck toward `target_xy` via BFS on the exact Prom Night deck
         graph (avoiding the main mast at (0,0), obeying UO diagonal corner-cut rules, routing around
         blocking crewmembers, and always reading fresh state per `Mover.step` call)."""
+        if self.cfg.dry_run:
+            return None
+        if self._repair_at_work():
+            # a ship repair fails when the character moves: he stays where he is until it has landed
+            return self._char_xy(self._last_st, None) if self._last_st is not None else None
         link = getattr(self.io, "link", None)
-        if link is None or self.cfg.dry_run:
+        if link is None:
             return None
         mover = Mover(link, self.mem, Human(), max_blocked=8, doors=False)
         tx, ty = target_xy
@@ -1225,9 +2386,36 @@ class FishingLoop:
         mpos = (st.get("movement") or {}).get("pos")
         return (int(mpos[0]), int(mpos[1])) if (mpos and len(mpos) >= 2) else None
 
+    def _may_act(self) -> bool:
+        """One more drag-drop or fish cut now? Inside a tick they come out of the tick's budget (LIFTS_PER_TICK,
+        about a second each), so stop key, gate, staff, sustain and evasion are looked at between a few of them
+        and never after a 13 s dump; and none starts once `ctl stop` has asked (the stop key is read before each,
+        so the tick ends with nothing on the cursor and `[Stop` is said well inside task_wrap's SELF_STOP_S)."""
+        if self._in_tick:
+            # by items and by time: a lift refused for coming too soon is lifted again inside one drag-drop
+            # (up to ~2.5 s), so a new one starts only in the tick's first LOOT_TICK_S
+            if self._tick_lifts <= 0 or (self.clock() - self._tick_t0) >= LOOT_TICK_S:
+                return False
+            self._tick_lifts -= 1
+        hard, _ = self._stop_requested()
+        return not hard
+
+    def _corpse_tries(self, cser: int) -> int:
+        """One more try at corpse `cser`, unless this tick's pass finished it, took something from it, never got
+        to it (the tick's budget, a repair that kept the character from walking). A pass the server refused
+        every lift of counts."""
+        tries = self.corpse_attempts.get(cser, 0)
+        if cser not in self.looted_corpses and cser not in self._loot_progress and not self._repair_at_work():
+            tries += 1
+        self.corpse_attempts[cser] = tries
+        return tries
+
     def _loot_nearby_corpses(self, world: dict, me: int, pos: tuple[int, int]) -> int:
-        """Walk along our ship's deck to within 2 tiles of nearby sea-monster corpses, open them
-        (confirming 0x24 container_open), and loot Special Fishing Nets + doubloons + gold into pack."""
+        """With the ship stopped, walk along our deck to within 2 tiles of nearby sea-monster corpses, open them
+        (confirming 0x24 container_open), and loot Special Fishing Nets + doubloons + gold into pack, a few items
+        a tick (_may_act; `_loot_cut` says the pass stopped there and goes on next tick)."""
+        if not self._in_tick:
+            self._loot_cut = False
         pack = combat.backpack(world.get("items") or {}, me)
         if pack is None:
             return 0
@@ -1243,6 +2431,11 @@ class FishingLoop:
             if self.cfg.dry_run:
                 self.looted_corpses.add(cser)
                 continue
+            if self._repair_at_work() or (self._in_tick and self._tick_lifts <= 0):
+                self._loot_cut = True          # no deck walk during a repair, no lift past the tick's budget
+                self._loot_progress.add(cser)  # not tried: no try counted against it
+                break
+            self._stop_ship(self.clock())      # never loot under way: the tick is ours for seconds
             # Walk across deck (safely clamped to our own ship's deck tiles) to reach the closest rail tile
             p_now = self._step_on_deck_toward(
                 (int(cx), int(cy)),
@@ -1259,62 +2452,147 @@ class FishingLoop:
                 if tries >= 3:
                     self.looted_corpses.add(cser)
                 continue
+            # One paced drag-drop an item (boat_dock.paced_drag_drop: no drop after a refused lift, its own
+            # pacing). A refusal (the lift, or a drop the pack bounced) is the item's own, counted as it happens
+            # and so before the tick's budget cuts the pass: it is tried on LIFT_FAILS_MAX passes, the least
+            # refused first, then left. The corpse is done when nothing of it is left to try.
+            fails_of = self._lift_fails
+            loot = sorted((mv for mv in fs.plan_corpse_loot(st["world"], cser)
+                           if fails_of.get(mv[0], 0) < LIFT_FAILS_MAX), key=lambda mv: fails_of.get(mv[0], 0))
+            taken = refused = left = 0
+            for i, (iser, amt) in enumerate(loot):
+                if not self._may_act():
+                    self._loot_cut = True
+                    left += len(loot) - i
+                    break
+                if boat_dock.paced_drag_drop(self.io, iser, amt, pack, human=self.human,
+                                             events=self._event_feed, clock=self.clock, sleep=self.sleep):
+                    self.looted_items.add(iser)
+                    fails_of.pop(iser, None)
+                    taken += 1
+                else:
+                    fails_of[iser] = fails_of.get(iser, 0) + 1
+                    refused += 1
+                    left += fails_of[iser] < LIFT_FAILS_MAX
+            moved += taken
+            if taken:
+                self._loot_took.add(cser)
+            if taken or (self._loot_cut and not refused):
+                self._loot_progress.add(cser)  # a pass that took something, or was cut before any refusal
+            if refused:
+                log(f"{refused} of {len(loot)} lift(s) refused on sea corpse 0x{cser:08X}"
+                    + (f"; {left} left to try" if left else ""))
+            if self._loot_cut:
+                break
+            if left:
+                continue                       # refused items stay for a later pass
             self.looted_corpses.add(cser)
-            loot = fs.plan_corpse_loot(st["world"], cser)
-            for iser, amt in loot:
-                self.io.send(actions.lift(iser, amt))
-                self.sleep(0.25)
-                self.io.send(actions.drop(iser, combat.DROP_AUTO, combat.DROP_AUTO, 0, container_serial=pack))
-                self.sleep(0.3)
-                self.looted_items.add(iser)
-                moved += 1
-            if loot:
+            if cser in self._loot_took:
                 self.stats.corpses_looted += 1
-                log(f"looted {len(loot)} item(s) from sea corpse 0x{cser:08X}")
+                log(f"looted sea corpse 0x{cser:08X}")
         return moved
 
-    def _organize_loot(self, world: dict, me: int):
-        """Cut exotic fish with scissors and dump loot from backpack into Ship's Hold."""
+    def _organize_loot(self, world: dict, me: int) -> int:
+        """With the ship stopped, cut exotic fish with scissors and dump loot from backpack into Ship's Hold, a
+        few items a tick (_may_act). Returns how many cuts and moves are left for a later tick: 0 when there is
+        nothing more this can do here."""
         if self.cfg.dry_run:
-            return
-        # 1. Cut exotic fish into fillets (Cut Exotic Fish.razor)
-        if self.cfg.cut_exotic:
-            scissors = fs.find_scissors(world, me)
-            if scissors is not None:
-                for fser in fs.find_exotic_fish(world, me):
-                    self.io.send(actions.dclick(scissors))
-                    end = self.clock() + 1.5
-                    while self.clock() < end:
-                        self.sleep(0.1)
-                        st2, _ = self.io.poll()
-                        cur = st2["world"].get("target") or {}
-                        if cur.get("active"):
-                            self.io.send(actions.target_object(cur["cursor_id"], fser, 0, 0, 0, 0, cur.get("cursor_type") or 0))
-                            self.stats.exotic_cut += 1
-                            self.sleep(0.6)
-                            break
+            return 0
+        # 1. Cut exotic fish into fillets (Cut Exotic Fish.razor). A cut that leaves its fish whole is counted
+        # against the fish: after LIFT_FAILS_MAX of them it goes to the Hold as it is, so fish the scissors
+        # won't cut never keep the dump below from starting.
+        scissors = fs.find_scissors(world, me) if self.cfg.cut_exotic else None
+        cut_tries = self._cut_tries
+        pending = 0                              # cuts still to be made (or made again) on a later tick
+        if scissors is not None:
+            # Only fish the client can see: in the backpack itself or a container opened this session
+            items = world.get("items") or {}
+            pack = combat.backpack(items, me)
+            opened = set(world.get("containers") or ()) | ({f"0x{pack:08X}"} if pack is not None else set())
+            fishes = [
+                fser for fser in fs.find_exotic_fish(world, me)
+                if (items.get(f"0x{fser:08X}") or {}).get("container") in opened
+                and (items.get(f"0x{fser:08X}") or {}).get("graphic") is not None
+                and cut_tries.get(fser, 0) < LIFT_FAILS_MAX
+            ]
+            tried: list[int] = []
+            cut_short = 0
+            for i, fser in enumerate(fishes):
+                if not self._may_act():
+                    cut_short = len(fishes) - i
+                    break
+                if i == 0:
+                    self._stop_ship(self.clock())
+                fish = items.get(f"0x{fser:08X}") or {}
+                prev_cursor = self._cursor_up(world)
+                self.io.send(actions.dclick(scissors))
+                cur, st2 = self._await_new_cursor(prev_cursor, 1.5)
+                cut_tries[fser] = cut_tries.get(fser, 0) + 1
+                tried.append(fser)
+                if cur is None:
+                    continue
+                world = st2["world"]
+                fish = (world.get("items") or {}).get(f"0x{fser:08X}") or fish
+                # the fish as the client knows it: its container-local x/y, its z and its graphic
+                self.io.send(actions.target_object(
+                    cur["cursor_id"], fser, fish.get("x") or 0, fish.get("y") or 0, fish.get("z") or 0,
+                    int(fish["graphic"]), cur.get("cursor_type") or 0,
+                ))
+                self.sleep(fc.ACTION_GAP_S + self.human.reaction("hotkey"))
+            if tried:
                 st, _ = self.io.poll()
                 world = st["world"]
+                now_items = world.get("items") or {}
+                for fser in tried:               # a fish that is gone was cut; one still there may be cut again
+                    if f"0x{fser:08X}" not in now_items:
+                        self.stats.exotic_cut += 1
+                        cut_tries.pop(fser, None)
+                    elif cut_tries[fser] < LIFT_FAILS_MAX:
+                        pending += 1
+                    else:
+                        log(f"exotic fish 0x{fser:08X} still whole after {cut_tries[fser]} cuts: to the Hold uncut")
+            if cut_short:
+                return pending + cut_short
 
         # 2. Dump allowlisted sea loot to Ship's Hold (stepping on deck within 2 tiles of the Hold hatch first!)
         if self.hold_serial is not None:
-            moves = fs.plan_hold_dump(
-                world, me, self.hold_serial,
-                looted_serials=self.looted_items,
-                include_exotic_fish=not self.cfg.cut_exotic,
-            )
+            # names first: a single net is special or crafted, and gear `unidentified`, only by its name
+            world = self._name_loot({"world": world}, me, self.clock(), force=True)["world"]
+            w_items = world.get("items") or {}
+            # without scissors the uncut fish go to the Hold too, not left to weigh the pack down; with them,
+            # only the fish the scissors gave up on
+            moves = [
+                mv for mv in fs.plan_hold_dump(
+                    world, me, self.hold_serial, looted_serials=self.looted_items, include_exotic_fish=True,
+                )
+                if self._lift_fails.get(mv[0], 0) < LIFT_FAILS_MAX
+                and (scissors is None or cut_tries.get(mv[0], 0) >= LIFT_FAILS_MAX
+                     or (w_items.get(f"0x{mv[0]:08X}") or {}).get("graphic") not in fs.EXOTIC_FISH_GRAPHICS)
+            ]
             if moves:
-                hit = (world.get("items") or {}).get(f"0x{self.hold_serial:08X}")
+                if self._in_tick and self._tick_lifts <= 0:
+                    return pending + len(moves)
+                self._stop_ship(self.clock())
+                hit = w_items.get(f"0x{self.hold_serial:08X}")
                 if hit and hit.get("x") is not None and hit.get("y") is not None:
                     p_now = self._step_on_deck_toward((int(hit["x"]), int(hit["y"])), max_steps=10)
                     if p_now is not None and max(abs(int(hit["x"]) - p_now[0]), abs(int(hit["y"]) - p_now[1])) > 2:
-                        return  # out of reach of Ship's Hold -> don't bounce items!
-                for iser, amt, dest in moves:
-                    self.io.send(actions.lift(iser, amt))
-                    self.sleep(0.25)
-                    self.io.send(actions.drop(iser, combat.DROP_AUTO, combat.DROP_AUTO, 0, container_serial=dest))
-                    self.sleep(0.3)
-                    self.looted_items.discard(iser)
+                        # out of reach of the Hold: don't bounce items; during a repair the walk only waits
+                        return pending + len(moves) if self._repair_at_work() else 0
+                again = 0
+                for i, (iser, amt, dest) in enumerate(moves):
+                    if not self._may_act():
+                        return pending + again + len(moves) - i
+                    # a refused lift leaves the item in the pack: it is planned again on the next pass
+                    if boat_dock.paced_drag_drop(self.io, iser, amt, dest, human=self.human,
+                                                 events=self._event_feed, clock=self.clock, sleep=self.sleep):
+                        self.looted_items.discard(iser)
+                        self._lift_fails.pop(iser, None)
+                    else:
+                        fails = self._lift_fails[iser] = self._lift_fails.get(iser, 0) + 1
+                        again += fails < LIFT_FAILS_MAX
+                return pending + again
+        return pending
 
     def _track_special_nets_delta(self, world: dict, me: int):
         cur = fs.count_special_nets(world, me, self.hold_serial)
@@ -1333,6 +2611,10 @@ class FishingLoop:
                 txt = raw_txt.lower()
                 if "something emerges from the water" in txt and self.target_spot is not None:
                     self._spawned_spot_xy = self.target_spot
+                if "you dock the ship" in txt:
+                    self._docked_heard = True
+                if self._captcha is not None and raw_txt.strip() == captcha_knowledge()["ok_text"]:
+                    self._captcha_ok = True
                 if "arrived home!" in txt and self.castaway_escort_town:
                     self.stats.castaways_rescued += 1
                     self._job_event("castaway_rescued", town=self.castaway_escort_town)
@@ -1351,25 +2633,35 @@ class FishingLoop:
                             self.castaway_towns[s_id] = town
 
     def _check_staff(self, world: dict, me: int, evs: list[dict], now: float) -> str | None:
-        me_key = f"0x{me:08X}" if me else None
-        robes = threats.robed(world)
-        labels = world.get("labels") or {}
-        names = world.get("names") or {}
-        for k, m in (world.get("mobiles") or {}).items():
-            if k == me_key:
+        """Possible staff seen or heard this run: the reason, else None. `evs` are events not yet through
+        observe_events; the queue is scanned now (_staff_scan), which also alerts on a find."""
+        self.observe_events(evs)
+        self._staff_scan(world, force=True)
+        return self._staff_reason
+
+    def _staff_alert(self, reason: str, pos: tuple[int, int] | None) -> None:
+        """Possible staff (_staff_scan found `reason`): the alert path of the other loops. One gm_suspected
+        juncture with the staff alarm (alerts.post_gm, which stamps the alarm time `ctl wait` repeats it from)
+        unless one is open already, an urgent `staff_speech` juncture per line said, and the job events."""
+        who, self._staff_who = self._staff_who, []
+        log(f"POSSIBLE STAFF: {reason}; staff alarm")
+        if self.mem is None:
+            alerts.staff()
+            return
+        x, y = pos if pos else (None, None)
+        data = {"task": "fishing", "phase": self.phase, "speakers": who, "facet": 0, "x": x, "y": y}
+        if not alerts.open_gm(self.mem):
+            alerts.post_gm(self.mem, "loop_fishing", reason, data)
+        else:
+            alerts.staff_alarm_due(self.mem)
+        for one in who:
+            if one.get("type") == "sighting":
+                self._job_event("staff_sighting", pos, who=one, phase=self.phase)
                 continue
-            # Match SpeechGuard.sightings(): require an actual staff mark (GM body, 0x10 flag,
-            # hue 0x0B, GM robe, noto=7+0x20, or known Outlands staff name) — never trigger on
-            # plain monsters whose name happens to contain "seer" (e.g. "an ossuarian sightless seer").
-            if speech_guard.staff_marks(m, k in robes, labels.get(k), m.get("name") or names.get(k)):
-                si = speech_guard.sighting(world, k)
-                who_lbl = si.get("name") or si.get("label") or k
-                return f"sighting {who_lbl} {speech_guard.what(si)}"
-        for ev in evs:
-            who = speech_guard.speaker(world, ev, now)
-            if who is not None and speech_guard.staff_check_speech(who):
-                return f"speech {speech_guard.what(who)}"
-        return None
+            name = one.get("label") or one.get("name") or one.get("serial")
+            self.mem.juncture("loop_fishing", "staff_speech", f"{name} said {one.get('text')!r}"[:300],
+                              severity="urgent", data={**data, "speaker": one})
+            self._job_event("staff_speech", pos, speaker=one, phase=self.phase)
 
     # ------------------------------------------------------------ land launch & home restock
     def _home_unpack_and_dropoff(self, h: dict) -> None:
@@ -1441,7 +2733,7 @@ class FishingLoop:
         link = getattr(self.io, "link", None)
         if link is None or self.mem is None:
             return
-        mover = Mover(link, self.mem, Human(), max_blocked=20, doors=True)
+        mover = Mover(link, self.mem, Human(), max_blocked=20, doors=True, guard=self._walk_watch)
         mover.walk_to(lambda: goal, radius, label, max_moves=220)
 
     def _ensure_launched(self, st: dict) -> dict:
@@ -1450,7 +2742,7 @@ class FishingLoop:
         me, pos, own_ser, own_boat = self._me_and_boat(st)
         if own_boat is not None:
             log(f"already onboard ship 0x{own_ser:08X} at {pos}")
-            return st
+            return self._ready_ship_aboard(st)
 
         target = boat_dock.resolve_launch_dock(self.cfg.launch_dock, mem_con=self.mem.con if self.mem else None)
         self._set_intent(f"Launching {self.cfg.ship_name} at {target.dock['name']}", "launch",
@@ -1459,13 +2751,34 @@ class FishingLoop:
             log(f"[dry-run] would launch {self.cfg.ship_name} from {target.dock['name']} ({target.method})")
             return st
 
+        # Ashore no ship is ours yet (a guess is never kept, least of all another's ship at this dock), and the
+        # gate, the stop key and possible staff are read before the launch and between its steps
+        self._ashore = True
+        self.own_ship_serial, self._ship_confirmed, self.hold_serial = None, False, None
+        self._gate_ashore(st)
+
         # If starting at Logan's House, unpack any Shipping Crates (nets, gold/doubloons, carve/cut fish)
         # and run full dropoff + Storage Shelf resupply before departing
         h = home_mod.for_character((st["world"].get("self") or {}).get("name"))
         s_now = st["world"].get("self") or {}
         if h and home_mod.at_home((s_now.get("x"), s_now.get("y")), s_now.get("map"), h):
             self._home_unpack_and_dropoff(h)
-            st, _ = self.io.poll()
+            st = self._ashore_guard()
+
+        # Supplies for a voyage, after the resupply and before any travel: short of them a launch would only
+        # start the 3-minute launch cooldown and come straight back. A pack never opened this session is opened
+        # first: unopened it reads as empty.
+        st = self._open_pack(st)
+        st = self._name_loot(st, me, self.clock(), force=True)
+        sup = boat_dock.supply_check(st["world"], me, min_scissors=1 if self.cfg.cut_exotic else 0)
+        if not sup.ok:
+            short = ", ".join(sup.missing)
+            log(f"OUT OF SUPPLIES: {short}; not launching")
+            self._juncture("out_of_supplies", "attention",
+                           f"Not launching {self.cfg.ship_name}: short of {short} after the home resupply",
+                           missing=sup.missing, counts=sup.counts)
+            self._job_event("out_of_supplies", self._char_xy(st, None), missing=sup.missing, counts=sup.counts)
+            raise EndAshore("out_of_supplies", short)
 
         # If not positioned at the target dock's launch spot yet, travel via home/DTF library and walk out
         _, pos, _, _ = self._me_and_boat(st)
@@ -1487,28 +2800,29 @@ class FishingLoop:
             if lib_rune and (pos is None or max(abs(pos[0] - lib_rune["landing"][0]), abs(pos[1] - lib_rune["landing"][1])) > 45):
                 self._set_intent(f"Recalling to {lib_rune['name']}", "travel", target=tuple(lib_rune["landing"][:2]))
                 st = self._recall_own_rune(st, lib_rune["name"])
+                st = self._ashore_guard()
             if target.method == "dtf_tome_recall" and target.tome_serial and target.rune_name:
                 if target.tome_pos is not None:
                     self._set_intent(f"Walking to {target.tome_title}", "travel", target=target.tome_pos)
                     self._walk_land(target.tome_pos, 2, f"to {target.tome_title}")
-                    st, _ = self.io.poll()
+                    st = self._ashore_guard()
                 self._set_intent(f"Recalling to {target.dock['name']}", "travel", target=(target.dock["x"], target.dock["y"]))
                 res_r = escape_mod.escape(self.io, int(target.tome_serial, 16), attempts=3, log=log, rune=target.rune_name)
                 if not res_r.get("ok"):
                     raise boat_dock.DockError(f"library recall to {target.rune_name!r} failed: {res_r.get('failure')}")
-                st, _ = self.io.poll()
+                st = self._ashore_guard()
                 if boat_dock.find_dockmaster_mobile(st["world"]) is None:
                     self._walk_land((target.dock["x"], target.dock["y"]), 6, f"to {target.dock['name']}")
-                    st, _ = self.io.poll()
+                    st = self._ashore_guard()
             elif target.method == "dtf_walk" and target.landing is not None:
                 self._set_intent("Ejecting from DTF Guild House", "travel", target=target.landing)
                 ej = boat_dock.eject_from_house(self.io, clock=self.clock, sleep=self.sleep)
                 if ej.get("ejected"):
                     log(f"ejected from DTF Guild House: {ej.get('from')} -> {ej.get('to')}")
-                st = ej["state"]
+                self._ashore_guard()
                 self._set_intent(f"Walking to DTF NE shore ({target.landing[0]},{target.landing[1]})", "travel", target=target.landing)
                 self._walk_land(target.landing, 1, f"to {target.dock['name']} NE shore")
-                st, _ = self.io.poll()
+                st = self._ashore_guard()
 
         def _on_launch_wait(rem: float, st_w: dict, evs_w: list[dict]):
             hard, _ = self._stop_requested()
@@ -1517,9 +2831,8 @@ class FishingLoop:
             me_w, _, _, _ = self._me_and_boat(st_w)
             staff = self._check_staff(st_w["world"], me_w, evs_w, self.clock())
             if staff is not None:
-                self._juncture("gm_suspected", "urgent", f"Possible staff at launch dock: {staff}")
-                alerts.staff()
                 raise Abort(f"staff suspected: {staff}")
+            self._gate_ashore(st_w)
             self._set_intent(f"Launch cooldown ({int(rem)}s) at {target.dock['name']}", "launch",
                              target=(target.dock["x"], target.dock["y"]), spot=target.dock["name"])
 
@@ -1537,19 +2850,39 @@ class FishingLoop:
             if stand is not None and stand != (int(mpos[0]), int(mpos[1])):
                 self._set_intent(f"Walking to open dock edge ({stand[0]},{stand[1]})", "launch", target=stand)
                 self._walk_land(stand, 0, f"to open dock edge {stand[0]},{stand[1]}")
-                st, _ = self.io.poll()
+                st = self._ashore_guard()
 
         res = boat_dock.launch_ship(
             self.io, self.cfg.ship_name, ocean_map=self.om, on_wait=_on_launch_wait, clock=self.clock, sleep=self.sleep,
         )
         st = res["state"]
         start_res = boat_dock.startup_ship(self.io, clock=self.clock, sleep=self.sleep)
-        self.hold_serial = start_res["hold"]
-        return start_res["state"]
+        # aboard now: the ship is looked for afresh (the one whose deck we stand on, until a 0xF6 names it)
+        self._ashore = False
+        self.own_ship_serial, self._ship_confirmed = None, False
+        # and its Hold with it (startup_ship opened it if the world model had it by then; its `hold` may be None)
+        st = start_res["state"]
+        self.hold_serial = None
+        self._me_and_boat(st)
+        return self._open_hold(st)
 
     # ------------------------------------------------------------ single tick step (testable!)
     def step_once(self, st: dict, evs: list[dict], now: float) -> str:
         """Advance the ocean state machine by one tick. Returns current phase or `'done'`/`'stopped'`."""
+        self._in_tick = True
+        self._tick_t0 = self.clock()
+        self._tick_lifts = LIFTS_PER_TICK
+        self._item_used = False
+        self._loot_cut = False
+        self._loot_progress.clear()
+        try:
+            return self._tick(st, evs, now)
+        finally:
+            self._in_tick = False
+            if self.phase != "dock":
+                self._dock_crated = False       # the next stop at a dock ships its own crate
+
+    def _tick(self, st: dict, evs: list[dict], now: float) -> str:
         w = st["world"]
         s = w.get("self") or {}
         if s.get("dead"):
@@ -1557,33 +2890,156 @@ class FishingLoop:
             self._juncture("death", "urgent", "Logan died while fishing")
             return "stopped"
 
-        hard_stop, _ = self._stop_requested()
+        # Every event reaches the observers through the one sink (those polled inside the last tick's waits and
+        # inside helpers already have; `evs` not seen yet go in now)
+        self.observe_events(evs, None, st)
+        gate_mode = self._check_gate(st)
+        may_send = gate_mode not in ("hold", "end")   # a closed gate holds or refuses every action, [Stop too
+
+        hard_stop, _ = self._stop_requested(now)
         if hard_stop:
-            self._stop_ship(now)
+            if may_send:
+                self._stop_ship(now)
             self.end_reason = "stopped"
             return "stopped"
 
         me, pos, own_ser, own_boat = self._me_and_boat(st)
         if pos is None:
             return self.phase
+        s_xy = self._char_xy(st, pos)
+        if self.phase != "to_spot":
+            self._closing_in = False
 
-        self._note_deaths(evs)
+        # Our ship gone (sunk under us, or we were taken off it): the run ends, nothing more is sent. Not judged
+        # while the gate holds us (what happens then is the gate holder's play), and a ship gone over the user's
+        # pause, or never found at all, ends the run as an abort, not as a sinking.
+        if gate_mode == "hold":
+            self._ship_missing_since = None
+            pending, lost = False, None
+        else:
+            pending, lost = self._ship_lost(s_xy, own_boat, now)
+        self._aboard_last = own_boat is not None
+        if lost is not None and (self._gate_held == "paused" or not self._ship_confirmed):
+            why = f"{lost} after the agent gate's pause" if self._gate_held == "paused" else "not aboard a ship"
+            log(f"no ship to sail: {why}")
+            self.end_reason = f"abort: {why}"
+            self._set_intent(f"Stopped: {why}", "stopped")
+            return "stopped"
+        if lost is not None:
+            who = s.get("name") or "the character"
+            self.end_reason = "ship_sunk"
+            log(f"SHIP LOST: {lost}; {who} at {s_xy} (phase {self.phase})")
+            self._juncture("ship_sunk", "urgent",
+                           f"{self.cfg.ship_name} lost mid-voyage ({lost}); {who} is at {s_xy[0]},{s_xy[1]}",
+                           pos=list(s_xy), phase=self.phase, why=lost,
+                           ship=f"0x{self.own_ship_serial:08X}" if self.own_ship_serial is not None else None)
+            self._job_event("ship_sunk", s_xy, why=lost, phase=self.phase)
+            self._set_intent(f"Ship lost: {lost}", "stopped")
+            return "stopped"
+        if pending:
+            return self.phase
+
+        self._helm_pos, self._helm_facing = pos, int((own_boat or {}).get("facing") or 0)
         self._track_special_nets_delta(w, me)
-        self.helm.observe(evs, pos, int((own_boat or {}).get("facing") or 0), now)
+        # A server silence: no stall is counted through it (_sail_along_route), and when the server speaks again
+        # the helm starts afresh, so a turn sent into the silence is no refused turn
+        quiet_s = (st.get("movement") or {}).get("server_quiet_s")
+        quiet = quiet_s is not None and quiet_s > SERVER_QUIET_S
+        if self._server_quiet and not quiet:
+            self.helm.reset()
+        self._server_quiet = quiet
+        # Dead patrol legs are counted "in a row" only where they happened: sailed away from there, in any
+        # phase, the ship is not stuck
+        if (self._dead_legs and self._dead_leg_at is not None
+                and ocean_nav.ocean_dist(pos, self._dead_leg_at) >= DEAD_LEG_MOVE):
+            self._dead_legs = 0
 
-        # Staff on sight/speech safety rail (speech_guard.sighting + speaker/staff_check_speech)
-        staff_reason = self._check_staff(w, me, evs, now)
+        # Staff on sight/speech safety rail (speech_guard.SpeechGuard over everything the sink queued)
+        staff_reason = self._check_staff(w, me, (), now)
         if staff_reason is not None:
-            self._stop_ship(now)
-            self._juncture("gm_suspected", "urgent", f"Possible staff while fishing: {staff_reason}")
-            alerts.staff()
+            if may_send:
+                self._stop_ship(now)
             self.end_reason = "staff_hold"
             return "stopped"
 
-        # Sustain & ship repair always run first
-        self._run_sustain_and_repair(w, me, evs, now)
+        # The agent gate: closed for good ends the run, closed for a while holds it, about to close stops the ship
+        if gate_mode == "end":
+            reason = (st.get("gate") or {}).get("reason") or "closed"
+            self.end_reason = f"abort: agent gate closed ({reason})"
+            self._set_intent(f"Stopped: agent gate closed ({reason})", "stopped")
+            return "stopped"
+        if gate_mode == "hold":
+            if self._gate_held is None:
+                log(f"agent gate closed ({(st.get('gate') or {}).get('reason')}): sending nothing until it reopens")
+            self._gate_held = (st.get("gate") or {}).get("state")
+            return self.phase
+        if self._gate_held is not None:
+            # Whoever held the gate may have moved the ship: no latched helm command, no old route
+            self._gate_held = None
+            self.helm.reset()
+            self.route, self.route_idx = [], 0
+            self._spy_pending = None
+            log("agent gate open again; resuming")
+        if self._wind_down_lifted:
+            # the break is behind us: the dock trip it alone was for is off (another reason picks its dock again
+            # in section 3, this tick)
+            self._wind_down_lifted = False
+            self.want_dock_after_crate = False
+            if self.phase == "to_dock":
+                self.target_dock = None
+                self.route, self.route_idx, self.route_goal = [], 0, None
+                self.phase = "sail"
+        if gate_mode == "last" and self.phase != "dock":
+            self._stop_ship(now)
+            self._juncture("stuck_at_sea", "attention",
+                           f"Daily agent budget ran out at sea; {self.cfg.ship_name} stopped at {pos[0]},{pos[1]}",
+                           pos=list(pos), phase=self.phase)
+            self.end_reason = "abort: daily agent budget exhausted at sea"
+            self._set_intent("Stopped: daily agent budget exhausted", "stopped")
+            return "stopped"
+        if gate_mode == "brake" and self.phase != "dock":
+            self._stop_ship(now)
+            self._set_intent("Stopped for the agent gate's break", self.phase)
+            return self.phase
+
+        # The harvest captcha. While one is pending nothing of the fishing goes out (no throw, loot, name query
+        # or ship-UI upkeep), but what keeps ship and character alive does: [Stop once if under way, potions,
+        # evasion through the helm, the hull's repair and the run for a dock on a critical hull.
+        cap_state = self._captcha_step(w, pos, now)
+        if cap_state == "timeout":
+            self._stop_ship(now)
+            self.end_reason = "abort: captcha not solved within %.0f s" % CAPTCHA_TIMEOUT_S
+            self._set_intent("Stopped: captcha not solved", "stopped")
+            return "stopped"
+        captcha_up = cap_state is not None
+        captcha_mode = (self._captcha or {}).get("mode", "human") if captcha_up else None
+        # with a captcha pending the ship is stopped (below) unless a critical hull keeps it running for a dock
+        captcha_stop = captcha_up and not self._hull_retreat(w, me, now)
+
+        # Sustain & ship repair always run first. One item use a tick: after one here, the Spyglass and the net
+        # wait for a later tick (the server's action delay would refuse them)
+        if self._run_sustain_and_repair(w, me, (), now, captcha=captcha_mode):
+            self._item_used = True
 
         spy, hazards, player_threats = self._collect_hazards_and_threats(w, pos, own_ser, now)
+        if captcha_up:
+            self._captcha_threat(w, me, own_ser, pos, hazards, player_threats, now)
+        elif self.phase != "dock" and not self._item_used:
+            if self._ship_ui_upkeep(w, me, spy, now):
+                self._item_used = True
+            elif (self.hold_serial is not None and self.hold_serial != self._hold_tried and not self.cfg.dry_run
+                  and not self._hold_loaded(w) and not player_threats and not self._repair_at_work()
+                  and self.phase == "fish"):
+                # our Hold as now known (found late, or put right by the first 0xF6) was never opened: once,
+                # so its nets and loot count; a dock stop opens it again if this did not. Only at a spot with
+                # the ship lying stopped: its deck walk and its wait for the hatch are seconds without steering.
+                if self.helm.is_stationary(now):
+                    self._hold_tried = self.hold_serial
+                    st = self._open_hold(st)
+                    w = st["world"]
+                    self._item_used = True
+                else:
+                    self._stop_ship(now)
 
         # 1. Player ship evasion overrides everything except survival
         #    Exception: if already sprinting to a nearby friendly dock that moves us AWAY from every
@@ -1591,7 +3047,8 @@ class FishingLoop:
         sc_now = w.get("spyglass_scan")
         scan_t = sc_now.get("t") if isinstance(sc_now, dict) else None
         spy_refreshed = scan_t is not None and scan_t != self.last_spy_scan_t
-        if player_threats and self.phase == "to_dock" and self.target_dock is not None:
+        if player_threats and self.phase == "to_dock" and self.target_dock is not None and not captcha_stop:
+            # (not when a pending captcha is about to stop us: the exemption counts on the sprint going on)
             dock_xy = self.route_goal or (self.target_dock["x"], self.target_dock["y"])
             vx = ocean_nav.wrap_dx(pos[0], dock_xy[0])
             vy = dock_xy[1] - pos[1]
@@ -1621,21 +3078,38 @@ class FishingLoop:
                 self.route_idx = 0
                 self.route_goal = None
                 self.evade_target = None
+                self._evade_direct = False
+                self._closing_in = False
             if self.target_spot is not None and self._near_player_hazard(self.target_spot, hazards):
                 self.recent_spots = (self.recent_spots + [self.target_spot])[-RECENT_SPOTS_MAX:]
                 self.target_spot = None
                 self.fisher.reset()
             self.phase = "evade"
             self.evade_clear_since = None
-            if entering_evade or spy_refreshed or not self.route or ocean_nav.ocean_dist(pos, self.route[-1]) <= 24:
-                if spy_refreshed:
-                    self.last_spy_scan_t = scan_t
-                ev_wp = self.om.evasion_waypoint(pos, player_threats, hazards=hazards, dist=PLAYER_EVADE_DIST)
-                if ev_wp is not None:
-                    self.evade_target = ev_wp
-                    self._plan_route(pos, ev_wp, hazards)
+            if spy_refreshed:
+                self.last_spy_scan_t = scan_t
+            if self._evade_direct or not self.route:
+                # no waypoint or route last time: keep re-planning, a way out may open as we move
+                replan = entering_evade or (now - self._evade_plan_t) >= EVADE_DIRECT_REPLAN_S
+            else:
+                replan = spy_refreshed or ocean_nav.ocean_dist(pos, self.route[-1]) <= 24
+            if replan:
+                self._plan_escape(pos, player_threats, hazards, now, dist=PLAYER_EVADE_DIST)
+                self.evade_target = self.route_goal
             self._set_intent(f"Evading player ship ({len(player_threats)})", "evade", target=self.evade_target)
-            self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=16.0)
+            if self.route:
+                _, stall_abort = self._sail_along_route(pos, own_boat, hazards, now,
+                                                        final_arrival_r=4.0 if self._evade_direct else 16.0)
+                if stall_abort:
+                    # blocked on this escape: a new helm leg and a new plan from where the ship is now (the
+                    # helm's blocked hazards with it), not the same strafing for ever
+                    self.helm.reset()
+                    self._plan_escape(pos, player_threats, hazards + self.helm.blocked_hazards(now), now,
+                                      dist=PLAYER_EVADE_DIST)
+                    self.evade_target = self.route_goal
+            else:
+                # land every way out: stop, never keep the heading we had (it may lead at the threat)
+                self._stop_ship(now)
             return self.phase
 
         if self.phase == "evade":
@@ -1643,11 +3117,26 @@ class FishingLoop:
                 self.evade_clear_since = now
             if (now - self.evade_clear_since) < self.cfg.evade_clear_s:
                 self._set_intent("Clearing player ship", "evade", target=self.evade_target)
-                self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=16.0)
+                _, stall_abort = self._sail_along_route(pos, own_boat, hazards, now,
+                                                        final_arrival_r=4.0 if self._evade_direct else 16.0)
+                if stall_abort:
+                    # blocked while clearing: away from where the threat was last seen, planned afresh
+                    self.helm.reset()
+                    last_seen = [xy for _, xy in self.player_memory]
+                    if not last_seen or not self._plan_escape(
+                            pos, last_seen, hazards + self.helm.blocked_hazards(now), now, dist=PLAYER_EVADE_DIST):
+                        self.route, self.route_idx, self.route_goal = [], 0, None
+                        self._stop_ship(now)
+                    self.evade_target = self.route_goal
                 return self.phase
             self.evade_clear_since = None
             self.route = []
             self.phase = "sail"
+
+        # An escape's legs are kept as planned only while the escape is on: once the NPC-evade window has passed
+        # (the player evade has its own phase, returned from above) the route is an ordinary one again
+        if self._escape_route and now >= self.npc_evade_until:
+            self._escape_route = False
 
         # 1b. Dynamic route replanning whenever a fresh Spyglass scan arrives OR an NPC ship blocks
         #     our upcoming path (including during open-ocean `sail` patrol!).
@@ -1658,6 +3147,7 @@ class FishingLoop:
                 and self.route_goal is not None
                 and ocean_nav.ocean_dist(pos, self.route_goal) > 16.0
                 and (now - self.last_replan_t) >= 5.0
+                and not self._escape_route          # an escape's legs are kept as planned
             ):
                 self._plan_route(pos, self.route_goal, hazards)
                 self.last_replan_t = now
@@ -1667,6 +3157,7 @@ class FishingLoop:
             and self.route_goal is not None
             and ocean_nav.ocean_dist(pos, self.route_goal) > 16.0
             and (now - self.last_replan_t) >= 1.5
+            and not self._escape_route
             and self._route_hits_npc(pos, self.route, self.route_idx, hazards)
         ):
             self._plan_route(pos, self.route_goal, hazards)
@@ -1677,6 +3168,8 @@ class FishingLoop:
             self.phase == "to_spot"
             and self.target_spot is not None
             and spy is not None
+            and spy.continuous
+            and not captcha_up
             and (now - self.last_track_click_t) >= 5.0
         ):
             cur_d = ocean_nav.ocean_dist(pos, self.target_spot)
@@ -1722,10 +3215,11 @@ class FishingLoop:
                 if rlen > 1e-3 and alen > 1e-3 and (rdx * adx + rdy * ady) / (rlen * alen) < 0.2:
                     need_fresh_evade = True
             if need_fresh_evade:
-                away = self.om.evasion_waypoint(pos, close_npcs, hazards=hazards, dist=48)
-                if away is not None:
-                    self._plan_route(pos, away, hazards)
+                self._closing_in = False
+                if self._plan_escape(pos, close_npcs, hazards, now, dist=48):
                     self.phase = "sail"
+                else:
+                    self._stop_ship(now)       # no water away from it: at least not on toward it
             self._set_intent(f"Steering clear of NPC ship ({len(close_npcs)})", "sail", target=self.route_goal)
             self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=10.0)
             return self.phase
@@ -1737,54 +3231,159 @@ class FishingLoop:
                 self.route = []
             return self.phase
 
-        # 2. Active sea-monster combat (termite > sea serpent > other)
-        target_mob = fc.pick_sea_target(w, me, own_ship_serial=own_ser)
-        if target_mob is not None and self.phase in ("fish", "fight", "to_spot", "sail"):
-            tser, tmob, tlbl = target_mob
-            if self.target_spot is not None:
-                self._spawned_spot_xy = self.target_spot
-            self.phase = "fight"
+        # A harvest captcha is pending: from here on only a critical hull's run for a dock goes on (the helm
+        # alone); otherwise the ship is stopped, once, and the tick ends
+        only_dock = captcha_up
+        if captcha_stop:
             self._stop_ship(now)
-            self._set_intent(f"Fighting {tlbl}", "fight", target=(tmob["x"], tmob["y"]), target_serial=tser)
-            if not self.cfg.dry_run and (tser != self.last_attack_serial or (now - self.last_attack_t) >= 2.5):
-                for pkt in fc.attack_sequence(w, tser):
-                    self.io.send(pkt)
-                self.last_attack_serial = tser
-                self.last_attack_t = now
             return self.phase
 
-        if self.phase == "fight" and target_mob is None:
-            self.last_attack_serial = None
-            self._loot_nearby_corpses(w, me, pos)
-            self._organize_loot(w, me)
-            far_c = self._find_distant_corpse(w, pos)
-            if far_c is not None:
-                cser, cpos = far_c
-                self.target_corpse = (cser, cpos)
-                if not self._plan_route(pos, cpos, hazards):
-                    self.route, self.route_idx, self.route_goal = [cpos], 0, cpos
-                self.phase = "loot_corpse"
+        # A reason to dock for good, read once a tick: no fight off our ship, no loot and no unload at sea
+        # stands between it and section 3
+        must_now = self._must_dock(w, me, now)
+
+        # 2. Active sea-monster combat (termite > sea serpent > other)
+        my_hits = s.get("hits")
+        hurt = my_hits is not None and self._hits_seen is not None and my_hits < self._hits_seen
+        self._hits_seen = my_hits
+        # with a dock to reach (on the way to one, or a reason to go), only what rides our ship is fought: a
+        # boarder is attacked under way whatever outranks it in the water beside us
+        target_mob = None if only_dock else self._pick_fight_target(
+            w, me, own_ser, now, s_xy=s_xy, hurt=hurt,
+            aboard_only=self.phase in ("to_dock", "castaway") or must_now is not None)
+        aboard = (target_mob is not None
+                  and f"0x{target_mob[0]:08X}" in ((own_boat or {}).get("passengers") or ()))
+        if not aboard and self._boarder_stuck is not None:
+            # the boarder we were docking for is dead or gone: with no other reason to dock for good, the latch
+            # it set is dropped and the voyage goes on (a crate-only need picks its dock again in section 3)
+            self._boarder_stuck = None
+            must_now = self._must_dock(w, me, now)
+            if must_now is None:
+                log("the boarder is gone: no need to dock for it")
+                self.want_dock_after_crate = False
+                if self.phase == "to_dock":
+                    self.target_dock = None
+                    self.route, self.route_idx, self.route_goal = [], 0, None
+                    self._stop_ship(now)
+                    self.phase = "sail"
+        attack_under_way = False
+        if target_mob is not None and (self.phase in ("fish", "fight", "to_spot", "sail")
+                                       or (aboard and self.phase in ("to_dock", "castaway"))):
+            tser, tmob, tlbl = target_mob
+            txy = (int(tmob["x"]), int(tmob["y"]))
+            if self.phase not in ("fight", "to_dock", "castaway"):
+                self._fight_from = self.phase
+            # Progress is damage, kept per monster, and its timers start when it is first fought: two that take
+            # turns as the target don't keep each other's fight alive.
+            #   [0] damage either way. A monster off our ship with none for FIGHT_STALL_S (out of the weapon's
+            #       reach, behind the mast, not aggressive) is left alone for a while and the phase we came from
+            #       goes on.
+            #   [2] damage we dealt it. A boarder is fought, ship stopped, as long as that goes on.
+            t_hits = tmob.get("hits")
+            mobs = w.get("mobiles") or {}
+            self._fight_track = {ser: v for ser, v in self._fight_track.items() if f"0x{ser:08X}" in mobs}
+            track = self._fight_track.setdefault(tser, [now, t_hits, now])
+            if t_hits is not None and track[1] is not None and t_hits < track[1]:
+                track[0] = track[2] = now
+            elif hurt:
+                track[0] = now
+            if t_hits is not None:
+                track[1] = t_hits
+            # A reason to dock for good outranks a fight (the dock checks below are never starved by one): at
+            # once for a monster off our ship. A boarder can't be left behind: it is fought on while we hurt it,
+            # and FIGHT_ABOARD_DOCK_S after the last damage dealt the ship sails for the dock with the attack
+            # kept up on the way. One that nothing has hurt for BOARDER_STALL_S is itself the reason to dock.
+            must_why = must_now
+            since_dealt = now - track[2]
+            if aboard and must_why is None and since_dealt >= BOARDER_STALL_S:
+                if self._boarder_stuck is None:
+                    log(f"{tlbl} (0x{tser:08X}) aboard has taken no damage for {since_dealt:.0f} s: "
+                        "heading for a dock with it")
+                must_why = self._boarder_stuck = f"{tlbl} aboard that takes no damage"
+            yield_to_dock = must_why is not None and (not aboard or since_dealt >= FIGHT_ABOARD_DOCK_S)
+            stalled = not aboard and (now - track[0]) >= FIGHT_STALL_S
+            if aboard and (yield_to_dock or self.phase in ("to_dock", "castaway")):
+                # attacking needs no ship stop: the helm is left to the phase, war mode stays on
+                if self.phase == "fight":
+                    log(f"sailing on with {tlbl} aboard: {must_why}")
+                    back = self._fight_from
+                    self.phase = back if (back == "sail" or self.target_spot is not None) else "sail"
+                self._attack(w, tser, now)
+                attack_under_way = True
+                target_mob = None
+            elif stalled or yield_to_dock:
+                if stalled:
+                    log(f"no damage either way on {tlbl} (0x{tser:08X}) for {FIGHT_STALL_S:.0f} s: leaving it")
+                    self._fight_ignore[tser] = now + FIGHT_IGNORE_S
+                    if max(abs(txy[0] - s_xy[0]), abs(txy[1] - s_xy[1])) <= fc.WEAPON_REACH:
+                        self._ignored_in_reach.add(tser)    # in reach and still no damage: not lifted by reach
+                    self._fight_track.pop(tser, None)
+                elif self.phase == "fight":
+                    log(f"breaking off the fight with {tlbl}: {must_why}")
+                self.last_attack_serial = None
+                target_mob = None
+                if self.phase == "fight":
+                    back = self._fight_from
+                    self.phase = back if (back == "sail" or self.target_spot is not None) else "sail"
+            else:
+                if (self.target_spot is not None
+                        and ocean_nav.ocean_dist(txy, self.target_spot) <= FIGHT_SPOT_R):
+                    self._spawned_spot_xy = self.target_spot      # the spot's own spawn: its Castaways unlock
+                self.phase = "fight"
+                self._stop_ship(now)
+                self._set_intent(f"Fighting {tlbl}", "fight", target=txy, target_serial=tser)
+                if (max(abs(txy[0] - s_xy[0]), abs(txy[1] - s_xy[1])) > fc.WEAPON_REACH
+                        and (now - self._fight_step_t) >= FIGHT_STEP_S):
+                    # beyond the weapon's reach from this tile: the deck edge nearest it
+                    self._fight_step_t = now
+                    self._step_on_deck_toward(txy, own_boat=own_boat, max_steps=4, allow_sidestep=True,
+                                              stop_dist=fc.WEAPON_REACH)
+                self._attack(w, tser, now)
                 return self.phase
-            self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
+
+        if self.phase == "fight" and target_mob is None and not only_dock:
+            self.last_attack_serial = None
+            self._leave_war_mode(w, now)
+            self._loot_nearby_corpses(w, me, pos)
+            if must_now is None:
+                if self._loot_cut or self._organize_loot(w, me):
+                    return self.phase          # the rest of the loot on the next tick
+                far_c = self._find_distant_corpse(w, pos)
+                if far_c is not None:
+                    cser, cpos = far_c
+                    self.target_corpse = (cser, cpos)
+                    self.route, self.route_idx, self.route_goal = [], 0, None    # loot_corpse plans its approach
+                    self.phase = "loot_corpse"
+                    return self.phase
+            # back to what the fight interrupted: the leg to the spot when it wasn't reached yet, else the spot
+            self.phase = ("to_spot" if (self._fight_from == "to_spot" and self.target_spot is not None and self.route)
+                          else self._spot_phase())
+        if self.phase != "fight" and not only_dock and not attack_under_way:
+            self._leave_war_mode(w, now)
 
         # 2b. Always check for any unlooted sea-monster corpse in view before leaving or patrolling
-        if self.phase in ("sail", "fish") and self.target_corpse is None:
+        if self.phase in ("sail", "fish") and self.target_corpse is None and not only_dock and must_now is None:
             far_c = self._find_distant_corpse(w, pos)
             if far_c is not None:
                 cser, cpos = far_c
                 self._loot_nearby_corpses(w, me, pos)
                 if cser not in self.looted_corpses:
                     self.target_corpse = (cser, cpos)
-                    if not self._plan_route(pos, cpos, hazards):
-                        self.route, self.route_idx, self.route_goal = [cpos], 0, cpos
+                    self.route, self.route_idx, self.route_goal = [], 0, None
                     self.phase = "loot_corpse"
                     return self.phase
 
         # 2c. Sail / deck-walk / hull-nudge right beside a sea-monster corpse to loot its Special Fishing Net!
-        if self.phase == "loot_corpse":
+        if self.phase == "loot_corpse" and must_now is not None:
+            self.target_corpse = None          # a dock for good comes before a corpse: section 3 reads it now
+            self.phase = self._spot_phase()
+        if self.phase == "loot_corpse" and not only_dock:
+            if self._repair_at_work():
+                self._stop_ship(now)           # the deck walk waits for the repair (it fails when he moves)
+                return self.phase
             if self.target_corpse is None or self.target_corpse[0] in self.looted_corpses:
                 self.target_corpse = None
-                self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
+                self.phase = self._spot_phase()
             else:
                 cser, cpos = self.target_corpse
                 ck = f"0x{cser:08X}"
@@ -1792,7 +3391,7 @@ class FishingLoop:
                 if cit is None or cit.get("x") is None or cit.get("y") is None:
                     self.looted_corpses.add(cser)
                     self.target_corpse = None
-                    self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
+                    self.phase = self._spot_phase()
                 else:
                     # Refresh live corpse coordinates (corpses on our deck ride along with the boat!)
                     cpos = (int(cit["x"]), int(cit["y"]))
@@ -1811,12 +3410,12 @@ class FishingLoop:
                         self._loot_nearby_corpses(w, me, pos)
                         st_l, _ = self.io.poll()
                         self._organize_loot(st_l["world"], me)
-                        tries = self.corpse_attempts.get(cser, 0) + (0 if cser in self.looted_corpses else 1)
+                        tries = self._corpse_tries(cser)
                         self.corpse_attempts[cser] = tries
                         if cser in self.looted_corpses or tries >= 6:
                             self.looted_corpses.add(cser)
                             self.target_corpse = None
-                            self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
+                            self.phase = self._spot_phase()
                     else:
                         boat_xy = (
                             (int(own_boat["x"]), int(own_boat["y"]))
@@ -1841,7 +3440,7 @@ class FishingLoop:
                             self._organize_loot(st_l["world"], me)
                             if cser in self.looted_corpses:
                                 self.target_corpse = None
-                                self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
+                                self.phase = self._spot_phase()
                                 return self.phase
                             # Check whether Logan actually got within 2 tiles of the corpse!
                             mpos_a = (st_l.get("movement") or {}).get("pos")
@@ -1858,12 +3457,11 @@ class FishingLoop:
                                 self.corpse_deck_walk_failed.add(deck_key)
                                 log(f"deck-walk left Logan {d_after}t from corpse 0x{cser:08X}; shifting boat closer")
                             else:
-                                tries = self.corpse_attempts.get(cser, 0) + 1
-                                self.corpse_attempts[cser] = tries
+                                tries = self._corpse_tries(cser)
                                 if tries >= 5:
                                     self.looted_corpses.add(cser)
                                     self.target_corpse = None
-                                    self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
+                                    self.phase = self._spot_phase()
                                 return self.phase
 
                         # If deck-walk already failed at this boat pose, plan a boat shift that brings
@@ -1887,19 +3485,20 @@ class FishingLoop:
                             shift_dist = ocean_nav.ocean_dist(boat_xy, target_bc)
                             des_dir = ocean_nav.ocean_dir(boat_xy, target_bc)
                             nudge = boat_ctl.relative_command(facing, des_dir, leg_tiles=0.0, can_turn=False)
+                            impacts_before = self._impacts
                             if not self.cfg.dry_run:
                                 boat_ctl.send_cmd(self.io, nudge)
                                 self.sleep(min(1.15, max(0.35, shift_dist * 0.28)))
                                 boat_ctl.send_cmd(self.io, "[Stop")
                                 self.sleep(0.25)
-                            st_l, evs_l = self.io.poll()
+                            st_l, _ = self.io.poll()
                             _, pos_l, _, own_boat_l = self._me_and_boat(st_l)
                             boat_xy_l = (
                                 (int(own_boat_l["x"]), int(own_boat_l["y"]))
                                 if (own_boat_l and own_boat_l.get("x") is not None and own_boat_l.get("y") is not None)
                                 else (pos_l or pos)
                             )
-                            impacted = self.helm.observe(evs_l, boat_xy_l, int((own_boat_l or {}).get("facing") or 0), now)
+                            impacted = self._impacts != impacts_before   # the sink's helm watch saw an impact line
                             if not self.cfg.dry_run and (impacted or boat_xy_l == boat_xy):
                                 # Direct shift was blocked -> fall back to routed approach around obstacle
                                 self.corpse_nudge_blocked.add(cser)
@@ -1912,12 +3511,12 @@ class FishingLoop:
                                     self._loot_nearby_corpses(st_l["world"], me, pos_l)
                                 st_l, _ = self.io.poll()
                                 self._organize_loot(st_l["world"], me)
-                            tries = self.corpse_attempts.get(cser, 0) + (0 if cser in self.looted_corpses else 1)
+                            tries = self._corpse_tries(cser)
                             self.corpse_attempts[cser] = tries
                             if cser in self.looted_corpses or tries >= 10:
                                 self.looted_corpses.add(cser)
                                 self.target_corpse = None
-                                self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
+                                self.phase = self._spot_phase()
                         else:
                             if not self.route:
                                 ap_c = (
@@ -1928,8 +3527,13 @@ class FishingLoop:
                                         min_clearance=1, prefer_from=boat_xy, hazards=hazards,
                                     ) or cpos)
                                 )
-                                if not self._plan_route(boat_xy, ap_c, hazards):
-                                    self.route, self.route_idx, self.route_goal = [ap_c], 0, ap_c
+                                if not self._corpse_leg(boat_xy, ap_c, hazards):
+                                    # no route beside it and no short clear line: the corpse is left
+                                    log(f"no way beside sea corpse 0x{cser:08X}: leaving it")
+                                    self.looted_corpses.add(cser)
+                                    self.target_corpse = None
+                                    self.phase = self._spot_phase()
+                                    return self.phase
                             arrived, stall_abort = self._sail_along_route(
                                 boat_xy, own_boat, hazards, now, final_arrival_r=1.2,
                             )
@@ -1943,20 +3547,42 @@ class FishingLoop:
                                         self._loot_nearby_corpses(st_l["world"], me, pos_l)
                                     st_l, _ = self.io.poll()
                                     self._organize_loot(st_l["world"], me)
-                                tries = self.corpse_attempts.get(cser, 0) + (0 if cser in self.looted_corpses else 1)
+                                tries = self._corpse_tries(cser)
                                 self.corpse_attempts[cser] = tries
                                 if stall_abort or cser in self.looted_corpses or tries >= 10:
                                     self.looted_corpses.add(cser)
                                     self.target_corpse = None
-                                    self.phase = "fish" if self.target_spot is not None and not self.fisher.fished_out else "sail"
+                                    self.phase = self._spot_phase()
                     return self.phase
+
+        if not only_dock:
+            # Names before anything counts nets or supplies (a net is special or crafted only by its name)
+            st = self._name_loot(st, me, now)
+            w = st["world"]
+            # A pack near its weight cap is unloaded here first, as a player does it in seconds: stop, cut the
+            # fish, dump to the Hold (a few items a tick). Only one still heavy afterwards is a dock's business.
+            heavy = self._pack_heavy(w)
+            if heavy is None and not self._unloading:
+                self._heavy_unloaded_t = None
+            elif ((self._unloading or self._heavy_unloaded_t is None) and must_now is None
+                  and self.phase in ("sail", "fish", "to_spot")):
+                self._unloading = True          # once begun, the whole pack is stowed, not just down to the margin
+                self._stop_ship(now)
+                self._set_intent("Unloading the pack" + (f" ({heavy})" if heavy else ""), self.phase)
+                if self._organize_loot(w, me) == 0:
+                    self._unloading = False
+                    self._heavy_unloaded_t = self.clock()
+                return self.phase
 
         # 3. Check bank / dock / restock triggers whenever not mid-docking
         if self.phase not in ("to_dock", "dock"):
             need_dock, must_dock, why = self._needs_bank(w, me, now)
+            if not need_dock:
+                self._no_dock_since, self._no_dock_retry_t = None, 0.0     # the grace is this need's, not the next's
             if need_dock:
                 nets_cur = fs.count_special_nets(w, me, self.hold_serial)
-                urgent_dock = must_dock or ("hold " in why) or (nets_cur >= self.cfg.max_nets + ENROUTE_EXTRA_NET_CAP)
+                urgent_dock = (must_dock or ("hold " in why) or ("backpack " in why)
+                               or (nets_cur >= self.cfg.max_nets + ENROUTE_EXTRA_NET_CAP))
                 # Don't yank Logan away before he can board an unlocked Castaway standing at this spot,
                 # or away from an active safe-town Castaway delivery (which piggybacks Shipping Crate on arrival).
                 castaway_waiting = (
@@ -1979,51 +3605,99 @@ class FishingLoop:
                 if not castaway_waiting and not castaway_crate_on_route and not (
                     self.enroute_spot_active and self.phase in ("to_spot", "fish", "loot_corpse") and not urgent_dock
                 ):
+                    if now < self._no_dock_retry_t:
+                        self._stop_ship(now)            # waiting to ask again for a dock we can sail to
+                        return self.phase
                     avoid_pts = [xy for _, xy in self.player_memory]
+                    # The best-scored dock a route reaches (planned as it is asked about), never one behind land
+                    connected: list[tuple[int, int]] = []
+
+                    def can_sail_to(ap_c) -> bool:
+                        if not self.om.reachable(pos, ap_c):
+                            return False
+                        connected.append(ap_c)
+                        return self._plan_route(pos, ap_c, hazards)
+
                     pick = boat_dock.pick_nearest_dock(
                         pos, self.om, mem_con=self.mem.con if self.mem else None, avoid_points=avoid_pts,
+                        reachable=can_sail_to,
                     )
-                    if pick is not None:
-                        self.target_dock, ap = pick
-                        self.want_dock_after_crate = must_dock
-                        self.enroute_fish_ok = not urgent_dock
-                        self.enroute_spot_active = False
-                        if not self._plan_route(pos, ap, hazards):
-                            self.route, self.route_idx, self.route_goal = [ap], 0, ap
-                        self.phase = "to_dock"
-                        self._set_intent(f"Heading to {self.target_dock['name']} ({why})", "to_dock",
-                                         target=ap, spot=self.target_dock["name"])
+                    if (pick is not None and (self.route_goal != pick[1] or not self.route)
+                            and not can_sail_to(pick[1])):
+                        pick = None
+                    if pick is None:
+                        if self._no_dock_since is None:
+                            self._no_dock_since = now
+                        if not connected or (now - self._no_dock_since) >= NO_DOCK_GRACE_S:
+                            # no water leads to any dock, or none could be routed to for the whole grace
+                            return self._no_dock(pos, now, why)
+                        # water reaches a dock but no route was found now (hazards in the way, the search's
+                        # budget): stopped, and asked again shortly, as we drift and the hazards move
+                        self._stop_ship(now)
+                        self._no_dock_retry_t = now + NO_DOCK_RETRY_S
+                        self._set_intent(f"No route to a dock yet ({why}); holding", self.phase)
+                        return self.phase
+                    self._no_dock_since = None
+                    self.target_dock, ap = pick
+                    self.want_dock_after_crate = must_dock
+                    self.enroute_fish_ok = not urgent_dock
+                    self.enroute_spot_active = False
+                    self.phase = "to_dock"
+                    self._set_intent(f"Heading to {self.target_dock['name']} ({why})", "to_dock",
+                                     target=ap, spot=self.target_dock["name"])
 
         # 4. Deliver Castaway aboard -> fish spots along the way, open town Dockmaster (#12655) & piggyback Shipping Crate
-        if self.phase == "castaway" and self.castaway_dest is not None:
+        if self.phase == "castaway" and self.castaway_dest is not None and not only_dock:
             dm = self.castaway_dock
-            if not self.want_dock_after_crate and self._try_enroute_fishing_spot(w, pos, self.castaway_dest, spy, hazards, now):
-                return self.phase
-            if not self.route:
-                if not self._plan_route(pos, self.castaway_dest, hazards):
-                    self.route, self.route_idx, self.route_goal = [self.castaway_dest], 0, self.castaway_dest
-            self._set_intent(f"Delivering castaway -> {self.castaway_escort_town}", "castaway",
-                             target=self.castaway_dest, spot=dm["name"] if dm else self.castaway_escort_town)
-            dm_in_view = boat_dock.find_dockmaster_mobile(w, pos) if dm is not None else None
-            at_town_dm = dm is not None and dm_in_view is not None and ocean_nav.ocean_dist(pos, (dm["x"], dm["y"])) <= 14.0
-            arrived, stall_abort = (True, False) if at_town_dm else self._sail_along_route(
-                pos, own_boat, hazards, now, final_arrival_r=DOCK_ARRIVAL_R,
-            )
+            if self._castaway_arrived:
+                arrived, stall_abort = True, False      # stopped at the town's dock, stowing the pack
+            else:
+                if (not self.want_dock_after_crate
+                        and self._try_enroute_fishing_spot(w, pos, self.castaway_dest, spy, hazards, now)):
+                    return self.phase
+                if not self.route and not self._route_to(pos, self.castaway_dest, hazards):
+                    # no way to that town's dock from here any more: the delivery is off, not sailed at blind
+                    log(f"no route to {dm['name'] if dm else self.castaway_escort_town} for the castaway: delivery off")
+                    if self.castaway_serial is not None:
+                        self.skipped_castaways.add(self.castaway_serial)
+                    self.castaway_escort_town = self.castaway_dest = self.castaway_dock = self.castaway_serial = None
+                    self._stop_ship(now)
+                    self.phase = "sail"
+                    return self.phase
+                self._set_intent(f"Delivering castaway -> {self.castaway_escort_town}", "castaway",
+                                 target=self.castaway_dest, spot=dm["name"] if dm else self.castaway_escort_town)
+                dm_in_view = boat_dock.find_dockmaster_mobile(w, pos) if dm is not None else None
+                at_town_dm = (dm is not None and dm_in_view is not None
+                              and ocean_nav.ocean_dist(pos, (dm["x"], dm["y"])) <= 14.0)
+                arrived, stall_abort = (True, False) if at_town_dm else self._sail_along_route(
+                    pos, own_boat, hazards, now, final_arrival_r=DOCK_ARRIVAL_R,
+                )
+            if stall_abort and not arrived and self.castaway_serial is not None:
+                # given up at the helm's stall limit: planned once more (section 8), then this delivery is off,
+                # so a ship that cannot move ends on patrol's stuck count, not in a delivery tried for ever
+                n_stalls = self._castaway_stalls[self.castaway_serial] = (
+                    self._castaway_stalls.get(self.castaway_serial, 0) + 1)
+                if n_stalls >= 2:
+                    log(f"stalled twice delivering castaway 0x{self.castaway_serial:08X}: delivery off")
+                    self.skipped_castaways.add(self.castaway_serial)
             if arrived or stall_abort:
                 self._stop_ship(now)
                 if arrived and dm is not None:
                     # Wait briefly in case Guard Zone already completed escort; then open town Dockmaster (#12655)
                     if not self.cfg.dry_run:
+                        # the pack goes to the Hold first, a few items a tick: the crate this stop ships leaves
+                        # with all of it
+                        self._castaway_arrived = True
+                        if dm.get("id") not in boat_dock.LAWLESS_DOCK_IDS and self._organize_loot(w, me):
+                            return self.phase
                         self.sleep(0.8)
-                        st_d, evs_d = self.io.poll()
-                        self._note_deaths(evs_d)
+                        self.io.poll()          # 'arrived home!' goes through the sink (_note_deaths)
                         try:
                             boat_dock.open_dockmaster(self.io, clock=self.clock, sleep=self.sleep)
                         except Exception as e:
                             log(f"castaway town dockmaster open failed: {e}")
                         self.sleep(0.4)
-                        st_d, evs_d = self.io.poll()
-                        self._note_deaths(evs_d)
+                        st_d, _ = self.io.poll()
                         # If escort wasn't already tallied by 'arrived home!', count it when castaway left our ship
                         if self.castaway_escort_town is not None and self.castaway_serial is not None:
                             aboard_now = {c.serial for c in fs.find_castaways(st_d["world"], pos, own_ship_serial=own_ser) if c.aboard}
@@ -2031,11 +3705,18 @@ class FishingLoop:
                                 self.stats.castaways_rescued += 1
                                 self._job_event("castaway_rescued", town=self.castaway_escort_town)
                         self._piggyback_shipping_crate(st_d, me, pos, dm, now)
+                        # the town Dockmaster's gump we opened for the escort, when no crate closed it: left
+                        # open it would be answered at the next dock, from far away
+                        st_g, _ = self.io.poll()
+                        if boat_dock.find_dockmaster_gump(st_g["world"]) is not None:
+                            boat_dock._close_dockmaster_gump(self.io, human=self.human, clock=self.clock,
+                                                             sleep=self.sleep)
                     else:
                         if self.castaway_escort_town is not None:
                             self.stats.castaways_rescued += 1
                             self._job_event("castaway_rescued", town=self.castaway_escort_town)
                         self._piggyback_shipping_crate(st, me, pos, dm, now)
+                self._castaway_arrived = False
                 self.castaway_escort_town = None
                 self.castaway_dest = None
                 self.castaway_dock = None
@@ -2053,11 +3734,13 @@ class FishingLoop:
                 if (dm_in_view is not None and dm_in_view[1].get("x") is not None and dm_in_view[1].get("y") is not None)
                 else (int(dm["x"]), int(dm["y"]))
             )
-            s_xy = (
-                (int(s["x"]), int(s["y"]))
-                if (s.get("x") is not None and s.get("y") is not None)
-                else pos
-            )
+            # A reason to dock for good that came up on the way (hull, supplies, time, finish, the gate) ends the
+            # en-route fishing and makes this stop a Dock Ship, not a crate-and-continue
+            must_why = self._must_dock(w, me, now)
+            if must_why is not None and (self.enroute_fish_ok or not self.want_dock_after_crate):
+                log(f"docking for good at {dm['name']}: {must_why}")
+                self.want_dock_after_crate = True
+                self.enroute_fish_ok = False
             dm_cheb = max(abs(s_xy[0] - dm_xy[0]), abs(s_xy[1] - dm_xy[1]))
             # Outlands Dockmaster interaction range is <= 12t (14t triggers 'That dockmaster is too far away.')
             if dm_in_view is not None and dm_cheb <= 11:
@@ -2066,9 +3749,14 @@ class FishingLoop:
                 return self.phase
             if self.enroute_fish_ok and self._try_enroute_fishing_spot(w, pos, ap, spy, hazards, now):
                 return self.phase
-            if not self.route:
-                if not self._plan_route(pos, ap, hazards):
-                    self.route, self.route_idx, self.route_goal = [ap], 0, ap
+            if not self.route and not self._route_to(pos, ap, hazards):
+                # no way to this dock from here any more: another is picked (section 3), or the run stops there
+                log(f"no route to {dm['name']} from {pos}: picking another dock")
+                self.target_dock = None
+                self.route_goal = None
+                self._stop_ship(now)
+                self.phase = "sail"
+                return self.phase
             self._set_intent(f"Sailing to {dm['name']}", "to_dock", target=ap, spot=dm["name"])
             arrived, stall_abort = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=DOCK_ARRIVAL_R)
             if stall_abort:
@@ -2086,77 +3774,154 @@ class FishingLoop:
                 else:
                     # Approach point was still outside Dockmaster interaction range: close onto tighter water
                     tight = self.om.approach_point(dm_xy, min_clearance=1, max_radius=11, prefer_from=pos)
-                    if tight and tight != self.route_goal:
-                        self._plan_route(pos, tight, hazards)
-                    else:
+                    if not (tight and tight != self.route_goal and self._route_to(pos, tight, hazards)):
                         self._stop_ship(now)
                         self.phase = "dock"
             return self.phase
 
         if self.phase == "dock":
-            self._set_intent(f"Unloading at {self.target_dock['name'] if self.target_dock else 'dock'}", "dock",
-                             spot=self.target_dock["name"] if self.target_dock else None)
-            self._organize_loot(w, me)
+            if only_dock:
+                self._stop_ship(now)            # at the dock with a captcha pending: its gumps wait for the solve
+                return self.phase
+            if now < self._dock_retry_t:
+                return self.phase
+            dock_name = self.target_dock["name"] if self.target_dock else None
+            if self.cfg.dry_run:
+                # where the real run unloads and docks, a dry run has nothing more to plan: it ends
+                log(f"[dry-run] would send a Shipping Crate at {dock_name} and dock: ending the dry run")
+                self.end_reason = "dry_run_dock"
+                self._set_intent("Dry run: at the dock", "done")
+                return "done"
+            self._set_intent(f"Unloading at {dock_name or 'dock'}", "dock", spot=dock_name)
+            if self._organize_loot(w, me):
+                return self.phase               # the rest of the pack goes to the Hold on the next tick
             dm_xy = (
                 (int(self.target_dock["x"]), int(self.target_dock["y"]))
                 if (self.target_dock and self.target_dock.get("x") is not None and self.target_dock.get("y") is not None)
                 else None
             )
-            if not self.cfg.dry_run:
-                self._dock_action_with_close_in(
-                    lambda: boat_dock.send_shipping_crate(self.io, clock=self.clock, sleep=self.sleep),
-                    st, dm_xy, own_boat, now,
-                )
-            self.stats.crates_sent += 1
-            self._job_event("shipping_crate", pos, dock=self.target_dock["name"] if self.target_dock else None,
-                            crates=self.stats.crates_sent, special_nets=self.stats.special_nets_looted)
-            self._prev_special_nets = 0
+            # The Shipping Crate: only with something in the Hold, counted only when it left, and never in the
+            # way of a Dock Ship we have to make (a refusal or error is logged, the docking goes on)
+            must_why = self._must_dock(w, me, now)
+            docking = self.want_dock_after_crate or must_why is not None    # Dock Ship follows the crate at once
+            crate_sent, crate_failed = False, None
+            if not self._dock_crated:                   # one crate a stop
+                st, _ = self.io.poll()                  # the Hold after the dump
+                st = self._open_hold(st)                # an unopened Hold is not an empty one: open it first
+                w = st["world"]
+                # empty only when its contents are loaded and there are none; one that would not open is left to
+                # the server to answer for
+                hold_cnt = fs.hold_item_count(w, self.hold_serial)[0] if self._hold_loaded(w) else None
+                if hold_cnt == 0:
+                    log(f"the Hold is empty at {dock_name}: no Shipping Crate")
+                else:
+                    try:
+                        res = self._dock_action_with_close_in(
+                            lambda: boat_dock.send_shipping_crate(
+                                self.io, keep_open=docking, clock=self.clock, sleep=self.sleep),
+                            st, dm_xy, own_boat, now,
+                        )
+                        crate_sent = self._crate_sent(res)
+                        if not crate_sent and not (res or {}).get("empty"):
+                            crate_failed = self._crate_refusal(res)
+                    except boat_dock.DockError as e:
+                        crate_failed = str(e)
+            if crate_sent:
+                self._dock_crated = True
+                self._crate_fails = 0
+                self.stats.crates_sent += 1
+                self._job_event("shipping_crate", pos, dock=dock_name,
+                                crates=self.stats.crates_sent, special_nets=self.stats.special_nets_looted)
+                # what the full Hold refused goes in now that the crate has emptied it, before the pack's
+                # weight is judged (the stop's one crate has left: the dump is all the next ticks do here)
+                items_now = w.get("items") or {}
+                pack_now = combat.backpack(items_now, me)
+                refused_here = pack_now is not None and any(
+                    (items_now.get(f"0x{ser:08X}") or {}).get("container") == f"0x{pack_now:08X}"
+                    for ser in self._lift_fails)
+                self._crate_left(me)
+                if refused_here and not docking:
+                    return self.phase
+            elif crate_failed is not None:
+                self._crate_fails += 1
+                log(f"Shipping Crate at {dock_name} not sent ({crate_failed}); try {self._crate_fails}")
+            crate_sent = self._dock_crated
+            if not crate_sent and must_why is None and not self.want_dock_after_crate:
+                if crate_failed is not None and self._crate_fails < CRATE_TRIES:
+                    self._dock_retry_t = self.clock() + 2.0 + self.human.reaction("between")
+                    return self.phase
+                if self._needs_bank(w, me, now)[0]:
+                    # what brought us here still holds and nothing left the ship: sailing out again would only
+                    # bring us straight back
+                    must_why = f"could not unload at {dock_name} ({crate_failed or 'nothing shipped'})"
+                    log(f"docking for good: {must_why}")
+            if crate_sent and must_why is None and not self.want_dock_after_crate:
+                # a pack still at its weight cap after the dump and the crate can't be unloaded at sea
+                st, _ = self.io.poll()
+                w = st["world"]
+                heavy = self._pack_heavy(w)
+                if heavy is not None:
+                    must_why = f"{heavy} after unloading"
+                    log(f"docking for good: {must_why}")
 
-            # Re-check whether to Dock + go home or sail straight back out!
-            _, finish = self._stop_requested()
-            sup = boat_dock.supply_check(w, me)
-            if self.want_dock_after_crate or finish or self._time_up(now) or not sup.ok:
-                if not self.cfg.dry_run:
-                    self._dock_action_with_close_in(
-                        lambda: boat_dock.dock_ship(self.io, clock=self.clock, sleep=self.sleep),
-                        st, dm_xy, own_boat, now,
-                    )
-                    h = home_mod.for_character(s.get("name"))
-                    if h:
-                        st_home = self._recall_own_rune(st, h.get("rune"))
-                        if home_mod.at_home(
-                            (st_home["world"]["self"].get("x"), st_home["world"]["self"].get("y")),
-                            st_home["world"]["self"].get("map"), h
-                        ):
-                            self._home_unpack_and_dropoff(h)
-                self.end_reason = "done" if (finish or self._time_up(now)) else "restock"
+            # Dock + go home, or sail straight back out!
+            if self.want_dock_after_crate or must_why is not None:
+                self._dock_ship(st, dm_xy, own_boat, now)
+                # possible staff is looked for after each step ashore too: a find ends the run there
+                st, _ = self.io.poll()
+                h = home_mod.for_character(s.get("name"))
+                if h and self._check_staff(st["world"], me, (), self.clock()) is None:
+                    st_home = self._recall_own_rune(st, h.get("rune"))
+                    if self._check_staff(st_home["world"], me, (), self.clock()) is None and home_mod.at_home(
+                        (st_home["world"]["self"].get("x"), st_home["world"]["self"].get("y")),
+                        st_home["world"]["self"].get("map"), h
+                    ):
+                        self._home_unpack_and_dropoff(h)
+                st, _ = self.io.poll()
+                if self._check_staff(st["world"], me, (), self.clock()) is not None:
+                    self.end_reason = "staff_hold"
+                    return "stopped"
+                _, finish = self._stop_requested(now)
+                self.end_reason = (
+                    "done" if (finish or self._time_up(now))
+                    else "break_due" if self.wind_down == "break due"
+                    else "daily_cap" if self.wind_down is not None
+                    else "restock"
+                )
                 self._set_intent(f"Docked & home ({self.end_reason})", "done")
                 return "done"
             # Crate-and-continue: zero launch cooldown!
+            self._crate_fails = 0
             self.target_dock = None
             self.want_dock_after_crate = False
             self.route = []
             self.phase = "sail"
             return self.phase
 
+        if only_dock:
+            self._stop_ship(now)                # a captcha is pending and this phase is no run for a dock
+            return self.phase
+
         # 6. Fishing an active Fishing Spot
         if self.phase == "fish":
-            step = self.fisher.observe(evs, now)
-            if step.net_broke:
-                self.stats.net_breaks += 1
-            if step.fished_out or self.fisher.fished_out:
-                self.stats.spots_fished += 1
-                if self.target_spot is not None:
-                    self.recent_spots = (self.recent_spots + [self.target_spot])[-RECENT_SPOTS_MAX:]
+            # The thrower's cues ("completely fished out", "must be closer", a broken net) reach it through the
+            # sink whatever phase or wait they arrived in
+            if self.fisher.fished_out:
+                if not self._spot_done:
+                    # once per spot: this block runs again after a corpse run from the fished-out spot
+                    self._spot_done = True
+                    self.stats.spots_fished += 1
+                    if self.target_spot is not None:
+                        self.recent_spots = (self.recent_spots + [self.target_spot])[-RECENT_SPOTS_MAX:]
                 self._loot_nearby_corpses(w, me, pos)
-                self._organize_loot(w, me)
+                if self._loot_cut or self._organize_loot(w, me):
+                    return self.phase           # the rest of the loot on the next tick
                 # Before leaving a fished-out spot, sail to any remaining out-of-reach sea-monster corpse!
                 far_c = self._find_distant_corpse(w, pos)
                 if far_c is not None:
                     cser, cpos = far_c
                     self.target_corpse = (cser, cpos)
-                    if not self._plan_route(pos, cpos, hazards):
-                        self.route, self.route_idx, self.route_goal = [cpos], 0, cpos
+                    self.route, self.route_idx, self.route_goal = [], 0, None    # loot_corpse plans its approach
                     self.phase = "loot_corpse"
                     return self.phase
                 # Check for any Castaway still at the spot OR already boarded mid-spot!
@@ -2176,6 +3941,7 @@ class FishingLoop:
                         break
                 self.target_spot = None
                 self._spawned_spot_xy = None
+                self._spot_done = False
                 self.fisher.reset()
                 self.phase = "sail"
                 return self.phase
@@ -2209,18 +3975,10 @@ class FishingLoop:
                 self._fish_deck_positioned = True
                 self._step_on_deck_toward(self.target_spot, own_boat=own_boat, max_steps=6, allow_sidestep=True, stop_dist=6)
 
-            if (step.need_closer or self.fisher.need_closer) and self.target_spot is not None:
-                # First try walking Logan closer on deck; only move the boat to a tighter standoff (never spot center!)
-                mpos_f = (st.get("movement") or {}).get("pos")
-                s_before = (int(mpos_f[0]), int(mpos_f[1])) if (mpos_f and len(mpos_f) >= 2) else pos
-                p_after = self._step_on_deck_toward(self.target_spot, own_boat=own_boat, max_steps=6, allow_sidestep=True, stop_dist=4)
-                if p_after is not None and p_after != s_before:
-                    self.fisher.need_closer = False
-                    return self.phase
-                ap_close = self._spot_standoff_goal(pos, self.target_spot, hazards, min_dist=5.0, max_dist=7.5, ideal_dist=6.0)
-                self._plan_route(pos, ap_close, hazards)
-                self.phase = "to_spot"
-                return self.phase
+            if self.fisher.need_closer and self.target_spot is not None:
+                # "You must be closer": deck steps first, then the ship to a tighter standoff, a bounded number
+                # of times per spot
+                return self._close_in_on_spot(w, pos, s_xy, own_boat, hazards, now)
 
             # Activate Mariner's Fortune on Ship Abilities Hotbar (0x69C42589) whenever Ready before fishing
             if not self.cfg.dry_run and (now - self.last_ability_t) >= 3.0:
@@ -2235,18 +3993,26 @@ class FishingLoop:
                     log(f"activated Mariner's Fortune (button {mf_btn})")
                     return self.phase
 
-            dser = self.fisher.next_throw(w, pos, now, spot_pos=self.target_spot)
+            if self._item_used:
+                return self.phase               # one item use a tick: the throw waits, uncounted
+            # The server measures a throw's range from the character's tile, not the ship's origin
+            dser = self.fisher.next_throw(w, s_xy, now, spot_pos=self.target_spot)
             self._set_intent(f"Fishing spot ({self.fisher.throws} throws, {self.stats.special_nets_looted} nets)",
                              "fish", target=self.target_spot)
             if dser is not None and not self.cfg.dry_run:
                 self.io.send(actions.dclick(dser))
-            elif dser is None and fs.find_spot_target(w, pos, spot_pos=self.target_spot) is None:
+            elif dser is None and fs.find_spot_target(w, s_xy, spot_pos=self.target_spot) is None:
                 if self.target_spot is not None and ocean_nav.ocean_dist(pos, self.target_spot) > 12.5:
                     # Drifted/slid out of spot-item sight range (e.g. looting a corpse) -> sail back first
                     ap_back = self._spot_standoff_goal(pos, self.target_spot, hazards)
                     if self._plan_route(pos, ap_back, hazards):
                         self.phase = "to_spot"
                         return self.phase
+                if self.target_spot is not None and fs.find_spot_target(
+                    w, s_xy, max_range=SPOT_SIGHT_R, spot_pos=self.target_spot,
+                ) is not None:
+                    # its props are in view, only beyond his reach from this tile: not fished out
+                    return self._close_in_on_spot(w, pos, s_xy, own_boat, hazards, now)
                 if self.fisher.throws > 0:
                     # Spot items vanished -> treated as fished out (handled on very next tick via self.fisher.fished_out)
                     self.fisher.fished_out = True
@@ -2269,12 +4035,14 @@ class FishingLoop:
                 nets_now = fs.count_special_nets(w, me, self.hold_serial)
                 if nets_now >= 1 or hold_cnt >= 20:
                     self._stop_ship(now)
-                    self._piggyback_shipping_crate(st, me, pos, near_dm, now)
+                    if self._piggyback_shipping_crate(st, me, pos, near_dm, now) is None:
+                        return self.phase       # stopped here until the pack is in the Hold
 
         # 7. Sailing to locked Fishing Spot (also adopt a newly locked closer Fishing Spot arrow if we switched)
         if self.phase == "to_spot" and self.target_spot is not None:
+            closing = self._closing_in
             arrow = (w.get("tracking") or {}).get("arrow")
-            if arrow and "fishing spot" in (arrow.get("text") or "").lower():
+            if not closing and arrow and "fishing spot" in (arrow.get("text") or "").lower():
                 ax, ay = int(arrow["x"]), int(arrow["y"])
                 if (
                     ocean_nav.ocean_dist((ax, ay), self.target_spot) > 16.0
@@ -2286,24 +4054,49 @@ class FishingLoop:
                     if self._plan_route(pos, ap, hazards):
                         self.target_spot = (ax, ay)
                         self.last_replan_t = now
+                    else:
+                        self._unreachable_spot((ax, ay))
+            if not self.route and not closing:
+                # a plan that failed or a route dropped on the way (gate hold, NPC escape): plan again; a spot
+                # no route reaches is given up, not sailed at in a straight line
+                ap = self._spot_standoff_goal(pos, self.target_spot, hazards)
+                if not self._plan_route(pos, ap, hazards):
+                    log(f"no route to Fishing Spot {self.target_spot}: leaving it")
+                    self._abandon_spot()
+                    return self.phase
             self._set_intent(f"Sailing to Fishing Spot {self.target_spot[0]},{self.target_spot[1]}",
                              "to_spot", target=self.target_spot)
-            arrived, stall_abort = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=4.0)
+            arrived, stall_abort = self._sail_along_route(
+                pos, own_boat, hazards, now, final_arrival_r=CLOSE_IN_ARRIVAL_R if closing else 4.0,
+            )
             if stall_abort:
-                self.recent_spots = (self.recent_spots + [self.target_spot])[-RECENT_SPOTS_MAX:]
-                self.target_spot = None
-                self.route = []
                 self.helm.reset()
-                self.phase = "sail"
+                self._abandon_spot()
                 return self.phase
-            # Stop and fish as soon as we're at the standoff tile OR comfortably within 9.5t with a clickable prop
+            if closing:
+                # A close-in hands back to `fish` only once the ship has moved onto its tighter standoff, stalled
+                # trying, or run out of time. The thrower keeps its count and the refusals stay counted
+                # (_close_in_on_spot), so the same spot can't bounce us between the two phases.
+                if (arrived or not self.route or self.helm.stall_count >= 1
+                        or (now - self._close_in_t) >= CLOSE_IN_MAX_S):
+                    self._stop_ship(now)
+                    self.helm.stall_count = 0
+                    self._closing_in = False
+                    self.route, self.route_idx = [], 0
+                    self.fisher.need_closer = False
+                    self._fish_deck_positioned = False
+                    self.phase = "fish"
+                return self.phase
+            # Stop and fish as soon as we're at the standoff tile OR comfortably within 9.5t with a prop the
+            # character can reach from his tile
             if arrived or (
-                fs.find_spot_target(w, pos, spot_pos=self.target_spot) is not None
+                fs.find_spot_target(w, s_xy, spot_pos=self.target_spot) is not None
                 and (ocean_nav.ocean_dist(pos, self.target_spot) <= 9.5 or self.helm.stall_count >= 1)
             ):
                 self._stop_ship(now)
                 self.helm.stall_count = 0
                 self.fisher.reset()
+                self._spot_done = False
                 self.fish_entered_t = now
                 self._fish_deck_positioned = False
                 self.phase = "fish"
@@ -2333,22 +4126,13 @@ class FishingLoop:
                     self.target_spot = (ax, ay)
                     self.phase = "to_spot"
                     return self.phase
+                self._unreachable_spot((ax, ay))
 
-        # Ensure Spyglass is open & Continuous Search on
-        if spy is None:
-            self._spy_pending = None
-            if (now - self.last_spy_open_t) >= 5.0:
-                spies = healing.in_pack(w, me, fs.SPYGLASS_GRAPHIC)
-                if spies and not self.cfg.dry_run:
-                    self.io.send(actions.dclick(spies[0][0]))
-                    self.last_spy_open_t = now
-        elif spy is not None:
-            if not spy.continuous and (now - self.last_spy_open_t) >= 5.0:
-                spy_g = fs.find_spyglass_gump(w)
-                if spy_g and self._humanized_spyglass_click(spy, spy_g, spy.toggle_continuous_button, now):
-                    self.last_spy_open_t = now
+        # The Spyglass is kept open with Continuous Search on by the upkeep of every at-sea tick
+        # (_ship_ui_upkeep); the Track button is ours only while it is
+        if spy is not None and spy.continuous:
             # Pick closest safe Fishing Spot and click track button (100+i) after a humanized reaction delay
-            elif (now - self.last_track_click_t) >= 2.5:
+            if (now - self.last_track_click_t) >= 2.5:
                 sc = w.get("spyglass_scan")
                 origin = (sc["x"], sc["y"]) if (sc and sc.get("x") is not None) else pos
                 spot_row = fs.pick_fishing_spot(spy, origin, recent_spots=self.recent_spots, ship_hazards=hazards)
@@ -2365,34 +4149,97 @@ class FishingLoop:
         if not self.route:
             self.visited_patrol = (self.visited_patrol + [pos])[-VISITED_PATROL_MAX:]
             pwp = self.om.patrol_waypoint(pos, visited=self.visited_patrol, hazards=hazards)
-            if pwp is not None:
-                self._plan_route(pos, pwp, hazards)
+            if pwp is not None and not self._plan_route(pos, pwp, hazards):
+                # counted as visited, so the next pick is another waypoint
+                self.visited_patrol = (self.visited_patrol + [pwp])[-VISITED_PATROL_MAX:]
+            self._leg_from = pos
         self._set_intent("Patrolling ocean for Fishing Spots", "sail", target=self.route_goal)
+        if not self.route:
+            self._stop_ship(now)        # nowhere planned: don't run on under the last phase's helm command
+            return self.phase
+        if self._leg_from is None:
+            self._leg_from = pos        # a route another phase left us: its patrol leg starts here
         arrived, stall_abort = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=18.0)
         if arrived or stall_abort:
+            # a leg aborted at the helm's stall limit with the ship where the leg began is a dead leg; a ship
+            # that can neither move nor turn makes nothing but those, and says so instead of trying for ever
+            # (never in a dry run: its ship lies still unless someone else sails it)
+            moved = ocean_nav.ocean_dist(pos, self._leg_from) >= DEAD_LEG_MOVE
+            dead = stall_abort and not moved and not self.cfg.dry_run
+            self._dead_legs = self._dead_legs + 1 if dead else 0
+            self._dead_leg_at = pos if dead else None
+            self._leg_from = None
             self.route = []
             self.helm.reset()
+            if self._dead_legs >= DEAD_LEGS_MAX:
+                return self._stuck(pos, now, f"{self._dead_legs} patrol legs in a row given up without the ship moving")
         return self.phase
 
     # ------------------------------------------------------------ full run loop
+    def _stop_after_abort(self) -> None:
+        """[Stop after an abort, when it can still be sent and there is a helm to stop. Never a second Abort out
+        of run()'s handler, nothing into a closed gate (Link.act waits out a pause or a break there, and a kill or
+        a spent budget refuses it), and no `[Stop` said on land after a failed launch."""
+        if self.cfg.dry_run:
+            return
+        # the gate and whether we are aboard, read afresh; as last seen when the state can't be read any more
+        blocked, aboard = self._gate_blocked_last, self._aboard_last
+        try:
+            st, _ = self.io.poll()
+            blocked = bool((st.get("gate") or {}).get("blocked"))
+            aboard = self._me_and_boat(st)[3] is not None
+        except (Abort, OSError) as e:
+            log(f"no state after the abort ({e}): going by the last one read")
+        if blocked:
+            log("agent gate closed: the ship's helm is left as it is")
+            return
+        if not aboard:
+            return
+        # said whatever the helm believes: a raw nudge ([Left, [Right, [Forward) goes around the helm, so its
+        # latched "[Stop" is no proof the ship is stopped
+        try:
+            self.helm.reset()
+            boat_ctl.send_cmd(self.io, "[Stop")
+        except (Abort, OSError) as e:
+            log(f"could not stop the ship after the abort: {e}")
+
     def run(self) -> dict:
         t0 = self.wall()
-        st, evs = self.io.poll()
         try:
+            st, evs = self.io.poll()
             st = self._ensure_launched(st)
-            self.phase = "sail"
-            while True:
-                now = self.clock()
-                res = self.step_once(st, evs, now)
-                if res in ("done", "stopped"):
-                    break
-                self.sleep(TICK_S)
-                st, evs = self.io.poll()
-        except (Abort, boat_dock.DockError) as e:
-            self.end_reason = f"abort: {e}"
-            log(f"fishing loop aborted: {e}")
-            self._stop_ship(self.clock())
-            self._set_intent(f"Stopped: {e}", "stopped")
+            if self.cfg.dry_run and self._me_and_boat(st)[3] is None:
+                # a dry run sends no launch: ashore there is no ship to plan for, and nothing would ever change
+                log("[dry-run] not aboard a ship: nothing to plan at sea; ending")
+                self.end_reason = "dry_run_ashore"
+            else:
+                self.phase = "sail"
+                while True:
+                    now = self.clock()
+                    res = self.step_once(st, evs, now)
+                    if res in ("done", "stopped"):
+                        break
+                    self.sleep(TICK_S)
+                    st, evs = self.io.poll()
+        except EndAshore as e:
+            self.end_reason = e.reason
+            self._set_intent(f"Not launching ({e.reason.replace('_', ' ')}): {e}", "stopped")
+        except (Abort, boat_dock.DockError, OSError) as e:
+            # OSError: the state or control port failed (a TimeoutError out of a poll). The ship is stopped if
+            # it still can be, and the run is recorded as aborted, not as done.
+            self.end_reason = f"abort: {str(e) or type(e).__name__}"
+            log(f"fishing loop aborted: {self.end_reason[7:]}")
+            self._stop_after_abort()
+            try:
+                self._set_intent(f"Stopped: {self.end_reason[7:]}", "stopped")
+            except OSError:
+                pass
+        except KeyboardInterrupt:
+            # `ctl stop` / Ctrl-C: the run was stopped, it did not fail
+            self.end_reason = "stopped"
+            log("fishing loop interrupted (stop)")
+            self._stop_after_abort()
+            self._set_intent("Stopped", "stopped")
         finally:
             t1 = self.wall()
             summary = {
@@ -2454,9 +4301,23 @@ def main(argv=None):
         runner = FishingLoop(io, om, cfg, mem=mem, intent_fn=link.intent)
         res = runner.run()
         log(f"fishing finished: {res}")
+        return exit_code(res.get("end_reason"))
     finally:
         mem.close()
 
 
+def exit_code(end_reason: str | None) -> int:
+    """The process exit code for a run's end reason: 1, after an 'ABORTED: ...' line (task_wrap.summary_line picks
+    it up and post_end posts task_failed), for an abort, a death, a stall or a lost ship; else 0 (task_done)."""
+    reason = str(end_reason or "")
+    if reason.startswith("abort:"):
+        log(f"ABORTED: {reason[len('abort:'):].strip()}")
+        return 1
+    if reason in FAILED_END_REASONS:
+        log(f"ABORTED: {reason}")
+        return 1
+    return 0
+
+
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

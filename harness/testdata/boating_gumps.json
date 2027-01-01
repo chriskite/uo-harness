@@ -1,0 +1,698 @@
+{
+ "source": "Gumps as the server sent them (0xDD, decoded by harness/replay.py iter_packets + WorldRuntime gump_open events) in live captures logs/session_20261230_{181501,215327,233551} (Logan Wolf aboard Prom Night). viz/src/fixtures/boating_gumps.json and harness/testdata/boating_gumps.json are the same file.",
+ "ship_abilities_0x69C42589": {
+  "none_installed_repair_ready": {
+   "capture": "20261230_181501",
+   "t": 1798681507.271,
+   "lines": [
+    "No Ability Installed",
+    "Ready"
+   ],
+   "layout": "{ resizepic 15 124 11571 335 200 }{ text 70 150 2404 0 18 0 1 0 0 0 }{ tilepichue 26 138 39897 2117 }{ text 70 193 2404 0 18 0 1 0 0 0 }{ tilepichue 26 181 39897 2117 }{ text 70 236 2404 0 18 0 1 0 0 0 }{ tilepichue 26 224 39897 2117 }{ text 70 279 2404 0 18 0 1 0 0 0 }{ tilepichue 26 267 39897 2117 }{ tilepic 234 160 5363 }{ gumppic 264 148 4502 hue=2496 }{ tilepic 303 146 8460 }{ button 246 200 9909 9909 1 0 14 }{ button 276 195 2151 2154 1 0 15 }{ button 313 200 9903 9903 1 0 16 }{ tilepic 287 217 25759 }{ text 267 286 2655 1 18 0 1 0 0 0 }{ button 272 254 2151 2154 1 0 13 }\u0000"
+  },
+  "fortune_ready_repair_ready": {
+   "capture": "20261230_233551",
+   "t": 1798696304.699,
+   "lines": [
+    "No Ability Installed",
+    "Mariner's Fortune",
+    "Ready"
+   ],
+   "layout": "{ resizepic 15 124 11571 335 200 }{ text 70 150 2404 0 18 0 1 0 0 0 }{ tilepichue 26 138 39897 2117 }{ text 70 193 2404 0 18 0 1 0 0 0 }{ tilepichue 26 181 39897 2117 }{ button 32 232 2151 2154 1 0 7 }{ text 70 226 2606 1 18 0 1 0 0 0 }{ text 70 245 2655 2 18 0 1 0 0 0 }{ text 70 279 2404 0 18 0 1 0 0 0 }{ tilepichue 26 267 39897 2117 }{ tilepic 234 160 5363 }{ gumppic 264 148 4502 hue=2496 }{ tilepic 303 146 8460 }{ button 246 200 9909 9909 1 0 14 }{ button 276 195 2151 2154 1 0 15 }{ button 313 200 9903 9903 1 0 16 }{ tilepic 287 217 25759 }{ text 267 286 2655 2 18 0 1 0 0 0 }{ button 272 254 2151 2154 1 0 13 }\u0000"
+  },
+  "fortune_cooldown_repair_ready": {
+   "capture": "20261230_233551",
+   "t": 1798696701.618,
+   "lines": [
+    "No Ability Installed",
+    "Mariner's Fortune",
+    "3m 42s",
+    "Ready"
+   ],
+   "layout": "{ resizepic 15 124 11571 335 200 }{ text 70 150 2404 0 18 0 1 0 0 0 }{ tilepichue 26 138 39897 2117 }{ text 70 193 2404 0 18 0 1 0 0 0 }{ tilepichue 26 181 39897 2117 }{ button 32 232 9721 9724 1 0 7 }{ text 70 226 2404 1 18 0 1 0 0 0 }{ text 70 245 2404 2 18 0 1 0 0 0 }{ text 70 279 2404 0 18 0 1 0 0 0 }{ tilepichue 26 267 39897 2117 }{ tilepic 234 160 5363 }{ gumppic 264 148 4502 hue=2496 }{ tilepic 303 146 8460 }{ button 246 200 9909 9909 1 0 14 }{ button 276 195 2151 2154 1 0 15 }{ button 313 200 9903 9903 1 0 16 }{ tilepic 287 217 25759 }{ text 267 286 2655 3 18 0 1 0 0 0 }{ button 272 254 2151 2154 1 0 13 }\u0000"
+  },
+  "fortune_ready_repair_cooldown": {
+   "capture": "20261230_215327",
+   "t": 1798694355.739,
+   "lines": [
+    "No Ability Installed",
+    "Mariner's Fortune",
+    "Ready",
+    "36s"
+   ],
+   "layout": "{ resizepic 15 124 11571 335 200 }{ text 70 150 2404 0 18 0 1 0 0 0 }{ tilepichue 26 138 39897 2117 }{ text 70 193 2404 0 18 0 1 0 0 0 }{ tilepichue 26 181 39897 2117 }{ button 32 232 2151 2154 1 0 7 }{ text 70 226 2606 1 18 0 1 0 0 0 }{ text 70 245 2655 2 18 0 1 0 0 0 }{ text 70 279 2404 0 18 0 1 0 0 0 }{ tilepichue 26 267 39897 2117 }{ tilepic 241 123 29476 }{ tilepichue 254 135 29054 2500 }{ tilepichue 269 149 29052 2500 }{ gumppic 293 148 4504 hue=2496 }{ button 246 200 9909 9909 1 0 14 }{ button 276 195 2151 2154 1 0 15 }{ button 313 200 9903 9903 1 0 16 }{ tilepic 287 217 25759 }{ text 281 286 2404 3 18 0 1 0 0 0 }{ button 272 254 2151 2154 1 0 13 }\u0000"
+  },
+  "fortune_cooldown_repair_cooldown": {
+   "capture": "20261230_233551",
+   "t": 1798748308.899,
+   "lines": [
+    "No Ability Installed",
+    "Mariner's Fortune",
+    "1m 1s",
+    "2m 9s"
+   ],
+   "layout": "{ resizepic 15 124 11571 335 200 }{ text 70 150 2404 0 18 0 1 0 0 0 }{ tilepichue 26 138 39897 2117 }{ text 70 193 2404 0 18 0 1 0 0 0 }{ tilepichue 26 181 39897 2117 }{ button 32 232 9721 9724 1 0 7 }{ text 70 226 2404 1 18 0 1 0 0 0 }{ text 70 245 2404 2 18 0 1 0 0 0 }{ text 70 279 2404 0 18 0 1 0 0 0 }{ tilepichue 26 267 39897 2117 }{ tilepic 234 160 5363 }{ gumppic 264 148 4502 hue=2496 }{ tilepic 303 146 8460 }{ button 246 200 9909 9909 1 0 14 }{ button 276 195 2151 2154 1 0 15 }{ button 313 200 9903 9903 1 0 16 }{ tilepic 287 217 25759 }{ text 274 286 2404 3 18 0 1 0 0 0 }{ button 272 254 2151 2154 1 0 13 }\u0000"
+  }
+ },
+ "spyglass_0xAC42384C": {
+  "eight_rows": {
+   "capture": "20261230_181501",
+   "t": 1798681852.211,
+   "lines": [
+    "a small vile ship",
+    "44 Tiles East",
+    "a small raider ship",
+    "53 Tiles Southeast",
+    "a small merchant ship",
+    "61 Tiles Southeast",
+    "a fishing spot",
+    "134 Tiles Southeast",
+    "a medium ghost ship",
+    "135 Tiles Northeast",
+    "149 Tiles East",
+    "a small submerged ship",
+    "153 Tiles Northeast",
+    "a small tidecaller ship",
+    "163 Tiles Southeast",
+    "Ships",
+    "Fishing Spots",
+    "Bosses",
+    "Search Radius",
+    "Player",
+    "82",
+    "Other",
+    "164",
+    "Continuous Search"
+   ],
+   "layout": "{ resizepic 30 24 11571 367 528 }{ tilepic 33 51 5365 }{ button 71 53 2118 2117 1 0 100 }{ tilepic 82 52 5357 }{ button 116 53 2118 2117 1 0 200 }{ tilepichue 145 45 5363 2102 }{ text 197 40 2102 0 18 0 1 0 0 0 }{ text 197 60 2102 1 18 0 1 0 0 0 }{ tilepic 33 101 5365 }{ button 71 103 2118 2117 1 0 101 }{ tilepic 82 102 5357 }{ button 116 103 2118 2117 1 0 201 }{ tilepichue 145 95 5363 2102 }{ text 197 90 2102 2 18 0 1 0 0 0 }{ text 197 110 2102 3 18 0 1 0 0 0 }{ tilepic 33 151 5365 }{ button 71 153 2118 2117 1 0 102 }{ tilepic 82 152 5357 }{ button 116 153 2118 2117 1 0 202 }{ tilepichue 145 145 5363 2102 }{ text 197 140 2102 4 18 0 1 0 0 0 }{ text 197 160 2102 5 18 0 1 0 0 0 }{ tilepic 33 201 5365 }{ button 71 203 2118 2117 1 0 103 }{ tilepic 82 202 5357 }{ button 116 203 2118 2117 1 0 203 }{ tilepic 148 194 28837 }{ text 197 190 2603 6 18 0 1 0 0 0 }{ text 197 210 2603 7 18 0 1 0 0 0 }{ tilepic 33 251 5365 }{ button 71 253 2118 2117 1 0 104 }{ tilepic 82 252 5357 }{ button 116 253 2118 2117 1 0 204 }{ tilepichue 145 245 5363 2102 }{ text 197 240 2102 8 18 0 1 0 0 0 }{ text 197 260 2102 9 18 0 1 0 0 0 }{ tilepic 33 301 5365 }{ button 71 303 2118 2117 1 0 105 }{ tilepic 82 302 5357 }{ button 116 303 2118 2117 1 0 205 }{ tilepic 148 294 28837 }{ text 197 290 2603 6 18 0 1 0 0 0 }{ text 197 310 2603 10 18 0 1 0 0 0 }{ tilepic 33 351 5365 }{ button 71 353 2118 2117 1 0 106 }{ tilepic 82 352 5357 }{ button 116 353 2118 2117 1 0 206 }{ tilepichue 145 345 5363 2102 }{ text 197 340 2102 11 18 0 1 0 0 0 }{ text 197 360 2102 12 18 0 1 0 0 0 }{ tilepic 33 401 5365 }{ button 71 403 2118 2117 1 0 107 }{ tilepic 82 402 5357 }{ button 116 403 2118 2117 1 0 207 }{ tilepichue 145 395 5363 2102 }{ text 197 390 2102 13 18 0 1 0 0 0 }{ text 197 410 2102 14 18 0 1 0 0 0 }{ gumppictiled 41 437 344 3 96 }{ text 86 443 2599 15 18 0 1 0 0 0 }{ button 62 444 211 210 1 0 1 }{ text 180 443 2599 16 18 0 1 0 0 0 }{ button 156 444 211 210 1 0 2 }{ text 322 443 2599 17 18 0 1 0 0 0 }{ button 298 444 211 210 1 0 3 }{ gumppictiled 41 468 344 3 96 }{ text 71 475 149 18 18 0 1 0 0 0 }{ text 191 475 2550 19 18 0 1 0 0 0 }{ text 241 475 2655 20 18 0 1 0 0 0 }{ text 292 475 2402 21 18 0 1 0 0 0 }{ text 335 475 2655 22 18 0 1 0 0 0 }{ gumppictiled 41 500 344 3 96 }{ text 259 513 63 23 18 0 1 0 0 0 }{ button 221 508 2154 2151 1 0 12 }\u0000",
+   "rows": [
+    {
+     "kind": "npc_ship",
+     "name": "a small vile ship",
+     "distance": 44,
+     "direction": "East",
+     "icon": 5363,
+     "hue": 2102
+    },
+    {
+     "kind": "npc_ship",
+     "name": "a small raider ship",
+     "distance": 53,
+     "direction": "Southeast",
+     "icon": 5363,
+     "hue": 2102
+    },
+    {
+     "kind": "npc_ship",
+     "name": "a small merchant ship",
+     "distance": 61,
+     "direction": "Southeast",
+     "icon": 5363,
+     "hue": 2102
+    },
+    {
+     "kind": "fishing_spot",
+     "name": "a fishing spot",
+     "distance": 134,
+     "direction": "Southeast",
+     "icon": 28837,
+     "hue": 2603
+    },
+    {
+     "kind": "npc_ship",
+     "name": "a medium ghost ship",
+     "distance": 135,
+     "direction": "Northeast",
+     "icon": 5363,
+     "hue": 2102
+    },
+    {
+     "kind": "fishing_spot",
+     "name": "a fishing spot",
+     "distance": 149,
+     "direction": "East",
+     "icon": 28837,
+     "hue": 2603
+    },
+    {
+     "kind": "npc_ship",
+     "name": "a small submerged ship",
+     "distance": 153,
+     "direction": "Northeast",
+     "icon": 5363,
+     "hue": 2102
+    },
+    {
+     "kind": "npc_ship",
+     "name": "a small tidecaller ship",
+     "distance": 163,
+     "direction": "Southeast",
+     "icon": 5363,
+     "hue": 2102
+    }
+   ]
+  },
+  "player_ship_pass": {
+   "capture": "20261230_233551",
+   "note": "consecutive Continuous Search refreshes (~6 s apart): an Unknown Player Ship 'a galleon' (hue 1256) closes from 115 t to 8 t and passes, one empty scan, then 'a carrack' appears at 39 t beside the galleon",
+   "scans": [
+    {
+     "t": 1798699473.759,
+     "lines": [
+      "a fishing spot",
+      "31 Tiles Northeast",
+      "a medium merchant ship",
+      "57 Tiles Northwest",
+      "a medium ossuarian ship",
+      "93 Tiles Northwest",
+      "109 Tiles Northeast",
+      "a galleon",
+      "115 Tiles West",
+      "131 Tiles Southeast",
+      "an ossuarian longship",
+      "150 Tiles Northwest",
+      "Ships",
+      "Fishing Spots",
+      "Bosses",
+      "Search Radius",
+      "Player",
+      "84",
+      "Other",
+      "169",
+      "Continuous Search"
+     ],
+     "layout": "{ resizepic 30 24 11571 367 528 }{ tilepic 33 51 5365 }{ button 71 53 2118 2117 1 0 100 }{ tilepic 82 52 5357 }{ button 116 53 2118 2117 1 0 200 }{ tilepic 148 44 28837 }{ text 197 40 2603 0 18 0 1 0 0 0 }{ text 197 60 2603 1 18 0 1 0 0 0 }{ tilepic 33 101 5365 }{ button 71 103 2118 2117 1 0 101 }{ tilepic 82 102 5357 }{ button 116 103 2118 2117 1 0 201 }{ tilepichue 145 95 5363 2102 }{ text 197 90 2102 2 18 0 1 0 0 0 }{ text 197 110 2102 3 18 0 1 0 0 0 }{ tilepic 33 151 5365 }{ button 71 153 2118 2117 1 0 102 }{ tilepic 82 152 5357 }{ button 116 153 2118 2117 1 0 202 }{ tilepichue 145 145 5363 2102 }{ text 197 140 2102 4 18 0 1 0 0 0 }{ text 197 160 2102 5 18 0 1 0 0 0 }{ tilepic 33 201 5365 }{ button 71 203 2118 2117 1 0 103 }{ tilepic 82 202 5357 }{ button 116 203 2118 2117 1 0 203 }{ tilepic 148 194 28837 }{ text 197 190 2603 0 18 0 1 0 0 0 }{ text 197 210 2603 6 18 0 1 0 0 0 }{ tilepic 33 251 5365 }{ button 71 253 2118 2117 1 0 104 }{ tilepic 82 252 5357 }{ button 116 253 2118 2117 1 0 204 }{ tilepichue 145 245 5363 1256 }{ text 197 240 1256 7 18 0 1 0 0 0 }{ text 197 260 1256 8 18 0 1 0 0 0 }{ tilepic 33 301 5365 }{ button 71 303 2118 2117 1 0 105 }{ tilepic 82 302 5357 }{ button 116 303 2118 2117 1 0 205 }{ tilepic 148 294 28837 }{ text 197 290 2603 0 18 0 1 0 0 0 }{ text 197 310 2603 9 18 0 1 0 0 0 }{ tilepic 33 351 5365 }{ button 71 353 2118 2117 1 0 106 }{ tilepic 82 352 5357 }{ button 116 353 2118 2117 1 0 206 }{ tilepichue 145 345 5363 2102 }{ text 197 340 2102 10 18 0 1 0 0 0 }{ text 197 360 2102 11 18 0 1 0 0 0 }{ gumppictiled 41 437 344 3 96 }{ text 86 443 2599 12 18 0 1 0 0 0 }{ button 62 444 211 210 1 0 1 }{ text 180 443 2599 13 18 0 1 0 0 0 }{ button 156 444 211 210 1 0 2 }{ text 322 443 2655 14 18 0 1 0 0 0 }{ button 298 444 210 211 1 0 3 }{ gumppictiled 41 468 344 3 96 }{ text 71 475 149 15 18 0 1 0 0 0 }{ text 191 475 2550 16 18 0 1 0 0 0 }{ text 241 475 2655 17 18 0 1 0 0 0 }{ text 292 475 2402 18 18 0 1 0 0 0 }{ text 335 475 2655 19 18 0 1 0 0 0 }{ gumppictiled 41 500 344 3 96 }{ text 259 513 63 20 18 0 1 0 0 0 }{ button 221 508 2154 2151 1 0 12 }\u0000"
+    },
+    {
+     "t": 1798699479.803,
+     "lines": [
+      "a fishing spot",
+      "52 Tiles Northeast",
+      "a medium merchant ship",
+      "57 Tiles Northwest",
+      "a medium ossuarian ship",
+      "90 Tiles Northwest",
+      "a galleon",
+      "97 Tiles West",
+      "109 Tiles Northeast",
+      "131 Tiles Southeast",
+      "an ossuarian longship",
+      "150 Tiles North",
+      "Ships",
+      "Fishing Spots",
+      "Bosses",
+      "Search Radius",
+      "Player",
+      "84",
+      "Other",
+      "169",
+      "Continuous Search"
+     ],
+     "layout": "{ resizepic 30 24 11571 367 528 }{ tilepic 33 51 5365 }{ button 71 53 2118 2117 1 0 100 }{ tilepic 82 52 5357 }{ button 116 53 2118 2117 1 0 200 }{ tilepic 148 44 28837 }{ text 197 40 2603 0 18 0 1 0 0 0 }{ text 197 60 2603 1 18 0 1 0 0 0 }{ tilepic 33 101 5365 }{ button 71 103 2118 2117 1 0 101 }{ tilepic 82 102 5357 }{ button 116 103 2118 2117 1 0 201 }{ tilepichue 145 95 5363 2102 }{ text 197 90 2102 2 18 0 1 0 0 0 }{ text 197 110 2102 3 18 0 1 0 0 0 }{ tilepic 33 151 5365 }{ button 71 153 2118 2117 1 0 102 }{ tilepic 82 152 5357 }{ button 116 153 2118 2117 1 0 202 }{ tilepichue 145 145 5363 2102 }{ text 197 140 2102 4 18 0 1 0 0 0 }{ text 197 160 2102 5 18 0 1 0 0 0 }{ tilepic 33 201 5365 }{ button 71 203 2118 2117 1 0 103 }{ tilepic 82 202 5357 }{ button 116 203 2118 2117 1 0 203 }{ tilepichue 145 195 5363 1256 }{ text 197 190 1256 6 18 0 1 0 0 0 }{ text 197 210 1256 7 18 0 1 0 0 0 }{ tilepic 33 251 5365 }{ button 71 253 2118 2117 1 0 104 }{ tilepic 82 252 5357 }{ button 116 253 2118 2117 1 0 204 }{ tilepic 148 244 28837 }{ text 197 240 2603 0 18 0 1 0 0 0 }{ text 197 260 2603 8 18 0 1 0 0 0 }{ tilepic 33 301 5365 }{ button 71 303 2118 2117 1 0 105 }{ tilepic 82 302 5357 }{ button 116 303 2118 2117 1 0 205 }{ tilepic 148 294 28837 }{ text 197 290 2603 0 18 0 1 0 0 0 }{ text 197 310 2603 9 18 0 1 0 0 0 }{ tilepic 33 351 5365 }{ button 71 353 2118 2117 1 0 106 }{ tilepic 82 352 5357 }{ button 116 353 2118 2117 1 0 206 }{ tilepichue 145 345 5363 2102 }{ text 197 340 2102 10 18 0 1 0 0 0 }{ text 197 360 2102 11 18 0 1 0 0 0 }{ gumppictiled 41 437 344 3 96 }{ text 86 443 2599 12 18 0 1 0 0 0 }{ button 62 444 211 210 1 0 1 }{ text 180 443 2599 13 18 0 1 0 0 0 }{ button 156 444 211 210 1 0 2 }{ text 322 443 2655 14 18 0 1 0 0 0 }{ button 298 444 210 211 1 0 3 }{ gumppictiled 41 468 344 3 96 }{ text 71 475 149 15 18 0 1 0 0 0 }{ text 191 475 2550 16 18 0 1 0 0 0 }{ text 241 475 2655 17 18 0 1 0 0 0 }{ text 292 475 2402 18 18 0 1 0 0 0 }{ text 335 475 2655 19 18 0 1 0 0 0 }{ gumppictiled 41 500 344 3 96 }{ text 259 513 63 20 18 0 1 0 0 0 }{ button 221 508 2154 2151 1 0 12 }\u0000"
+    },
+    {
+     "t": 1798699485.816,
+     "lines": [
+      "a medium merchant ship",
+      "57 Tiles North",
+      "a fishing spot",
+      "84 Tiles Northeast",
+      "a medium ossuarian ship",
+      "90 Tiles North",
+      "a galleon",
+      "91 Tiles West",
+      "109 Tiles Northeast",
+      "an ossuarian longship",
+      "150 Tiles North",
+      "155 Tiles Southeast",
+      "Ships",
+      "Fishing Spots",
+      "Bosses",
+      "Search Radius",
+      "Player",
+      "84",
+      "Other",
+      "169",
+      "Continuous Search"
+     ],
+     "layout": "{ resizepic 30 24 11571 367 528 }{ tilepic 33 51 5365 }{ button 71 53 2118 2117 1 0 100 }{ tilepic 82 52 5357 }{ button 116 53 2118 2117 1 0 200 }{ tilepichue 145 45 5363 2102 }{ text 197 40 2102 0 18 0 1 0 0 0 }{ text 197 60 2102 1 18 0 1 0 0 0 }{ tilepic 33 101 5365 }{ button 71 103 2118 2117 1 0 101 }{ tilepic 82 102 5357 }{ button 116 103 2118 2117 1 0 201 }{ tilepic 148 94 28837 }{ text 197 90 2603 2 18 0 1 0 0 0 }{ text 197 110 2603 3 18 0 1 0 0 0 }{ tilepic 33 151 5365 }{ button 71 153 2118 2117 1 0 102 }{ tilepic 82 152 5357 }{ button 116 153 2118 2117 1 0 202 }{ tilepichue 145 145 5363 2102 }{ text 197 140 2102 4 18 0 1 0 0 0 }{ text 197 160 2102 5 18 0 1 0 0 0 }{ tilepic 33 201 5365 }{ button 71 203 2118 2117 1 0 103 }{ tilepic 82 202 5357 }{ button 116 203 2118 2117 1 0 203 }{ tilepichue 145 195 5363 1256 }{ text 197 190 1256 6 18 0 1 0 0 0 }{ text 197 210 1256 7 18 0 1 0 0 0 }{ tilepic 33 251 5365 }{ button 71 253 2118 2117 1 0 104 }{ tilepic 82 252 5357 }{ button 116 253 2118 2117 1 0 204 }{ tilepic 148 244 28837 }{ text 197 240 2603 2 18 0 1 0 0 0 }{ text 197 260 2603 8 18 0 1 0 0 0 }{ tilepic 33 301 5365 }{ button 71 303 2118 2117 1 0 105 }{ tilepic 82 302 5357 }{ button 116 303 2118 2117 1 0 205 }{ tilepichue 145 295 5363 2102 }{ text 197 290 2102 9 18 0 1 0 0 0 }{ text 197 310 2102 10 18 0 1 0 0 0 }{ tilepic 33 351 5365 }{ button 71 353 2118 2117 1 0 106 }{ tilepic 82 352 5357 }{ button 116 353 2118 2117 1 0 206 }{ tilepic 148 344 28837 }{ text 197 340 2603 2 18 0 1 0 0 0 }{ text 197 360 2603 11 18 0 1 0 0 0 }{ gumppictiled 41 437 344 3 96 }{ text 86 443 2599 12 18 0 1 0 0 0 }{ button 62 444 211 210 1 0 1 }{ text 180 443 2599 13 18 0 1 0 0 0 }{ button 156 444 211 210 1 0 2 }{ text 322 443 2655 14 18 0 1 0 0 0 }{ button 298 444 210 211 1 0 3 }{ gumppictiled 41 468 344 3 96 }{ text 71 475 149 15 18 0 1 0 0 0 }{ text 191 475 2550 16 18 0 1 0 0 0 }{ text 241 475 2655 17 18 0 1 0 0 0 }{ text 292 475 2402 18 18 0 1 0 0 0 }{ text 335 475 2655 19 18 0 1 0 0 0 }{ gumppictiled 41 500 344 3 96 }{ text 259 513 63 20 18 0 1 0 0 0 }{ button 221 508 2154 2151 1 0 12 }\u0000"
+    },
+    {
+     "t": 1798699491.822,
+     "lines": [
+      "a medium merchant ship",
+      "65 Tiles Northeast",
+      "a galleon",
+      "68 Tiles West",
+      "a medium ossuarian ship",
+      "98 Tiles North",
+      "a fishing spot",
+      "107 Tiles Northeast",
+      "127 Tiles Northeast",
+      "149 Tiles Southwest",
+      "an ossuarian longship",
+      "158 Tiles North",
+      "Ships",
+      "Fishing Spots",
+      "Bosses",
+      "Search Radius",
+      "Player",
+      "84",
+      "Other",
+      "169",
+      "Continuous Search"
+     ],
+     "layout": "{ resizepic 30 24 11571 367 528 }{ tilepic 33 51 5365 }{ button 71 53 2118 2117 1 0 100 }{ tilepic 82 52 5357 }{ button 116 53 2118 2117 1 0 200 }{ tilepichue 145 45 5363 2102 }{ text 197 40 2102 0 18 0 1 0 0 0 }{ text 197 60 2102 1 18 0 1 0 0 0 }{ tilepic 33 101 5365 }{ button 71 103 2118 2117 1 0 101 }{ tilepic 82 102 5357 }{ button 116 103 2118 2117 1 0 201 }{ tilepichue 145 95 5363 1256 }{ text 197 90 1256 2 18 0 1 0 0 0 }{ text 197 110 1256 3 18 0 1 0 0 0 }{ tilepic 33 151 5365 }{ button 71 153 2118 2117 1 0 102 }{ tilepic 82 152 5357 }{ button 116 153 2118 2117 1 0 202 }{ tilepichue 145 145 5363 2102 }{ text 197 140 2102 4 18 0 1 0 0 0 }{ text 197 160 2102 5 18 0 1 0 0 0 }{ tilepic 33 201 5365 }{ button 71 203 2118 2117 1 0 103 }{ tilepic 82 202 5357 }{ button 116 203 2118 2117 1 0 203 }{ tilepic 148 194 28837 }{ text 197 190 2603 6 18 0 1 0 0 0 }{ text 197 210 2603 7 18 0 1 0 0 0 }{ tilepic 33 251 5365 }{ button 71 253 2118 2117 1 0 104 }{ tilepic 82 252 5357 }{ button 116 253 2118 2117 1 0 204 }{ tilepic 148 244 28837 }{ text 197 240 2603 6 18 0 1 0 0 0 }{ text 197 260 2603 8 18 0 1 0 0 0 }{ tilepic 33 301 5365 }{ button 71 303 2118 2117 1 0 105 }{ tilepic 82 302 5357 }{ button 116 303 2118 2117 1 0 205 }{ tilepic 148 294 28837 }{ text 197 290 2603 6 18 0 1 0 0 0 }{ text 197 310 2603 9 18 0 1 0 0 0 }{ tilepic 33 351 5365 }{ button 71 353 2118 2117 1 0 106 }{ tilepic 82 352 5357 }{ button 116 353 2118 2117 1 0 206 }{ tilepichue 145 345 5363 2102 }{ text 197 340 2102 10 18 0 1 0 0 0 }{ text 197 360 2102 11 18 0 1 0 0 0 }{ gumppictiled 41 437 344 3 96 }{ text 86 443 2599 12 18 0 1 0 0 0 }{ button 62 444 211 210 1 0 1 }{ text 180 443 2599 13 18 0 1 0 0 0 }{ button 156 444 211 210 1 0 2 }{ text 322 443 2655 14 18 0 1 0 0 0 }{ button 298 444 210 211 1 0 3 }{ gumppictiled 41 468 344 3 96 }{ text 71 475 149 15 18 0 1 0 0 0 }{ text 191 475 2550 16 18 0 1 0 0 0 }{ text 241 475 2655 17 18 0 1 0 0 0 }{ text 292 475 2402 18 18 0 1 0 0 0 }{ text 335 475 2655 19 18 0 1 0 0 0 }{ gumppictiled 41 500 344 3 96 }{ text 259 513 63 20 18 0 1 0 0 0 }{ button 221 508 2154 2151 1 0 12 }\u0000"
+    },
+    {
+     "t": 1798699497.831,
+     "lines": [
+      "a galleon",
+      "33 Tiles Northwest",
+      "a medium merchant ship",
+      "93 Tiles Northeast",
+      "a fishing spot",
+      "114 Tiles West",
+      "a medium ossuarian ship",
+      "126 Tiles North",
+      "142 Tiles Northeast",
+      "162 Tiles Northeast",
+      "163 Tiles Southeast",
+      "Ships",
+      "Fishing Spots",
+      "Bosses",
+      "Search Radius",
+      "Player",
+      "84",
+      "Other",
+      "169",
+      "Continuous Search"
+     ],
+     "layout": "{ resizepic 30 24 11571 367 528 }{ tilepic 33 51 5365 }{ button 71 53 2118 2117 1 0 100 }{ tilepic 82 52 5357 }{ button 116 53 2118 2117 1 0 200 }{ tilepichue 145 45 5363 1256 }{ text 197 40 1256 0 18 0 1 0 0 0 }{ text 197 60 1256 1 18 0 1 0 0 0 }{ tilepic 33 101 5365 }{ button 71 103 2118 2117 1 0 101 }{ tilepic 82 102 5357 }{ button 116 103 2118 2117 1 0 201 }{ tilepichue 145 95 5363 2102 }{ text 197 90 2102 2 18 0 1 0 0 0 }{ text 197 110 2102 3 18 0 1 0 0 0 }{ tilepic 33 151 5365 }{ button 71 153 2118 2117 1 0 102 }{ tilepic 82 152 5357 }{ button 116 153 2118 2117 1 0 202 }{ tilepic 148 144 28837 }{ text 197 140 2603 4 18 0 1 0 0 0 }{ text 197 160 2603 5 18 0 1 0 0 0 }{ tilepic 33 201 5365 }{ button 71 203 2118 2117 1 0 103 }{ tilepic 82 202 5357 }{ button 116 203 2118 2117 1 0 203 }{ tilepichue 145 195 5363 2102 }{ text 197 190 2102 6 18 0 1 0 0 0 }{ text 197 210 2102 7 18 0 1 0 0 0 }{ tilepic 33 251 5365 }{ button 71 253 2118 2117 1 0 104 }{ tilepic 82 252 5357 }{ button 116 253 2118 2117 1 0 204 }{ tilepic 148 244 28837 }{ text 197 240 2603 4 18 0 1 0 0 0 }{ text 197 260 2603 8 18 0 1 0 0 0 }{ tilepic 33 301 5365 }{ button 71 303 2118 2117 1 0 105 }{ tilepic 82 302 5357 }{ button 116 303 2118 2117 1 0 205 }{ tilepic 148 294 28837 }{ text 197 290 2603 4 18 0 1 0 0 0 }{ text 197 310 2603 9 18 0 1 0 0 0 }{ tilepic 33 351 5365 }{ button 71 353 2118 2117 1 0 106 }{ tilepic 82 352 5357 }{ button 116 353 2118 2117 1 0 206 }{ tilepic 148 344 28837 }{ text 197 340 2603 4 18 0 1 0 0 0 }{ text 197 360 2603 10 18 0 1 0 0 0 }{ gumppictiled 41 437 344 3 96 }{ text 86 443 2599 11 18 0 1 0 0 0 }{ button 62 444 211 210 1 0 1 }{ text 180 443 2599 12 18 0 1 0 0 0 }{ button 156 444 211 210 1 0 2 }{ text 322 443 2655 13 18 0 1 0 0 0 }{ button 298 444 210 211 1 0 3 }{ gumppictiled 41 468 344 3 96 }{ text 71 475 149 14 18 0 1 0 0 0 }{ text 191 475 2550 15 18 0 1 0 0 0 }{ text 241 475 2655 16 18 0 1 0 0 0 }{ text 292 475 2402 17 18 0 1 0 0 0 }{ text 335 475 2655 18 18 0 1 0 0 0 }{ gumppictiled 41 500 344 3 96 }{ text 259 513 63 19 18 0 1 0 0 0 }{ button 221 508 2154 2151 1 0 12 }\u0000"
+    },
+    {
+     "t": 1798699503.838,
+     "lines": [
+      "a galleon",
+      "8 Tiles West",
+      "a fishing spot",
+      "89 Tiles Southwest",
+      "a medium merchant ship",
+      "93 Tiles Northeast",
+      "a medium ossuarian ship",
+      "126 Tiles Northeast",
+      "163 Tiles Southeast",
+      "167 Tiles Northeast",
+      "Ships",
+      "Fishing Spots",
+      "Bosses",
+      "Search Radius",
+      "Player",
+      "84",
+      "Other",
+      "169",
+      "Continuous Search"
+     ],
+     "layout": "{ resizepic 30 24 11571 367 528 }{ tilepic 33 51 5365 }{ button 71 53 2118 2117 1 0 100 }{ tilepic 82 52 5357 }{ button 116 53 2118 2117 1 0 200 }{ tilepichue 145 45 5363 1256 }{ text 197 40 1256 0 18 0 1 0 0 0 }{ text 197 60 1256 1 18 0 1 0 0 0 }{ tilepic 33 101 5365 }{ button 71 103 2118 2117 1 0 101 }{ tilepic 82 102 5357 }{ button 116 103 2118 2117 1 0 201 }{ tilepic 148 94 28837 }{ text 197 90 2603 2 18 0 1 0 0 0 }{ text 197 110 2603 3 18 0 1 0 0 0 }{ tilepic 33 151 5365 }{ button 71 153 2118 2117 1 0 102 }{ tilepic 82 152 5357 }{ button 116 153 2118 2117 1 0 202 }{ tilepichue 145 145 5363 2102 }{ text 197 140 2102 4 18 0 1 0 0 0 }{ text 197 160 2102 5 18 0 1 0 0 0 }{ tilepic 33 201 5365 }{ button 71 203 2118 2117 1 0 103 }{ tilepic 82 202 5357 }{ button 116 203 2118 2117 1 0 203 }{ tilepichue 145 195 5363 2102 }{ text 197 190 2102 6 18 0 1 0 0 0 }{ text 197 210 2102 7 18 0 1 0 0 0 }{ tilepic 33 251 5365 }{ button 71 253 2118 2117 1 0 104 }{ tilepic 82 252 5357 }{ button 116 253 2118 2117 1 0 204 }{ tilepic 148 244 28837 }{ text 197 240 2603 2 18 0 1 0 0 0 }{ text 197 260 2603 8 18 0 1 0 0 0 }{ tilepic 33 301 5365 }{ button 71 303 2118 2117 1 0 105 }{ tilepic 82 302 5357 }{ button 116 303 2118 2117 1 0 205 }{ tilepic 148 294 28837 }{ text 197 290 2603 2 18 0 1 0 0 0 }{ text 197 310 2603 9 18 0 1 0 0 0 }{ gumppictiled 41 437 344 3 96 }{ text 86 443 2599 10 18 0 1 0 0 0 }{ button 62 444 211 210 1 0 1 }{ text 180 443 2599 11 18 0 1 0 0 0 }{ button 156 444 211 210 1 0 2 }{ text 322 443 2655 12 18 0 1 0 0 0 }{ button 298 444 210 211 1 0 3 }{ gumppictiled 41 468 344 3 96 }{ text 71 475 149 13 18 0 1 0 0 0 }{ text 191 475 2550 14 18 0 1 0 0 0 }{ text 241 475 2655 15 18 0 1 0 0 0 }{ text 292 475 2402 16 18 0 1 0 0 0 }{ text 335 475 2655 17 18 0 1 0 0 0 }{ gumppictiled 41 500 344 3 96 }{ text 259 513 63 18 18 0 1 0 0 0 }{ button 221 508 2154 2151 1 0 12 }\u0000"
+    },
+    {
+     "t": 1798699509.935,
+     "lines": [
+      "a galleon",
+      "19 Tiles Northwest",
+      "a fishing spot",
+      "94 Tiles West",
+      "a medium merchant ship",
+      "111 Tiles Northeast",
+      "a medium ossuarian ship",
+      "144 Tiles North",
+      "145 Tiles Southeast",
+      "162 Tiles Northeast",
+      "Ships",
+      "Fishing Spots",
+      "Bosses",
+      "Search Radius",
+      "Player",
+      "84",
+      "Other",
+      "169",
+      "Continuous Search"
+     ],
+     "layout": "{ resizepic 30 24 11571 367 528 }{ tilepic 33 51 5365 }{ button 71 53 2118 2117 1 0 100 }{ tilepic 82 52 5357 }{ button 116 53 2118 2117 1 0 200 }{ tilepichue 145 45 5363 1256 }{ text 197 40 1256 0 18 0 1 0 0 0 }{ text 197 60 1256 1 18 0 1 0 0 0 }{ tilepic 33 101 5365 }{ button 71 103 2118 2117 1 0 101 }{ tilepic 82 102 5357 }{ button 116 103 2118 2117 1 0 201 }{ tilepic 148 94 28837 }{ text 197 90 2603 2 18 0 1 0 0 0 }{ text 197 110 2603 3 18 0 1 0 0 0 }{ tilepic 33 151 5365 }{ button 71 153 2118 2117 1 0 102 }{ tilepic 82 152 5357 }{ button 116 153 2118 2117 1 0 202 }{ tilepichue 145 145 5363 2102 }{ text 197 140 2102 4 18 0 1 0 0 0 }{ text 197 160 2102 5 18 0 1 0 0 0 }{ tilepic 33 201 5365 }{ button 71 203 2118 2117 1 0 103 }{ tilepic 82 202 5357 }{ button 116 203 2118 2117 1 0 203 }{ tilepichue 145 195 5363 2102 }{ text 197 190 2102 6 18 0 1 0 0 0 }{ text 197 210 2102 7 18 0 1 0 0 0 }{ tilepic 33 251 5365 }{ button 71 253 2118 2117 1 0 104 }{ tilepic 82 252 5357 }{ button 116 253 2118 2117 1 0 204 }{ tilepic 148 244 28837 }{ text 197 240 2603 2 18 0 1 0 0 0 }{ text 197 260 2603 8 18 0 1 0 0 0 }{ tilepic 33 301 5365 }{ button 71 303 2118 2117 1 0 105 }{ tilepic 82 302 5357 }{ button 116 303 2118 2117 1 0 205 }{ tilepic 148 294 28837 }{ text 197 290 2603 2 18 0 1 0 0 0 }{ text 197 310 2603 9 18 0 1 0 0 0 }{ gumppictiled 41 437 344 3 96 }{ text 86 443 2599 10 18 0 1 0 0 0 }{ button 62 444 211 210 1 0 1 }{ text 180 443 2599 11 18 0 1 0 0 0 }{ button 156 444 211 210 1 0 2 }{ text 322 443 2655 12 18 0 1 0 0 0 }{ button 298 444 210 211 1 0 3 }{ gumppictiled 41 468 344 3 96 }{ text 71 475 149 13 18 0 1 0 0 0 }{ text 191 475 2550 14 18 0 1 0 0 0 }{ text 241 475 2655 15 18 0 1 0 0 0 }{ text 292 475 2402 16 18 0 1 0 0 0 }{ text 335 475 2655 17 18 0 1 0 0 0 }{ gumppictiled 41 500 344 3 96 }{ text 259 513 63 18 18 0 1 0 0 0 }{ button 221 508 2154 2151 1 0 12 }\u0000"
+    },
+    {
+     "t": 1798699515.962,
+     "lines": [
+      "a galleon",
+      "37 Tiles Northeast",
+      "a fishing spot",
+      "66 Tiles West",
+      "a medium merchant ship",
+      "129 Tiles Northeast",
+      "137 Tiles Southeast",
+      "a small merchant ship",
+      "152 Tiles Southeast",
+      "a medium ossuarian ship",
+      "162 Tiles Northeast",
+      "Ships",
+      "Fishing Spots",
+      "Bosses",
+      "Search Radius",
+      "Player",
+      "84",
+      "Other",
+      "169",
+      "Continuous Search"
+     ],
+     "layout": "{ resizepic 30 24 11571 367 528 }{ tilepic 33 51 5365 }{ button 71 53 2118 2117 1 0 100 }{ tilepic 82 52 5357 }{ button 116 53 2118 2117 1 0 200 }{ tilepichue 145 45 5363 1256 }{ text 197 40 1256 0 18 0 1 0 0 0 }{ text 197 60 1256 1 18 0 1 0 0 0 }{ tilepic 33 101 5365 }{ button 71 103 2118 2117 1 0 101 }{ tilepic 82 102 5357 }{ button 116 103 2118 2117 1 0 201 }{ tilepic 148 94 28837 }{ text 197 90 2603 2 18 0 1 0 0 0 }{ text 197 110 2603 3 18 0 1 0 0 0 }{ tilepic 33 151 5365 }{ button 71 153 2118 2117 1 0 102 }{ tilepic 82 152 5357 }{ button 116 153 2118 2117 1 0 202 }{ tilepichue 145 145 5363 2102 }{ text 197 140 2102 4 18 0 1 0 0 0 }{ text 197 160 2102 5 18 0 1 0 0 0 }{ tilepic 33 201 5365 }{ button 71 203 2118 2117 1 0 103 }{ tilepic 82 202 5357 }{ button 116 203 2118 2117 1 0 203 }{ tilepic 148 194 28837 }{ text 197 190 2603 2 18 0 1 0 0 0 }{ text 197 210 2603 6 18 0 1 0 0 0 }{ tilepic 33 251 5365 }{ button 71 253 2118 2117 1 0 104 }{ tilepic 82 252 5357 }{ button 116 253 2118 2117 1 0 204 }{ tilepichue 145 245 5363 2102 }{ text 197 240 2102 7 18 0 1 0 0 0 }{ text 197 260 2102 8 18 0 1 0 0 0 }{ tilepic 33 301 5365 }{ button 71 303 2118 2117 1 0 105 }{ tilepic 82 302 5357 }{ button 116 303 2118 2117 1 0 205 }{ tilepichue 145 295 5363 2102 }{ text 197 290 2102 9 18 0 1 0 0 0 }{ text 197 310 2102 10 18 0 1 0 0 0 }{ gumppictiled 41 437 344 3 96 }{ text 86 443 2599 11 18 0 1 0 0 0 }{ button 62 444 211 210 1 0 1 }{ text 180 443 2599 12 18 0 1 0 0 0 }{ button 156 444 211 210 1 0 2 }{ text 322 443 2655 13 18 0 1 0 0 0 }{ button 298 444 210 211 1 0 3 }{ gumppictiled 41 468 344 3 96 }{ text 71 475 149 14 18 0 1 0 0 0 }{ text 191 475 2550 15 18 0 1 0 0 0 }{ text 241 475 2655 16 18 0 1 0 0 0 }{ text 292 475 2402 17 18 0 1 0 0 0 }{ text 335 475 2655 18 18 0 1 0 0 0 }{ gumppictiled 41 500 344 3 96 }{ text 259 513 63 19 18 0 1 0 0 0 }{ button 221 508 2154 2151 1 0 12 }\u0000"
+    },
+    {
+     "t": 1798699521.967,
+     "lines": [
+      "a fishing spot",
+      "31 Tiles West",
+      "a galleon",
+      "50 Tiles East",
+      "a medium merchant ship",
+      "150 Tiles Northeast",
+      "a small merchant ship",
+      "152 Tiles Southeast",
+      "a medium ossuarian ship",
+      "162 Tiles Northeast",
+      "Ships",
+      "Fishing Spots",
+      "Bosses",
+      "Search Radius",
+      "Player",
+      "84",
+      "Other",
+      "169",
+      "Continuous Search"
+     ],
+     "layout": "{ resizepic 30 24 11571 367 528 }{ tilepic 33 51 5365 }{ button 71 53 2118 2117 1 0 100 }{ tilepic 82 52 5357 }{ button 116 53 2118 2117 1 0 200 }{ tilepic 148 44 28837 }{ text 197 40 2603 0 18 0 1 0 0 0 }{ text 197 60 2603 1 18 0 1 0 0 0 }{ tilepic 33 101 5365 }{ button 71 103 2118 2117 1 0 101 }{ tilepic 82 102 5357 }{ button 116 103 2118 2117 1 0 201 }{ tilepichue 145 95 5363 1256 }{ text 197 90 1256 2 18 0 1 0 0 0 }{ text 197 110 1256 3 18 0 1 0 0 0 }{ tilepic 33 151 5365 }{ button 71 153 2118 2117 1 0 102 }{ tilepic 82 152 5357 }{ button 116 153 2118 2117 1 0 202 }{ tilepichue 145 145 5363 2102 }{ text 197 140 2102 4 18 0 1 0 0 0 }{ text 197 160 2102 5 18 0 1 0 0 0 }{ tilepic 33 201 5365 }{ button 71 203 2118 2117 1 0 103 }{ tilepic 82 202 5357 }{ button 116 203 2118 2117 1 0 203 }{ tilepichue 145 195 5363 2102 }{ text 197 190 2102 6 18 0 1 0 0 0 }{ text 197 210 2102 7 18 0 1 0 0 0 }{ tilepic 33 251 5365 }{ button 71 253 2118 2117 1 0 104 }{ tilepic 82 252 5357 }{ button 116 253 2118 2117 1 0 204 }{ tilepichue 145 245 5363 2102 }{ text 197 240 2102 8 18 0 1 0 0 0 }{ text 197 260 2102 9 18 0 1 0 0 0 }{ gumppictiled 41 437 344 3 96 }{ text 86 443 2599 10 18 0 1 0 0 0 }{ button 62 444 211 210 1 0 1 }{ text 180 443 2599 11 18 0 1 0 0 0 }{ button 156 444 211 210 1 0 2 }{ text 322 443 2655 12 18 0 1 0 0 0 }{ button 298 444 210 211 1 0 3 }{ gumppictiled 41 468 344 3 96 }{ text 71 475 149 13 18 0 1 0 0 0 }{ text 191 475 2550 14 18 0 1 0 0 0 }{ text 241 475 2655 15 18 0 1 0 0 0 }{ text 292 475 2402 16 18 0 1 0 0 0 }{ text 335 475 2655 17 18 0 1 0 0 0 }{ gumppictiled 41 500 344 3 96 }{ text 259 513 63 18 18 0 1 0 0 0 }{ button 221 508 2154 2151 1 0 12 }\u0000"
+    },
+    {
+     "t": 1798699527.984,
+     "lines": [
+      "a fishing spot",
+      "14 Tiles South",
+      "a galleon",
+      "61 Tiles Southeast",
+      "a medium ossuarian ship",
+      "147 Tiles Northeast",
+      "a small merchant ship",
+      "167 Tiles Southeast",
+      "Ships",
+      "Fishing Spots",
+      "Bosses",
+      "Search Radius",
+      "Player",
+      "84",
+      "Other",
+      "169",
+      "Continuous Search"
+     ],
+     "layout": "{ resizepic 30 24 11571 367 528 }{ tilepic 33 51 5365 }{ button 71 53 2118 2117 1 0 100 }{ tilepic 82 52 5357 }{ button 116 53 2118 2117 1 0 200 }{ tilepic 148 44 28837 }{ text 197 40 2603 0 18 0 1 0 0 0 }{ text 197 60 2603 1 18 0 1 0 0 0 }{ tilepic 33 101 5365 }{ button 71 103 2118 2117 1 0 101 }{ tilepic 82 102 5357 }{ button 116 103 2118 2117 1 0 201 }{ tilepichue 145 95 5363 1256 }{ text 197 90 1256 2 18 0 1 0 0 0 }{ text 197 110 1256 3 18 0 1 0 0 0 }{ tilepic 33 151 5365 }{ button 71 153 2118 2117 1 0 102 }{ tilepic 82 152 5357 }{ button 116 153 2118 2117 1 0 202 }{ tilepichue 145 145 5363 2102 }{ text 197 140 2102 4 18 0 1 0 0 0 }{ text 197 160 2102 5 18 0 1 0 0 0 }{ tilepic 33 201 5365 }{ button 71 203 2118 2117 1 0 103 }{ tilepic 82 202 5357 }{ button 116 203 2118 2117 1 0 203 }{ tilepichue 145 195 5363 2102 }{ text 197 190 2102 6 18 0 1 0 0 0 }{ text 197 210 2102 7 18 0 1 0 0 0 }{ gumppictiled 41 437 344 3 96 }{ text 86 443 2599 8 18 0 1 0 0 0 }{ button 62 444 211 210 1 0 1 }{ text 180 443 2599 9 18 0 1 0 0 0 }{ button 156 444 211 210 1 0 2 }{ text 322 443 2655 10 18 0 1 0 0 0 }{ button 298 444 210 211 1 0 3 }{ gumppictiled 41 468 344 3 96 }{ text 71 475 149 11 18 0 1 0 0 0 }{ text 191 475 2550 12 18 0 1 0 0 0 }{ text 241 475 2655 13 18 0 1 0 0 0 }{ text 292 475 2402 14 18 0 1 0 0 0 }{ text 335 475 2655 15 18 0 1 0 0 0 }{ gumppictiled 41 500 344 3 96 }{ text 259 513 63 16 18 0 1 0 0 0 }{ button 221 508 2154 2151 1 0 12 }\u0000"
+    },
+    {
+     "t": 1798699533.993,
+     "lines": [
+      "a fishing spot",
+      "50 Tiles Southeast",
+      "a galleon",
+      "95 Tiles Southeast",
+      "145 Tiles Northwest",
+      "Ships",
+      "Fishing Spots",
+      "Bosses",
+      "Search Radius",
+      "Player",
+      "84",
+      "Other",
+      "169",
+      "Continuous Search"
+     ],
+     "layout": "{ resizepic 30 24 11571 367 528 }{ tilepic 33 51 5365 }{ button 71 53 2118 2117 1 0 100 }{ tilepic 82 52 5357 }{ button 116 53 2118 2117 1 0 200 }{ tilepic 148 44 28837 }{ text 197 40 2603 0 18 0 1 0 0 0 }{ text 197 60 2603 1 18 0 1 0 0 0 }{ tilepic 33 101 5365 }{ button 71 103 2118 2117 1 0 101 }{ tilepic 82 102 5357 }{ button 116 103 2118 2117 1 0 201 }{ tilepichue 145 95 5363 1256 }{ text 197 90 1256 2 18 0 1 0 0 0 }{ text 197 110 1256 3 18 0 1 0 0 0 }{ tilepic 33 151 5365 }{ button 71 153 2118 2117 1 0 102 }{ tilepic 82 152 5357 }{ button 116 153 2118 2117 1 0 202 }{ tilepic 148 144 28837 }{ text 197 140 2603 0 18 0 1 0 0 0 }{ text 197 160 2603 4 18 0 1 0 0 0 }{ gumppictiled 41 437 344 3 96 }{ text 86 443 2599 5 18 0 1 0 0 0 }{ button 62 444 211 210 1 0 1 }{ text 180 443 2599 6 18 0 1 0 0 0 }{ button 156 444 211 210 1 0 2 }{ text 322 443 2655 7 18 0 1 0 0 0 }{ button 298 444 210 211 1 0 3 }{ gumppictiled 41 468 344 3 96 }{ text 71 475 149 8 18 0 1 0 0 0 }{ text 191 475 2550 9 18 0 1 0 0 0 }{ text 241 475 2655 10 18 0 1 0 0 0 }{ text 292 475 2402 11 18 0 1 0 0 0 }{ text 335 475 2655 12 18 0 1 0 0 0 }{ gumppictiled 41 500 344 3 96 }{ text 259 513 63 13 18 0 1 0 0 0 }{ button 221 508 2154 2151 1 0 12 }\u0000"
+    },
+    {
+     "t": 1798699540.024,
+     "lines": [
+      "a fishing spot",
+      "85 Tiles Southeast",
+      "110 Tiles Northwest",
+      "159 Tiles Northwest",
+      "Ships",
+      "Fishing Spots",
+      "Bosses",
+      "Search Radius",
+      "Player",
+      "84",
+      "Other",
+      "169",
+      "Continuous Search"
+     ],
+     "layout": "{ resizepic 30 24 11571 367 528 }{ tilepic 33 51 5365 }{ button 71 53 2118 2117 1 0 100 }{ tilepic 82 52 5357 }{ button 116 53 2118 2117 1 0 200 }{ tilepic 148 44 28837 }{ text 197 40 2603 0 18 0 1 0 0 0 }{ text 197 60 2603 1 18 0 1 0 0 0 }{ tilepic 33 101 5365 }{ button 71 103 2118 2117 1 0 101 }{ tilepic 82 102 5357 }{ button 116 103 2118 2117 1 0 201 }{ tilepic 148 94 28837 }{ text 197 90 2603 0 18 0 1 0 0 0 }{ text 197 110 2603 2 18 0 1 0 0 0 }{ tilepic 33 151 5365 }{ button 71 153 2118 2117 1 0 102 }{ tilepic 82 152 5357 }{ button 116 153 2118 2117 1 0 202 }{ tilepic 148 144 28837 }{ text 197 140 2603 0 18 0 1 0 0 0 }{ text 197 160 2603 3 18 0 1 0 0 0 }{ gumppictiled 41 437 344 3 96 }{ text 86 443 2599 4 18 0 1 0 0 0 }{ button 62 444 211 210 1 0 1 }{ text 180 443 2599 5 18 0 1 0 0 0 }{ button 156 444 211 210 1 0 2 }{ text 322 443 2655 6 18 0 1 0 0 0 }{ button 298 444 210 211 1 0 3 }{ gumppictiled 41 468 344 3 96 }{ text 71 475 149 7 18 0 1 0 0 0 }{ text 191 475 2550 8 18 0 1 0 0 0 }{ text 241 475 2655 9 18 0 1 0 0 0 }{ text 292 475 2402 10 18 0 1 0 0 0 }{ text 335 475 2655 11 18 0 1 0 0 0 }{ gumppictiled 41 500 344 3 96 }{ text 259 513 63 12 18 0 1 0 0 0 }{ button 221 508 2154 2151 1 0 12 }\u0000"
+    },
+    {
+     "t": 1798699546.05,
+     "lines": [
+      "a carrack",
+      "39 Tiles Northwest",
+      "a fishing spot",
+      "74 Tiles Northwest",
+      "121 Tiles Southeast",
+      "124 Tiles Northwest",
+      "a galleon",
+      "126 Tiles Northeast",
+      "Ships",
+      "Fishing Spots",
+      "Bosses",
+      "Search Radius",
+      "Player",
+      "84",
+      "Other",
+      "169",
+      "Continuous Search"
+     ],
+     "layout": "{ resizepic 30 24 11571 367 528 }{ tilepic 33 51 5365 }{ button 71 53 2118 2117 1 0 100 }{ tilepic 82 52 5357 }{ button 116 53 2118 2117 1 0 200 }{ tilepichue 145 45 5363 1256 }{ text 197 40 1256 0 18 0 1 0 0 0 }{ text 197 60 1256 1 18 0 1 0 0 0 }{ tilepic 33 101 5365 }{ button 71 103 2118 2117 1 0 101 }{ tilepic 82 102 5357 }{ button 116 103 2118 2117 1 0 201 }{ tilepic 148 94 28837 }{ text 197 90 2603 2 18 0 1 0 0 0 }{ text 197 110 2603 3 18 0 1 0 0 0 }{ tilepic 33 151 5365 }{ button 71 153 2118 2117 1 0 102 }{ tilepic 82 152 5357 }{ button 116 153 2118 2117 1 0 202 }{ tilepic 148 144 28837 }{ text 197 140 2603 2 18 0 1 0 0 0 }{ text 197 160 2603 4 18 0 1 0 0 0 }{ tilepic 33 201 5365 }{ button 71 203 2118 2117 1 0 103 }{ tilepic 82 202 5357 }{ button 116 203 2118 2117 1 0 203 }{ tilepic 148 194 28837 }{ text 197 190 2603 2 18 0 1 0 0 0 }{ text 197 210 2603 5 18 0 1 0 0 0 }{ tilepic 33 251 5365 }{ button 71 253 2118 2117 1 0 104 }{ tilepic 82 252 5357 }{ button 116 253 2118 2117 1 0 204 }{ tilepichue 145 245 5363 1256 }{ text 197 240 1256 6 18 0 1 0 0 0 }{ text 197 260 1256 7 18 0 1 0 0 0 }{ gumppictiled 41 437 344 3 96 }{ text 86 443 2599 8 18 0 1 0 0 0 }{ button 62 444 211 210 1 0 1 }{ text 180 443 2599 9 18 0 1 0 0 0 }{ button 156 444 211 210 1 0 2 }{ text 322 443 2655 10 18 0 1 0 0 0 }{ button 298 444 210 211 1 0 3 }{ gumppictiled 41 468 344 3 96 }{ text 71 475 149 11 18 0 1 0 0 0 }{ text 191 475 2550 12 18 0 1 0 0 0 }{ text 241 475 2655 13 18 0 1 0 0 0 }{ text 292 475 2402 14 18 0 1 0 0 0 }{ text 335 475 2655 15 18 0 1 0 0 0 }{ gumppictiled 41 500 344 3 96 }{ text 259 513 63 16 18 0 1 0 0 0 }{ button 221 508 2154 2151 1 0 12 }\u0000"
+    },
+    {
+     "t": 1798699552.061,
+     "lines": [
+      "a carrack",
+      "23 Tiles Southwest",
+      "a fishing spot",
+      "53 Tiles Northwest",
+      "a galleon",
+      "119 Tiles Northeast",
+      "131 Tiles Northwest",
+      "150 Tiles Northwest",
+      "152 Tiles Southeast",
+      "Ships",
+      "Fishing Spots",
+      "Bosses",
+      "Search Radius",
+      "Player",
+      "84",
+      "Other",
+      "169",
+      "Continuous Search"
+     ],
+     "layout": "{ resizepic 30 24 11571 367 528 }{ tilepic 33 51 5365 }{ button 71 53 2118 2117 1 0 100 }{ tilepic 82 52 5357 }{ button 116 53 2118 2117 1 0 200 }{ tilepichue 145 45 5363 1256 }{ text 197 40 1256 0 18 0 1 0 0 0 }{ text 197 60 1256 1 18 0 1 0 0 0 }{ tilepic 33 101 5365 }{ button 71 103 2118 2117 1 0 101 }{ tilepic 82 102 5357 }{ button 116 103 2118 2117 1 0 201 }{ tilepic 148 94 28837 }{ text 197 90 2603 2 18 0 1 0 0 0 }{ text 197 110 2603 3 18 0 1 0 0 0 }{ tilepic 33 151 5365 }{ button 71 153 2118 2117 1 0 102 }{ tilepic 82 152 5357 }{ button 116 153 2118 2117 1 0 202 }{ tilepichue 145 145 5363 1256 }{ text 197 140 1256 4 18 0 1 0 0 0 }{ text 197 160 1256 5 18 0 1 0 0 0 }{ tilepic 33 201 5365 }{ button 71 203 2118 2117 1 0 103 }{ tilepic 82 202 5357 }{ button 116 203 2118 2117 1 0 203 }{ tilepic 148 194 28837 }{ text 197 190 2603 2 18 0 1 0 0 0 }{ text 197 210 2603 6 18 0 1 0 0 0 }{ tilepic 33 251 5365 }{ button 71 253 2118 2117 1 0 104 }{ tilepic 82 252 5357 }{ button 116 253 2118 2117 1 0 204 }{ tilepic 148 244 28837 }{ text 197 240 2603 2 18 0 1 0 0 0 }{ text 197 260 2603 7 18 0 1 0 0 0 }{ tilepic 33 301 5365 }{ button 71 303 2118 2117 1 0 105 }{ tilepic 82 302 5357 }{ button 116 303 2118 2117 1 0 205 }{ tilepic 148 294 28837 }{ text 197 290 2603 2 18 0 1 0 0 0 }{ text 197 310 2603 8 18 0 1 0 0 0 }{ gumppictiled 41 437 344 3 96 }{ text 86 443 2599 9 18 0 1 0 0 0 }{ button 62 444 211 210 1 0 1 }{ text 180 443 2599 10 18 0 1 0 0 0 }{ button 156 444 211 210 1 0 2 }{ text 322 443 2655 11 18 0 1 0 0 0 }{ button 298 444 210 211 1 0 3 }{ gumppictiled 41 468 344 3 96 }{ text 71 475 149 12 18 0 1 0 0 0 }{ text 191 475 2550 13 18 0 1 0 0 0 }{ text 241 475 2655 14 18 0 1 0 0 0 }{ text 292 475 2402 15 18 0 1 0 0 0 }{ text 335 475 2655 16 18 0 1 0 0 0 }{ gumppictiled 41 500 344 3 96 }{ text 259 513 63 17 18 0 1 0 0 0 }{ button 221 508 2154 2151 1 0 12 }\u0000"
+    },
+    {
+     "t": 1798699558.07,
+     "lines": [
+      "a fishing spot",
+      "54 Tiles West",
+      "a carrack",
+      "79 Tiles South",
+      "115 Tiles Northwest",
+      "a galleon",
+      "118 Tiles Northeast",
+      "132 Tiles Northwest",
+      "Ships",
+      "Fishing Spots",
+      "Bosses",
+      "Search Radius",
+      "Player",
+      "84",
+      "Other",
+      "169",
+      "Continuous Search"
+     ],
+     "layout": "{ resizepic 30 24 11571 367 528 }{ tilepic 33 51 5365 }{ button 71 53 2118 2117 1 0 100 }{ tilepic 82 52 5357 }{ button 116 53 2118 2117 1 0 200 }{ tilepic 148 44 28837 }{ text 197 40 2603 0 18 0 1 0 0 0 }{ text 197 60 2603 1 18 0 1 0 0 0 }{ tilepic 33 101 5365 }{ button 71 103 2118 2117 1 0 101 }{ tilepic 82 102 5357 }{ button 116 103 2118 2117 1 0 201 }{ tilepichue 145 95 5363 1256 }{ text 197 90 1256 2 18 0 1 0 0 0 }{ text 197 110 1256 3 18 0 1 0 0 0 }{ tilepic 33 151 5365 }{ button 71 153 2118 2117 1 0 102 }{ tilepic 82 152 5357 }{ button 116 153 2118 2117 1 0 202 }{ tilepic 148 144 28837 }{ text 197 140 2603 0 18 0 1 0 0 0 }{ text 197 160 2603 4 18 0 1 0 0 0 }{ tilepic 33 201 5365 }{ button 71 203 2118 2117 1 0 103 }{ tilepic 82 202 5357 }{ button 116 203 2118 2117 1 0 203 }{ tilepichue 145 195 5363 1256 }{ text 197 190 1256 5 18 0 1 0 0 0 }{ text 197 210 1256 6 18 0 1 0 0 0 }{ tilepic 33 251 5365 }{ button 71 253 2118 2117 1 0 104 }{ tilepic 82 252 5357 }{ button 116 253 2118 2117 1 0 204 }{ tilepic 148 244 28837 }{ text 197 240 2603 0 18 0 1 0 0 0 }{ text 197 260 2603 7 18 0 1 0 0 0 }{ gumppictiled 41 437 344 3 96 }{ text 86 443 2599 8 18 0 1 0 0 0 }{ button 62 444 211 210 1 0 1 }{ text 180 443 2599 9 18 0 1 0 0 0 }{ button 156 444 211 210 1 0 2 }{ text 322 443 2655 10 18 0 1 0 0 0 }{ button 298 444 210 211 1 0 3 }{ gumppictiled 41 468 344 3 96 }{ text 71 475 149 11 18 0 1 0 0 0 }{ text 191 475 2550 12 18 0 1 0 0 0 }{ text 241 475 2655 13 18 0 1 0 0 0 }{ text 292 475 2402 14 18 0 1 0 0 0 }{ text 335 475 2655 15 18 0 1 0 0 0 }{ gumppictiled 41 500 344 3 96 }{ text 259 513 63 16 18 0 1 0 0 0 }{ button 221 508 2154 2151 1 0 12 }\u0000"
+    },
+    {
+     "t": 1798699564.109,
+     "lines": [
+      "a fishing spot",
+      "27 Tiles Southwest",
+      "80 Tiles North",
+      "97 Tiles West",
+      "a galleon",
+      "151 Tiles Northwest",
+      "162 Tiles Northwest",
+      "Ships",
+      "Fishing Spots",
+      "Bosses",
+      "Search Radius",
+      "Player",
+      "84",
+      "Other",
+      "169",
+      "Continuous Search"
+     ],
+     "layout": "{ resizepic 30 24 11571 367 528 }{ tilepic 33 51 5365 }{ button 71 53 2118 2117 1 0 100 }{ tilepic 82 52 5357 }{ button 116 53 2118 2117 1 0 200 }{ tilepic 148 44 28837 }{ text 197 40 2603 0 18 0 1 0 0 0 }{ text 197 60 2603 1 18 0 1 0 0 0 }{ tilepic 33 101 5365 }{ button 71 103 2118 2117 1 0 101 }{ tilepic 82 102 5357 }{ button 116 103 2118 2117 1 0 201 }{ tilepic 148 94 28837 }{ text 197 90 2603 0 18 0 1 0 0 0 }{ text 197 110 2603 2 18 0 1 0 0 0 }{ tilepic 33 151 5365 }{ button 71 153 2118 2117 1 0 102 }{ tilepic 82 152 5357 }{ button 116 153 2118 2117 1 0 202 }{ tilepic 148 144 28837 }{ text 197 140 2603 0 18 0 1 0 0 0 }{ text 197 160 2603 3 18 0 1 0 0 0 }{ tilepic 33 201 5365 }{ button 71 203 2118 2117 1 0 103 }{ tilepic 82 202 5357 }{ button 116 203 2118 2117 1 0 203 }{ tilepichue 145 195 5363 1256 }{ text 197 190 1256 4 18 0 1 0 0 0 }{ text 197 210 1256 5 18 0 1 0 0 0 }{ tilepic 33 251 5365 }{ button 71 253 2118 2117 1 0 104 }{ tilepic 82 252 5357 }{ button 116 253 2118 2117 1 0 204 }{ tilepic 148 244 28837 }{ text 197 240 2603 0 18 0 1 0 0 0 }{ text 197 260 2603 6 18 0 1 0 0 0 }{ gumppictiled 41 437 344 3 96 }{ text 86 443 2599 7 18 0 1 0 0 0 }{ button 62 444 211 210 1 0 1 }{ text 180 443 2599 8 18 0 1 0 0 0 }{ button 156 444 211 210 1 0 2 }{ text 322 443 2655 9 18 0 1 0 0 0 }{ button 298 444 210 211 1 0 3 }{ gumppictiled 41 468 344 3 96 }{ text 71 475 149 10 18 0 1 0 0 0 }{ text 191 475 2550 11 18 0 1 0 0 0 }{ text 241 475 2655 12 18 0 1 0 0 0 }{ text 292 475 2402 13 18 0 1 0 0 0 }{ text 335 475 2655 14 18 0 1 0 0 0 }{ gumppictiled 41 500 344 3 96 }{ text 259 513 63 15 18 0 1 0 0 0 }{ button 221 508 2154 2151 1 0 12 }\u0000"
+    },
+    {
+     "t": 1798699570.103,
+     "lines": [
+      "a fishing spot",
+      "52 Tiles Northeast",
+      "55 Tiles Southeast",
+      "59 Tiles West",
+      "a galleon",
+      "123 Tiles North",
+      "124 Tiles West",
+      "Ships",
+      "Fishing Spots",
+      "Bosses",
+      "Search Radius",
+      "Player",
+      "84",
+      "Other",
+      "169",
+      "Continuous Search"
+     ],
+     "layout": "{ resizepic 30 24 11571 367 528 }{ tilepic 33 51 5365 }{ button 71 53 2118 2117 1 0 100 }{ tilepic 82 52 5357 }{ button 116 53 2118 2117 1 0 200 }{ tilepic 148 44 28837 }{ text 197 40 2603 0 18 0 1 0 0 0 }{ text 197 60 2603 1 18 0 1 0 0 0 }{ tilepic 33 101 5365 }{ button 71 103 2118 2117 1 0 101 }{ tilepic 82 102 5357 }{ button 116 103 2118 2117 1 0 201 }{ tilepic 148 94 28837 }{ text 197 90 2603 0 18 0 1 0 0 0 }{ text 197 110 2603 2 18 0 1 0 0 0 }{ tilepic 33 151 5365 }{ button 71 153 2118 2117 1 0 102 }{ tilepic 82 152 5357 }{ button 116 153 2118 2117 1 0 202 }{ tilepic 148 144 28837 }{ text 197 140 2603 0 18 0 1 0 0 0 }{ text 197 160 2603 3 18 0 1 0 0 0 }{ tilepic 33 201 5365 }{ button 71 203 2118 2117 1 0 103 }{ tilepic 82 202 5357 }{ button 116 203 2118 2117 1 0 203 }{ tilepichue 145 195 5363 1256 }{ text 197 190 1256 4 18 0 1 0 0 0 }{ text 197 210 1256 5 18 0 1 0 0 0 }{ tilepic 33 251 5365 }{ button 71 253 2118 2117 1 0 104 }{ tilepic 82 252 5357 }{ button 116 253 2118 2117 1 0 204 }{ tilepic 148 244 28837 }{ text 197 240 2603 0 18 0 1 0 0 0 }{ text 197 260 2603 6 18 0 1 0 0 0 }{ gumppictiled 41 437 344 3 96 }{ text 86 443 2599 7 18 0 1 0 0 0 }{ button 62 444 211 210 1 0 1 }{ text 180 443 2599 8 18 0 1 0 0 0 }{ button 156 444 211 210 1 0 2 }{ text 322 443 2655 9 18 0 1 0 0 0 }{ button 298 444 210 211 1 0 3 }{ gumppictiled 41 468 344 3 96 }{ text 71 475 149 10 18 0 1 0 0 0 }{ text 191 475 2550 11 18 0 1 0 0 0 }{ text 241 475 2655 12 18 0 1 0 0 0 }{ text 292 475 2402 13 18 0 1 0 0 0 }{ text 335 475 2655 14 18 0 1 0 0 0 }{ gumppictiled 41 500 344 3 96 }{ text 259 513 63 15 18 0 1 0 0 0 }{ button 221 508 2154 2151 1 0 12 }\u0000"
+    },
+    {
+     "t": 1798699576.118,
+     "lines": [
+      "a fishing spot",
+      "30 Tiles Northwest",
+      "55 Tiles Southeast",
+      "88 Tiles Northwest",
+      "88 Tiles Northeast",
+      "151 Tiles West",
+      "Ships",
+      "Fishing Spots",
+      "Bosses",
+      "Search Radius",
+      "Player",
+      "84",
+      "Other",
+      "169",
+      "Continuous Search"
+     ],
+     "layout": "{ resizepic 30 24 11571 367 528 }{ tilepic 33 51 5365 }{ button 71 53 2118 2117 1 0 100 }{ tilepic 82 52 5357 }{ button 116 53 2118 2117 1 0 200 }{ tilepic 148 44 28837 }{ text 197 40 2603 0 18 0 1 0 0 0 }{ text 197 60 2603 1 18 0 1 0 0 0 }{ tilepic 33 101 5365 }{ button 71 103 2118 2117 1 0 101 }{ tilepic 82 102 5357 }{ button 116 103 2118 2117 1 0 201 }{ tilepic 148 94 28837 }{ text 197 90 2603 0 18 0 1 0 0 0 }{ text 197 110 2603 2 18 0 1 0 0 0 }{ tilepic 33 151 5365 }{ button 71 153 2118 2117 1 0 102 }{ tilepic 82 152 5357 }{ button 116 153 2118 2117 1 0 202 }{ tilepic 148 144 28837 }{ text 197 140 2603 0 18 0 1 0 0 0 }{ text 197 160 2603 3 18 0 1 0 0 0 }{ tilepic 33 201 5365 }{ button 71 203 2118 2117 1 0 103 }{ tilepic 82 202 5357 }{ button 116 203 2118 2117 1 0 203 }{ tilepic 148 194 28837 }{ text 197 190 2603 0 18 0 1 0 0 0 }{ text 197 210 2603 4 18 0 1 0 0 0 }{ tilepic 33 251 5365 }{ button 71 253 2118 2117 1 0 104 }{ tilepic 82 252 5357 }{ button 116 253 2118 2117 1 0 204 }{ tilepic 148 244 28837 }{ text 197 240 2603 0 18 0 1 0 0 0 }{ text 197 260 2603 5 18 0 1 0 0 0 }{ gumppictiled 41 437 344 3 96 }{ text 86 443 2599 6 18 0 1 0 0 0 }{ button 62 444 211 210 1 0 1 }{ text 180 443 2599 7 18 0 1 0 0 0 }{ button 156 444 211 210 1 0 2 }{ text 322 443 2655 8 18 0 1 0 0 0 }{ button 298 444 210 211 1 0 3 }{ gumppictiled 41 468 344 3 96 }{ text 71 475 149 9 18 0 1 0 0 0 }{ text 191 475 2550 10 18 0 1 0 0 0 }{ text 241 475 2655 11 18 0 1 0 0 0 }{ text 292 475 2402 12 18 0 1 0 0 0 }{ text 335 475 2655 13 18 0 1 0 0 0 }{ gumppictiled 41 500 344 3 96 }{ text 259 513 63 14 18 0 1 0 0 0 }{ button 221 508 2154 2151 1 0 12 }\u0000"
+    }
+   ]
+  }
+ },
+ "spyglass_row_classes": {
+  "note": "What each Spyglass row is, by icon and hue. harness/test_boat_alarm.py and viz/src/boating.test.ts both hold their classifier to this one table, so a hue class changed on one side only fails that side's test. A ship row (icon 5363) of any hue from hue_range[0] to hue_range[1] not listed under ship_hues is player_unknown; icon 28837 is a fishing spot and any other icon a boss, whatever the hue. Live captures only ever showed ship hues 2102 and 1256.",
+  "hue_range": [
+   0,
+   3000
+  ],
+  "ship_hues": {
+   "npc_ship": [
+    2102
+   ],
+   "player_friendly": [
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68,
+    69,
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    1436,
+    2125,
+    2126,
+    2127,
+    2128,
+    2129,
+    2130,
+    2207
+   ],
+   "player_infamous": [
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    1157,
+    1645,
+    2113,
+    2114,
+    2115,
+    2116,
+    2117,
+    2118
+   ]
+  },
+  "rows": [
+   {
+    "icon": 5363,
+    "hue": 2102,
+    "kind": "npc_ship"
+   },
+   {
+    "icon": 5363,
+    "hue": 1256,
+    "kind": "player_unknown"
+   },
+   {
+    "icon": 5363,
+    "hue": 2603,
+    "kind": "player_unknown"
+   },
+   {
+    "icon": 5363,
+    "hue": 68,
+    "kind": "player_friendly"
+   },
+   {
+    "icon": 5363,
+    "hue": 38,
+    "kind": "player_infamous"
+   },
+   {
+    "icon": 28837,
+    "hue": 2603,
+    "kind": "fishing_spot"
+   },
+   {
+    "icon": 28837,
+    "hue": 1256,
+    "kind": "fishing_spot"
+   },
+   {
+    "icon": 9999,
+    "hue": 2603,
+    "kind": "boss"
+   },
+   {
+    "icon": 9999,
+    "hue": 1256,
+    "kind": "boss"
+   }
+  ]
+ }
+}

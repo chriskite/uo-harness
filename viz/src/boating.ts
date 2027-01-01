@@ -14,7 +14,9 @@ export const GUMP_SHIP_CONTROLS = 0x1b2ddd64;
 export const GUMP_SHIP_CREW = 0x66b1acf3;
 export const GUMP_SPYGLASS = 0xac42384c;
 
-export const HOLD_HATCH_GRAPHIC = 0x3eb9;
+/** The Ship's Hold hatch, one graphic per ship facing: N 0x3EAE, E 0x3E65, S 0x3EB9, W 0x3E93
+ *  (harness/fishing_spot.py HOLD_HATCH_GRAPHICS; each seen with its facing in capture 20261230_233551). */
+export const HOLD_HATCH_GRAPHICS = new Set<number>([0x3e65, 0x3e93, 0x3eae, 0x3eb9]);
 export const TILLERMAN_GRAPHIC = 0x3e4b;
 export const GOLD_GRAPHIC = 0x0eed;
 export const DOUBLOON_GRAPHIC = 0x0f33;
@@ -24,25 +26,32 @@ export const NET_GRAPHICS = new Set<number>([
   0x0dc8, 0x0dc9, 0x0dca, 0x0dcb, 0x0dd1, 0x0dd2, 0x0dd3, 0x0dd4, 0x0dd5,
 ]);
 
-/** Primary clickable Fishing Spot item graphics observed across ocean spot themes. */
+/** Clickable Fishing Spot item graphics: the list the runner throws nets at (harness/fishing_spot.py
+ *  FISHING_SPOT_GRAPHICS), which also takes any item labelled "fishing spot". */
 export const FISHING_SPOT_GRAPHICS = new Set<number>([
   0x70b9, 0x70c1, // floating baskets
   0x7094, // swordfish / school
-  0x3421, 0x3486, 0x348e, 0x34ac, 0x34b0, // animated water ripples / rocks
+  0x3421, 0x3426, 0x3486, 0x348e, 0x34ac, 0x34b0, // water ripples / rocks
   0x683b, 0x683e, 0x683f, // marsh foliage / seaweed
-  0x6bf9, // submerged rowboat
-  0x99b1, // mushroom formation / coral
-  0x1444, // floating barrel wreck
+  0x6bf5, 0x6bf9, // submerged rowboats (both orientations)
+  0x99af, 0x99b1, 0x9a0a, // mushroom / coral / reef formations
+  0x0e77, 0x1444, // floating barrels / wrecks
+  0x64a2, 0x64a9, 0x4988, 0x7105, // fishing spot props
+  0x0a56, 0x10b5, 0x4fcf, 0x72e2, // bedroll / horn / wreck props
 ]);
+/** A spot's props float at or under the surface (find_spot_target skips z > 3). */
+export const FISHING_SPOT_MAX_Z = 3;
 
 const FISH_LOOT_GRAPHICS = new Set<number>([
   0x1e1e, 0x1e1c, 0x09cc, 0x44d1, 0x44d3, 0x0dca, 0x709d, 0x70a8, 0x3b04,
   0xb881, 0xb884, 0xb885, 0xb89f, 0xacc3, 0xace4,
 ]);
 
-/** Approximate ocean East-West wrap width (observed 4699 -> 31 in 20261230_181501). */
+/** The ocean wraps East-West between x 4699 and x 31 (20261230_181501): 4668 tiles round, as
+ *  harness/ocean_nav.py WRAP_WIDTH / WRAP_THRESHOLD have it. */
 export const OCEAN_WRAP_JUMP = 32;
-export const OCEAN_WRAP_THRESHOLD = 2400;
+export const OCEAN_WRAP_WIDTH = 4668;
+export const OCEAN_WRAP_THRESHOLD = OCEAN_WRAP_WIDTH / 2;
 export const FISHING_CAST_RANGE = 12;
 
 export type SpyglassKind =
@@ -268,7 +277,7 @@ export function classifyMultis(
       for (const ps of boat.passengers) {
         const comp = world.items[ps];
         if (!comp || comp.x === undefined || comp.y === undefined) continue;
-        if (comp.graphic === HOLD_HATCH_GRAPHIC) ship.holdPos = [comp.x, comp.y];
+        if (isHoldHatch(comp)) ship.holdPos = [comp.x, comp.y];
         else if (comp.graphic === TILLERMAN_GRAPHIC) ship.tillermanPos = [comp.x, comp.y];
       }
     }
@@ -282,7 +291,7 @@ export function classifyMultis(
     for (const it of Object.values(world.items)) {
       if (it.container !== undefined || it.x === undefined || it.y === undefined) continue;
       if (Math.max(Math.abs(it.x - ownShip.x), Math.abs(it.y - ownShip.y)) > 8) continue;
-      if (it.graphic === HOLD_HATCH_GRAPHIC && !ownShip.holdPos) ownShip.holdPos = [it.x, it.y];
+      if (isHoldHatch(it) && !ownShip.holdPos) ownShip.holdPos = [it.x, it.y];
       if (it.graphic === TILLERMAN_GRAPHIC && !ownShip.tillermanPos) ownShip.tillermanPos = [it.x, it.y];
     }
   }
@@ -290,24 +299,62 @@ export function classifyMultis(
   return { houses, ships, ownShip };
 }
 
-/** Classify a Spyglass 0xAC42384C row by icon and Outlands hue (docs/BOATING.md §3.3). */
-export function classifySpyglassHit(icon: number, hue: number, name: string): SpyglassKind {
-  if (icon === 28837 || hue === 2603 || name.toLowerCase().includes("fishing spot")) {
-    return "fishing_spot";
-  }
+function isHoldHatch(it: Item): boolean {
+  return it.graphic !== undefined && HOLD_HATCH_GRAPHICS.has(it.graphic);
+}
+
+function hueRange(from: number, to: number): number[] {
+  return Array.from({ length: to - from + 1 }, (_, i) => from + i);
+}
+
+/** Spyglass ship-row hues, the same sets as harness/boat_alarm.py (SPYGLASS_NPC_HUE, FRIENDLY_HUES,
+ *  INFAMOUS_HUES), which the runner and the proxy alarm act on. Only NPC grey 2102 and Unknown orange 1256
+ *  have been seen live; a ship hue in none of these is an Unknown Player Ship, so it rings. */
+export const SPYGLASS_NPC_HUE = 2102;
+export const SPYGLASS_FRIENDLY_HUES = new Set<number>([...hueRange(60, 75), ...hueRange(2125, 2130), 1436, 2207]);
+export const SPYGLASS_INFAMOUS_HUES = new Set<number>([...hueRange(32, 40), ...hueRange(2113, 2118), 1157, 1645]);
+
+/** Classify a Spyglass 0xAC42384C row by its icon, and a ship row by its hue (docs/BOATING.md §3.3), as
+ *  harness/fishing_spot.py _classify_spy_row does: the icon alone says ship, fishing spot or boss. */
+export function classifySpyglassHit(icon: number, hue: number): SpyglassKind {
+  if (icon === 28837) return "fishing_spot";
   if (icon === 5363) {
-    if (hue === 2102) return "npc_ship";
-    if (hue === 1256) return "player_unknown";
-    if ((hue >= 60 && hue <= 79) || (hue >= 1400 && hue <= 1450) || (hue >= 2125 && hue <= 2135)) {
-      return "player_friendly";
-    }
-    if ((hue >= 30 && hue <= 45) || (hue >= 1640 && hue <= 1650) || (hue >= 2115 && hue <= 2122)) {
-      return "player_infamous";
-    }
+    if (hue === SPYGLASS_NPC_HUE) return "npc_ship";
+    if (SPYGLASS_FRIENDLY_HUES.has(hue)) return "player_friendly";
+    if (SPYGLASS_INFAMOUS_HUES.has(hue)) return "player_infamous";
     return "player_unknown";
   }
   return "boss";
 }
+
+interface GumpText {
+  x: number;
+  y: number;
+  hue: number;
+  text: string;
+}
+
+/** A gump layout's `{ ... }` tokens, each split into its words. */
+function gumpTokens(layout: string): string[][] {
+  return (layout.match(/\{[^}]+\}/g) ?? []).map((raw) => raw.slice(1, -1).trim().split(/\s+/));
+}
+
+/** The `text` (x y hue line) and `croppedtext` (x y w h hue line) tokens whose line exists. */
+function gumpTexts(tokens: string[][], lines: string[]): GumpText[] {
+  const out: GumpText[] = [];
+  for (const p of tokens) {
+    const cmd = p[0]?.toLowerCase();
+    const at = cmd === "text" && p.length >= 5 ? 3 : cmd === "croppedtext" && p.length >= 7 ? 5 : 0;
+    if (!at) continue;
+    const text = lines[Number(p[at + 1])];
+    if (text !== undefined) out.push({ x: Number(p[1]), y: Number(p[2]), hue: Number(p[at]), text });
+  }
+  return out;
+}
+
+/** Icons every Spyglass row carries beside its contact icon: the Track spyglass and the Map scroll. */
+const SPYGLASS_ROW_TOOL_ICONS = new Set<number>([5365, 5357]);
+const SPYGLASS_DIST_RE = /(\d+)\s+Tiles?\s+([A-Za-z]+)/i;
 
 /** Shorten verbose Spyglass names for clean map labels. */
 export function shortenSpyglassName(name: string, kind: SpyglassKind): string {
@@ -319,92 +366,59 @@ export function shortenSpyglassName(name: string, kind: SpyglassKind): string {
   return s || name;
 }
 
-/** Parse Spyglass gump 0xAC42384C into radii, Continuous Search state, and radar hits. */
+/** Parse Spyglass gump 0xAC42384C into radii, Continuous Search state, and radar hits. The rows are the
+ *  ones harness/fishing_spot.py parse_spyglass_gump reads: every contact icon, top to bottom, with the texts
+ *  laid out within 20 px of it (`text` or `croppedtext`), the first that is no distance being its name and
+ *  that text's hue its colour. */
 export function parseSpyglassGump(
   g: Gump,
   scanOrigin: SpyglassScan | null,
   nowT: number | null,
 ): SpyglassState {
   const lines = g.lines ?? [];
-  const lay = g.layout ?? "";
-  const tokens = lay.match(/\{[^}]+\}/g) ?? [];
+  const tokens = gumpTokens(g.layout ?? "");
+  const texts = gumpTexts(tokens, lines).sort((a, b) => a.y - b.y);
 
   let continuous = false;
-  interface RawRow {
-    btn: number;
-    y: number;
-    icon: number;
-    hue: number;
-    texts: Array<{ y: number; hue: number; text: string }>;
-  }
-  const rows: RawRow[] = [];
-
-  for (const raw of tokens) {
-    const parts = raw.slice(1, -1).trim().split(/\s+/);
-    const cmd = parts[0]?.toLowerCase();
-    if (cmd === "button" && parts.length >= 8) {
-      const y = Number(parts[2]);
-      const artUp = Number(parts[3]);
-      const bid = Number(parts[7]);
-      if (bid === 12) {
-        continuous = artUp === 2154;
-      } else if (bid >= 100 && bid < 120) {
-        rows.push({ btn: bid, y, icon: 0, hue: 0, texts: [] });
-      }
-    }
-  }
-
-  for (const raw of tokens) {
-    const parts = raw.slice(1, -1).trim().split(/\s+/);
-    const cmd = parts[0]?.toLowerCase();
-    if ((cmd === "tilepic" || cmd === "tilepichue") && parts.length >= 4) {
-      const x = Number(parts[1]);
-      const y = Number(parts[2]);
-      const art = Number(parts[3]);
-      const hue = cmd === "tilepichue" && parts.length >= 5 ? Number(parts[4]) : 0;
-      if (x >= 130) {
-        const row = rows.find((r) => Math.abs(y - r.y) <= 15);
-        if (row) {
-          row.icon = art;
-          row.hue = hue;
-        }
-      }
-    } else if (cmd === "text" && parts.length >= 5) {
-      const x = Number(parts[1]);
-      const y = Number(parts[2]);
-      const hue = Number(parts[3]);
-      const idx = Number(parts[4]);
-      const text = lines[idx];
-      if (x >= 190 && text !== undefined) {
-        const row = rows.find((r) => Math.abs(y - r.y) <= 20);
-        if (row) row.texts.push({ y, hue, text });
-      }
+  const icons: Array<{ y: number; icon: number }> = [];
+  for (const p of tokens) {
+    const cmd = p[0]?.toLowerCase();
+    if (cmd === "button" && p.length >= 8) {
+      if (Number(p[7]) === 12) continuous = Number(p[3]) === 2154;
+    } else if ((cmd === "tilepic" || cmd === "tilepichue") && p.length >= 4) {
+      const icon = Number(p[3]);
+      if (!SPYGLASS_ROW_TOOL_ICONS.has(icon)) icons.push({ y: Number(p[2]), icon });
     }
   }
 
   const hits: SpyglassHit[] = [];
-  for (const row of rows.sort((a, b) => a.y - b.y)) {
-    row.texts.sort((a, b) => a.y - b.y);
-    if (row.texts.length < 2) continue;
-    const nameTxt = row.texts[0]!.text.trim();
-    const distTxt = row.texts[1]!.text.trim();
-    const m = /^(\d+)\s+Tiles?\s+([A-Za-z]+)$/i.exec(distTxt);
-    if (!m) continue;
-    const distance = Number(m[1]);
-    const dirKey = m[2]!.toLowerCase();
-    const angleRad = COMPASS_ANGLES[dirKey];
-    if (angleRad === undefined) continue;
-    const hue = row.hue || row.texts[0]!.hue;
-    const kind = classifySpyglassHit(row.icon, hue, nameTxt);
+  for (const { y, icon } of icons.sort((a, b) => a.y - b.y)) {
+    let name: string | null = null;
+    let hue = SPYGLASS_NPC_HUE;
+    let dist: RegExpExecArray | null = null;
+    for (const t of texts) {
+      if (Math.abs(t.y - y) > 20) continue;
+      const m = SPYGLASS_DIST_RE.exec(t.text);
+      if (m) dist = m;
+      else if (name === null && !/search|tiles/i.test(t.text)) {
+        name = t.text.trim();
+        hue = t.hue;
+      }
+    }
+    if (name === null || !dist) continue;
+    const distance = Number(dist[1]);
+    const dirKey = dist[2]!.toLowerCase();
+    const angleRad = COMPASS_ANGLES[dirKey] ?? 0;
+    const kind = classifySpyglassHit(icon, hue);
     hits.push({
-      name: nameTxt,
-      shortName: shortenSpyglassName(nameTxt, kind),
+      name,
+      shortName: shortenSpyglassName(name, kind),
       kind,
       distance,
-      direction: m[2]!,
-      dirShort: COMPASS_SHORT[dirKey] ?? m[2]!,
+      direction: dist[2]!,
+      dirShort: COMPASS_SHORT[dirKey] ?? dist[2]!,
       angleRad,
-      icon: row.icon,
+      icon,
       hue,
       estX: scanOrigin ? scanOrigin.x + Math.cos(angleRad) * distance : null,
       estY: scanOrigin ? scanOrigin.y + Math.sin(angleRad) * distance : null,
@@ -477,6 +491,31 @@ function parseGauge(lines: string[], label: string): Gauge | null {
   return { cur, max, pct: max > 0 ? Math.round((cur / max) * 100) : 0 };
 }
 
+const SHIP_REPAIR_BUTTON = 13;
+
+/** Ship Repair's status on the Ship Abilities hotbar 0x69C42589: "Ready" or its cooldown ("2m 26s"). The
+ *  hotbar also shows a "Ready"/cooldown line for each installed ability (Mariner's Fortune) in its left
+ *  column, and equal strings share one line, so the line order says nothing: the repair status is the text
+ *  laid out at the repair button (`{ text 267 286 2655 n … }{ button 272 254 2151 2154 1 0 13 }`). */
+export function parseShipRepairStatus(g: Gump): string | null {
+  const tokens = gumpTokens(g.layout ?? "");
+  const btn = tokens.find((p) => p[0]?.toLowerCase() === "button" && p.length >= 8 && Number(p[7]) === SHIP_REPAIR_BUTTON);
+  if (!btn) return null;
+  const bx = Number(btn[1]);
+  const by = Number(btn[2]);
+  let status: string | null = null;
+  let nearest = Infinity;
+  for (const t of gumpTexts(tokens, g.lines ?? [])) {
+    const dx = Math.abs(t.x - bx);
+    const dy = Math.abs(t.y - by);
+    if (dx <= 48 && dy <= 48 && dx + dy < nearest) {
+      nearest = dx + dy;
+      status = t.text.trim();
+    }
+  }
+  return status;
+}
+
 /** Build the Ship HUD snapshot when onboard a ship (null when on land/not boating). */
 export function parseShipHud(
   world: Snapshot | undefined,
@@ -501,8 +540,7 @@ export function parseShipHud(
   const sails = parseGauge(sLines, "Sails");
   const guns = parseGauge(sLines, "Guns");
 
-  const aLines = abilitiesG?.lines ?? [];
-  const repairStatus = aLines.find((l) => l === "Ready" || /^\d+[ms]/.test(l)) ?? null;
+  const repairStatus = abilitiesG ? parseShipRepairStatus(abilitiesG) : null;
 
   const cLines = controlsG?.lines ?? [];
   const tIdx = cLines.indexOf("Targeting Mode");
@@ -548,7 +586,7 @@ export function parseShipHud(
     }
   }
 
-  // Ship's hold hatch (0x3EB9) + contents
+  // Ship's hold hatch + contents
   let hold: HoldSummary | null = null;
   const holdSerial = findHoldSerial(world, ownShip, truth);
   if (holdSerial) {
@@ -606,13 +644,14 @@ function findHoldSerial(world: Snapshot, ownShip: ShipMulti | null, truth: Tile 
   const boat = ownShip ? world.boats?.[ownShip.serial] : undefined;
   if (boat?.passengers) {
     for (const ps of boat.passengers) {
-      if (world.items[ps]?.graphic === HOLD_HATCH_GRAPHIC) return ps;
+      const comp = world.items[ps];
+      if (comp && isHoldHatch(comp)) return ps;
     }
   }
   const ref: Tile | null = ownShip ? [ownShip.x, ownShip.y] : truth;
   if (!ref) return null;
   for (const [s, it] of Object.entries(world.items)) {
-    if (it.container === undefined && it.graphic === HOLD_HATCH_GRAPHIC && it.x !== undefined && it.y !== undefined) {
+    if (it.container === undefined && isHoldHatch(it) && it.x !== undefined && it.y !== undefined) {
       if (Math.max(Math.abs(it.x - ref[0]), Math.abs(it.y - ref[1])) <= 10) return s;
     }
   }
@@ -639,7 +678,8 @@ export function detectFishingOverlay(world: Snapshot | undefined, ownShip: ShipM
       if (g === 0x0dca) netCenter = [it.x, it.y];
       continue;
     }
-    if (z <= -2 && FISHING_SPOT_GRAPHICS.has(g)) {
+    const label = it.name || world.labels?.[serial] || "";
+    if (z <= FISHING_SPOT_MAX_Z && (FISHING_SPOT_GRAPHICS.has(g) || label.toLowerCase().includes("fishing spot"))) {
       spotSeeds.push({ serial, x: it.x, y: it.y });
       absorbedSerials.add(serial);
     } else if (z <= 10 && (!ownShip || Math.max(Math.abs(it.x - ownShip.x), Math.abs(it.y - ownShip.y)) > 6)) {
@@ -689,13 +729,13 @@ export function detectFishingOverlay(world: Snapshot | undefined, ownShip: ShipM
   return { spots, netTiles, netCenter, absorbedSerials };
 }
 
-/** Distance from `from` to `to`, flagging East-West ocean wrap when |dx| > OCEAN_WRAP_THRESHOLD. */
+/** Distance from `from` to `to`, flagging East-West ocean wrap when |dx| > OCEAN_WRAP_THRESHOLD
+ *  (harness/ocean_nav.py ocean_dist). */
 export function oceanDistance(from: Tile, to: Tile): { tiles: number; wrapped: boolean } {
   const dx = Math.abs(to[0] - from[0]);
   const dy = Math.abs(to[1] - from[1]);
   if (dx > OCEAN_WRAP_THRESHOLD) {
-    const wdx = Math.max(0, 4700 - dx);
-    return { tiles: Math.round(Math.hypot(wdx, dy)), wrapped: true };
+    return { tiles: Math.round(Math.hypot(OCEAN_WRAP_WIDTH - dx, dy)), wrapped: true };
   }
   return { tiles: Math.round(Math.hypot(dx, dy)), wrapped: false };
 }
@@ -705,7 +745,7 @@ export function compassBearing(from: Tile, to: Tile): string {
   let dx = to[0] - from[0];
   const dy = to[1] - from[1];
   if (Math.abs(dx) > OCEAN_WRAP_THRESHOLD) {
-    dx = dx > 0 ? dx - 4700 : dx + 4700;
+    dx = dx > 0 ? dx - OCEAN_WRAP_WIDTH : dx + OCEAN_WRAP_WIDTH;
   }
   const deg = ((Math.atan2(dy, dx) * 180) / Math.PI + 90 + 360) % 360;
   const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
@@ -752,7 +792,20 @@ export function isBoatLandNpc(notoriety: number | undefined, caption: string, on
   return !/\bcastaway\b/i.test(caption);
 }
 
+/** A player-ship contact the alarm remembers: what its Spyglass row said, when it was last read, and whether
+ *  its coming inside 60 tiles rings (not again until it has been out past 70). */
+export interface PlayerShipContact {
+  kind: SpyglassKind;
+  name: string;
+  distance: number;
+  angleRad: number;
+  t: number;
+  armed: boolean;
+}
+
 export interface PlayerShipAlarmState {
+  /** Remembered contacts not yet forgotten; absent before the first scan. */
+  contacts?: PlayerShipContact[];
   active: boolean;
   count: number;
   closest: number | null;
@@ -761,34 +814,80 @@ export interface PlayerShipAlarmState {
 
 export const PLAYER_SHIP_CLOSE_TILES = 60;
 export const PLAYER_SHIP_CLEAR_S = 15;
+/** harness/boat_alarm.py REARM_TILES, SCAN_S, MAX_CLOSING_TPS, JUMP_SLACK_TILES, NEAR_JUMP_TILES. */
+const PLAYER_SHIP_REARM_TILES = 70;
+const SPYGLASS_SCAN_S = 6;
+const PLAYER_SHIP_MAX_CLOSING_TPS = 16;
+const PLAYER_SHIP_JUMP_SLACK_TILES = 10;
+const PLAYER_SHIP_NEAR_JUMP_TILES = 35;
 
-/** Anti-spam state machine for player-ship sightings (mirrors harness/boat_alarm.py):
- *  triggers on 0 -> >=1 new contact, count increase, or crossing inside 60 tiles; re-arms after 15 s clear. */
+/** Fewest tiles a ship has moved, relative to us, between two Spyglass readings (harness/boat_alarm.py
+ *  least_displacement): a compass word stands for the bearings within 22.5 degrees of it. */
+function leastDisplacement(a: { distance: number; angleRad: number }, b: { distance: number; angleRad: number }): number {
+  const sep = Math.abs(a.angleRad - b.angleRad) % (2 * Math.PI);
+  const gap = Math.max(0, Math.min(sep, 2 * Math.PI - sep) - Math.PI / 4);
+  return Math.sqrt(Math.max(0, a.distance ** 2 + b.distance ** 2 - 2 * a.distance * b.distance * Math.cos(gap)));
+}
+
+/** Player-ship alarm over successive Spyglass scans (the twin of harness/boat_alarm.py PlayerShipWatch): every
+ *  threat row is matched to a remembered contact of the same kind and name that could have sailed there: at most
+ *  one scan's travel however long ago it was seen, and at most 35 tiles within 70 tiles of us. Fires for
+ *  - a row that matches none: a new ship, also when another left in the same scan, and a red one among known
+ *    orange ones;
+ *  - a known contact coming inside 60 tiles, again only after it has been out past 70;
+ *  - a contact back after a missed scan when the scan shows more threats than the last one that showed any.
+ *  A contact is forgotten 15 s after its last sighting: a lone one back where it was after one missed scan
+ *  stays quiet. */
 export function stepPlayerShipAlarm(
   prev: PlayerShipAlarmState,
   hits: SpyglassHit[],
   nowS: number,
 ): { fire: boolean; next: PlayerShipAlarmState } {
+  const known = (prev.contacts ?? []).filter((c) => nowS - c.t < PLAYER_SHIP_CLEAR_S);
+  const lastT = Math.max(...known.map((c) => c.t)); // the last scan that showed a threat
+  const lastCount = known.filter((c) => c.t === lastT).length;
+  const seen: PlayerShipContact[] = [];
+  let fire = false;
+  let back = false; // a row matched to a contact that scan did not show
   const threats = hits.filter((h) => h.kind === "player_unknown" || h.kind === "player_infamous");
-  if (threats.length === 0) {
-    if (prev.lastSeenT !== null && nowS - prev.lastSeenT >= PLAYER_SHIP_CLEAR_S) {
-      return { fire: false, next: { active: false, count: 0, closest: null, lastSeenT: prev.lastSeenT } };
+  for (const h of threats.sort((a, b) => a.distance - b.distance)) {
+    const near = h.distance <= PLAYER_SHIP_REARM_TILES;
+    let match = -1;
+    let matchD = Infinity;
+    for (let i = 0; i < known.length; i++) {
+      const c = known[i]!;
+      if (c.kind !== h.kind || c.name !== h.name) continue;
+      const reach = PLAYER_SHIP_MAX_CLOSING_TPS * Math.min(nowS - c.t, SPYGLASS_SCAN_S) + PLAYER_SHIP_JUMP_SLACK_TILES;
+      const d = leastDisplacement(c, h);
+      if (d <= (near ? Math.min(reach, PLAYER_SHIP_NEAR_JUMP_TILES) : reach) && d < matchD) {
+        match = i;
+        matchD = d;
+      }
     }
-    return {
-      fire: false,
-      next: prev.active ? prev : { active: false, count: 0, closest: null, lastSeenT: prev.lastSeenT },
-    };
+    let armed = true;
+    if (match < 0) fire = true;
+    else {
+      const c = known.splice(match, 1)[0]!;
+      armed = c.armed;
+      if (c.t < lastT) back = true;
+    }
+    if (h.distance <= PLAYER_SHIP_CLOSE_TILES) {
+      if (match >= 0 && armed) fire = true;
+      armed = false;
+    } else if (h.distance > PLAYER_SHIP_REARM_TILES) armed = true;
+    seen.push({ kind: h.kind, name: h.name, distance: h.distance, angleRad: h.angleRad, t: nowS, armed });
   }
-  const closest = Math.min(...threats.map((h) => h.distance));
-  const staleClear = prev.lastSeenT !== null && nowS - prev.lastSeenT >= PLAYER_SHIP_CLEAR_S;
-  const fire =
-    !prev.active ||
-    staleClear ||
-    threats.length > prev.count ||
-    (closest <= PLAYER_SHIP_CLOSE_TILES && (prev.closest === null || prev.closest > PLAYER_SHIP_CLOSE_TILES));
+  if (back && threats.length > lastCount) fire = true;
+  const contacts = [...seen, ...known];
   return {
     fire,
-    next: { active: true, count: threats.length, closest, lastSeenT: nowS },
+    next: {
+      contacts,
+      active: contacts.length > 0,
+      count: contacts.length,
+      closest: contacts.length > 0 ? Math.min(...contacts.map((c) => c.distance)) : null,
+      lastSeenT: seen.length > 0 ? nowS : prev.lastSeenT,
+    },
   };
 }
 

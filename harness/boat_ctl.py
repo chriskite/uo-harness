@@ -110,11 +110,19 @@ class BoatHelm:
         self._blocked: list[tuple[float, Hazard]] = []
 
     def reset(self):
+        """Start a new leg: no command in flight, no backoff, and a fresh stall count (callers
+        reset after abandoning a leg at the stall limit, and the next leg gets its own budget).
+        What the helm learned about the water stays: the hull's last position and the temporary
+        blocked obstacles, which the next route must still avoid."""
         self.active_cmd = None
+        self.cmd_t = 0.0
         self.turn_sent_t = None
         self.turn_from_facing = None
         self.backoff_until = 0.0
         self.backoff_cmd = None
+        self.stall_count = 0
+        self.last_stall_pos = None
+        self.last_stall_t = 0.0
         self._impact_pending = False
 
     def observe(self, events: list[dict], pos: tuple[int, int] | None, facing: int, now: float | None = None) -> bool:
@@ -216,12 +224,20 @@ class BoatHelm:
                 return HelmAction(arrived=(dist <= arrival_r + 1.0))
 
         # 3. Wait briefly for an in-flight turn to confirm
+        turn_refused = False
         if self.turn_sent_t is not None:
             if (t - self.turn_sent_t) < TURN_WAIT_S:
                 return HelmAction(waiting_turn=True)
-            # Turn timed out (probably blocked by shoreline/obstacle while rotating)
+            # Turn timed out (probably blocked by shoreline/obstacle while rotating): that is a
+            # stall. Counting it stops the bow turning here (step 5 strafes instead, until the
+            # ship has moved clear) and lets a hull that can neither turn nor move reach the
+            # caller's stall limit; re-sending the turn would repeat it forever, uncounted.
             self.turn_sent_t = None
             self.active_cmd = None
+            self.stall_count += 1
+            self.last_stall_pos = pos
+            self.last_stall_t = t
+            turn_refused = True
 
         # 4. Detect immediate impact or stall while commanded to move
         timed_stall = (
@@ -261,7 +277,7 @@ class BoatHelm:
         want = relative_command(facing, desired_dir, leg_tiles=dist, can_turn=can_turn)
 
         if want != self.active_cmd:
-            return HelmAction(command=self._issue(want, t))
+            return HelmAction(command=self._issue(want, t), stalled=turn_refused)
         if want in _MOVE_CMDS and (t - self.cmd_t) >= CMD_REPEAT_S and (t - self.last_move_t) >= 1.0:
             return HelmAction(command=self._issue(want, t))
         return HelmAction()

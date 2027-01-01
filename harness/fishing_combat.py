@@ -12,6 +12,7 @@ import actions
 import combat
 import fishing_spot
 import healing
+import uomap
 
 # Ship hotbar & repair gump IDs (docs/BOATING.md §3.2)
 GUMP_SHIP_STATUS = 0x492824C5
@@ -41,19 +42,58 @@ HOLY_LIGHT_CD_S = 31.0
 HOLY_LIGHT_MIN_CHIV = 95.0
 CHIVALRY_SKILL_ID = 51
 REFRESH_STAM_MISSING = 5
-BANDAGE_TIMEOUT_S = 12.0
+BANDAGE_TIMEOUT_S = 12.0             # a bandage takes 10.0 s from its begin line to its end line (live 20261230_181501, n=40)
+BANDAGE_RETRY_S = 1.5                # a bandage's double-click again when nothing confirmed the first
+# What the server says about a bandage (live 20261230_181501): 0xC1 clilocs for the cursor's prompt, the begin
+# (41 of 41, each with a 10 s 'Triage' buff) and a refusal; the end comes as plain speech (BoaterSustain.observe)
+CLILOC_BANDAGE_BEGIN = 500956        # "You begin applying the bandages."
+CLILOC_NOT_DAMAGED = 500955          # "That being is not damaged!"
+CLILOC_ACTION_WAIT = combat.CLILOC_ACTION_WAIT   # "You must wait to perform another action.": the click was dropped
 ACTION_GAP_S = healing.USE_GAP_S     # 0.55 s server action delay
 STAT_POTION_RECHECK_S = 120.0        # fallback timer if server buff title is blank
 FOOD_RECHECK_S = 600.0
-COMBAT_RANGE = 14
+# How far the Trident/Harpoon reaches at sea, Chebyshev tiles: of Logan's 1,157 swings aboard (S2C 0x2F, captures
+# 20261230_181501, _205751, _215327, _233551) 26 landed at 10 tiles, 35 at 9 and none farther.
+WEAPON_REACH = 10
+# How far out a sea monster is picked: the reach plus the 4 tiles a walk along the 9-tile deck can close. A target
+# beyond WEAPON_REACH can't be hit from where Logan stands: the runner has to close on it (or wait for it to come).
+COMBAT_RANGE = WEAPON_REACH + 4
 HUMAN_BODY_GRAPHICS = frozenset({0x0190, 0x0191, 0x0192, 0x0193, 0x025D, 0x025E})
+# Words of an NPC ship crew's name: the ranks, and the factions that sail (docs/BOATING.md §3.5: raider, norse, vile,
+# ossuarian, lizardman, drow, pirate, submerged, explorer, tradesman, fisherman). Matched as whole words
+# (_NPC_CREW_RE): "drow" must not take the "drowned dead" a fishing spot spawns.
 NPC_CREW_WORDS = (
     "captain", "crew", "pirate", "raider", "norse", "druid", "tradesman",
     "merchant", "explorer", "corsair", "marauder", "reaver", "sailor",
     "boatswain", "quartermaster", "fisherman",
+    "vile", "ossuarian", "lizardman", "drow", "submerged",
 )
+_NPC_CREW_RE = re.compile(
+    r"(?<![a-z])(?:" + "|".join(map(re.escape, NPC_CREW_WORDS)) + r")(?:s|man|men|member|members)?(?![a-z])")
 
 _GAUGE_RE = re.compile(r"(\d+)\s*/\s*(\d+)(?:\s*\(([\d.]+)%\))?")
+_LAYOUT_TOKEN_RE = re.compile(r"\{\s*([^}]+?)\s*\}")
+_COOLDOWN_RE = re.compile(r"(?:(\d+)m)?\s*(?:(\d+)s)?")
+
+# Abilities & Repair hotbar 0x69C42589 as the server lays it out (harness/testdata/ship_gumps.json): an ability's
+# name at (70, y), its status at (70, y + 19), its button at (32, y + 6), the slots 43 px apart; the Ship Repair
+# button 13 at (272, 254) with its status at (267..285, 286), centred under it.
+ABILITY_STATUS_DY = 26               # an ability's status: the text this far below its name at most, in its column
+ABILITY_COLUMN_DX = 4
+ABILITY_BUTTON_DY = 14               # its button: left of the name, within this of its row
+REPAIR_STATUS_PX = 48                # the repair's status: the text nearest button 13 within this in x and in y (the
+#                                      rule of viz/src/boating.ts parseShipRepairStatus, so the HUD and the runner agree)
+# A repair's work, from its button to "<Part> repaired!": 10.3-11.1 s live (20261230_181501, n=7). The kit gump
+# reads 'Repairs Underway' for that long while the hotbar goes on reading 'Ready'.
+REPAIR_WORK_S = 11.5
+# The server re-sends the hotbars every 3.0 s (median 3.01 s, p95 3.05 s over 6,829 refreshes in four captures):
+# a repair's cooldown shows on the hotbar up to this long after the repair lands.
+HOTBAR_REFRESH_S = 3.0
+REPAIR_HOLD_S = REPAIR_WORK_S + HOTBAR_REFRESH_S   # no kit this long after a repair's button: its work, then the hotbar's word
+# Ship multis are the 0xF3 multi graphics below this (stilt houses start there: loop_fishing._in_view_ship_hazards);
+# a ship's deck stands 3 above its multi's z -5 (every crewman and boarder in the captures at z -2).
+SHIP_MULTI_MAX = 0x60
+DECK_Z = -2
 
 
 # ---------------------------------------------------------------- Sea-monster targeting
@@ -69,6 +109,63 @@ def _sea_target_priority(name: str) -> int:
     return 3
 
 
+def is_npc_crew_name(name: str) -> bool:
+    """True when `name` reads as an NPC ship's crew (NPC_CREW_WORDS, whole words)."""
+    return _NPC_CREW_RE.search(name.lower()) is not None
+
+
+def _ship_passengers(world: dict, me: int, own_ship_serial: int | None) -> tuple[set[str], set[str]]:
+    """(ours, others): the serial keys riding our ship and those riding any other ship (`world["boats"]`: each
+    ship's passengers as of its last 0xF6). Ours is `own_ship_serial`, else the ship that carries `me`."""
+    mk = f"0x{me:08X}"
+    ok = f"0x{own_ship_serial:08X}" if own_ship_serial is not None else None
+    ours: set[str] = set()
+    others: set[str] = set()
+    for bk, b in (world.get("boats") or {}).items():
+        riders = b.get("passengers") or ()
+        if bk == ok or (ok is None and mk in riders):
+            ours.update(riders)
+        else:
+            others.update(riders)
+    return ours, others - ours
+
+
+_HULLS: dict[int, frozenset] = {}
+
+
+def _hull_tiles(multi_id: int) -> frozenset:
+    """The (dx, dy) tiles ship multi `multi_id` covers around its own tile (the client's multi.mul, read once)."""
+    hull = _HULLS.get(multi_id)
+    if hull is None:
+        hull = _HULLS[multi_id] = frozenset((dx, dy) for dx, dy, _dz, _g in uomap.multi_components(multi_id))
+    return hull
+
+
+def _other_ship_hulls(world: dict, me: int, own_ship_serial: int | None) -> list[tuple[int, int, frozenset]]:
+    """(x, y, hull tiles) of every ship in the world model but ours: the 0xF3 multis, also one that has sent no
+    0xF6 yet and so has no passenger list. Ours is `own_ship_serial`, else the ship that carries `me`, else the
+    one whose hull is under us. One pass over the world's items."""
+    boats = world.get("boats") or {}
+    s = world.get("self") or {}
+    mk = f"0x{me:08X}"
+    ok = f"0x{own_ship_serial:08X}" if own_ship_serial is not None else None
+    out: list[tuple[int, int, frozenset]] = []
+    for k, it in (world.get("items") or {}).items():
+        g = it.get("graphic")
+        if it.get("data_type") != 2 or g is None or g >= SHIP_MULTI_MAX:
+            continue
+        b = boats.get(k)
+        x, y = (b or it).get("x"), (b or it).get("y")
+        if x is None or y is None:
+            continue
+        hull = _hull_tiles(g)
+        if k == ok or (ok is None and ((b is not None and mk in (b.get("passengers") or ()))
+                                       or ((s.get("x") or 0) - x, (s.get("y") or 0) - y) in hull)):
+            continue
+        out.append((x, y, hull))
+    return out
+
+
 def pick_sea_target(
     world: dict,
     me: int,
@@ -76,16 +173,18 @@ def pick_sea_target(
     own_ship_serial: int | None = None,
     max_range: int = COMBAT_RANGE,
 ) -> tuple[int, dict, str] | None:
-    """Choose the highest-priority attackable sea monster within `max_range` tiles.
-    Returns `(serial, mobile_dict, label)` or None. Never targets players, own crew, or Castaways."""
+    """Choose the highest-priority attackable sea monster within `max_range` tiles: one the weapon reaches
+    (WEAPON_REACH) before one it doesn't, then termites, sea serpents, the rest.
+    Returns `(serial, mobile_dict, label)` or None. Never targets players, own crew, Castaways, or anything riding
+    another ship: an NPC ship's crew is monster-bodied as often as human (live 20261230_233551: 'a jackal spirit'
+    0x0187 and 'a blood daemon' 0x0009 among another ship's 0xF6 passengers). A ship that hasn't moved in view
+    has no passenger list: whoever stands at deck height on its hull's tiles rides it (_other_ship_hulls)."""
     s = world.get("self") or {}
     sx, sy = s.get("x"), s.get("y")
     if sx is None or sy is None:
         return None
-    own_passengers: set[str] = set()
-    if own_ship_serial is not None:
-        b = (world.get("boats") or {}).get(f"0x{own_ship_serial:08X}")
-        own_passengers.update((b or {}).get("passengers") or ())
+    own_passengers, other_passengers = _ship_passengers(world, me, own_ship_serial)
+    other_hulls = None
 
     best = None
     best_rank = None
@@ -100,9 +199,10 @@ def pick_sea_target(
             continue
         if (m.get("graphic") or 0) in HUMAN_BODY_GRAPHICS:
             continue
+        if k in other_passengers:
+            continue
         lbl = (world.get("labels") or {}).get(k) or m.get("name") or ""
-        low = lbl.lower()
-        if "castaway" in low or any(w in low for w in NPC_CREW_WORDS):
+        if "castaway" in lbl.lower() or is_npc_crew_name(lbl):
             continue
         # Skip non-combat crew carried on own ship (notoriety 2 already excluded above)
         if k in own_passengers and m.get("notoriety") not in combat.ATTACKABLE_NOTORIETY:
@@ -116,13 +216,19 @@ def pick_sea_target(
         dist = max(abs(x - sx), abs(y - sy))
         if dist > max_range:
             continue
+        if k not in own_passengers and z is not None and int(z) == DECK_Z:
+            if other_hulls is None:
+                other_hulls = _other_ship_hulls(world, me, own_ship_serial)
+            if any((x - hx, y - hy) in hull for hx, hy, hull in other_hulls):
+                continue
         ok_atk, _ = combat.attackable(world, k)
         if not ok_atk:
             continue
         hp = m.get("hits")
         hp_max = m.get("hits_max")
         hp_pct = (hp / hp_max) if (hp is not None and hp_max) else 1.0
-        rank = (_sea_target_priority(lbl), 0 if k in own_passengers else 1, hp_pct, dist)
+        rank = (0 if dist <= WEAPON_REACH else 1, _sea_target_priority(lbl),
+                0 if k in own_passengers else 1, hp_pct, dist)
         if best_rank is None or rank < best_rank:
             best_rank = rank
             best = (ser, m, lbl or k)
@@ -140,10 +246,12 @@ def attack_sequence(world: dict, target_serial: int) -> list[bytes]:
 
 # ---------------------------------------------------------------- Weapon auto-equip
 def has_weapon_equipped(world: dict, me: int) -> bool:
-    """True if a fishing weapon (or any weapon) is worn on layer 0x01 or 0x02."""
+    """True if a fishing weapon (WEAPON_GRAPHICS: Trident, Harpoon) is in hand. Whatever else a hand layer holds is
+    not one: a spellbook wears on layer 0x01, a shield or a torch on 0x02 (tiledata), the Trident on 0x02 (live)."""
     mk = f"0x{me:08X}"
     for it in (world.get("items") or {}).values():
-        if it.get("container") == mk and it.get("layer") in (combat.LAYER_ONE_HANDED, combat.LAYER_TWO_HANDED):
+        if (it.get("container") == mk and it.get("graphic") in WEAPON_GRAPHICS
+                and it.get("layer") in (combat.LAYER_ONE_HANDED, combat.LAYER_TWO_HANDED)):
             return True
     return False
 
@@ -187,21 +295,46 @@ class BoaterSustain:
         self.potions = healing.PotionClock()
         self.last_action_t: float = -1e9
         self.holy_light_ready_t: float = 0.0
+        # Bandaging: no other bandage before `bandaging_until`. It starts only once the bandage is being applied
+        # (the server's begin line, or the runner's confirm_bandage); a double-click alone leaves `bandage_sent_t`.
         self.bandaging_until: float = 0.0
+        self.bandage_sent_t: float | None = None
         self.last_drink: dict[str, float] = {}
+
+    @property
+    def bandage_pending(self) -> bool:
+        """A bandage was double-clicked and nothing has confirmed or cancelled it yet."""
+        return self.bandage_sent_t is not None
+
+    def confirm_bandage(self, now: float):
+        """The runner answered the bandage's cursor with Logan: the bandage is being applied."""
+        self.bandage_sent_t = None
+        self.bandaging_until = now + BANDAGE_TIMEOUT_S
+
+    def cancel_bandage(self):
+        """The bandage's double-click came to nothing (no cursor, or the click refused): the next step may click
+        again as soon as the action gap allows."""
+        self.bandage_sent_t = None
+        self.bandaging_until = 0.0
+        self.last_drink.pop("bandage", None)
 
     def observe(self, events: list[dict], now: float):
         for ev in events:
             w = healing.potion_wait(ev)
             if w is not None:
                 self.potions.refused(now, w)
+            if ev.get("ev") == "cliloc":
+                n = ev.get("cliloc")
+                if n == CLILOC_BANDAGE_BEGIN:
+                    self.confirm_bandage(now)
+                elif n == CLILOC_NOT_DAMAGED or (n == CLILOC_ACTION_WAIT and self.bandage_pending):
+                    self.cancel_bandage()
+                continue
             if ev.get("ev") != "speech_heard":
                 continue
             txt = (ev.get("text") or "").lower()
             if "holy symbols remaining:" in txt:
                 self.holy_light_ready_t = max(self.holy_light_ready_t, now + HOLY_LIGHT_CD_S)
-            elif "begin applying the bandages" in txt:
-                self.bandaging_until = now + BANDAGE_TIMEOUT_S
             elif any(p in txt for p in (
                 "finish applying the bandages",
                 "heal what little damage",
@@ -209,6 +342,7 @@ class BoaterSustain:
                 "did not survive",
                 "not damaged enough",
             )):
+                self.bandage_sent_t = None
                 self.bandaging_until = 0.0
 
     def _ready_gap(self, now: float) -> bool:
@@ -251,11 +385,10 @@ class BoaterSustain:
             return SustainAction("holy_light", (actions.say_ascii("[Holylight"),), f"hp -{missing_hp} -> [Holylight")
 
         # 4. Bandage Self when hurt & not already bandaging
-        if missing_hp > 0 and now >= self.bandaging_until and self._can_retry("bandage", now, 1.5):
+        if missing_hp > 0 and now >= self.bandaging_until and self._can_retry("bandage", now, BANDAGE_RETRY_S):
             bands = healing.in_pack(world, me, BANDAGE_GRAPHIC)
             if bands:
-                self.last_action_t = self.last_drink["bandage"] = now
-                self.bandaging_until = now + BANDAGE_TIMEOUT_S
+                self.last_action_t = self.last_drink["bandage"] = self.bandage_sent_t = now
                 return SustainAction("bandage", (actions.dclick(bands[0][0]),), f"hp -{missing_hp} -> bandage self", needs_self_target=True)
 
         # 5. Re-equip Trident or Harpoon if hands empty
@@ -318,8 +451,59 @@ def _parse_pct(lines: list[str], label: str) -> float | None:
     return None
 
 
+def _gump_controls(gump: dict) -> tuple[list[tuple[int, int, str]], list[tuple[int, int, int]]]:
+    """(texts, buttons) of a gump's layout: each `text` as (x, y, its line), each `button` as (x, y, id). The lines
+    are interned (one 'Ready' line serves every control that reads Ready), so a control's text is the line its own
+    token indexes, never a line found by its place in `lines`."""
+    lines = gump.get("lines") or ()
+    texts: list[tuple[int, int, str]] = []
+    buttons: list[tuple[int, int, int]] = []
+    for tok in _LAYOUT_TOKEN_RE.findall(gump.get("layout") or ""):
+        parts = tok.split()
+        try:
+            if parts[0] == "button" and len(parts) >= 8:
+                buttons.append((int(parts[1]), int(parts[2]), int(parts[7])))
+            elif parts[0] == "text" and len(parts) >= 5:
+                idx = int(parts[4])
+                if 0 <= idx < len(lines):
+                    texts.append((int(parts[1]), int(parts[2]), lines[idx]))
+        except ValueError:
+            continue
+    return texts, buttons
+
+
+def _open_gump(world: dict, gump_id: int) -> dict | None:
+    """The newest open gump of `gump_id` (the server's gump serials only grow)."""
+    for g in reversed(world.get("gumps") or ()):
+        if g.get("open") and fishing_spot.gump_id_int(g) == gump_id:
+            return g
+    return None
+
+
+def _repair_status(abil_gump: dict) -> str | None:
+    """The Ship Repair control's status on the Abilities hotbar ('Ready' or its cooldown, e.g. '2m 26s'): the text
+    laid out at repair button 13. An ability's status in the left column is never it."""
+    texts, buttons = _gump_controls(abil_gump)
+    at = next(((x, y) for x, y, bid in buttons if bid == ABILITIES_BTN_REPAIR), None)
+    if at is None:
+        return None
+    bx, by = at
+    near = [(abs(tx - bx) + abs(ty - by), txt) for tx, ty, txt in texts
+            if abs(tx - bx) <= REPAIR_STATUS_PX and abs(ty - by) <= REPAIR_STATUS_PX]
+    return min(near)[1].strip() if near else None
+
+
+def cooldown_seconds(text: str) -> float | None:
+    """Seconds of a hotbar/kit cooldown as the server writes it ('2m 26s', '3m', '58s'), None for anything else."""
+    m = _COOLDOWN_RE.fullmatch(text.strip())
+    if m is None or (m.group(1) is None and m.group(2) is None):
+        return None
+    return 60.0 * int(m.group(1) or 0) + int(m.group(2) or 0)
+
+
 def parse_ship_status(world: dict) -> ShipIntegrity:
-    """Read Hull / Sails / Guns % and repair readiness from Ship Hotbars 0x492824C5 & 0x69C42589."""
+    """Read Hull / Sails / Guns % from Ship Hotbar 0x492824C5 and the Ship Repair status from the repair
+    control of hotbar 0x69C42589 (_repair_status)."""
     status_g = None
     abil_g = None
     for g in reversed(world.get("gumps") or ()):
@@ -331,11 +515,7 @@ def parse_ship_status(world: dict) -> ShipIntegrity:
         elif gid == GUMP_SHIP_ABILITIES and abil_g is None:
             abil_g = g
     slines = (status_g or {}).get("lines") or []
-    alines = (abil_g or {}).get("lines") or []
-    rep_status = next(
-        (ln.strip() for ln in alines if ln.strip().lower() == "ready" or re.fullmatch(r"\d+[ms](\s+\d+s)?", ln.strip())),
-        None,
-    )
+    rep_status = _repair_status(abil_g) if abil_g is not None else None
     return ShipIntegrity(
         hull_pct=_parse_pct(slines, "Hull"),
         sails_pct=_parse_pct(slines, "Sails"),
@@ -346,42 +526,67 @@ def parse_ship_status(world: dict) -> ShipIntegrity:
 
 
 def find_ready_ship_ability(world: dict, keyword: str = "mariner's fortune") -> tuple[dict, int] | None:
-    """If Ship Abilities Hotbar (`0x69C42589`) shows ability `keyword` as `Ready`, return `(gump, button_id)`."""
-    g = None
-    for cand in reversed(world.get("gumps") or ()):
-        if cand.get("open") and fishing_spot.gump_id_int(cand) == GUMP_SHIP_ABILITIES:
-            g = cand
-            break
+    """If Ship Abilities Hotbar (`0x69C42589`) shows ability `keyword` as `Ready`, return `(gump, button_id)`.
+    The ability's status is the text under its own name in its own column, its button the one on its row: the
+    Ship Repair status and button 13 in the right column are never taken for it."""
+    g = _open_gump(world, GUMP_SHIP_ABILITIES)
     if g is None:
         return None
-    layout = g.get("layout") or ""
-    lines = list(g.get("lines") or ())
-    buttons: list[tuple[int, int]] = []
-    texts: list[tuple[int, str]] = []
-    for tok in re.findall(r"\{\s*([^}]+?)\s*\}", layout):
-        parts = tok.split()
-        if not parts:
-            continue
-        cmd = parts[0].lower()
-        try:
-            if cmd == "button" and len(parts) >= 8:
-                buttons.append((int(parts[2]), int(parts[7])))
-            elif cmd == "text" and len(parts) >= 5:
-                idx = int(parts[4])
-                if 0 <= idx < len(lines):
-                    texts.append((int(parts[2]), lines[idx]))
-        except ValueError:
-            continue
+    texts, buttons = _gump_controls(g)
     kw = keyword.lower()
-    for ty, txt in texts:
+    for tx, ty, txt in texts:
         if kw not in txt.lower():
             continue
-        if not any(0 <= (sy - ty) <= 35 and "ready" in stxt.lower() for sy, stxt in texts):
+        status = min(((sy - ty, stxt) for sx, sy, stxt in texts
+                      if abs(sx - tx) <= ABILITY_COLUMN_DX and 0 < sy - ty <= ABILITY_STATUS_DY), default=None)
+        if status is None or status[1].strip().lower() != "ready":
             continue
-        near_btn = min(((abs(by - ty), bid) for by, bid in buttons if abs(by - ty) <= 24), default=None)
-        if near_btn is not None:
-            return g, near_btn[1]
+        btn = min(((abs(by - ty), bid) for bx, by, bid in buttons
+                   if bx < tx and abs(by - ty) <= ABILITY_BUTTON_DY), default=None)
+        if btn is not None:
+            return g, btn[1]
     return None
+
+
+@dataclass
+class RepairClock:
+    """What plan_ship_repair remembers between calls: no kit is opened before `retry_t`. `working`: the hold is
+    a repair at work (its hit points are on their way: the button just pressed, or a kit gump that read 'Repairs
+    Underway'); otherwise it is a cooldown a kit gump stated, and no repair can be had until it is over."""
+    retry_t: float = 0.0
+    working: bool = False
+
+    def holding(self, now: float) -> bool:
+        return now < self.retry_t
+
+
+def _kit_times(gump: dict) -> tuple[float | None, float | None]:
+    """(Repair Cooldown, Fray Remaining) seconds of a Repair Kit gump on cooldown: each label's time is the text
+    laid out under it (label at (93 | 263, 291), its time at (128 | 299, 313)); None for one it doesn't show."""
+    texts, _ = _gump_controls(gump)
+
+    def under(label: str) -> float | None:
+        at = next(((x, y) for x, y, txt in texts if txt.strip().lower() == label), None)
+        if at is None:
+            return None
+        near = [(ty - at[1], cooldown_seconds(txt)) for tx, ty, txt in texts
+                if 0 < ty - at[1] <= 40 and abs(tx - at[0]) <= 60 and cooldown_seconds(txt) is not None]
+        return min(near)[1] if near else None
+
+    return under("repair cooldown"), under("fray remaining")
+
+
+def _kit_wait(gump: dict) -> tuple[float, bool]:
+    """(seconds, working) until a Repair Kit gump that isn't 'Ready for Repairs' will be. On cooldown: the sooner
+    of its 'Repair Cooldown' and its 'Fray Remaining', for the server drops what is left of the cooldown when the
+    fray ends (the hotbar went from '2m 14s', '1m 29s', '1m 17s', '55s', '47s' and '30s' straight to Ready in
+    captures 20261230_181501, _215327 and _233551; know 5740). 'Repairs Underway' states no time: a repair's work
+    and the hotbar's next refresh."""
+    cooldown, fray = _kit_times(gump)
+    waits = [w for w in (cooldown, fray) if w is not None]
+    if waits:
+        return min(waits), False
+    return REPAIR_HOLD_S, True
 
 
 def plan_ship_repair(
@@ -391,9 +596,19 @@ def plan_ship_repair(
     hull_at: float = 85.0,
     sails_at: float = 75.0,
     guns_at: float = 75.0,
+    clock: RepairClock | None = None,
+    now: float | None = None,
 ) -> tuple[str, bytes] | None:
-    """If the ship needs repair and is ready, return `(what, packet)` to either click the
-    open Repair Kit gump (0x4BCB6173) or open a `ship repair kit` (0x649E) / hotbar button 13."""
+    """If the ship needs repair, return `(what, packet)`: `repair_<part>` presses the part's button on an open
+    Repair Kit gump (0x4BCB6173) that reads 'Ready for Repairs'; `close_repair_kit` closes one that doesn't (button
+    0, as the client's right-click does: the server never refreshes or closes that gump, so left open it would
+    stand for the kit's state for the rest of the voyage); `open_repair_kit_<part>` double-clicks a `ship repair
+    kit` (0x649E) when the hotbar's repair control reads Ready.
+
+    With `clock` (the runner's, one per voyage) and `now`, no kit is opened while a repair is at work or before
+    the wait a closed kit gump stated (_kit_wait): the hotbar reads 'Ready' all through a repair's ~11 s and up
+    to one refresh after it, so without them the kit is opened and closed again every call until the repair
+    lands. Pass the same `clock` and `now` to emergency_hull_retreat."""
     status = parse_ship_status(world)
     # Decide target subsystem: Hull > Sails > Guns
     want_btn = None
@@ -407,18 +622,21 @@ def plan_ship_repair(
     if want_btn is None:
         return None
 
-    # If Repair Kit gump 0x4BCB6173 is already open and ready -> press repair button!
-    for g in reversed(world.get("gumps") or ()):
-        if g.get("open") and fishing_spot.gump_id_int(g) == GUMP_REPAIR_KIT:
-            joined = " ".join(g.get("lines") or []).lower()
-            if "ready for repairs" in joined:
-                pkt = actions.gump_reply(
-                    combat._serial(g["serial"]), GUMP_REPAIR_KIT, want_btn,
-                    g.get("layout") or "", g.get("lines") or (),
-                )
-                return f"repair_{want_name}", pkt
-            return None  # on combat/repair cooldown
+    timed = clock is not None and now is not None
+    g = _open_gump(world, GUMP_REPAIR_KIT)
+    if g is not None:
+        serial, layout, lines = combat._serial(g["serial"]), g.get("layout") or "", g.get("lines") or ()
+        if any(ln.strip().lower() == "ready for repairs" for ln in lines):
+            if timed:
+                clock.retry_t, clock.working = now + REPAIR_HOLD_S, True
+            return f"repair_{want_name}", actions.gump_reply(serial, GUMP_REPAIR_KIT, want_btn, layout, lines)
+        if timed:
+            wait, clock.working = _kit_wait(g)
+            clock.retry_t = now + wait
+        return "close_repair_kit", actions.gump_reply(serial, GUMP_REPAIR_KIT, 0, layout, lines)
 
+    if timed and clock.holding(now):
+        return None
     if not status.repair_ready:
         return None
     kits = healing.in_pack(world, me, REPAIR_KIT_GRAPHIC)
@@ -427,10 +645,25 @@ def plan_ship_repair(
     return f"open_repair_kit_{want_name}", actions.dclick(kits[0][0])
 
 
-def emergency_hull_retreat(world: dict, me: int, *, hull_floor: float = 45.0) -> bool:
-    """True when Hull is critically low and cannot be repaired right now -> sprint to nearest dock."""
+def emergency_hull_retreat(
+    world: dict,
+    me: int,
+    *,
+    hull_floor: float = 45.0,
+    clock: RepairClock | None = None,
+    now: float | None = None,
+) -> bool:
+    """True when Hull is critically low and cannot be repaired right now -> sprint to nearest dock.
+
+    `clock`, `now`: plan_ship_repair's. While the clock holds the kit back for a cooldown no repair can be had,
+    whatever the hotbar reads (it reads 'Ready' until its next refresh after a repair lands); while it holds for a
+    repair at work the hit points are on their way, and that is no reason to run for a dock: the hotbar's word
+    stands (Ready through the work, the cooldown once it has landed)."""
     status = parse_ship_status(world)
     if status.hull_pct is None or status.hull_pct >= hull_floor:
         return False
-    has_kit = bool(healing.in_pack(world, me, REPAIR_KIT_GRAPHIC))
-    return (not status.repair_ready) or (not has_kit)
+    if not healing.in_pack(world, me, REPAIR_KIT_GRAPHIC):
+        return True
+    if clock is not None and now is not None and clock.holding(now) and not clock.working:
+        return True
+    return not status.repair_ready

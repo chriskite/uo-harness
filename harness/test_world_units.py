@@ -1568,6 +1568,96 @@ def test_boat_move_and_hud_gumps():
        (4257, 1410, 11.0))
 
 
+# session_20261230_181501, 18:27:55: our ship (Prom Night, 0x753A1A16) under way facing east, its last 0xF6 before
+# a turn north (18 carried: Logan 0x00104A60, the crew, the deck items), the turn's 0x1D and the 0xF3 that came as
+# the next S2C packet (multi 0x0C, north), and the first 0xF6 after it
+BOAT_F6_EAST = (
+    "f60138753a1a161001020000104600000579fffffffb001200104a600000104700000578fffffffe0085a2ee0000104600000578ffffff"
+    "fe0085a2ef0000104500000579fffffffe0085a2ed0000104500000579fffffffe753a1a280000104a000005790000002d753a1a290000"
+    "104a000005790000002a753a1a2a0000104a0000057900000027753a1a180000104100000579fffffffb753a1a190000104a00000579ff"
+    "fffffb753a1a170000104100000579fffffff9753a1a1a0000104600000577fffffffb753a1a1b000010460000057bfffffffb753a1a22"
+    "0000104700000577fffffff9753a1a230000104600000577fffffff9753a1a240000104500000577fffffff9753a1a2500001047000005"
+    "7bfffffffd753a1a26000010460000057bfffffffd753a1a27000010450000057bfffffffd")
+BOAT_DELETE = "1d753a1a16"
+BOAT_F3_NORTH = "f3000102753a1a160000000c00000100000000104600000579fffffffb2b0000000000000064"
+BOAT_F6_NORTH = (
+    "f60138753a1a161007000000104500000578fffffffb001200104a600000104400000577fffffffe0085a2ee0000104400000578ffffff"
+    "fe0085a2ef0000104500000579fffffffe0085a2ed0000104500000579fffffffe753a1a2800001045000005740000002d753a1a290000"
+    "1045000005740000002a753a1a2a000010450000057400000027753a1a18000010460000057dfffffffb753a1a190000104500000574ff"
+    "fffffb753a1a17000010450000057d00000005753a1a1a0000104300000578fffffffb753a1a1b0000104700000578fffffffb753a1a22"
+    "0000104300000577fffffffa753a1a230000104300000578fffffffa753a1a240000104300000579fffffffa753a1a2500001047000005"
+    "77fffffffc753a1a260000104700000578fffffffc753a1a270000104700000579fffffffc")
+# the same session, 19:11:24: the ship docked, its 0x1D followed by its deck items' (0x753A1A25, 0x753A1A26)
+BOAT_DOCKED = ("1d753a1a16", "1d753a1a25", "1d753a1a26")
+
+
+def test_boat_turn():
+    print("== a ship's turn (0x1D + 0xF3) keeps it tracked; a ship deleted for good is gone and nothing is kept ==")
+    ME, BOAT = 0x00104A60, 0x753A1A16
+    key = f"0x{BOAT:08X}"
+
+    def under_way(clock):
+        rt = WorldRuntime(clock=clock)
+        rt.feed_packet("s2c", bytes.fromhex(
+            f"1b{ME:08x}000000000190{0x1047:08x}{0x578:08x}{(-2) & 0xFFFFFFFF:08x}02" + "00" * 17))
+        rt.feed_packet("s2c", bytes.fromhex(BOAT_F6_EAST))
+        return rt
+
+    def tracked(rt):
+        snap = rt.state.snapshot()
+        b = snap["boats"].get(key)
+        return (key in snap["items"], b and (b["facing"], b["x"], b["y"], len(b["passengers"]),
+                                             f"0x{ME:08X}" in b["passengers"]))
+
+    now = [100.0]
+    rt = under_way(lambda: now[0])
+    eq("under way facing east, 18 carried, us among them", tracked(rt), (True, (2, 0x1046, 0x579, 18, True)))
+    rt.feed_packet("s2c", bytes.fromhex(BOAT_DELETE))
+    eq("the turn's 0x1D: the ship in neither boats nor items", tracked(rt), (False, None))
+    rt.feed_packet("s2c", bytes.fromhex(BOAT_F3_NORTH))
+    eq("the 0xF3 next: tracked again, facing north, the carried kept", tracked(rt), (True, (0, 0x1046, 0x579, 18, True)))
+    eq("the new multi", rt.state.items[BOAT].graphic, 0x0C)
+    now[0] = 100.05
+    rt.feed_packet("s2c", bytes.fromhex(BOAT_F6_NORTH))
+    eq("the 0xF6 after agrees", tracked(rt), (True, (0, 0x1045, 0x578, 18, True)))
+    eq("nothing kept after the turn", (rt.deleted_boat, rt.turned_boat), (None, None))
+
+    # docked (or sunk): no 0xF3 follows the 0x1D
+    now[0] = 2700.0
+    rt.feed_packet("s2c", bytes.fromhex(BOAT_DOCKED[0]))
+    eq("the ship deleted: gone from boats and items at once", tracked(rt), (False, None))
+    rt.feed_packet("s2c", bytes.fromhex(BOAT_DOCKED[1]))
+    eq("still gone a packet later", tracked(rt), (False, None))
+    rt.feed_packet("s2c", bytes.fromhex(BOAT_DOCKED[2]))
+    eq("and its entry kept nowhere", (rt.deleted_boat, rt.turned_boat), (None, None))
+    rt.feed_packet("s2c", bytes.fromhex(BOAT_F3_NORTH))
+    eq("a 0xF3 after other packets is a ship seen again, not a turn: an item, untracked until it moves",
+       tracked(rt), (True, None))
+    rt.feed_packet("s2c", bytes.fromhex(BOAT_F6_NORTH))
+    eq("its 0xF6 tracks it", tracked(rt), (True, (0, 0x1045, 0x578, 18, True)))
+
+    # a packet the model has no handler for between the two is still a packet between them
+    rt.feed_packet("s2c", bytes.fromhex(BOAT_DELETE))
+    rt.feed_packet("s2c", bytes.fromhex("4f0c"))      # 0x4F OverallLightLevel
+    rt.feed_packet("s2c", bytes.fromhex(BOAT_F3_NORTH))
+    eq("an unhandled packet between the 0x1D and the 0xF3: not a turn", (rt.unhandled[("s2c", 0x4F)], tracked(rt)),
+       (1, (True, None)))
+
+    # without a clock (replay.replay_session): the same turn, and a tracked ship's multi re-sent with no delete
+    rt = under_way(lambda: None)
+    rt.feed_packet("s2c", bytes.fromhex(BOAT_F3_NORTH))
+    eq("no clock: a tracked ship's 0xF3 turns it", tracked(rt), (True, (0, 0x1046, 0x579, 18, True)))
+    rt.feed_packet("s2c", bytes.fromhex(BOAT_F6_EAST))
+    rt.feed_packet("s2c", bytes.fromhex(BOAT_DELETE))
+    rt.feed_packet("s2c", bytes.fromhex(BOAT_F3_NORTH))
+    eq("no clock: the turn keeps the ship", tracked(rt), (True, (0, 0x1046, 0x579, 18, True)))
+    rt.feed_packet("s2c", bytes.fromhex(BOAT_DELETE))
+    rt.feed_packet("s2c", bytes.fromhex(BOAT_DOCKED[1]))
+    rt.feed_packet("s2c", bytes.fromhex(BOAT_DOCKED[2]))
+    eq("no clock: a deleted ship is gone, nothing kept",
+       (tracked(rt), rt.deleted_boat, rt.turned_boat), ((False, None), None, None))
+
+
 TESTS = [test_fixed_s2c, test_fixed_c2s, test_character_status_11,
          test_skills_3a, test_world_item_1a, test_container_content_3c,
          test_corpse_equipment_89, test_healthbar_16_17, test_gumps_b0_dd,
@@ -1576,7 +1666,7 @@ TESTS = [test_fixed_s2c, test_fixed_c2s, test_character_status_11,
          test_mobile_routing, test_truncation, test_runtime_edges,
          test_event_semantics, test_status_requested, test_pruning, test_worn_layers,
          test_corpse_notoriety, test_buff_end, test_effect_c0, test_pouch_pop_near_self, test_effect_windup,
-         test_boat_move_and_hud_gumps]
+         test_boat_move_and_hud_gumps, test_boat_turn]
 
 
 def main():

@@ -7,11 +7,13 @@ import type { AgentIntent } from "../types.ts";
 import { Badge, Panel } from "./common.tsx";
 
 const PHASE_BADGE: Record<FishingPhase, { label: string; tone: Tone }> = {
+  travel: { label: "travelling", tone: "info" },
   launch: { label: "launching", tone: "info" },
   sail: { label: "patrolling", tone: "info" },
   to_spot: { label: "to spot", tone: "info" },
   fish: { label: "fishing", tone: "ok" },
   fight: { label: "fighting", tone: "warn" },
+  loot: { label: "looting corpse", tone: "ok" },
   evade: { label: "evading player", tone: "bad" },
   castaway: { label: "escort", tone: "ok" },
   to_dock: { label: "to dock", tone: "info" },

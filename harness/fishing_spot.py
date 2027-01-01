@@ -13,6 +13,7 @@ from dataclasses import dataclass
 import boat_alarm
 import combat
 import healing
+from humanize import Human
 from ocean_nav import Hazard, ocean_dist
 
 # Gump IDs
@@ -55,12 +56,13 @@ HOLD_LOOT_GRAPHICS = (
     RAW_FISH_GRAPHICS
     | frozenset({
         GOLD_GRAPHIC, DOUBLOON_GRAPHIC,
-        0x099F, 0x14EC, 0x14ED,               # message in a bottle / treasure & fishing maps
+        0x099F, 0x14EC, 0x14ED,               # message in a bottle / treasure maps & SOS
         0x1081, 0x1BF2, 0x0F3F, 0x1BFB,       # leather / ingots / arrows / bolts
         0x0F10, 0x0F13, 0x0F15, 0x0F16, 0x0F19, 0x0F21, 0x0F25, 0x0F26, 0x0F2D,  # gems
         0x5736, 0x5740, 0x5F72, 0xB103,       # seeds, orbs, research materials, cores/extracts
     })
     | frozenset(range(0x1F2D, 0x1F6D))        # spell scrolls (7981..8044)
+    | frozenset(range(0x11202, 0x1120E))      # resource maps (tiledata 'fishing map' .. 'skinning map'; homes.json to_chest)
 )
 
 # Clickable Fishing Spot water item graphics (verified across 20261230_181501, 205751, 233551 & MVP Pooner)
@@ -143,7 +145,14 @@ def gump_id_int(gump: dict) -> int | None:
             return None
     return None
 
-THROW_CADENCE_S = 3.75      # median live throw gap 3.59 s + small safety margin
+# The shortest gap between two net throws the server takes: a double-click up to 3.52 s after the throw before it
+# was answered "Someone is currently fishing that spot and you must wait a few moments." (3,019 refused clicks in
+# captures 20261230_181501, _205751, _215327, _233551; the latest at 3.50, 3.50, 3.52 and 3.50 s), none later.
+THROW_CADENCE_S = 3.55
+# What each throw waits on top of it, drawn per throw (humanize.SCRIPT_MEDIAN: a harvest tool used again after the
+# last harvest's reply, at a Razor script's pace: ~0.2 s, lognormal). A flat 3.75 s put every gap of the runner's
+# 436 throws in 20261230_233551 between 3.82 and 3.92 s.
+THROW_JITTER_KIND = "dig_use"
 BUSY_BACKOFF_S = 0.65       # "Someone is currently fishing" / "You must wait to perform"
 FISHING_RANGE = 12          # verified 4..12 tiles in 20261230_181501
 CORPSE_LOOT_RANGE = 6       # verified 1..6 tiles on water/deck in 20261230_181501
@@ -434,10 +443,12 @@ class ThrowStep:
 
 
 class SpotFisher:
-    """Manages net-throwing cadence and server feedback at one Fishing Spot."""
+    """Manages net-throwing cadence and server feedback at one Fishing Spot. A throw follows the last by
+    `cadence_s` (the shortest gap the server takes) plus a delay `human` draws for each throw (THROW_JITTER_KIND)."""
 
-    def __init__(self, *, cadence_s: float = THROW_CADENCE_S):
+    def __init__(self, *, cadence_s: float = THROW_CADENCE_S, human: Human | None = None):
         self.cadence_s = cadence_s
+        self.human = human if human is not None else Human("normal")
         self.next_throw_t: float = 0.0
         self.throws: int = 0
         self.fished_out: bool = False
@@ -488,32 +499,70 @@ class SpotFisher:
         hit = find_spot_target(world, ref_pos, spot_pos=spot_pos)
         if hit is None:
             return None
-        self.next_throw_t = now + self.cadence_s
+        self.next_throw_t = now + self.cadence_s + self.human.reaction(THROW_JITTER_KIND)
         self.throws += 1
         self.need_closer = False
         return hit[0]
 
 
 # ---------------------------------------------------------------- Nets, loot, exotic fish & Hold
+def _item_name(world: dict, serial_key: str, item: dict) -> str:
+    """The item's name as the server gave it (an item query's answer, else a single-click label), lowercase;
+    '' while it has none: the server names an item only when asked (actions.item_query)."""
+    return (item.get("name") or (world.get("labels") or {}).get(serial_key) or "").lower()
+
+
 def is_special_fishing_net(world: dict, serial_key: str, item: dict) -> bool:
-    """True for single-use Special Fishing Nets (dropped by sea serpents), False for crafted Leather Fishing Nets."""
+    """True for single-use Special Fishing Nets (dropped by sea serpents), False for crafted fishing nets.
+
+    A named net is special when its name says so ('special fishing net', 'special fishing net : 3'); every other
+    name is a crafted net ('fishing net', 'exceptional leather fishing net', 'exceptional bronzehide fishing net':
+    memory store `names` events, sessions 20261230_*). Hue tells nothing: a crafted net takes its leather's hue.
+    A net with no name yet is special only as a stack (crafted nets hold uses and never stack); a single one is
+    not classed special before it is named (unnamed_loot)."""
     if item.get("graphic") != NET_GRAPHIC:
         return False
-    nm = (item.get("name") or (world.get("labels") or {}).get(serial_key) or "").lower()
-    if "leather" in nm:
-        return False
-    if "special" in nm:
-        return True
-    # Observed live: crafted leather nets have hue 0 or leather hues with "leather" in name;
-    # unnamed stacked 0x0DCA on sea serpent corpses or with amount > 1 are Special Fishing Nets.
-    return (item.get("amount") or 1) > 1 or bool(item.get("hue"))
+    nm = _item_name(world, serial_key, item)
+    if nm:
+        return "special" in nm
+    return (item.get("amount") or 1) > 1
 
 
 def is_crafted_leather_net(world: dict, serial_key: str, item: dict) -> bool:
-    """True for reusable crafted Leather Fishing Nets carried in the backpack."""
+    """True for reusable crafted fishing nets: every 0x0DCA net is_special_fishing_net doesn't take (a single
+    net with no name yet is taken for crafted until its name says otherwise; count_leather_nets counts such a
+    one only where unnamed_loot asks for its name)."""
     if item.get("graphic") != NET_GRAPHIC:
         return False
     return not is_special_fishing_net(world, serial_key, item)
+
+
+def unnamed_loot(world: dict, me: int, hold_serial: int | None = None) -> list[int]:
+    """Serials (sorted) of the items whose class needs a name the world model doesn't have yet: single fishing
+    nets directly in the backpack or the Ship's Hold (special or crafted: is_special_fishing_net), and whatever
+    else lies in the backpack's top level outside the kit and the loot graphics (plan_hold_dump moves it only when
+    its name reads 'unidentified'). Send them through actions.item_query, a few at a time as the client does
+    (dropoff.NAME_BATCH), and wait for the names before counting nets or planning a Hold dump: until then
+    count_special_nets misses a lone unnamed special net and plan_hold_dump leaves unnamed gear in the pack.
+    One pass over the world's items."""
+    items = world.get("items") or {}
+    labels = world.get("labels") or {}
+    pack = combat.backpack(items, me)
+    pk = f"0x{pack:08X}" if pack is not None else None
+    hk = f"0x{hold_serial:08X}" if hold_serial is not None else None
+    out: list[int] = []
+    for k, it in items.items():
+        where = it.get("container")
+        if where is None or where not in (pk, hk) or it.get("name") or labels.get(k):
+            continue
+        g = it.get("graphic")
+        if g == NET_GRAPHIC:
+            if (it.get("amount") or 1) <= 1:
+                out.append(combat._serial(k))
+        elif (where == pk and g is not None and g not in KIT_GRAPHICS and g not in HOLD_LOOT_GRAPHICS
+              and g not in EXOTIC_FISH_GRAPHICS):
+            out.append(combat._serial(k))
+    return sorted(out)
 
 
 def count_special_nets(world: dict, me: int, hold_serial: int | None = None) -> int:
@@ -538,11 +587,17 @@ def count_special_nets(world: dict, me: int, hold_serial: int | None = None) -> 
 
 
 def count_leather_nets(world: dict, me: int) -> int:
+    """Crafted fishing nets in the backpack (is_crafted_leather_net), whatever their leather or hue: the named
+    ones at any bag depth, a single net with no name yet only directly in the pack, where unnamed_loot asks for
+    its name. One inside a bag is never asked about (no client hovers a closed bag's items), so it is not counted:
+    it may as well be a special net."""
     items = world.get("items") or {}
     pack = combat.backpack(items, me)
     if pack is None:
         return 0
-    return sum(1 for k, it in combat.pack_items(items, pack) if is_crafted_leather_net(world, k, it))
+    pk = f"0x{pack:08X}"
+    return sum(1 for k, it in combat.pack_items(items, pack)
+               if is_crafted_leather_net(world, k, it) and (it.get("container") == pk or _item_name(world, k, it)))
 
 
 def _is_hold_item(world: dict, serial_key: str, item: dict) -> bool:
@@ -664,6 +719,9 @@ def plan_hold_dump(
     Only moves: Special Fishing Nets, fish/crabs/lobsters/fillets, gold, doubloons, gems,
     scrolls, maps/MIBs, explicitly `unidentified` gear, and items recorded in `looted_serials`
     from sea-monster corpses this run. Never touches bags, satchels, weapons, spellbooks, or kit.
+
+    `unidentified` and a single net's kind are read from the item's name: an item the server hasn't named yet
+    (unnamed_loot) is left where it is, so ask for the names first.
     """
     items = world.get("items") or {}
     pack = combat.backpack(items, me)
@@ -678,8 +736,7 @@ def plan_hold_dump(
         if g is None or g in KIT_GRAPHICS:
             continue
         ser = combat._serial(k)
-        nm = (it.get("name") or (world.get("labels") or {}).get(k) or "").lower()
-        is_unid = "unidentified" in nm
+        is_unid = "unidentified" in _item_name(world, k, it)
         allowed = (
             is_special_fishing_net(world, k, it)
             or g in HOLD_LOOT_GRAPHICS

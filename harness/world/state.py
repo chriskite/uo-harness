@@ -338,10 +338,10 @@ class StateStore:
         # leaves the paperdoll (a lift deletes it, 0x25 re-adds it without a layer), the
         # way Razor's dress list remembers it; `ctl act equip` falls back to it
         self.worn_layers: dict[int, int] = {}
-        # active boats tracked from S2C 0xF6 (and preserved across 0x1D+0xF3 stationary turns):
-        # boat_serial -> {facing, moving, speed, x, y, z, t, passengers}
+        # active boats tracked from S2C 0xF6 (and kept across a turn's 0x1D + 0xF3, WorldRuntime.turned_boat):
+        # boat_serial -> {facing, moving, speed, x, y, z, t, passengers}. A ship the server deleted or the
+        # client dropped (range, facet) is in neither `boats` nor `items`
         self.boats: dict[int, dict] = {}
-        self._boat_turn_cache: dict[int, dict] = {}
         # self's world position when Spyglass gump 0xAC42384C last refreshed (anchors radar contacts)
         self.spyglass_scan: dict | None = None
 
@@ -411,9 +411,7 @@ class StateStore:
         it = self.items.pop(serial, None)
         if it is not None:
             self.containers.discard(serial)
-            b = self.boats.pop(serial, None)
-            if b is not None:
-                self._boat_turn_cache[serial] = {**b, "deleted_t": self.now}
+            self.boats.pop(serial, None)
             self._drop_items([serial])
         return it
 

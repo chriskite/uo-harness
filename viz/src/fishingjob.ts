@@ -8,15 +8,30 @@ export function runningFishing(intent: AgentIntent | null | undefined): AgentInt
   return intent?.loop === "fishing" && !FISHING_ENDED[intent.kind ?? ""] ? intent : null;
 }
 
-export type FishingPhase = "launch" | "sail" | "to_spot" | "fish" | "fight" | "evade" | "castaway" | "to_dock" | "dock" | "home";
+export type FishingPhase =
+  | "travel"
+  | "launch"
+  | "sail"
+  | "to_spot"
+  | "fish"
+  | "fight"
+  | "loot"
+  | "evade"
+  | "castaway"
+  | "to_dock"
+  | "dock"
+  | "home";
 
+/** Every intent `kind` harness/loop_fishing.py passes to `_set_intent` while a run is on (its "done" and
+ *  "stopped" end the run: FISHING_ENDED). */
 const PHASE_MAP: Record<string, FishingPhase> = {
+  travel: "travel",
   launch: "launch",
   sail: "sail",
   to_spot: "to_spot",
   fish: "fish",
   fight: "fight",
-  loot: "fish",
+  loot_corpse: "loot",
   evade: "evade",
   castaway: "castaway",
   to_dock: "to_dock",

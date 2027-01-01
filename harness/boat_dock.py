@@ -14,14 +14,17 @@ from dataclasses import dataclass
 import actions
 import combat
 import dockmasters as dockmasters_mod
+import dropoff
 import fishing_combat as fc
 import fishing_spot as fs
 import healing
 import home as home_mod
+import humanize
 import pathfind
 import places
 import pouch
 import uomap
+from agent_link import SERVER_HITCH_MAX_S, SERVER_QUIET_S, WORLD_SAVE_MAX_S, world_save
 from collections import deque
 from ocean_nav import OceanMap, ocean_dist
 
@@ -30,7 +33,50 @@ BTN_ADD_DEED = 6
 BTN_DOCK_SHIP = 7
 BTN_SHIPPING_CRATE = 8
 DOCKMASTER_RANGE = 18
+DOCKMASTER_DCLICK_RANGE = 6          # beyond it Outlands ignores the 0x06; the context menu opens the gump up to 18 tiles
 CLILOC_EJECT = 1060673               # self context menu "Eject" (inside a house; observed 20261230_181501/205751)
+# The Dockmaster's context-menu entry that opens gump 0xC3F338D5: index 1 in 41 of 41 menus of house and town
+# Dockmasters (20261230_173243..233551; the user picked it 0.45-1.7 s after the menu, 0xBF 0x14, came 0.04-0.14 s
+# after his click).
+CLILOC_DOCKMASTER_MENU = 3006328
+POPUP_WAIT_S = 2.5                   # for the server's context menu (0xBF sub 0x14); over SERVER_QUIET_S, so a hitch shows
+REPLY_WAIT_S = 3.0                   # for the server's line after a Dockmaster gump button (0.04-0.09 s live)
+
+# Lifts: the server refuses one sooner than ~0.65 s after the last it took (combat.LIFT_GAP_S, commit e1da89fc) with a
+# 0x27 of reason 5, 0.04-0.07 s after the 0x07 (20261230_181501..233551), the item left where it was: 346 such
+# refusals in the store, 328 with "You must wait another moment ..." or cliloc 500119 beside them. A refused lift has
+# nothing to drop.
+LIFT_GAP_S = 0.68                    # from a lift the server took to the next lift, at least
+LIFT_HOLD_MIN_S = 0.30               # lift -> drop at least: the refusal of the lift is in by then
+LIFT_HOLD_MAX_S = 1.2
+LIFT_TRIES = combat.LIFT_TRIES
+LIFT_REASON_WAIT = 5                 # the 0x27 reason of a lift refused for coming too soon
+# A drop the server refuses ("That container cannot hold more items." / "... more weight.", a safe's or a satchel's
+# "You may only ..."): the item comes back (0x25) in the container it was lifted from 0.04-0.17 s after the 0x08
+# (115 refused drops of sessions 20261216..1231, 114 of 114 with a known origin back in it), nothing left held.
+DROP_SETTLE_S = 0.25                 # after the drop, at least: a refused drop's bounce is in by then
+_UNKNOWN = object()
+_HUMAN = humanize.Human()            # the timing source of this module's waits (reaction(): no sleep of its own)
+
+# Macro-paced sequences (what players run off Razor here), the fastest gaps the captures show the server taking:
+# the user's "Boat Startup" macro says its lines 0.25-0.26 s apart (every run of 20261230_*, every line taken),
+# his item-use macros double-click 0.60-0.85 s apart (20261230_233551, two runs of ~60; the server's action delay
+# is 0.5 s, healing.USE_GAP_S, cliloc 500119 under it).
+STARTUP_GAP_S = 0.26
+ITEM_USE_GAP_S = 0.60
+
+
+def _script_gap(floor: float, human=None) -> float:
+    """Seconds from one send of a macro-paced sequence to the next: `floor` (the fastest the server is known to
+    take) plus a hotkey-scale spread, so no two gaps are the same and none is under the floor."""
+    return floor + 0.5 * (human or _HUMAN).reaction("hotkey")
+
+
+# Shipping Crate replies (button 8). Empty Hold, live 20261230_215327: "Your ship's hold does not have any items
+# capable of being transported to your house." (the gump comes back with it). The 250 gold come from the bank box
+# (knowledge #11893); no capture of a bank short of it [INFERENCE: the line names gold and the lack of it].
+CRATE_EMPTY_TEXT = "does not have any items capable of being transported"
+_CRATE_NO_GOLD_RE = re.compile(r"\b(?:not have enough|not enough|lack|cannot afford|insufficient)\b[^.]*\bgold\b", re.I)
 
 HOME_SHIPPING_CRATE_TILE = (3573, 3249)   # observed live 20261230_181501 & 205751 at Logan's House
 CRATE_GRAPHICS = frozenset({0x0E3C, 0x0E3D, 0x0E3E, 0x0E3F, 0x0E7E, 0x09A9})
@@ -60,6 +106,52 @@ class DockError(Exception):
 
 class DockTooFarError(DockError):
     """Server replied 'That dockmaster is too far away.' — caller should close in and retry."""
+
+
+class _Wait:
+    """A wait's deadline, on the caller's clock, that a world save or a server hitch doesn't use up:
+    agent_link.Deadline's rule (that one runs on the wall clock) for this module's injectable clocks. `see` what
+    each poll brought, then ask `over()`. While a save is under way (its start line seen, or `io.save_t0` set when
+    the wait began) or the server is silent (the state's movement.server_quiet_s over SERVER_QUIET_S) the wait goes
+    on, for at most WORLD_SAVE_MAX_S / SERVER_HITCH_MAX_S; the end of either adds its part inside the wait to the
+    deadline, since the server answers what it got meanwhile only then (every save of the captures took longer,
+    2.9-3.7 s, than a 2-3 s wait for an answer that normally comes in 0.1 s)."""
+
+    def __init__(self, io, timeout: float, clock):
+        self.clock = clock
+        self.t0 = clock()
+        self.end = self.t0 + timeout
+        self.save_t0 = self.t0 if getattr(io, "save_t0", None) is not None else None
+        self.hitch_t0 = None
+
+    def see(self, st: dict | None, evs) -> None:
+        now = self.clock()
+        for ev in evs:
+            kind = world_save(ev)
+            if kind == "start" and self.save_t0 is None:
+                self.save_t0 = now
+            elif kind == "done" and self.save_t0 is not None:
+                self.end += now - max(self.save_t0, self.t0)
+                self.save_t0 = None
+        quiet_s = ((st or {}).get("movement") or {}).get("server_quiet_s")
+        if quiet_s is None:
+            return
+        if quiet_s > SERVER_QUIET_S:
+            if self.hitch_t0 is None:
+                self.hitch_t0 = now - quiet_s
+        elif self.hitch_t0 is not None:
+            self.end += max(0.0, now - quiet_s - max(self.hitch_t0, self.t0))
+            self.hitch_t0 = None
+
+    @property
+    def held(self) -> bool:
+        """The server isn't answering now (a save or a hitch): the wait goes on."""
+        now = self.clock()
+        return ((self.save_t0 is not None and now - self.save_t0 < WORLD_SAVE_MAX_S)
+                or (self.hitch_t0 is not None and now - self.hitch_t0 < SERVER_HITCH_MAX_S))
+
+    def over(self) -> bool:
+        return not self.held and self.clock() >= self.end
 
 
 # ---------------------------------------------------------------- Dockmaster gump parsing
@@ -239,6 +331,17 @@ def find_dockmaster_mobile(world: dict, ref_pos: tuple[float, float] | None = No
     return best
 
 
+def _best_dock(cands: list[tuple[float, dict, tuple[int, int]]], reachable) -> tuple[dict, tuple[int, int]] | None:
+    """(dock, approach point) of the lowest-scored (score, dock, approach point) candidate; with `reachable`, of the
+    lowest-scored one whose approach point it accepts (equal scores keep the list's order)."""
+    if reachable is None:
+        return min(cands, key=lambda c: c[0])[1:] if cands else None
+    for _, dock, ap in sorted(cands, key=lambda c: c[0]):
+        if reachable(ap):
+            return dock, ap
+    return None
+
+
 def pick_town_dock(
     town: str,
     pos: tuple[float, float],
@@ -246,17 +349,18 @@ def pick_town_dock(
     *,
     mem_con=None,
     exclude_lawless: bool = True,
+    reachable=None,
 ) -> tuple[dict, tuple[int, int]] | None:
     """Pick the closest friendly (non-lawless) Dockmaster serving `town` (e.g. 'Prevalia' picks
-    whichever of Prevalia South / Prevalia West is closer) with a valid water approach tile."""
+    whichever of Prevalia South / Prevalia West is closer) with a valid water approach tile.
+    `reachable((x, y)) -> bool`, given a candidate's approach point: the closest one it accepts is picked."""
     if not town:
         return None
     if exclude_lawless and fs.is_lawless_town(town):
         return None
     q = town.strip().lower()
     dms = dockmasters_mod.load_dockmasters(mem_con)
-    best = None
-    best_d = None
+    cands = []
     for d in dms:
         if exclude_lawless and d.get("id") in LAWLESS_DOCK_IDS:
             continue
@@ -265,11 +369,8 @@ def pick_town_dock(
         ap = _dock_approach_point(ocean_map, (d["x"], d["y"]), pos)
         if ap is None:
             continue
-        dist = ocean_dist(pos, ap)
-        if best_d is None or dist < best_d:
-            best_d = dist
-            best = (d, ap)
-    return best
+        cands.append((ocean_dist(pos, ap), d, ap))
+    return _best_dock(cands, reachable)
 
 
 def is_friendly_dockmaster_nearby(
@@ -327,12 +428,14 @@ def pick_nearest_dock(
     dock_list: list[dict] | None = None,
     avoid_points: list[tuple[float, float]] | None = None,
     avoid_radius: float = 160.0,
+    reachable=None,
 ) -> tuple[dict, tuple[int, int]] | None:
-    """Pick the nearest reachable friendly Dockmaster (owned/allied/public) with a valid water approach,
-    penalizing docks near recent player-ship sightings (`avoid_points`)."""
+    """Pick the nearest friendly Dockmaster (owned/allied/public) with a valid water approach,
+    penalizing docks near recent player-ship sightings (`avoid_points`).
+    `reachable((x, y)) -> bool`, given a candidate's approach point (e.g. a route planner's verdict): the
+    best-scored dock it accepts is picked, None when it accepts none."""
     dms = dock_list if dock_list is not None else dockmasters_mod.load_dockmasters(mem_con)
-    best = None
-    best_score = math.inf
+    cands = []
     for dm in dms:
         if dm.get("facet", 0) != 0:
             continue
@@ -349,11 +452,8 @@ def pick_nearest_dock(
             for ax, ay in avoid_points:
                 if ocean_dist(ap, (ax, ay)) < avoid_radius:
                     avoid_pen += 450.0
-        score = d + kind_bonus + avoid_pen
-        if score < best_score:
-            best_score = score
-            best = (dm, ap)
-    return best
+        cands.append((d + kind_bonus + avoid_pen, dm, ap))
+    return _best_dock(cands, reachable)
 
 
 @dataclass(frozen=True)
@@ -426,12 +526,20 @@ def eject_from_house(
     io,
     *,
     timeout_s: float = 2.0,
+    human=None,
     clock=time.monotonic,
     sleep=time.sleep,
 ) -> dict:
-    """Exit the current house via self context menu -> Eject (cliloc 1060673, same as Eject.razor
-    but matched by cliloc so it never clicks Leave Party / Mastery Chain when already outside).
-    At DTF Guild House, ejects straight from inside (4134, 1429) to outside the front steps (4140, 1453)."""
+    """Exit the current house via self context menu -> Eject (cliloc 1060673), matched by cliloc so it never
+    clicks Leave Party / Mastery Chain when already outside.
+    At DTF Guild House, ejects straight from inside (4134, 1429) to outside the front steps (4140, 1453).
+
+    The entry is read from the server's menu, so this is the Eject done by hand, and goes out as one: the
+    right-click's 0x09 and 0xBF 0x13 back to back (ctl.context_menu_packets), the pick a reader's moment after the
+    menu (the user's 5 Ejects by hand, 20261230_*: 0.68-1.10 s). His Eject.razor instead sends a bare 0xBF 0x13
+    with the pick 0.04-0.06 s BEFORE the menu comes (18 Ejects, 20261226..1230): a blind index, which is what the
+    cliloc match is here to avoid, so its bare request doesn't fit this flow. The waits hold through a world save."""
+    human = human or _HUMAN
     st, _ = io.poll()
     w = st["world"]
     s = w.get("self") or {}
@@ -441,12 +549,14 @@ def eject_from_house(
     me = combat._serial(me_ser)
     pos0 = (s.get("x"), s.get("y"))
 
+    io.send(actions.single_click(me))
     io.send(actions.request_popup(me))
-    deadline = clock() + timeout_s
+    wait = _Wait(io, timeout_s, clock)
     menu = None
-    while clock() < deadline:
+    while not wait.over():
         sleep(0.1)
         st, evs = io.poll()
+        wait.see(st, evs)
         for ev in reversed(evs):
             if ev.get("ev") == "popup" and ev.get("serial") is not None and combat._serial(ev["serial"]) == me:
                 menu = ev
@@ -466,11 +576,13 @@ def eject_from_house(
     if entry is None:
         return {"ejected": False, "reason": "not_in_house", "state": st}
 
+    sleep(human.reaction("read"))
     io.send(actions.popup_selection(me, int(entry["index"])))
-    move_deadline = clock() + timeout_s
-    while clock() < move_deadline:
+    wait = _Wait(io, timeout_s, clock)
+    while not wait.over():
         sleep(0.1)
-        st, _ = io.poll()
+        st, evs = io.poll()
+        wait.see(st, evs)
         s2 = (st.get("world") or {}).get("self") or {}
         pos1 = (s2.get("x"), s2.get("y"))
         if pos1 != pos0 and pos1[0] is not None:
@@ -483,10 +595,20 @@ def open_dockmaster(
     *,
     max_range: int = DOCKMASTER_RANGE,
     timeout_s: float = 4.0,
+    human=None,
     clock=time.monotonic,
     sleep=time.sleep,
 ) -> tuple[DockmasterGump, dict, list[dict]]:
-    """Double-click the nearest Dockmaster NPC and wait for gump `0xC3F338D5`."""
+    """Open the nearest Dockmaster NPC's gump `0xC3F338D5` as the stock client does.
+
+    Within DOCKMASTER_DCLICK_RANGE and out of war mode: the double-click (0x06). In war mode the client's
+    double-click on a mobile attacks (GameActions.DoubleClick sends 0x05, never 0x06), so there, beyond that range
+    (Outlands ignores the 0x06; verified 181501 & 205751) and when the double-click opened nothing, the context menu:
+    the right-click's 0x09 and 0xBF 0x13 back to back (ctl.context_menu_packets), then its Dockmaster entry
+    (CLILOC_DOCKMASTER_MENU), picked only from the menu the server sent (0xBF 0x14) and at a reader's pace.
+    DockError when no Dockmaster is near, no menu came within POPUP_WAIT_S, the menu lacks the entry, or no gump
+    opened; a world save or a server hitch under way holds each of these waits until it ends (_Wait)."""
+    human = human or _HUMAN
     st, evs = io.poll()
     world = st["world"]
     existing = find_dockmaster_gump(world)
@@ -502,32 +624,59 @@ def open_dockmaster(
     ref_y = m_pos[1] if (m_pos and len(m_pos) >= 2) else s_me.get("y")
     dm_dist = max(abs(dm[1]["x"] - ref_x), abs(dm[1]["y"] - ref_y)) if (ref_x is not None and ref_y is not None) else 0
 
-    # At ship-docking distance (>6 tiles, up to 18t), double-click 0x06 is ignored by Outlands;
-    # the context menu (0xBF sub 0x13 -> sub 0x15 entry 1) opens 0xC3F338D5 from up to 18 tiles (verified 181501 & 205751).
-    used_popup = False
-    if dm_dist > 6:
-        io.send(actions.request_popup(dm[0]))
-        sleep(0.25)
-        io.send(actions.popup_selection(dm[0], 1))
-        used_popup = True
-    else:
-        io.send(actions.dclick(dm[0]))
-
-    t0 = clock()
-    deadline = t0 + timeout_s
+    t_start = clock()
     all_evs = list(evs)
-    while clock() < deadline:
-        sleep(0.15)
-        st, evs = io.poll()
-        all_evs.extend(evs)
-        g = find_dockmaster_gump(st["world"])
+    menu = None
+
+    def wait_gump(timeout: float, step: float) -> dict | None:
+        """The Dockmaster gump once open, polled for `timeout` (a save or a hitch not counted); the Dockmaster's
+        context menu seen on the way is kept."""
+        nonlocal st, menu
+        wait = _Wait(io, timeout, clock)
+        while not wait.over():
+            sleep(step)
+            st, new = io.poll()
+            all_evs.extend(new)
+            wait.see(st, new)
+            g = find_dockmaster_gump(st["world"])
+            if g is not None:
+                return g
+            menu = next(
+                (e for e in reversed(new)
+                 if e.get("ev") == "popup" and e.get("serial") is not None and combat._serial(e["serial"]) == dm[0]),
+                menu,
+            )
+            if menu is not None:
+                return None
+        return None
+
+    if dm_dist <= DOCKMASTER_DCLICK_RANGE and not s_me.get("warmode"):
+        io.send(actions.dclick(dm[0]))
+        g = wait_gump(min(timeout_s, 1.2), 0.15)
         if g is not None:
             return parse_dockmaster_gump(g), st, all_evs
-        if not used_popup and (clock() - t0) >= 1.2:
-            io.send(actions.request_popup(dm[0]))
-            sleep(0.25)
-            io.send(actions.popup_selection(dm[0], 1))
-            used_popup = True
+
+    io.send(actions.single_click(dm[0]))
+    io.send(actions.request_popup(dm[0]))
+    g = wait_gump(POPUP_WAIT_S, 0.1)
+    if g is None and menu is None:
+        raise DockError(f"dockmaster {dm[2]!r} sent no context menu within {POPUP_WAIT_S:.1f}s")
+    if g is None:
+        entry = next(
+            (
+                e for e in (menu.get("entries") or ())
+                if e.get("cliloc") == CLILOC_DOCKMASTER_MENU and not ((e.get("flags") or 0) & 0x01)
+            ),
+            None,
+        )
+        if entry is None:
+            raise DockError(f"dockmaster {dm[2]!r}: its context menu has no Dockmaster entry ({CLILOC_DOCKMASTER_MENU})")
+        sleep(human.reaction("read"))
+        io.send(actions.popup_selection(dm[0], int(entry["index"])))
+        menu = None
+        g = wait_gump(max(1.5, timeout_s - (clock() - t_start)), 0.15)
+    if g is not None:
+        return parse_dockmaster_gump(g), st, all_evs
     raise DockError(f"dockmaster {dm[2]!r} did not open gump 0x{GUMP_DOCKMASTER:08X} within {timeout_s:.1f}s")
 
 
@@ -621,56 +770,59 @@ def find_launch_stand_tile(
     if ocean_map is None:
         return None
     try:
-        umap = uomap.UoMap(0)
         walk = pathfind.Walkers().get(
             0,
             ground=pathfind.ground_items((world.get("items") or {}).values()) if world else (),
             inside=(int(pos[0]), int(pos[1]), int(pos[2])),
-        ) or pathfind.Walk(umap)
+        )
     except Exception:
         return None
-    td = walk.td
-    g_idx = _build_ground_los_index(world, umap)
-    px, py, pz = int(pos[0]), int(pos[1]), int(pos[2])
-    dm_x, dm_y = int(dm_pos[0]), int(dm_pos[1])
+    umap = walk.m            # the one map this search opens; closed when it returns
+    try:
+        td = walk.td
+        g_idx = _build_ground_los_index(world, umap)
+        px, py, pz = int(pos[0]), int(pos[1]), int(pos[2])
+        dm_x, dm_y = int(dm_pos[0]), int(dm_pos[1])
 
-    def _los_hits(sx: int, sy: int) -> int:
-        n = 0
-        for wy in range(sy - 8, sy + 9):
-            for wx in range(sx - 8, sx + 9):
-                d = max(abs(wx - sx), abs(wy - sy))
-                if d < 5 or math.hypot(wx - sx, wy - sy) > 8.6:
+        def _los_hits(sx: int, sy: int) -> int:
+            n = 0
+            for wy in range(sy - 8, sy + 9):
+                for wx in range(sx - 8, sx + 9):
+                    d = max(abs(wx - sx), abs(wy - sy))
+                    if d < 5 or math.hypot(wx - sx, wy - sy) > 8.6:
+                        continue
+                    if ocean_map.is_sailable(wx, wy, 1) and _open_sky_los(umap, td, sx, sy, wx, wy, g_idx):
+                        n += 1
+            return n
+
+        if _los_hits(px, py) >= min_current_hits:
+            return None
+
+        q = deque([(px, py, pz)])
+        seen = {(px, py): pz}
+        best = None
+        best_key = (0, 999)
+        while q:
+            x, y, z = q.popleft()
+            if z >= 0 and max(abs(x - dm_x), abs(y - dm_y)) <= max_dm_dist:
+                hits = _los_hits(x, y)
+                if hits > 0:
+                    key = (-hits, max(abs(x - px), abs(y - py)))
+                    if best is None or key < best_key:
+                        best_key = key
+                        best = (x, y)
+            for d in range(8):
+                res = walk.can_walk(x, y, z, d)
+                if res is None:
                     continue
-                if ocean_map.is_sailable(wx, wy, 1) and _open_sky_los(umap, td, sx, sy, wx, wy, g_idx):
-                    n += 1
-        return n
-
-    if _los_hits(px, py) >= min_current_hits:
-        return None
-
-    q = deque([(px, py, pz)])
-    seen = {(px, py): pz}
-    best = None
-    best_key = (0, 999)
-    while q:
-        x, y, z = q.popleft()
-        if z >= 0 and max(abs(x - dm_x), abs(y - dm_y)) <= max_dm_dist:
-            hits = _los_hits(x, y)
-            if hits > 0:
-                key = (-hits, max(abs(x - px), abs(y - py)))
-                if best is None or key < best_key:
-                    best_key = key
-                    best = (x, y)
-        for d in range(8):
-            res = walk.can_walk(x, y, z, d)
-            if res is None:
-                continue
-            nx, ny, nz = res
-            if nz < 0 or (nx, ny) in seen or max(abs(nx - dm_x), abs(ny - dm_y)) > max_dm_dist + 2:
-                continue
-            seen[(nx, ny)] = nz
-            q.append((nx, ny, nz))
-    return best
+                nx, ny, nz = res
+                if nz < 0 or (nx, ny) in seen or max(abs(nx - dm_x), abs(ny - dm_y)) > max_dm_dist + 2:
+                    continue
+                seen[(nx, ny)] = nz
+                q.append((nx, ny, nz))
+        return best
+    finally:
+        umap.close()
 
 
 def launch_water_candidates(
@@ -694,41 +846,47 @@ def launch_water_candidates(
         return [(px + dx, py + dy) for dx, dy in (
             (0, -7), (0, 7), (7, 0), (-7, 0), (6, -6), (-6, -6), (6, 6), (-6, 6),
         )]
-    umap = None
+    umap = None              # the map this call opens (closed below); `los_map`: it, once the LOS data loaded too
+    los_map = None
     td = None
     g_idx = None
     try:
         umap = uomap.UoMap(0)
         td = uomap.tiledata()
         g_idx = _build_ground_los_index(world, umap)
+        los_map = umap
     except Exception:
-        umap = None
+        los_map = None
     dmx = int(round(dm_pos[0])) if dm_pos is not None else None
     dmy = int(round(dm_pos[1])) if dm_pos is not None else None
     scored: list[tuple[int, int, int, int, float, int, int, int]] = []
-    for dy in range(-max_dist, max_dist + 1):
-        for dx in range(-max_dist, max_dist + 1):
-            d = max(abs(dx), abs(dy))
-            eu = math.hypot(dx, dy)
-            if d < min_dist or d > max_dist or eu > max_euclid:
-                continue
-            x, y = px + dx, py + dy
-            if not ocean_map.is_sailable(x, y, 1):
-                continue
-            # Strictly filter out tiles blocked by walls/roofs/multis when map is available
-            if umap is not None and not _open_sky_los(umap, td, px, py, x, y, g_idx):
-                continue
-            in_sweet_range = 0 if eu <= 8.5 else 1
-            dm_tier = 0
-            if dmx is not None and dmy is not None:
-                d_dm = max(abs(x - dmx), abs(y - dmy))
-                if d_dm > max_dm_dist:
-                    dm_tier = 2
-                elif d_dm > 13:
-                    dm_tier = 1
-            clr = 3 if ocean_map.is_sailable(x, y, 3) else (2 if ocean_map.is_sailable(x, y, 2) else 1)
-            # Prefer sweet range (<=8.5 euclid), within Dockmaster range (<=13t), wider clearance, ~7.2t from player
-            scored.append((in_sweet_range, dm_tier, 0 if clr >= 2 else 1, -clr, abs(eu - 7.2), d, x, y))
+    try:
+        for dy in range(-max_dist, max_dist + 1):
+            for dx in range(-max_dist, max_dist + 1):
+                d = max(abs(dx), abs(dy))
+                eu = math.hypot(dx, dy)
+                if d < min_dist or d > max_dist or eu > max_euclid:
+                    continue
+                x, y = px + dx, py + dy
+                if not ocean_map.is_sailable(x, y, 1):
+                    continue
+                # Strictly filter out tiles blocked by walls/roofs/multis when map is available
+                if los_map is not None and not _open_sky_los(los_map, td, px, py, x, y, g_idx):
+                    continue
+                in_sweet_range = 0 if eu <= 8.5 else 1
+                dm_tier = 0
+                if dmx is not None and dmy is not None:
+                    d_dm = max(abs(x - dmx), abs(y - dmy))
+                    if d_dm > max_dm_dist:
+                        dm_tier = 2
+                    elif d_dm > 13:
+                        dm_tier = 1
+                clr = 3 if ocean_map.is_sailable(x, y, 3) else (2 if ocean_map.is_sailable(x, y, 2) else 1)
+                # Prefer sweet range (<=8.5 euclid), within Dockmaster range (<=13t), wider clearance, ~7.2t from player
+                scored.append((in_sweet_range, dm_tier, 0 if clr >= 2 else 1, -clr, abs(eu - 7.2), d, x, y))
+    finally:
+        if umap is not None:
+            umap.close()
     scored.sort()
     chosen: list[tuple[int, int]] = []
     for _, _, _, _, _, _, x, y in scored:
@@ -737,6 +895,22 @@ def launch_water_candidates(
             if len(chosen) >= limit:
                 break
     return chosen
+
+
+def _water_targets(tiles: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """`(z, graphic)` of each water tile's `0x6C` target (_water_target_z_and_graphic), read from one map opened
+    and closed here; `(-5, 0)` each when the map can't be read."""
+    try:
+        umap = uomap.UoMap(0)
+    except Exception:
+        return [(-5, 0)] * len(tiles)
+    try:
+        td = uomap.tiledata()
+        return [_water_target_z_and_graphic(umap, td, x, y) for x, y in tiles]
+    except Exception:
+        return [(-5, 0)] * len(tiles)
+    finally:
+        umap.close()
 
 
 def launch_ship(
@@ -750,10 +924,18 @@ def launch_ship(
     sleep=time.sleep,
 ) -> dict:
     """Open the nearby Dockmaster and launch `ship_name`, waiting out the 3-minute post-travel
-    cooldown if required and answering the `0x6C` water-placement cursor (cliloc 502482)."""
+    cooldown if required and answering the `0x6C` water-placement cursor (cliloc 502482).
+    The server closes the gump itself with "You launch the ship." (every launch of 20261230_*); a launch given up
+    (DockError) closes the gump the server sent back with its last answer."""
     want = ship_name.strip().lower()
+
+    def gave_up(why: str) -> DockError:
+        _close_dockmaster_gump(io, clock=clock, sleep=sleep)
+        return DockError(why)
+
     t_start = clock()
     candidates: list[tuple[int, int]] | None = None
+    cand_targets: list[tuple[int, int]] = []      # (z, graphic) of each candidate's 0x6C target
     cand_idx = 0
 
     while True:
@@ -761,19 +943,20 @@ def launch_ship(
         ship = next((s for s in dm_gump.ships if want in s.name.lower()), None)
         if ship is None:
             names = [s.name for s in dm_gump.ships]
-            raise DockError(f"ship {ship_name!r} not in Dockmaster list (found: {names})")
+            raise gave_up(f"ship {ship_name!r} not in Dockmaster list (found: {names})")
 
         prev_cur = (st["world"].get("target") or {}).get("cursor_id") if (st["world"].get("target") or {}).get("active") else None
         io.send(actions.gump_reply(
             dm_gump.serial, GUMP_DOCKMASTER, ship.launch_button, dm_gump.layout, dm_gump.lines,
         ))
-        wait_deadline = clock() + 4.5
+        wait = _Wait(io, 4.5, clock)
         cooldown_s: float | None = None
         targeted_cursor: int | None = prev_cur
         placement_rejected = False
-        while clock() < wait_deadline:
+        while not wait.over():
             sleep(0.2)
             st, evs = io.poll()
+            wait.see(st, evs)
             for ev in evs:
                 if ev.get("ev") != "speech_heard":
                     continue
@@ -807,29 +990,24 @@ def launch_ship(
                     dm_now = find_dockmaster_mobile(st["world"], ref)
                     dm_xy = (dm_now[1]["x"], dm_now[1]["y"]) if dm_now is not None else None
                     candidates = launch_water_candidates(ref, ocean_map, world=st["world"], dm_pos=dm_xy)
+                    cand_targets = _water_targets(candidates) if ocean_map is not None else [(-5, 0)] * len(candidates)
                 if cand_idx >= len(candidates):
-                    raise DockError(f"all {len(candidates)} water placement tiles rejected for {ship.name!r}")
+                    raise gave_up(f"all {len(candidates)} water placement tiles rejected for {ship.name!r}")
                 wx, wy = candidates[cand_idx]
+                wz, wgr = cand_targets[cand_idx]
                 cand_idx += 1
                 targeted_cursor = cur["cursor_id"]
-                wz, wgr = -5, 0
-                if ocean_map is not None:
-                    try:
-                        _um = uomap.UoMap(0)
-                        wz, wgr = _water_target_z_and_graphic(_um, uomap.tiledata(), wx, wy)
-                    except Exception:
-                        wz, wgr = -5, 0
                 io.send(actions.target_xyz(targeted_cursor, wx, wy, wz, wgr, cur.get("cursor_type") or 0))
-                wait_deadline = max(wait_deadline, clock() + 3.5)
+                wait.end = max(wait.end, clock() + 3.5)
 
         if placement_rejected:
             sleep(0.6)
             continue
 
         if cooldown_s is None:
-            raise DockError(f"no launch confirmation or cooldown after clicking Launch ({ship.launch_button})")
+            raise gave_up(f"no launch confirmation or cooldown after clicking Launch ({ship.launch_button})")
         if (clock() - t_start) + cooldown_s > max_cooldown_wait_s:
-            raise DockError(f"launch cooldown ({cooldown_s:.0f}s) exceeds budget ({max_cooldown_wait_s:.0f}s)")
+            raise gave_up(f"launch cooldown ({cooldown_s:.0f}s) exceeds budget ({max_cooldown_wait_s:.0f}s)")
 
         # Wait out cooldown in short slices so caller can run speech_guard / stop checks
         until = clock() + cooldown_s + 1.0
@@ -841,23 +1019,82 @@ def launch_ship(
                 on_wait(rem, st, evs)
 
 
-def startup_ship(io, *, gap_s: float = 0.35, clock=time.monotonic, sleep=time.sleep) -> dict:
+def _ship_footprint(x: int, y: int, multi_id: int) -> set[tuple[int, int]]:
+    """The tiles ship multi `multi_id` at (x, y) covers: its pieces (the client's multi.mul,
+    uomap.multi_components), each row filled from its first piece to its last. The Hold's hatch and the mast are
+    items of their own standing in holes of the piece list (a Medium Dragonship facing north, 0x0C: row -4 has
+    pieces at -1 and +1 and the hatch between them), so the pieces alone would leave the hatch off its own ship."""
+    rows: dict[int, list[int]] = {}
+    for dx, dy, _dz, _g in uomap.multi_components(multi_id):
+        rows.setdefault(dy, []).append(dx)
+    return {(x + dx, y + dy) for dy, dxs in rows.items() for dx in range(min(dxs), max(dxs) + 1)}
+
+
+def find_own_hold(world: dict, pos: tuple[int, int] | None = None) -> int | None:
+    """The Hold hatch of the ship we are aboard, or None: never merely the nearest hatch. A ship moored alongside
+    has a hatch of its own, which can lie nearer than ours (we stand astern, ours is at the bow, 7 tiles off;
+    the neighbour's 5), and another captain's Hold is not ours to open.
+
+    The ship is the one whose 0xF6 carries us (_own_boat) and the hatch the one that 0xF6 lists among what it
+    carries. A ship that hasn't moved since we boarded has sent no 0xF6: then the ship is the multi whose
+    footprint (_ship_footprint) is under `pos` (default: world.self), and the hatch the one lying on that
+    footprint. None when we stand on no ship the world model has, or it has no hatch of that ship yet."""
+    items = world.get("items") or {}
+    boats = world.get("boats") or {}
+    labels = world.get("labels") or {}
+
+    def footprint(key: str) -> set[tuple[int, int]] | None:
+        it = items.get(key) or {}
+        g, at = it.get("graphic"), boats.get(key) or it
+        if it.get("container") is not None or it.get("data_type") != 2 or g is None or g >= fc.SHIP_MULTI_MAX:
+            return None
+        if at.get("x") is None or at.get("y") is None:
+            return None
+        return _ship_footprint(int(at["x"]), int(at["y"]), int(g))
+
+    ship = _own_boat(world)
+    if ship is not None:
+        listed = fs.find_hold(world, combat._serial(ship), None)
+        if listed is not None:
+            return listed
+        deck = footprint(ship)
+    else:
+        if pos is None:
+            s = world.get("self") or {}
+            pos = (s.get("x"), s.get("y"))
+        deck = next((tiles for tiles in map(footprint, list(items)) if tiles and tuple(pos) in tiles), None)
+    if not deck:
+        return None
+    hatches = sorted(
+        combat._serial(k) for k, it in items.items()
+        if it.get("container") is None and (it.get("x"), it.get("y")) in deck
+        and (it.get("graphic") in fs.HOLD_HATCH_GRAPHICS
+             or "ship's hold" in (it.get("name") or labels.get(k) or "").lower())
+    )
+    return hatches[0] if hatches else None
+
+
+def startup_ship(io, *, gap_s: float = STARTUP_GAP_S, clock=time.monotonic, sleep=time.sleep) -> dict:
     """Run the `Minimum Viable Pooner - Boat Startup` command sequence, open Ship's Hold,
-    and verify Spyglass Continuous Search is active."""
+    and verify Spyglass Continuous Search is active. The commands go out at the macro's pace: at least `gap_s`
+    apart, with a spread (_script_gap); the Hold's double-click and the Spyglass's an item-use gap apart.
+    `hold` in the result is the Hold of the ship we are aboard (find_own_hold), the only one double-clicked;
+    None, and no double-click, when that ship or its hatch can't be told yet."""
     for cmd in STARTUP_COMMANDS:
         io.send(actions.say_ascii(cmd))
-        sleep(gap_s)
+        sleep(_script_gap(gap_s))
     st, _ = io.poll()
     w = st["world"]
     s = w.get("self") or {}
     me = combat._serial(s["serial"]) if s.get("serial") else None
-    ref = (s["x"], s["y"]) if s.get("x") is not None and s.get("y") is not None else None
+    m_pos = (st.get("movement") or {}).get("pos")
+    here = (int(m_pos[0]), int(m_pos[1])) if (m_pos and len(m_pos) >= 2) else None
 
     # Open Ship's Hold once so contents are populated in StateStore
-    hold = fs.find_hold(w, None, ref)
+    hold = find_own_hold(w, here)
     if hold is not None:
         io.send(actions.dclick(hold))
-        sleep(0.4)
+        sleep(_script_gap(ITEM_USE_GAP_S))
         st, _ = io.poll()
         w = st["world"]
 
@@ -886,67 +1123,147 @@ def startup_ship(io, *, gap_s: float = 0.35, clock=time.monotonic, sleep=time.sl
     return {"hold": hold, "spyglass_open": spy_g is not None, "state": st}
 
 
-def send_shipping_crate(io, *, max_wait_s: float = 18.0, clock=time.monotonic, sleep=time.sleep) -> dict:
-    """Click `Shipping Crate` (button 8, 250 gp) on the nearby Dockmaster to teleport Ship's Hold
-    loot to Logan's House Shipping Crate tile without docking the ship."""
+def _close_dockmaster_gump(io, *, human=None, clock=time.monotonic, sleep=time.sleep) -> dict:
+    """Close the Dockmaster gump the server sent back with its answer (it re-sends 0xC3F338D5 with every button's
+    reply but "too far away": 20261230_*), as the client's right-click does (0xB1, button 0), so no later
+    open_dockmaster answers a gump of a Dockmaster left behind. Returns the state after it."""
+    end = clock() + 0.4
+    st, _ = io.poll()
+    g = find_dockmaster_gump(st["world"])
+    while g is None and clock() < end:
+        sleep(0.1)
+        st, _ = io.poll()
+        g = find_dockmaster_gump(st["world"])
+    if g is not None:
+        sleep((human or _HUMAN).reaction("read"))
+        io.send(actions.gump_reply(
+            combat._serial(g["serial"]), GUMP_DOCKMASTER, 0, g.get("layout") or "", g.get("lines") or (),
+        ))
+        st, _ = io.poll()
+    return st
+
+
+def send_shipping_crate(
+    io,
+    *,
+    max_wait_s: float = 18.0,
+    keep_open: bool = False,
+    clock=time.monotonic,
+    sleep=time.sleep,
+) -> dict:
+    """Click `Shipping Crate` (button 8, 250 gp from the bank box) on the nearby Dockmaster to teleport Ship's
+    Hold loot to Logan's House Shipping Crate tile without docking the ship.
+
+    Returns `{"ok": True, "message", "state"}` once the server confirms the crate; `{"ok": False, "empty": True,
+    "reason": "empty", ...}` when the Hold has nothing to send (CRATE_EMPTY_TEXT) and `{"ok": False, "no_gold":
+    True, "reason": "no_gold", ...}` when the bank can't pay: no crate went out, and the ship is where it was.
+    The Dockmaster gump the server sends back with its answer is closed before returning (`keep_open=True` leaves
+    it for a Dock Ship click that follows at once). DockTooFarError on "too far away"; DockError, with the
+    server's lines, on any other answer or none within REPLY_WAIT_S (a world save under way not counted: the
+    server answers the click at its end)."""
     deadline = clock() + max_wait_s
+
+    def done(res: dict) -> dict:
+        if not keep_open or not res["ok"]:
+            res["state"] = _close_dockmaster_gump(io, clock=clock, sleep=sleep)
+        return res
+
     while clock() < deadline:
         dm_gump, st, _ = open_dockmaster(io, clock=clock, sleep=sleep)
         if not dm_gump.can_shipping_crate:
+            _close_dockmaster_gump(io, clock=clock, sleep=sleep)
             raise DockError("Dockmaster gump has no Shipping Crate button (not onboard or out of range?)")
         io.send(actions.gump_reply(
             dm_gump.serial, GUMP_DOCKMASTER, BTN_SHIPPING_CRATE, dm_gump.layout, dm_gump.lines,
         ))
         wait_s = None
-        reply_end = clock() + 3.0
-        while clock() < reply_end:
+        heard: list[str] = []
+        wait = _Wait(io, REPLY_WAIT_S, clock)
+        while not wait.over():
             sleep(0.2)
             st, evs = io.poll()
+            wait.see(st, evs)
             for ev in evs:
                 if ev.get("ev") != "speech_heard":
                     continue
                 txt = ev.get("text") or ""
                 low = txt.lower()
                 if "shipping crate is now at your house" in low or "hold contents transported" in low:
-                    return {"ok": True, "message": txt, "state": st}
-                if "nothing in your ship's hold" in low or "hold is empty" in low:
-                    return {"ok": True, "empty": True, "message": txt, "state": st}
+                    return done({"ok": True, "message": txt, "state": st})
+                if CRATE_EMPTY_TEXT in low:
+                    return done({"ok": False, "empty": True, "reason": "empty", "message": txt, "state": st})
+                system = ev.get("name") in (None, "System")      # not a player's or the guild chat's line
+                if system and _CRATE_NO_GOLD_RE.search(txt):
+                    return done({"ok": False, "no_gold": True, "reason": "no_gold", "message": txt, "state": st})
                 if "too far away" in low or "must be closer" in low:
                     raise DockTooFarError(txt)
                 if "must wait" in low:
                     wait_s = parse_wait_seconds(txt) or 2.0
                     break
+                if system:
+                    heard.append(txt)
             if wait_s is not None:
                 break
         if wait_s is not None:
             sleep(min(wait_s + 0.5, max(0.0, deadline - clock())))
             continue
-        raise DockError("no Shipping Crate confirmation from server")
+        _close_dockmaster_gump(io, clock=clock, sleep=sleep)
+        raise DockError(f"no Shipping Crate confirmation from server (heard: {heard})")
+    _close_dockmaster_gump(io, clock=clock, sleep=sleep)
     raise DockError(f"Shipping Crate timed out after {max_wait_s:.0f}s")
 
 
+def _own_boat(world: dict) -> str | None:
+    """The key of the boat the world model has us aboard (world.boats' passengers), None when aboard none."""
+    me_key = (world.get("self") or {}).get("serial")
+    if not me_key:
+        return None
+    return next((k for k, b in (world.get("boats") or {}).items() if me_key in (b.get("passengers") or ())), None)
+
+
 def dock_ship(io, *, max_wait_s: float = 20.0, clock=time.monotonic, sleep=time.sleep) -> dict:
-    """Click `Dock Ship` (button 7) on the nearby Dockmaster, waiting out the stationary/combat timer."""
+    """Click `Dock Ship` (button 7) on the nearby Dockmaster, waiting out the stationary/combat timer.
+    The gump the server sends back with its answer (also with "You dock the ship ...": 20261230_*) is closed on
+    every way out, so no later open_dockmaster answers this Dockmaster's gump from somewhere else.
+
+    The server's line is waited for REPLY_WAIT_S, a world save under way not counted (it answers the click at
+    the save's end). Before giving up, the state is read once more: the ship we stood on gone from the world
+    model is the ship docked, whatever became of the line (`message` None then)."""
     deadline = clock() + max_wait_s
+    boat = None
+
+    def docked(message: str | None) -> dict:
+        return {"ok": True, "message": message, "state": _close_dockmaster_gump(io, clock=clock, sleep=sleep)}
+
+    def gave_up(why: str) -> dict:
+        """The result when the ship we were aboard is gone after all; else DockError(why), the gump closed."""
+        st_now, _ = io.poll()
+        if boat is not None and boat not in (st_now["world"].get("boats") or {}):
+            return docked(None)
+        _close_dockmaster_gump(io, clock=clock, sleep=sleep)
+        raise DockError(why)
+
     while clock() < deadline:
         dm_gump, st, _ = open_dockmaster(io, clock=clock, sleep=sleep)
+        boat = _own_boat(st["world"]) or boat
         if not dm_gump.can_dock:
-            raise DockError("Dockmaster gump has no Dock Ship button")
+            return gave_up("Dockmaster gump has no Dock Ship button")
         io.send(actions.gump_reply(
             dm_gump.serial, GUMP_DOCKMASTER, BTN_DOCK_SHIP, dm_gump.layout, dm_gump.lines,
         ))
         wait_s = None
-        reply_end = clock() + 3.0
-        while clock() < reply_end:
+        wait = _Wait(io, REPLY_WAIT_S, clock)
+        while not wait.over():
             sleep(0.2)
             st, evs = io.poll()
+            wait.see(st, evs)
             for ev in evs:
                 if ev.get("ev") != "speech_heard":
                     continue
                 txt = ev.get("text") or ""
                 low = txt.lower()
                 if "you dock the ship at the dockmaster" in low:
-                    return {"ok": True, "message": txt, "state": st}
+                    return docked(txt)
                 if "too far away" in low or "must be closer" in low:
                     raise DockTooFarError(txt)
                 if "not been stationary long enough" in low or "must wait" in low:
@@ -957,8 +1274,8 @@ def dock_ship(io, *, max_wait_s: float = 20.0, clock=time.monotonic, sleep=time.
         if wait_s is not None:
             sleep(min(wait_s + 0.6, max(0.0, deadline - clock())))
             continue
-        raise DockError("no Dock Ship confirmation from server")
-    raise DockError(f"Dock Ship timed out after {max_wait_s:.0f}s")
+        return gave_up("no Dock Ship confirmation from server")
+    return gave_up(f"Dock Ship timed out after {max_wait_s:.0f}s")
 
 
 # ---------------------------------------------------------------- Home Shipping Crates & Supply check
@@ -995,8 +1312,11 @@ def supply_check(
     min_bandages: int = 20,
     min_heal_pots: int = 5,
     min_cure_pots: int = 3,
+    min_scissors: int = 0,
 ) -> SupplyReport:
-    """Check whether Logan has enough fishing/survival supplies to continue sailing."""
+    """Check whether Logan has enough fishing/survival supplies to continue sailing.
+    `min_scissors` > 0 (a shift that cuts exotic fish) also counts the scissors (0x0F9F) in the pack and reports
+    them missing below it."""
     def _qty(graphic: int) -> int:
         return sum(int(it.get("amount") or 1) for _, it in healing.in_pack(world, me, graphic))
 
@@ -1009,7 +1329,7 @@ def supply_check(
         "cure_pots": _qty(healing.CURE_POTION_GRAPHIC),
         "weapon": int(fc.has_weapon_equipped(world, me) or fc.find_fishing_weapon_in_pack(world, me) is not None),
     }
-    floors = (
+    floors = [
         ("spyglasses", min_spyglasses),
         ("leather_nets", min_leather_nets),
         ("repair_kits", min_repair_kits),
@@ -1017,32 +1337,168 @@ def supply_check(
         ("heal_pots", min_heal_pots),
         ("cure_pots", min_cure_pots),
         ("weapon", 1),
-    )
+    ]
+    if min_scissors > 0:
+        counts["scissors"] = len(healing.in_pack(world, me, fs.SCISSORS_GRAPHIC))
+        floors.append(("scissors", min_scissors))
     missing = [f"{k} ({counts[k]}<{lo})" for k, lo in floors if counts[k] < lo]
     return SupplyReport(ok=(len(missing) == 0), missing=missing, counts=counts)
 
 
 def _open_container_wait(io, serial: int, *, timeout_s: float = 2.4, clock=time.monotonic, sleep=time.sleep) -> dict:
     """Double-click container `serial` and wait until it appears in `world['containers']`,
-    re-clicking once after 0.8 s if Outlands' object-use cooldown dropped the first click."""
+    re-clicking once after 0.8 s if Outlands' object-use cooldown dropped the first click.
+    A world save or a server hitch under way counts for neither time (_Wait): the server opens the container at
+    its end, and no second click goes out into it."""
     st, _ = io.poll()
     ck = f"0x{serial:08X}"
     if ck in (st["world"].get("containers") or ()):
         return st
     io.send(actions.dclick(serial))
-    sent_t = clock()
+    wait = _Wait(io, timeout_s, clock)
+    reclick = _Wait(io, 0.8, clock)
     retried = False
-    end = sent_t + timeout_s
-    while clock() < end:
+    while not wait.over():
         sleep(0.15)
-        st, _ = io.poll()
+        st, evs = io.poll()
+        wait.see(st, evs)
+        reclick.see(st, evs)
         if ck in (st["world"].get("containers") or ()):
             sleep(0.6)   # respect Outlands ~0.6s object-use cooldown before the next container open
             return st
-        if not retried and (clock() - sent_t) >= 0.8:
+        if not retried and reclick.over():
             io.send(actions.dclick(serial))
             retried = True
     return st
+
+
+def paced_drag_drop(
+    io,
+    serial: int,
+    amount: int,
+    dest: int,
+    *,
+    tries: int = LIFT_TRIES,
+    human=None,
+    events: list | None = None,
+    clock=time.monotonic,
+    sleep=time.sleep,
+) -> bool:
+    """Drag `amount` of item `serial` into container `dest` as the stock client does, at a player's pace: the lift
+    (0x07), a drag's pause while the server's answer to the lift is watched, the drop (0x08, auto position), and
+    the rest of LIFT_GAP_S (plus a human's spread) from the lift, so a caller's next lift is never too soon for the
+    server. The one drag-drop of the fishing/boating subsystem: every loop over several items goes through it,
+    with no sleep of its own between items.
+
+    True once the lift was taken, the drop sent and DROP_SETTLE_S gone by without the server refusing it. False
+    when the server refused the lift (0x27, or its "You must wait another moment ..." line): NO drop goes out for
+    a refused lift (the client holds nothing), one refused for coming too soon (reason LIFT_REASON_WAIT) is lifted
+    again after the gap, `tries` lifts in all, any other refusal ends it at once. False too when the server
+    refused the drop (a full container: "That container cannot hold more items."): it sends the item back into
+    the container it came from, which is what is watched for (the item seen again there, not in `dest`); that is
+    not tried again. Either way the item is then where it was and nothing is held: the caller must not count
+    it, or anything holding it, as moved.
+    A world save (its line heard, or `io.save_t0`) holds the lift, and the drop until the save's end shows whether
+    the lift was taken. `events`: a list that receives every world event polled here (the caller's speech guard)."""
+    human = human or _HUMAN
+    saving = getattr(io, "save_t0", None) is not None
+    save_end = clock() + WORLD_SAVE_MAX_S
+    world: dict = {}
+    origin = _UNKNOWN            # the container the item lies in before the lift (None: on the ground)
+    dropped = False
+
+    def container_of(holder: dict):
+        return None if holder.get("container") is None else combat._serial(holder["container"])
+
+    def watch(until: float) -> str | None:
+        """Poll until `until` (and a world save's end): "wait" / "refused" as soon as the server refuses the lift,
+        "bounced" as soon as it sends the dropped item back where it came from."""
+        nonlocal saving, save_end, world
+        while True:
+            st, evs = io.poll()
+            world = st.get("world") or {}
+            if events is not None:
+                events.extend(evs)
+            for ev in evs:
+                kind = world_save(ev)
+                if kind == "start":
+                    saving, save_end = True, clock() + WORLD_SAVE_MAX_S
+                elif kind == "done":       # the server answers what it got during the save right after it
+                    saving, until = False, max(until, clock() + LIFT_HOLD_MIN_S)
+            rejects = [ev for ev in evs if ev.get("ev") == "lift_reject"]
+            too_soon = any(
+                ev.get("ev") == "speech_heard" and (ev.get("text") or "").strip() == combat.TEXT_LIFT_WAIT
+                for ev in evs
+            )
+            if too_soon or any(ev.get("reason") == LIFT_REASON_WAIT for ev in rejects):
+                return "wait"
+            if rejects:
+                return "refused"
+            if dropped and origin is not _UNKNOWN and origin != dest and any(
+                ev.get("ev") == "item_seen" and ev.get("serial") is not None
+                and combat._serial(ev["serial"]) == serial and container_of(ev) == origin
+                for ev in evs
+            ):
+                return "bounced"
+            rem = until - clock()
+            if rem <= 0 and not (saving and clock() < save_end):
+                return None
+            sleep(0.1 if rem <= 0 else min(0.1, max(rem, 0.02)))
+
+    for attempt in range(1, tries + 1):
+        dropped = False
+        watch(clock())                    # what came before this lift isn't its answer; a save under way ends first
+        item = (world.get("items") or {}).get(f"0x{serial:08X}")
+        if item is not None:
+            origin = container_of(item)
+        io.send(actions.lift(serial, amount))
+        t_lift = clock()
+        hold = min(max(human.reaction("drag"), LIFT_HOLD_MIN_S), LIFT_HOLD_MAX_S)
+        verdict = watch(t_lift + hold)
+        if verdict is None:
+            io.send(actions.drop(serial, combat.DROP_AUTO, combat.DROP_AUTO, 0, container_serial=dest))
+            dropped = True
+            verdict = watch(max(t_lift + LIFT_GAP_S + 0.3 * human.reaction("drag"), clock() + DROP_SETTLE_S))
+            if verdict is None:
+                return True
+        if verdict != "wait" or attempt == tries:
+            return False
+        sleep(LIFT_GAP_S + 0.3 * human.reaction("drag"))
+    return False
+
+
+def _name_unnamed_nets(io, world: dict, roots: list[int], *, clock=time.monotonic, sleep=time.sleep) -> dict:
+    """Ask the server for the names of the fishing nets (0x0DCA) under `roots` the world model has none for, as the
+    client's hover does (actions.item_query, dropoff.NAME_BATCH serials a query, each answered by a `names` event),
+    and return the world with them. The server names an item only when asked, and a crafted net of a coloured
+    leather ("exceptional bronzehide fishing net", 20261230_*) shares the graphic and has a hue like a Special
+    Fishing Net ("special fishing net", "special fishing net : 3"): only the name tells them apart."""
+    items = world.get("items") or {}
+    labels = world.get("labels") or {}
+    ask = sorted({
+        combat._serial(k)
+        for root in roots
+        for k, it in combat.pack_items(items, root)
+        if it.get("graphic") == fs.NET_GRAPHIC and not it.get("name") and not labels.get(k)
+    })
+    if not ask:
+        return world
+    for i in range(0, len(ask), dropoff.NAME_BATCH):
+        batch = set(ask[i:i + dropoff.NAME_BATCH])
+        io.send(actions.item_query(*ask[i:i + dropoff.NAME_BATCH]))
+        wait = _Wait(io, dropoff.NAME_WAIT_S, clock)      # a world save holds it: the names come at its end
+        answered = False
+        while not answered and not wait.over():
+            sleep(0.05)
+            st, evs = io.poll()
+            wait.see(st, evs)
+            answered = any(
+                ev.get("ev") == "names"
+                and any(combat._serial(e.get("serial") or 0) in batch for e in ev.get("entries") or ())
+                for ev in evs
+            )
+    st, _ = io.poll()
+    return st["world"]
 
 
 def deposit_special_nets_to_chest(
@@ -1057,33 +1513,27 @@ def deposit_special_nets_to_chest(
     home Shipping Crates into the Special Fishing Nets pouch inside the main house chest
     (0x4AE0DD2C -> pouch 0x74D47288, or auto-discovered pouch holding special fishing nets).
 
-    Crafted Leather Fishing Nets stay untouched in the backpack."""
+    Crafted Leather Fishing Nets stay untouched in the backpack: nets the world model has no name for are named
+    first (_name_unnamed_nets), and only fs.is_special_fishing_net decides. Returns {moved (nets), stacks (moved),
+    dest, used_pouch, failed: ["0x..."] the stacks whose lift or drop the server refused (paced_drag_drop: a
+    full pouch refuses the drop), left where they were}."""
     st, _ = io.poll()
     w = st["world"]
     me_ser = (w.get("self") or {}).get("serial")
     if not me_ser:
-        return {"moved": 0, "stacks": 0, "dest": None, "used_pouch": False}
+        return {"moved": 0, "stacks": 0, "dest": None, "used_pouch": False, "failed": []}
     me = combat._serial(me_ser)
     pack = combat.backpack(w.get("items") or {}, me)
 
     # Open home Shipping Crates (and any nested pouches inside them) so their Special Nets are visible
     crate_sers: list[int] = []
     if include_crates:
-        crate_sers = find_home_shipping_crates(w)
-        for cser in crate_sers:
-            st = _open_container_wait(io, cser, clock=clock, sleep=sleep)
-            w = st["world"]
-            ck = f"0x{cser:08X}"
-            nested_pouches = sorted(
-                combat._serial(k) for k, it in (w.get("items") or {}).items()
-                if it.get("container") == ck and it.get("graphic") == pouch.POUCH_GRAPHIC
-            )
-            for pser in nested_pouches:
-                st = _open_container_wait(io, pser, clock=clock, sleep=sleep)
-                w = st["world"]
+        st, crate_sers = _open_crates_and_pouches(io, clock=clock, sleep=sleep)
+        w = st["world"]
 
-    items = w.get("items") or {}
     roots = ([pack] if pack is not None else []) + crate_sers
+    w = _name_unnamed_nets(io, w, roots, clock=clock, sleep=sleep)
+    items = w.get("items") or {}
     nets: list[tuple[int, int]] = []
     seen: set[int] = set()
     for root in roots:
@@ -1095,7 +1545,7 @@ def deposit_special_nets_to_chest(
                 seen.add(ser)
                 nets.append((ser, int(it.get("amount") or 1)))
     if not nets:
-        return {"moved": 0, "stacks": 0, "dest": None, "used_pouch": False}
+        return {"moved": 0, "stacks": 0, "dest": None, "used_pouch": False, "failed": []}
 
     # Open the main house chest and resolve the Special Fishing Nets pouch inside it
     chest = home_mod.chest_serial(home)
@@ -1118,19 +1568,21 @@ def deposit_special_nets_to_chest(
         )
         for pser in pouches:
             st = _open_container_wait(io, pser, clock=clock, sleep=sleep)
-            w = st["world"]
+            w = _name_unnamed_nets(io, st["world"], [pser], clock=clock, sleep=sleep)
             if any(fs.is_special_fishing_net(w, k, it) for k, it in combat.pack_items(w.get("items") or {}, pser)):
                 dest = pser
                 break
 
     moved = 0
+    stacks = 0
+    failed: list[str] = []
     for ser, amt in nets:
-        io.send(actions.lift(ser, amt))
-        sleep(0.25)
-        io.send(actions.drop(ser, combat.DROP_AUTO, combat.DROP_AUTO, 0, container_serial=dest))
-        sleep(0.3)
-        moved += amt
-    return {"moved": moved, "stacks": len(nets), "dest": f"0x{dest:08X}", "used_pouch": dest != chest}
+        if paced_drag_drop(io, ser, amt, dest, clock=clock, sleep=sleep):
+            moved += amt
+            stacks += 1
+        else:
+            failed.append(f"0x{ser:08X}")
+    return {"moved": moved, "stacks": stacks, "dest": f"0x{dest:08X}", "used_pouch": dest != chest, "failed": failed}
 
 
 BANK_CURRENCY_GRAPHICS = frozenset({fs.GOLD_GRAPHIC, fs.DOUBLOON_GRAPHIC})
@@ -1172,6 +1624,28 @@ def _open_crates_and_pouches(io, *, clock=time.monotonic, sleep=time.sleep) -> t
     return st, crate_sers
 
 
+def _await_own_cursor(io, prev_id, timeout_s: float, *, clock=time.monotonic, sleep=time.sleep) -> dict | None:
+    """The target cursor our own click raised, within `timeout_s` (the runner's _await_new_cursor rule): one that
+    came up after it, by its event or in the state, other than the cursor that was up before (`prev_id`, None
+    when none was) and not a harmful one (cursor_type 1: a tool's cursor never is, and nothing of ours may be
+    answered into an attack's)."""
+    def ours(cur: dict) -> bool:
+        return (bool(cur.get("active")) and cur.get("cursor_id") is not None and cur["cursor_id"] != prev_id
+                and (cur.get("cursor_type") or 0) != 1)
+
+    end = clock() + timeout_s
+    while clock() < end:
+        sleep(0.1)
+        st, evs = io.poll()
+        cur = next((ev for ev in evs if ev.get("ev") == "target" and ours(ev)), None)
+        if cur is None:
+            up = (st.get("world") or {}).get("target") or {}
+            cur = up if ours(up) else None
+        if cur is not None:
+            return cur
+    return None
+
+
 def carve_and_cut_fish_in_pack(
     io,
     *,
@@ -1181,7 +1655,10 @@ def carve_and_cut_fish_in_pack(
 ) -> dict:
     """Carve regular raw fish (`CARVABLE_FISH_GRAPHICS`: 0x09CC..0x09CF, 0x1E1E) via double-click
     (0x06) and optionally cut exotic fish (`EXOTIC_FISH_GRAPHICS`) with scissors (0x0F9F) in
-    Logan's backpack so the Resource Stockpile accepts the resulting fillets and steaks."""
+    Logan's backpack so the Resource Stockpile accepts the resulting fillets and steaks.
+    One item use goes out at least ITEM_USE_GAP_S after the last, with a spread (_script_gap).
+    A fish is targeted only with the cursor its own scissors' double-click raised (_await_own_cursor): a cursor
+    that was up before the click, or a harmful one, is never answered with a fish, which then isn't counted."""
     st, _ = io.poll()
     w = st["world"]
     me_ser = (w.get("self") or {}).get("serial")
@@ -1200,7 +1677,7 @@ def carve_and_cut_fish_in_pack(
     for fser in carvable:
         io.send(actions.dclick(fser))
         carved += 1
-        sleep(0.75)
+        sleep(_script_gap(ITEM_USE_GAP_S))
 
     exotic_cut = 0
     if cut_exotic:
@@ -1210,34 +1687,25 @@ def carve_and_cut_fish_in_pack(
         if scissors_list:
             sc_ser = scissors_list[0][0]
             exotics = [
-                (combat._serial(k), int(it.get("graphic") or 0))
+                (combat._serial(k), it)
                 for k, it in combat.pack_items(w.get("items") or {}, pack)
                 if it.get("graphic") in fs.EXOTIC_FISH_GRAPHICS
             ]
-            for fser, fgr in exotics:
+            for fser, fish in exotics:
+                st, _ = io.poll()
+                up = (st.get("world") or {}).get("target") or {}
+                prev_id = up.get("cursor_id") if up.get("active") else None
                 io.send(actions.dclick(sc_ser))
-                deadline = clock() + 1.8
-                cur = None
-                while clock() < deadline:
-                    sleep(0.1)
-                    st, evs = io.poll()
-                    for ev in evs:
-                        if ev.get("ev") == "target" and ev.get("active"):
-                            cur = ev
-                            break
-                    if cur is not None:
-                        break
-                    tcur = (st.get("world") or {}).get("target") or {}
-                    if tcur.get("active"):
-                        cur = tcur
-                        break
+                cur = _await_own_cursor(io, prev_id, 1.8, clock=clock, sleep=sleep)
                 if cur is None:
                     continue
+                # the client sends a contained item's container-local x/y, its z and its graphic (actions.target_object)
                 io.send(actions.target_object(
-                    cur["cursor_id"], fser, 0, 0, 0, fgr, cur.get("cursor_type") or 0,
+                    cur["cursor_id"], fser, fish.get("x") or 0, fish.get("y") or 0, fish.get("z") or 0,
+                    int(fish["graphic"]), cur.get("cursor_type") or 0,
                 ))
                 exotic_cut += 1
-                sleep(0.75)
+                sleep(_script_gap(ITEM_USE_GAP_S))
     return {"carved": carved, "exotic_cut": exotic_cut}
 
 
@@ -1260,12 +1728,21 @@ def unpack_home_shipping_crates(
          (0x09CC..0x09CF, 0x1E1E) + cut exotic fish with scissors, then run `dropoff_fn`
          (Tomes, Resource Stockpile, Bank Deposit Safe, Magic Item Recycler, to_chest, Storage Shelf).
       5. Always runs at least one carve/cut + `dropoff_fn` pass even when no Shipping Crate is present.
+
+    Every item moves by paced_drag_drop, and only one whose lift the server took counts as moved. A currency
+    stack the safe step couldn't lift goes with the remaining crate items (step 4: into the pack, where
+    `dropoff_fn` banks it); nets it couldn't lift are tried for the chest pouch once more after step 4, never
+    pulled into the pack. What still didn't move is named in `nets_failed` / `currency_failed` /
+    `crate_items_failed` (["0x..."]) and is still in its crate.
     """
     st, crate_sers = _open_crates_and_pouches(io, clock=clock, sleep=sleep)
     w = st["world"]
     me_ser = (w.get("self") or {}).get("serial")
     if not me_ser:
-        return {"nets": 0, "currency_stacks": 0, "crate_items_moved": 0, "carved": 0, "exotic_cut": 0, "batches": 0}
+        return {
+            "nets": 0, "currency_stacks": 0, "crate_items_moved": 0, "carved": 0, "exotic_cut": 0, "batches": 0,
+            "nets_failed": [], "currency_failed": [], "crate_items_failed": [],
+        }
     me = combat._serial(me_ser)
     pack = combat.backpack(w.get("items") or {}, me)
 
@@ -1274,6 +1751,8 @@ def unpack_home_shipping_crates(
 
     # 2. Gold & Doubloons directly from Shipping Crates -> Bank Deposit Safe (avoids backpack weight)
     currency_stacks = 0
+    currency_failed: list[str] = []
+    banked: set[int] = set()          # stacks the safe took (step 3 leaves them be while their removal lags)
     safe_ser = bank_deposit_safe_serial(home)
     if safe_ser is not None and crate_sers:
         st, _ = io.poll()
@@ -1290,14 +1769,15 @@ def unpack_home_shipping_crates(
                     seen_c.add(ser)
                     currencies.append((ser, int(it.get("amount") or 1)))
         for ser, amt in currencies:
-            io.send(actions.lift(ser, amt))
-            sleep(0.25)
-            io.send(actions.drop(ser, combat.DROP_AUTO, combat.DROP_AUTO, 0, container_serial=safe_ser))
-            sleep(0.35)
-            currency_stacks += 1
+            if paced_drag_drop(io, ser, amt, safe_ser, clock=clock, sleep=sleep):
+                currency_stacks += 1
+                banked.add(ser)
+            else:
+                currency_failed.append(f"0x{ser:08X}")
 
     # 3. Remaining crate items -> backpack in weight-safe batches -> carve/cut fish -> dropoff_fn
     crate_items_moved = 0
+    crate_items_failed: list[str] = []
     total_carved = 0
     total_exotic = 0
     batches = 0
@@ -1322,10 +1802,11 @@ def unpack_home_shipping_crates(
                     # Skip nested pouch containers themselves (their contents are yielded by pack_items)
                     if it.get("graphic") == pouch.POUCH_GRAPHIC:
                         continue
-                    # Already handled in Steps 1-2 (avoid re-lifting if server 0x1D removal lags)
+                    # Special nets belong in the chest pouch (step 1; the ones it couldn't lift: after the batches)
                     if fs.is_special_fishing_net(w, k, it):
                         continue
-                    if safe_ser is not None and _is_bank_currency(w, k, it):
+                    # Banked in step 2 (not lifted again while the server's removal lags)
+                    if ser in banked:
                         continue
                     seen_p.add(ser)
                     pending.append((ser, int(it.get("amount") or 1)))
@@ -1335,24 +1816,12 @@ def unpack_home_shipping_crates(
                 if moved_this_batch > 0 and cur_w >= max_w - weight_margin:
                     break
                 tried.add(ser)
-                io.send(actions.lift(ser, amt))
-                sleep(0.30)
-                io.send(actions.drop(ser, combat.DROP_AUTO, combat.DROP_AUTO, 0, container_serial=pack))
-                sleep(0.38)
-                st, evs_mv = io.poll()
-                if any(
-                    ev.get("ev") == "speech_heard"
-                    and "must wait another moment" in (ev.get("text") or "").lower()
-                    for ev in evs_mv
-                ):
-                    sleep(0.65)
-                    io.send(actions.lift(ser, amt))
-                    sleep(0.30)
-                    io.send(actions.drop(ser, combat.DROP_AUTO, combat.DROP_AUTO, 0, container_serial=pack))
-                    sleep(0.38)
-                    st, _ = io.poll()
-                moved_this_batch += 1
-                crate_items_moved += 1
+                if paced_drag_drop(io, ser, amt, pack, clock=clock, sleep=sleep):
+                    moved_this_batch += 1
+                    crate_items_moved += 1
+                else:
+                    crate_items_failed.append(f"0x{ser:08X}")
+                st, _ = io.poll()
 
         fish_res = carve_and_cut_fish_in_pack(io, cut_exotic=cut_exotic, clock=clock, sleep=sleep)
         total_carved += fish_res["carved"]
@@ -1372,18 +1841,29 @@ def unpack_home_shipping_crates(
             combat._serial(k) not in tried
             and it.get("graphic") != pouch.POUCH_GRAPHIC
             and not fs.is_special_fishing_net(w_after, k, it)
-            and not (safe_ser is not None and _is_bank_currency(w_after, k, it))
+            and combat._serial(k) not in banked
             for cser in crate_sers
             for k, it in combat.pack_items(items_after, cser)
         )
         if not more:
             break
 
+    # Nets step 1 couldn't lift: once more for the chest pouch (they were left out of the batches above)
+    nets_moved = net_res["moved"]
+    nets_failed = net_res["failed"]
+    if nets_failed:
+        retry = deposit_special_nets_to_chest(io, home, include_crates=True, clock=clock, sleep=sleep)
+        nets_moved += retry["moved"]
+        nets_failed = retry["failed"]
+
     return {
-        "nets": net_res.get("moved", 0),
+        "nets": nets_moved,
         "currency_stacks": currency_stacks,
         "crate_items_moved": crate_items_moved,
         "carved": total_carved,
         "exotic_cut": total_exotic,
         "batches": batches,
+        "nets_failed": nets_failed,
+        "currency_failed": currency_failed,
+        "crate_items_failed": crate_items_failed,
     }

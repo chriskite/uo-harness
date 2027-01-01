@@ -104,6 +104,14 @@ class WorldRuntime:
         self.turning: dict[int, list] = {}
         # most recently double-clicked serial (for identifying which dockmaster opened 0xC3F338D5)
         self._last_dclick: int | None = None
+        # A ship's turn is a 0x1D for the multi and, as the very next S2C packet, a 0xF3 with the multi of its new
+        # facing: all 449 turns in captures 20261230_173243 to 20261230_233551 (48 of them our ship's, most of them
+        # under way), the two <= 1 ms apart. A ship that left the server's range and came back is re-sent after
+        # other packets (16 times there, 0.12 to 145 s later), a docked or sunk one never. So the `state.boats` entry
+        # of a ship the packet being applied deletes waits in `deleted_boat`, (serial, entry), and is in `turned_boat`
+        # for the next packet alone (feed_packet): one entry at most, whatever the clock
+        self.deleted_boat: tuple[int, dict] | None = None
+        self.turned_boat: tuple[int, dict] | None = None
 
     def drain_events(self):
         out, self.events = self.events, []
@@ -180,6 +188,8 @@ class WorldRuntime:
             return
         pid = payload[0]
         self.packet_counts[(direction, pid)] += 1
+        if direction == S2C:
+            self.turned_boat, self.deleted_boat = self.deleted_boat, None
         handler = (_C2S_HANDLERS if direction == C2S
                    else _S2C_HANDLERS).get(pid)
         if handler is None:
@@ -407,11 +417,14 @@ def _h_update_item_sa(rt, f):
         x=f["x"], y=f["y"], z=f["z"], dir=f["dir"], hue=f["hue"],
         flags=f["flags"], container=None, data_type=f["data_type"],
         v11=f["v11"])
-    # Stationary boat turns send 0x1D delete + 0xF3 recreate with rotated multi graphic (low 2 bits = N/E/S/W)
+    # A tracked ship's multi, re-sent or re-created by a turn (WorldRuntime.turned_boat): the multi graphic's low
+    # 2 bits are its facing (N/E/S/W)
     if f["data_type"] == 2 and f["z"] == -5:
         bser = f["serial"]
-        prev = rt.state.boats.get(bser) or rt.state._boat_turn_cache.pop(bser, None)
-        if prev is not None and (rt.state.now - prev.get("deleted_t", rt.state.now)) <= 2.0:
+        prev = rt.state.boats.get(bser)
+        if prev is None and rt.turned_boat is not None and rt.turned_boat[0] == bser:
+            prev = rt.turned_boat[1]
+        if prev is not None:
             rt.state.boats[bser] = {
                 "facing": (f["graphic"] & 3) * 2,
                 "moving": 0,
@@ -437,6 +450,9 @@ def _h_equip_item(rt, f):
 
 
 def _h_delete(rt, f):
+    boat = rt.state.boats.get(f["serial"])
+    if boat is not None:
+        rt.deleted_boat = (f["serial"], boat)
     rt.state.delete(f["serial"])
     rt.state.status_requested.discard(f["serial"])
     rt._emit("delete", serial=f["serial"])

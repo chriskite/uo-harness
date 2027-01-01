@@ -15639,3 +15639,78 @@ later, so its fight clock had 9 s for a giant one that takes 18.7 s from the fir
 - **The simulator:** `specials` "dive" on its own clock (`every_s`, `first_s`, `strike_chance`; the voidfins' is called by their
   spin); test_sim `test_kelpdweller_dive`. **The runner** reads the same entry: a kind that comes back (`aggro.comes_back`: the
   patrol waits for it), and, once one has struck him, off the tile it went under on (`tamer.DIVERS`, 8 tiles).
+
+## Fishing and boating: the review of 2026-12-31 and what its fixes measured
+
+A whole-subsystem review of the fishing runner (22 findings) was fixed the same day, then probed three times by read-only
+verifiers that drove the real `FishingLoop` through the test fakes and replayed captures `20261230_173243`, `_181501`,
+`_205751`, `_215327`, `_233551`; each round's findings were fixed too. The 10 doc contradictions the review listed in
+`docs/FISHING_LOOP.md` / `docs/BOATING.md` are NOT fixed (user: "leave the docs contradictions alone for now"), and neither
+file describes the behaviour below yet.
+
+**Measured from the captures (the numbers the code now uses):**
+
+- **A ship's turn is 0x1D then 0xF3 as the very next S2C packet** (449 of 449 turns, at most 1 ms apart). A delete followed
+  later by a 0xF3 (0.12-145 s, n=16) is a ship re-sent after leaving range, not a turn. `WorldRuntime.deleted_boat` /
+  `turned_boat` hold one entry for one packet; `StateStore._boat_turn_cache` is gone. "Our ship is gone" = its key absent from
+  both `world["boats"]` and `world["items"]`; that also happens on docking, recall and a facet change.
+- **`boats[ship]["passengers"]` refreshes only on 0xF6**: a stopped ship keeps listing us after we leave, and a freshly launched
+  ship sends none until it moves (first 0xF6 carrying Logan 2.9-170 s after "You launch the ship"). The runner takes a ship for
+  ours for good only after a 0xF6 lists us; until then the multi whose deck box holds our tile.
+- **Ship abilities hotbar 0x69C42589:** Ship Repair's status is the text token within 48 px of button 13
+  (`{ text 267..285 286 … }{ button 272 254 2151 2154 1 0 13 }`), checked on 6,905 hotbars; the first "Ready"/cooldown line in
+  the gump is an ability's (Mariner's Fortune). The same rule is in `fishing_combat._repair_status` and viz
+  `parseShipRepairStatus`. The hotbar refreshes every ~3 s.
+- **Repair Kit gump 0x4BCB6173** reads "Ready for Repairs", "Repairs Underway", or "Repair Cooldown <t> / Fray Remaining <t>".
+  A repair takes 10.3-11.1 s (n=7) and the hotbar reads Ready throughout; the cooldown is dropped when the fray ends (hotbar
+  Ready with 30 s-2m14s of cooldown left, n=6), so the wait is min(cooldown, fray). The gump is never refreshed: close it.
+- **Net throws:** the server refuses a click up to 3.50-3.52 s after an accepted throw (~3,019 refusals) and none later;
+  the floor is 3.55 s plus a per-throw humanized draw.
+- **Own weapon reach aboard: 10 tiles** (1,157 swings: 23 at 10, none farther).
+- **Net names** (the `names` events): "special fishing net[ : N]" is special; "exceptional leather fishing net",
+  "fishing net", "exceptional bronzehide fishing net" are crafted. Hue never decides; a container packet carries no name, so
+  unnamed nets are asked about (`actions.item_query`) before anything classifies them.
+- **Lifts:** a refused lift is the `lift_reject` event (S2C 0x27) 0.04-0.07 s after the 0x07; reason 5 = too soon (346 of
+  513). A refused DROP sends the item back into its origin container 0.04-0.17 s after the 0x08 (114 of 114).
+  `boat_dock.paced_drag_drop` is the one lift helper: >= 0.68 s apart, no 0x08 after a refused lift, False for either refusal.
+- **Dockmaster:** the context-menu entry is cliloc 3006328 (index 1 in 41 of 41 menus); the stock open is 0x09 + 0xBF 0x13,
+  the pick only after the server's menu. The server re-sends the Dockmaster gump after every reply except "too far away".
+  Empty Hold: "Your ship's hold does not have any items capable of being transported to your house." The no-gold line has
+  never been captured [INFERENCE in `send_shipping_crate`].
+- **World saves last 2.9-3.7 s (n=91)**, longer than every fixed reply wait the dock helpers had; they now hold through a save
+  (`boat_dock._Wait`).
+- **Hold hatch graphic by facing:** N 0x3EAE, E 0x3E65, S 0x3EB9, W 0x3E93. The live Hold name is plain "ship's hold", so an
+  unopened Hold is not an empty one.
+- **Spyglass gump:** Continuous Search ON is button 12 with art 2154 and label hue 63; OFF is art 2151, hue 2655. Every
+  captured ship row has hue 2102 or 1256: the friendly (green) and infamous (red) hue sets are ungrounded on both sides.
+- **Bandage:** the begin line is cliloc 500956, not speech; 10.0 s to apply.
+- **Pack weight at sea:** a normal kit is 65-148 stones of 450; the user's pack crossed 250 five times and came back down at
+  sea by cutting and dumping, so a heavy pack unloads first and docks only if still heavy.
+
+**Decisions:**
+
+- **Routing** (`ocean_nav.route`): a graph of 16-tile blocks gives a cost-to-goal field per goal, and the cell search runs in a
+  corridor round the cheapest block path. `min_clearance` is a cost, not a wall. All 29 seeded Dockmasters route from
+  mid-ocean in 20-26 ms (five returned None after 400-466 ms before); p99 72 ms, max 88 ms. A goal under a moored hull ends on
+  the free water beside it; a sealed end is refused by a bounded flood. No straight-line fallback across land remains in the
+  runner. `logs/ocean_grid_f0.npz` is version 2.
+- **Evasion:** `OceanMap.evasion_route` returns legs that keep 0.75x the start distance from every threat, and the runner
+  follows them as given; with no route it steers directly away or stops. A turn the server does not confirm is a helm stall.
+- **One event sink:** `FishingLoop.io` is a `_TapIO`, so every poll, also inside `boat_dock`, `dropoff`, `shelf`, reaches
+  `observe_events`; staff lines are scanned on every poll and between the steps ashore.
+- **Endings:** `ship_sunk`, `stalled`, `staff_hold`, `out_of_supplies`, `dead` and any `abort:` exit 1 with an `ABORTED:` line
+  (task_failed); `restock`, `break_due`, `daily_cap`, `stopped`, `dry_run_dock`, `dry_run_ashore` exit 0. The agent gate's
+  break and daily cap wind the voyage down to a dock before the gate closes.
+- **Captcha:** while one is pending, throws, loot, name queries and ship-UI upkeep stop; `[Stop` once, potions, evasion and
+  hull repair go on; a bandage only in auto mode (its cursor would sit in the client the user is clicking in).
+- **The alarm** remembers contacts (kind, name, distance, bearing) and rings for a row none of them could have sailed to, for
+  a count that rises, and once per crossing inside 60 tiles (re-armed past 70). Python and viz share
+  `harness/testdata/boating_gumps.json` = `viz/src/fixtures/boating_gumps.json` (a test asserts the copies are equal).
+
+**Tuning values no capture grounds** (marked [INFERENCE] where they are defined): the 200-stone heavy margin, fight stall 20 s
+and ignore 120 s, boarder bounds 60 s / 180 s, ship-gone confirmation 1.0 s, gate margins 900/20/45 s, `LOOT_TICK_S` 2.0,
+dead patrol legs 4, `NARROW_COST`, the evasion keep-off fraction and flood bounds, the alarm's 16 tiles/s and 35-tile jump.
+
+**Open:** nothing here has run live. Know 11877 says a repair needs the player stationary for 10 s; deck walks are held
+during a repair, ship motion is not. `Ctrl-C` in the middle of a drag-drop can leave an item on the cursor. The world-state
+change takes effect at the proxy's next restart.

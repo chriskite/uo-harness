@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  COMPASS_ANGLES,
   GUMP_SHIP_ABILITIES,
   GUMP_SHIP_CONTROLS,
   GUMP_SHIP_CREW,
@@ -13,12 +14,27 @@ import {
   isShipMulti,
   oceanDistance,
   parseShipHud,
+  parseShipRepairStatus,
   parseSpyglassGump,
   radarHitMatchesExact,
   stepPlayerShipAlarm,
+  type PlayerShipAlarmState,
   type SpyglassHit,
 } from "./boating.ts";
+import { fishingPhase } from "./fishingjob.ts";
+import captured from "./fixtures/boating_gumps.json";
 import type { Gump, Snapshot } from "./types.ts";
+
+/** A gump as the server sent it (fixtures/boating_gumps.json: live captures 20261230_*). */
+function capturedGump(id: number, g: { lines: string[]; layout: string }): Gump {
+  return { serial: "0x081F34DD", gump_id: `0x${id.toString(16)}`, x: 20, y: 30, open: true, compressed: true, responses: 0, lines: g.lines, layout: g.layout };
+}
+
+const HOTBARS = captured.ship_abilities_0x69C42589;
+const SPYGLASS = captured.spyglass_0xAC42384C;
+/** The 8-row gump's rows as harness/fishing_spot.py parse_spyglass_gump reads them (JSON widens `kind` to string). */
+type SpyglassRow = Pick<SpyglassHit, "kind" | "name" | "distance" | "direction" | "icon" | "hue">;
+const EIGHT_ROWS = SPYGLASS.eight_rows.rows as SpyglassRow[];
 
 function emptyWorld(): Snapshot {
   return {
@@ -101,7 +117,7 @@ describe("boating helpers", () => {
     w.items["0x753A1A16"] = { data_type: 2, graphic: 0x0d, x: 255, y: 827, z: -5 };
     w.items["0x742B4858"] = { data_type: 2, graphic: 0x4c, x: 280, y: 840, z: -5 };
     w.items["0x4034A8E1"] = { data_type: 2, graphic: 0x1d5, x: 4144, y: 1439, z: 0 };
-    w.items["0x753A1A19"] = { data_type: 0, graphic: 0x3eb9, x: 259, y: 827, z: -5, name: "[12/125 items]" };
+    w.items["0x753A1A19"] = { data_type: 0, graphic: 0x3e65, x: 259, y: 827, z: -5, name: "[12/125 items]" };
     w.items["0x753A1A18"] = { data_type: 0, graphic: 0x3e4b, x: 250, y: 827, z: -5 };
     w.boats = {
       "0x753A1A16": {
@@ -127,6 +143,37 @@ describe("boating helpers", () => {
     expect(res.ownShip?.tillermanPos).toEqual([250, 827]);
   });
 
+  it("finds the Ship's Hold whichever way the ship faces", () => {
+    // Hatch graphic and offset from the ship per facing, as capture 20261230_233551 has them (multi 0x0C..0x0F)
+    const facings: Array<[facing: number, multi: number, hatch: number, dx: number, dy: number]> = [
+      [0, 0x0c, 0x3eae, 0, -4],
+      [2, 0x0d, 0x3e65, 4, 0],
+      [4, 0x0e, 0x3eb9, 0, 4],
+      [6, 0x0f, 0x3e93, -4, 0],
+    ];
+    for (const [facing, multi, hatch, dx, dy] of facings) {
+      const w = emptyWorld();
+      w.self.x = 3430;
+      w.self.y = 2628;
+      w.items["0x76416B22"] = { data_type: 2, graphic: multi, x: 3429, y: 2629, z: -5 };
+      w.items["0x76416B25"] = { data_type: 0, graphic: hatch, x: 3429 + dx, y: 2629 + dy, z: -5, name: "[7/125 items]" };
+      w.items["0x753EC32B"] = { container: "0x76416B25", graphic: 0x0eed, amount: 500 };
+      w.boats = {
+        "0x76416B22": { facing, moving: facing, speed: 16, x: 3429, y: 2629, z: -5, t: 1000, passengers: ["0x00104A60", "0x76416B25"] },
+      };
+      const { ownShip } = classifyMultis(w, "0x00104A60", [3430, 2628], 1001);
+      expect(ownShip?.holdPos).toEqual([3429 + dx, 2629 + dy]);
+      const hud = parseShipHud(w, "0x00104A60", [3430, 2628], 1001, ownShip);
+      expect(hud?.hold).toMatchObject({ serial: "0x76416B25", itemCount: 7, itemCap: 125, gold: 500 });
+
+      // Before the first 0xF6 lists the ship's parts, the hatch is found on the deck
+      w.boats = {};
+      const early = classifyMultis(w, "0x00104A60", [3430, 2628], 1001);
+      expect(early.ownShip?.holdPos).toEqual([3429 + dx, 2629 + dy]);
+      expect(parseShipHud(w, "0x00104A60", [3430, 2628], 1001, early.ownShip)?.hold?.serial).toBe("0x76416B25");
+    }
+  });
+
   it("parses Spyglass 0xAC42384C continuous-tracking contacts, hues, radii, and midpoints", () => {
     const spy = parseSpyglassGump(SAMPLE_SPYGLASS_GUMP, { x: 1000, y: 500, z: -2, t: 100 }, 104);
     expect(spy.continuous).toBe(true);
@@ -150,9 +197,77 @@ describe("boating helpers", () => {
     expect(staleSpy.stale).toBe(true);
 
     // Friendly/infamous player ship hues & boss fallback
-    expect(classifySpyglassHit(5363, 68, "friendly sloop")).toBe("player_friendly");
-    expect(classifySpyglassHit(5363, 38, "red dreadnought")).toBe("player_infamous");
-    expect(classifySpyglassHit(9999, 2500, "kraken boss")).toBe("boss");
+    expect(classifySpyglassHit(5363, 68)).toBe("player_friendly");
+    expect(classifySpyglassHit(5363, 38)).toBe("player_infamous");
+    expect(classifySpyglassHit(9999, 2500)).toBe("boss");
+  });
+
+  it("classes every Spyglass row as the table shared with harness/test_boat_alarm.py says", () => {
+    // fixtures/boating_gumps.json spyglass_row_classes: the Python test holds boat_alarm.py's hue sets to the same
+    // table (and the two copies of the file to each other), so the sides cannot drift apart unnoticed
+    const { hue_range, ship_hues, rows } = captured.spyglass_row_classes;
+    const kindOf = new Map<number, string>();
+    for (const [kind, hues] of Object.entries(ship_hues)) for (const hue of hues) kindOf.set(hue, kind);
+    const wrong: number[] = [];
+    for (let hue = hue_range[0]!; hue <= hue_range[1]!; hue++) {
+      if (classifySpyglassHit(5363, hue) !== (kindOf.get(hue) ?? "player_unknown")) wrong.push(hue);
+    }
+    expect(wrong).toEqual([]);
+    // A ship icon is a ship whatever its hue (2603 is the fishing spots' blue); any other icon never is
+    expect(rows.map((r): string => classifySpyglassHit(r.icon, r.hue))).toEqual(rows.map((r) => r.kind));
+  });
+
+  it("parses the rows of a captured Spyglass gump as the Python parser does", () => {
+    // 8 rows whose equal strings share a line; `rows` is harness/fishing_spot.py parse_spyglass_gump's reading
+    const spy = parseSpyglassGump(capturedGump(GUMP_SPYGLASS, SPYGLASS.eight_rows), { x: 1000, y: 500, z: -2, t: 100 }, 104);
+    expect(spy.hits.map(({ kind, name, distance, direction, icon, hue }): SpyglassRow => ({ kind, name, distance, direction, icon, hue }))).toEqual(
+      EIGHT_ROWS,
+    );
+    expect(spy.hits).toHaveLength(8);
+    expect(spy.continuous).toBe(true);
+    expect([spy.playerRadius, spy.otherRadius]).toEqual([82, 164]);
+  });
+
+  it("parses Spyglass rows past the 20th and rows laid out with croppedtext at any x", () => {
+    const lines: string[] = [];
+    const layout: string[] = [];
+    for (let i = 0; i < 24; i++) {
+      const y = 40 + i * 50;
+      const hue = i === 22 ? 1256 : 2102;
+      lines.push(i === 22 ? "a galleon" : `a small raider ship ${i}`, `${30 + i} Tiles ${i % 2 ? "West" : "North"}`);
+      layout.push(`{ tilepic 33 ${y + 11} 5365 }{ button 71 ${y + 13} 2118 2117 1 0 ${100 + i} }{ tilepic 82 ${y + 12} 5357 }`);
+      layout.push(`{ tilepichue 145 ${y + 5} 5363 ${hue} }{ text 197 ${y} ${hue} ${2 * i} 18 0 1 0 0 0 }{ text 197 ${y + 20} ${hue} ${2 * i + 1} 18 0 1 0 0 0 }`);
+    }
+    const spy = parseSpyglassGump(capturedGump(GUMP_SPYGLASS, { lines, layout: layout.join("") }), null, null);
+    expect(spy.hits).toHaveLength(24);
+    expect(spy.hits[22]).toMatchObject({ kind: "player_unknown", name: "a galleon", distance: 52, dirShort: "N" });
+    expect(spy.hits[23]).toMatchObject({ kind: "npc_ship", distance: 53, dirShort: "W" });
+
+    // The layout harness/boat_alarm.py and fishing_spot.py also read: icon at x 40, croppedtext name, no buttons
+    const cropped = capturedGump(GUMP_SPYGLASS, {
+      lines: ["Spyglass", "a ship of the line", "75 Tiles East", "a fishing spot", "120 Tiles South"],
+      layout:
+        "{ tilepic 40 60 5363 }{ croppedtext 110 60 160 20 38 1 }{ text 110 78 2036 2 }" +
+        "{ tilepic 40 104 28837 }{ croppedtext 110 104 160 20 2603 3 }{ text 110 122 2036 4 }",
+    });
+    expect(parseSpyglassGump(cropped, null, null).hits.map((h) => [h.kind, h.name, h.distance, h.dirShort, h.hue])).toEqual([
+      ["player_infamous", "a ship of the line", 75, "E", 38],
+      ["fishing_spot", "a fishing spot", 120, "S", 2603],
+    ]);
+  });
+
+  it("reads Ship Repair's status from the repair control, not from an ability's line", () => {
+    const status = (g: { lines: string[]; layout: string }) => parseShipRepairStatus(capturedGump(GUMP_SHIP_ABILITIES, g));
+    // Mariner's Fortune on cooldown, repair ready: lines [..., "3m 42s", "Ready"]
+    expect(HOTBARS.fortune_cooldown_repair_ready.lines).toEqual(["No Ability Installed", "Mariner's Fortune", "3m 42s", "Ready"]);
+    expect(status(HOTBARS.fortune_cooldown_repair_ready)).toBe("Ready");
+    // Mariner's Fortune ready, repair on cooldown: lines [..., "Ready", "36s"]
+    expect(HOTBARS.fortune_ready_repair_cooldown.lines).toEqual(["No Ability Installed", "Mariner's Fortune", "Ready", "36s"]);
+    expect(status(HOTBARS.fortune_ready_repair_cooldown)).toBe("36s");
+    // Both ready share the one "Ready" line; both cooling down; no ability installed
+    expect(status(HOTBARS.fortune_ready_repair_ready)).toBe("Ready");
+    expect(status(HOTBARS.fortune_cooldown_repair_cooldown)).toBe("2m 9s");
+    expect(status(HOTBARS.none_installed_repair_ready)).toBe("Ready");
   });
 
   it("deduplicates Spyglass radar hits against exact tracked arrow and visible ships", () => {
@@ -171,7 +286,7 @@ describe("boating helpers", () => {
   it("parses Ship HUD hotbars, crew HP, castaway escort, and Ship's Hold loot", () => {
     const w = emptyWorld();
     w.items["0x753A1A16"] = { data_type: 2, graphic: 0x0d, x: 255, y: 827, z: -5 };
-    w.items["0x753A1A19"] = { data_type: 0, graphic: 0x3eb9, x: 259, y: 827, z: -5, name: "[12/125 items]" };
+    w.items["0x753A1A19"] = { data_type: 0, graphic: 0x3e65, x: 259, y: 827, z: -5, name: "[12/125 items]" };
     w.items["0x753EC32B"] = { container: "0x753A1A19", graphic: 0x0eed, amount: 6861 };
     w.items["0x753EC32C"] = { container: "0x753A1A19", graphic: 0x0f33, amount: 6680 };
     w.items["0x75412B85"] = { container: "0x753A1A19", graphic: 0x44d1, amount: 18 };
@@ -202,17 +317,7 @@ describe("boating helpers", () => {
         compressed: true,
         responses: 0,
       },
-      {
-        serial: "0x2",
-        gump_id: `0x${GUMP_SHIP_ABILITIES.toString(16)}`,
-        x: 10,
-        y: 10,
-        layout: "",
-        lines: ["No Ability Installed", "2m 26s"],
-        open: true,
-        compressed: true,
-        responses: 0,
-      },
+      capturedGump(GUMP_SHIP_ABILITIES, HOTBARS.fortune_ready_repair_cooldown),
       {
         serial: "0x3",
         gump_id: `0x${GUMP_SHIP_CONTROLS.toString(16)}`,
@@ -244,7 +349,7 @@ describe("boating helpers", () => {
     expect(hud!.name).toBe("Prom Night");
     expect(hud!.hull).toEqual({ cur: 2961, max: 3290, pct: 90 });
     expect(hud!.sails).toEqual({ cur: 2670, max: 2809, pct: 95 });
-    expect(hud!.repairStatus).toBe("2m 26s");
+    expect(hud!.repairStatus).toBe("36s");
     expect(hud!.targetingMode).toBe("Sails");
     expect(hud!.crew[0]).toEqual({ name: "Yenene", serial: "0x0085A2ED", hp: 1100, hpMax: 1220 });
     expect(hud!.castaway).toEqual({ serial: "0x008128D3", name: "Kelsey the castaway", town: "Corpse Creek" });
@@ -266,8 +371,49 @@ describe("boating helpers", () => {
     expect(ov.spots).toHaveLength(1);
     expect(ov.absorbedSerials.has("0x74D5E7E7")).toBe(true);
 
-    expect(oceanDistance([4690, 325], [30, 325])).toEqual({ tiles: 40, wrapped: true });
     expect(oceanDistance([256, 826], [262, 829])).toEqual({ tiles: 7, wrapped: false });
+  });
+
+  it("marks the Fishing Spot props the runner throws at (harness/fishing_spot.py find_spot_target)", () => {
+    // Props seen in capture 20261230_233551: a spot's items float anywhere up to z 3
+    const w = emptyWorld();
+    w.items["0x78C2A001"] = { graphic: 0x34ac, x: 207, y: 1757, z: 0 };
+    w.items["0x78C2A002"] = { graphic: 0x0e77, x: 224, y: 1750, z: 2 };
+    w.items["0x78C2A003"] = { graphic: 0x99b1, x: 460, y: 1128, z: -1 };
+    w.items["0x78C2A004"] = { graphic: 0x6bf5, x: 700, y: 900, z: -5 };
+    w.items["0x78C2A005"] = { graphic: 0x1f03, x: 900, y: 900, z: -5, name: "a fishing spot" };
+    w.items["0x78C2A006"] = { graphic: 0x0e77, x: 3589, y: 3259, z: 5 }; // a barrel on a dock
+    const ov = detectFishingOverlay(w, null);
+    expect(ov.spots.map((s) => s.serial).sort()).toEqual(["0x78C2A001", "0x78C2A002", "0x78C2A003", "0x78C2A004", "0x78C2A005"]);
+    expect(ov.absorbedSerials.has("0x78C2A006")).toBe(false);
+  });
+
+  it("measures across the East-West seam with the 4668-tile wrap of harness/ocean_nav.py", () => {
+    // x 4699 steps to x 31: 4690 -> 4699 is 9 tiles, the seam, 31 -> 40 is 9 more (test_ocean_nav wrap_dx == 18)
+    expect(oceanDistance([4690, 325], [40, 325])).toEqual({ tiles: 18, wrapped: true });
+    expect(oceanDistance([40, 325], [4690, 325])).toEqual({ tiles: 18, wrapped: true });
+    expect(oceanDistance([4690, 325], [30, 325])).toEqual({ tiles: 8, wrapped: true });
+    // Half the wrap is the farthest two points can be: 2334 tiles apart is not across the seam, 2335 is
+    expect(oceanDistance([100, 500], [2434, 500])).toEqual({ tiles: 2334, wrapped: false });
+    expect(oceanDistance([100, 500], [2435, 500])).toEqual({ tiles: 2333, wrapped: true });
+    expect(compassBearing([100, 500], [2435, 500])).toBe("W");
+  });
+
+  it("gives every intent kind of the fishing runner its own phase", () => {
+    const phase = (kind: string) => fishingPhase({ text: "", kind, loop: "fishing", since: 0 });
+    expect(["travel", "launch", "sail", "to_spot", "fish", "fight", "loot_corpse", "evade", "castaway", "to_dock", "dock"].map(phase)).toEqual([
+      "travel",
+      "launch",
+      "sail",
+      "to_spot",
+      "fish",
+      "fight",
+      "loot",
+      "evade",
+      "castaway",
+      "to_dock",
+      "dock",
+    ]);
   });
 
   it("filters land NPCs in boat mode while preserving castaways, crew, monsters, and ocean bearings", () => {
@@ -291,20 +437,7 @@ describe("boating helpers", () => {
   });
 
   it("triggers player-ship alarm on new contact, count rise, close-in <=60t, and re-arms after 15s clear", () => {
-    const mkHit = (kind: SpyglassHit["kind"], distance: number, name = "a galleon"): SpyglassHit => ({
-      name,
-      shortName: name,
-      kind,
-      distance,
-      direction: "Southwest",
-      dirShort: "SW",
-      angleRad: 0,
-      icon: 5363,
-      hue: kind === "player_unknown" ? 1256 : 2102,
-      estX: 100,
-      estY: 100,
-    });
-    let st = { active: false, count: 0, closest: null as number | null, lastSeenT: null as number | null };
+    let st: PlayerShipAlarmState = { active: false, count: 0, closest: null, lastSeenT: null };
 
     // NPC and friendly player ships do not fire the alarm
     let r = stepPlayerShipAlarm(st, [mkHit("npc_ship", 40), mkHit("player_friendly", 50)], 100);
@@ -341,4 +474,132 @@ describe("boating helpers", () => {
     r = stepPlayerShipAlarm(st, [mkHit("player_unknown", 140)], 146);
     expect(r.fire).toBe(true);
   });
+
+  it("rings for a new player ship when another leaves in the same scan", () => {
+    const idle: PlayerShipAlarmState = { active: false, count: 0, closest: null, lastSeenT: null };
+    const run = (scans: SpyglassHit[][]) => {
+      let st = idle;
+      return scans.map((hits, i) => {
+        const r = stepPlayerShipAlarm(st, hits, 100 + 6 * i);
+        st = r.next;
+        return r.fire;
+      });
+    };
+    // An orange ship 50 t north leaves as a red one arrives 55 t south: one contact before, one after
+    expect(
+      run([
+        [mkHit("player_unknown", 50, "a carrack", "North")],
+        [mkHit("player_infamous", 55, "a carrack", "South")],
+        [mkHit("player_infamous", 52, "a carrack", "South")],
+      ]),
+    ).toEqual([true, true, false]);
+    // Same hue, another ship type
+    expect(run([[mkHit("player_unknown", 120, "a galleon", "West")], [mkHit("player_unknown", 130, "a carrack", "West")]])).toEqual([true, true]);
+    // A red ship appears beside a known orange one, which stays
+    const orange = mkHit("player_unknown", 54, "a galleon", "South");
+    expect(run([[orange], [orange], [orange, mkHit("player_infamous", 75, "a ship of the line", "East")], [orange, mkHit("player_infamous", 75, "a ship of the line", "East")]])).toEqual([
+      true,
+      false,
+      true,
+      false,
+    ]);
+    // One of two orange ships gives way to a red one
+    const west = mkHit("player_unknown", 90, "a galleon", "West");
+    const east = mkHit("player_unknown", 140, "a carrack", "East");
+    expect(run([[west, east], [west, east], [west, mkHit("player_infamous", 150, "a galleon", "North")]])).toEqual([true, false, true]);
+    // The same name where the known ship cannot be 6 s on (at least 205 tiles away), then that ship sailing on
+    expect(
+      run([
+        [mkHit("player_unknown", 150, "a galleon", "Southwest")],
+        [mkHit("player_unknown", 140, "a galleon", "Northeast")],
+        [mkHit("player_unknown", 118, "a galleon", "North")],
+        [mkHit("player_unknown", 151, "a galleon", "Northwest")],
+      ]),
+    ).toEqual([true, true, false, false]);
+    // A second ship closing inside 60 tiles beside one already there
+    expect(
+      run([
+        [mkHit("player_unknown", 40, "a galleon", "North"), mkHit("player_unknown", 100, "a carrack", "East")],
+        [mkHit("player_unknown", 42, "a galleon", "North"), mkHit("player_unknown", 58, "a carrack", "East")],
+      ]),
+    ).toEqual([true, true]);
+  });
+
+  /** The indexes of the scans that ring: each scan is the orange ships [name, distance, direction] of one
+   *  Continuous Search refresh, 6 s after the one before. */
+  function ringScans(scans: Array<Array<[name: string, distance: number, direction: string]>>): number[] {
+    let st: PlayerShipAlarmState = { active: false, count: 0, closest: null, lastSeenT: null };
+    const rang: number[] = [];
+    scans.forEach((rows, i) => {
+      const r = stepPlayerShipAlarm(st, rows.map(([name, distance, direction]) => mkHit("player_unknown", distance, name, direction)), 100 + 6 * i);
+      st = r.next;
+      if (r.fire) rang.push(i);
+    });
+    return rang;
+  }
+  const galleons = (...at: Array<[distance: number, direction: string]>) =>
+    at.map(([distance, direction]): [string, number, string] => ["a galleon", distance, direction]);
+
+  it("rings for a ship taking a departed one's place a scan later", () => {
+    // The galleon 150 t east leaves; a scan later another shows 140 t south
+    expect(ringScans([galleons([70, "North"], [150, "East"]), galleons([70, "North"]), galleons([70, "North"], [140, "South"])])).toEqual([0, 2]);
+    // ...or where the departed one could be: more threats than the last scan showed rings all the same
+    expect(ringScans([galleons([70, "North"], [150, "East"]), galleons([70, "North"]), galleons([70, "North"], [140, "East"])])).toEqual([0, 2]);
+    // A lone contact that misses one scan and is back where it was stays quiet
+    expect(ringScans([galleons([143, "Southeast"]), [], galleons([143, "Southeast"])])).toEqual([0]);
+    expect(ringScans([galleons([50, "North"]), [], galleons([48, "North"])])).toEqual([0]);
+  });
+
+  it("rings for another ship already inside 60 tiles", () => {
+    expect(ringScans([galleons([50, "North"]), [], galleons([45, "South"])])).toEqual([0, 2]);
+    expect(ringScans([galleons([50, "North"]), galleons([50, "South"])])).toEqual([0, 1]);
+    expect(ringScans([galleons([50, "North"]), galleons([55, "West"])])).toEqual([0, 1]);
+    // The same ship passing close by swings through the compass without ringing again (capture 233551)
+    const pass: Array<[number, string]> = [[33, "Northwest"], [8, "West"], [19, "Northwest"], [37, "Northeast"], [50, "East"], [61, "Southeast"]];
+    expect(ringScans(pass.map((at) => galleons(at)))).toEqual([0]);
+  });
+
+  it("rings once for a contact hovering at 60 tiles", () => {
+    // A galleon steady at 40 t and a carrack wobbling between 61 and 60 t: its first sighting, its first crossing
+    const scans = Array.from({ length: 8 }, (_, i): Array<[string, number, string]> => [
+      ["a galleon", 40, "North"],
+      ["a carrack", 61 - (i % 2), "East"],
+    ]);
+    expect(ringScans(scans)).toEqual([0, 1]);
+    // Alone: rings again only after it has been out past 70 tiles
+    expect(ringScans([61, 60, 61, 60, 75, 58].map((d) => galleons([d, "East"])))).toEqual([0, 1, 5]);
+  });
+
+  it("rings on the captured player-ship pass where harness/boat_alarm.py does", () => {
+    // Capture 20261230_233551: a galleon closes from 115 t to 8 t and passes, one empty scan, a carrack appears
+    let st: PlayerShipAlarmState = { active: false, count: 0, closest: null, lastSeenT: null };
+    const rang: number[] = [];
+    SPYGLASS.player_ship_pass.scans.forEach((scan, i) => {
+      const spy = parseSpyglassGump(capturedGump(GUMP_SPYGLASS, scan), { x: 0, y: 0, z: -2, t: scan.t }, scan.t);
+      // The effect in App.tsx steps on every render: the same scan again must not ring
+      for (const again of [false, true]) {
+        const r = stepPlayerShipAlarm(st, spy.hits, scan.t);
+        st = r.next;
+        if (r.fire) rang.push(again ? 1000 + i : i);
+      }
+    });
+    // 0 first sighting, 4 inside 60 tiles, 12 the carrack, 15 a galleon 151 t NW 6 s after one 118 t NE
+    expect(rang).toEqual([0, 4, 12, 15]);
+  });
 });
+
+function mkHit(kind: SpyglassHit["kind"], distance: number, name = "a galleon", direction = "Southwest"): SpyglassHit {
+  return {
+    name,
+    shortName: name,
+    kind,
+    distance,
+    direction,
+    dirShort: direction,
+    angleRad: COMPASS_ANGLES[direction.toLowerCase()]!,
+    icon: 5363,
+    hue: kind === "player_unknown" ? 1256 : 2102,
+    estX: 100,
+    estY: 100,
+  };
+}
