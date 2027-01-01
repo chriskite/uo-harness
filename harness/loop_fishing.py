@@ -78,6 +78,13 @@ DEAD_LEG_MOVE = 8.0
 DEAD_LEGS_MAX = 4
 IN_VIEW_NPC_RADIUS = 32.0
 NPC_CLOSE_DANGER_R = 22.0
+# A dodge, once begun, goes on until every NPC ship is this far off, and a Fishing Spot the ship was driven off
+# SPOT_DODGES_MAX times on the way to it is given up. Live 20261231 22:17:00-22:17:35: four dodges in 35 s on the
+# leg to one spot, each ended the moment the NPC ship was 22 tiles off and the leg went back at it, under its
+# cannons (guns to 59 %). [INFERENCE] 34 tiles: outside the 22-28 tiles the cannons were seen to reach.
+NPC_CLEAR_R = 34.0
+NPC_DODGE_MAX_S = 60.0            # a ship that keeps pace inside NPC_CLEAR_R is not fled from for ever
+SPOT_DODGES_MAX = 2
 NPC_ROUTE_LOOKAHEAD_TILES = 75.0
 NPC_ROUTE_REPLAN_R = 26.0
 DEFAULT_MAX_NETS = 8
@@ -335,6 +342,9 @@ class FishingLoop:
         self.evade_target: tuple[int, int] | None = None
         self.player_memory: list[tuple[float, tuple[float, float]]] = []  # [(expires_t, (x, y)), ...]
         self.npc_evade_until: float = 0.0
+        self._npc_dodging = False                # a dodge is under way: it ends at NPC_CLEAR_R, not at 22 tiles
+        self._npc_dodge_t0 = 0.0
+        self._spot_dodges: tuple[tuple[int, int] | None, int] = (None, 0)   # (spot, dodges on the way to it)
         self.last_spy_scan_t: float | None = None
         self.last_replan_t: float = 0.0
         self.castaway_escort_town: str | None = None
@@ -2078,6 +2088,7 @@ class FishingLoop:
                     self.io.send(pkt)
                     if what.startswith("repair_"):
                         self.stats.repairs += 1
+                        log(f"ship repair: {what[7:]}")
                 return True
         return False
 
@@ -3219,11 +3230,28 @@ class FishingLoop:
         # 1c. Break off & steer cleanly away if any hostile NPC ship is within close danger (<= 22t);
         #     beyond 22t, proactive A* replanning (1b) curves smoothly around them without fleeing backward.
         close_npcs: list[tuple[float, float]] = []
+        npc_r = (NPC_CLEAR_R if self._npc_dodging and (now - self._npc_dodge_t0) < NPC_DODGE_MAX_S
+                 else NPC_CLOSE_DANGER_R)
         for hz in hazards:
-            if hz.kind == "npc_ship" and ocean_nav.ocean_dist(pos, (hz.x, hz.y)) <= NPC_CLOSE_DANGER_R:
+            if hz.kind == "npc_ship" and ocean_nav.ocean_dist(pos, (hz.x, hz.y)) <= npc_r:
                 close_npcs.append((hz.x, hz.y))
+        if not close_npcs or self.phase in ("to_dock", "dock"):
+            self._npc_dodging = False
         if close_npcs and self.phase not in ("to_dock", "dock"):
             self.npc_evade_until = now + 4.0
+            if not self._npc_dodging:
+                self._npc_dodging = True
+                self._npc_dodge_t0 = now
+                if self.target_spot is not None:
+                    spot = (int(self.target_spot[0]), int(self.target_spot[1]))
+                    n = self._spot_dodges[1] + 1 if self._spot_dodges[0] == spot else 1
+                    self._spot_dodges = (spot, n)
+                    if n >= SPOT_DODGES_MAX:
+                        log(f"driven off the way to Fishing Spot {spot[0]},{spot[1]} {n} times by NPC ships: "
+                            f"giving the spot up")
+                        self.recent_spots = (self.recent_spots + [self.target_spot])[-RECENT_SPOTS_MAX:]
+                        self.target_spot = None
+                        self.fisher.reset()
             if self.target_spot is not None and any(ocean_nav.ocean_dist(self.target_spot, np) <= 24.0 for np in close_npcs):
                 self.recent_spots = (self.recent_spots + [self.target_spot])[-RECENT_SPOTS_MAX:]
                 self.target_spot = None

@@ -239,7 +239,8 @@ A ship in view is a friend's when a green player (notoriety 2: guild or alliance
 ### 6.4 NPC ships
 
 - Beyond 22 tiles the cost rings and the replans of 6.2 curve the route round the ship.
-- Within 22 tiles (in any phase but `to_dock` and `dock`) the runner breaks off: a spot within 24 tiles of the ship is given up, and unless the route already leads away, a 48-tile escape is planned and sailed in `sail`; with no water away from the ship it stops rather than sail on toward it. The dodge lasts until 4 s after the ship is last within 22 tiles.
+- Within 22 tiles (in any phase but `to_dock` and `dock`) the runner breaks off: a spot within 24 tiles of the ship is given up, and unless the route already leads away, a 48-tile escape is planned and sailed in `sail`; with no water away from the ship it stops rather than sail on toward it.
+- A dodge, once begun, lasts until every NPC ship is more than 34 tiles off (`NPC_CLEAR_R`; for 60 s at most, then 22 tiles again) and 4 s more. A Fishing Spot the ship is driven off twice, on the way to it or at it, is given up. Live 2026-12-31 the dodge ended at 22 tiles and the leg to the spot went straight back under the cannons, four times in 35 s.
 - NPC ships are never attacked, and their crews are never picked as targets.
 
 ### 6.5 Player ships

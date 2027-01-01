@@ -783,6 +783,40 @@ class TestLoopFishing(unittest.TestCase):
             lf.ocean_nav.ocean_dist((260, 240), (246, 245)) + 15.0,
         )
 
+    def test_npc_dodge_lasts_until_the_ship_is_clear_and_a_spot_is_given_up_the_second_time(self):
+        """Live 20261231 22:17:00-22:17:35: four dodges in 35 s on the leg to one spot, each over as soon as the
+        NPC ship was 22 tiles off, and the leg went back at it under its cannons."""
+        st = _aboard_ready(_ship_state(300, 240, facing=6))
+        npc = st["world"]["boats"]["0x76B69726"] = {"x": 281, "y": 240, "z": -5, "facing": 0, "moving": 0, "speed": 38}
+        st["world"]["tracking"]["arrow"] = {"x": 140, "y": 240, "z": -5, "text": "[Spyglass] A Fishing Spot"}
+        io = ScriptedIO(st)
+        now = [1000.0]
+        runner = _runner(io, now=now)
+        runner.own_ship_serial = SHIP
+        runner.last_spy_open_t = now[0]
+        runner.phase, runner.target_spot = "to_spot", (140, 240)
+        runner.route, runner.route_idx, runner.route_goal = [(200, 240), (150, 240)], 0, (150, 240)
+
+        def drive(seconds):
+            for _ in range(int(seconds / lf.TICK_S)):
+                s, evs = runner.io.poll()
+                runner.step_once(s, evs, now[0])
+                now[0] += lf.TICK_S
+            return runner.phase
+
+        self.assertEqual(drive(1.0), "sail")                 # 19 tiles off: the leg is broken off
+        npc["x"] = 272                                       # 28 tiles off: inside cannon reach still
+        self.assertEqual(drive(6.0), "sail")                 # ... so not back onto the leg to the spot
+        self.assertEqual(runner.target_spot, (140, 240))
+        npc["x"] = 260                                       # 40 tiles off: clear, the spot is sailed for again
+        self.assertEqual(drive(6.0), "to_spot")
+        npc["x"] = 281                                       # driven off the same leg a second time
+        drive(1.0)
+        self.assertIsNone(runner.target_spot)
+        self.assertIn((140, 240), runner.recent_spots)
+        npc["x"] = 200                                       # the NPC ship gone: the arrow's spot is not taken up again
+        self.assertEqual(drive(8.0), "sail")
+
     def test_proactive_npc_route_replan_bends_around_ahead_npc_during_sail(self):
         """When an NPC ship sits 45t straight ahead on an active `sail` route (beyond the 22t
         close-evasion radius), proactive route checking must replan a curved detour around it

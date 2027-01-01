@@ -15755,6 +15755,11 @@ change takes effect at the proxy's next restart.
   the fix: 5 nets, supplies ok.
 - The lifts and drops of the run (session `20261231_213615`, 23 drops into the Hold, 19 into the pack, 2 onto the safe)
   moved only items created at sea: no kit went into the Hold.
+- **Driven off one leg four times in 35 s** (22:17:00-22:17:35, guns to 59 %): the NPC-ship dodge ended 4 s after the
+  ship was 22 tiles off, the tracking arrow still pointed at the spot, and the leg went back at the ship. A dodge now
+  lasts until every NPC ship is 34 tiles off (`NPC_CLEAR_R`, 60 s at most) and a spot the ship is driven off twice is
+  given up (`SPOT_DODGES_MAX`). The 34 tiles are a guess [INFERENCE]: how far NPC cannons reach and how far an NPC ship
+  follows is not measured. A ship repair now logs `ship repair: hull|sails|guns`.
 - **A button press must name the gump open now.** The ship hotbars are re-sent every 3 s and the Spyglass gump every
   6 s, each time under a new serial. At 22:00:51.19 the runner pressed Mariner's Fortune on hotbar `0x090CCFC7`
   (sent 22:00:47.02) 1.17 s after the server had replaced it with `0x090CD1AD`: no answer, and the ability stayed

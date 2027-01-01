@@ -1,6 +1,6 @@
 # The playbook: how Logan plays a dungeon
 
-**Status: reviewed by the user (2026-12-15); P15, P23, P24 remain `[genre]`.** Each principle says where it comes from:
+**Status: reviewed by the user (2026-12-15); P15, P23, P24, P27 remain `[genre]`.** Each principle says where it comes from:
 **[user]** with the user's words, or **[genre]**: what players of games like this do, written from general knowledge
 and not yet confirmed for Outlands. The user's corrections replace the text; a corrected line loses its [genre] tag.
 
@@ -129,6 +129,11 @@ other way round.
   exception: only allies' (green) fights are theirs, every other player's monster is fair game. [user 2026-12-18]
   There an ally who joins a fight Logan started doesn't take it over: he finishes it, and never starts on one an ally
   had first. [user 2026-12-25]
+
+- **P27. Don't walk straight back into what just drove you off.** Once a threat has made us break off (a ship's
+  cannons, a mechanic, a pull), the plan that led into it is not picked up again until the threat is out of its
+  reach, not merely out of the radius that triggered the retreat, and the second time the same plan is broken off
+  the plan is dropped. Fishing 2026-12-31: four dodges in 35 s on one leg to a Fishing Spot. [genre]
 
 ## E. Supplies and time
 
