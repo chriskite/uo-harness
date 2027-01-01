@@ -15665,7 +15665,8 @@ file describes the behaviour below yet.
   A repair takes 10.3-11.1 s (n=7) and the hotbar reads Ready throughout; the cooldown is dropped when the fray ends (hotbar
   Ready with 30 s-2m14s of cooldown left, n=6), so the wait is min(cooldown, fray). The gump is never refreshed: close it.
 - **Net throws:** the server refuses a click up to 3.50-3.52 s after an accepted throw (~3,019 refusals) and none later;
-  the floor is 3.55 s plus a per-throw humanized draw.
+  the throws are a flat 3.55 s apart. No humanized delay on them (user 2026-12-31: "net throwing doesn't need humanized
+  delay since players use razor scripts for that"); the review's F-15 jitter was taken out again.
 - **Own weapon reach aboard: 10 tiles** (1,157 swings: 23 at 10, none farther).
 - **Net names** (the `names` events): "special fishing net[ : N]" is special; "exceptional leather fishing net",
   "fishing net", "exceptional bronzehide fishing net" are crafted. Hue never decides; a container packet carries no name, so

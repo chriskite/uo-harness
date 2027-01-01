@@ -13,7 +13,6 @@ from dataclasses import dataclass
 import boat_alarm
 import combat
 import healing
-from humanize import Human
 from ocean_nav import Hazard, ocean_dist
 
 # Gump IDs
@@ -148,11 +147,8 @@ def gump_id_int(gump: dict) -> int | None:
 # The shortest gap between two net throws the server takes: a double-click up to 3.52 s after the throw before it
 # was answered "Someone is currently fishing that spot and you must wait a few moments." (3,019 refused clicks in
 # captures 20261230_181501, _205751, _215327, _233551; the latest at 3.50, 3.50, 3.52 and 3.50 s), none later.
+# The throws keep that gap flat, with no humanized delay: players throw nets from Razor scripts (user 2026-12-31).
 THROW_CADENCE_S = 3.55
-# What each throw waits on top of it, drawn per throw (humanize.SCRIPT_MEDIAN: a harvest tool used again after the
-# last harvest's reply, at a Razor script's pace: ~0.2 s, lognormal). A flat 3.75 s put every gap of the runner's
-# 436 throws in 20261230_233551 between 3.82 and 3.92 s.
-THROW_JITTER_KIND = "dig_use"
 BUSY_BACKOFF_S = 0.65       # "Someone is currently fishing" / "You must wait to perform"
 FISHING_RANGE = 12          # verified 4..12 tiles in 20261230_181501
 CORPSE_LOOT_RANGE = 6       # verified 1..6 tiles on water/deck in 20261230_181501
@@ -444,11 +440,10 @@ class ThrowStep:
 
 class SpotFisher:
     """Manages net-throwing cadence and server feedback at one Fishing Spot. A throw follows the last by
-    `cadence_s` (the shortest gap the server takes) plus a delay `human` draws for each throw (THROW_JITTER_KIND)."""
+    `cadence_s` (the shortest gap the server takes)."""
 
-    def __init__(self, *, cadence_s: float = THROW_CADENCE_S, human: Human | None = None):
+    def __init__(self, *, cadence_s: float = THROW_CADENCE_S):
         self.cadence_s = cadence_s
-        self.human = human if human is not None else Human("normal")
         self.next_throw_t: float = 0.0
         self.throws: int = 0
         self.fished_out: bool = False
@@ -499,7 +494,7 @@ class SpotFisher:
         hit = find_spot_target(world, ref_pos, spot_pos=spot_pos)
         if hit is None:
             return None
-        self.next_throw_t = now + self.cadence_s + self.human.reaction(THROW_JITTER_KIND)
+        self.next_throw_t = now + self.cadence_s
         self.throws += 1
         self.need_closer = False
         return hit[0]

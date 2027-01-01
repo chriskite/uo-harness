@@ -294,7 +294,7 @@ class FishingLoop:
         self.human = human if human is not None else Human("normal")
 
         self.helm = boat_ctl.BoatHelm()
-        self.fisher = fs.SpotFisher(human=self.human)
+        self.fisher = fs.SpotFisher()
         self.sustain = fc.BoaterSustain()
         self.repair_clock = fc.RepairClock()      # one per voyage: no kit opened while a repair is at work
         self.stats = FishingStats()

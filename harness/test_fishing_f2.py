@@ -2,7 +2,6 @@
 import copy
 import json
 import os
-import statistics
 import sys
 import unittest
 
@@ -12,7 +11,6 @@ sys.path.insert(0, HERE)
 import fishing_combat as fc  # noqa: E402
 import fishing_spot as fs  # noqa: E402
 import healing  # noqa: E402
-from humanize import Human  # noqa: E402
 
 with open(os.path.join(HERE, "testdata", "ship_gumps.json"), encoding="utf-8") as _f:
     SHIP_GUMPS = json.load(_f)
@@ -144,7 +142,7 @@ class TestFishingSpot(unittest.TestCase):
     def test_spot_fisher_cadence_backoff_and_exhaustion(self):
         w = _base_world()
         w["items"]["0x74D5E7E6"] = {"graphic": 0x683E, "x": 4172, "y": 1271, "z": -5}
-        fisher = fs.SpotFisher(cadence_s=3.75, human=Human("off"))
+        fisher = fs.SpotFisher(cadence_s=3.75)
 
         self.assertEqual(fisher.next_throw(w, (4172, 1278), 100.0), 0x74D5E7E6)
         self.assertIsNone(fisher.next_throw(w, (4172, 1278), 102.0))  # within cadence
@@ -670,23 +668,6 @@ class TestNetsAndThrows(unittest.TestCase):
         w["items"]["0x40000014"]["name"] = "unidentified chainmail skirt"
         self.assertEqual(fs.unnamed_loot(w, ME), [])
         self.assertIn((0x40000014, 1, LOOT_BAG), fs.plan_hold_dump(w, ME, HOLD, loot_bag_serial=LOOT_BAG))
-
-    def test_net_throw_interval_is_jittered_above_the_servers_cycle(self):
-        """F-15: never under the gap the server takes, and never the same gap twice in a row."""
-        w = _base_world()
-        w["items"]["0x74D5E7E6"] = {"graphic": 0x683E, "x": 4172, "y": 1271, "z": -5}
-        fisher = fs.SpotFisher(human=Human("normal", seed=7))
-        gaps, now = [], 100.0
-        for _ in range(300):
-            self.assertEqual(fisher.next_throw(w, (4172, 1278), now), 0x74D5E7E6)
-            gaps.append(fisher.next_throw_t - now)
-            self.assertIsNone(fisher.next_throw(w, (4172, 1278), fisher.next_throw_t - 0.01))
-            now = fisher.next_throw_t
-        self.assertGreater(min(gaps), fs.THROW_CADENCE_S)
-        self.assertLess(max(gaps), fs.THROW_CADENCE_S + 0.6)
-        self.assertEqual(len(set(gaps)), len(gaps))
-        self.assertGreater(statistics.pstdev(gaps), 0.02)
-        self.assertAlmostEqual(statistics.median(gaps), fs.THROW_CADENCE_S + 0.2, delta=0.03)
 
     def test_messages_in_a_bottle_have_a_home_after_the_crate_is_unpacked(self):
         """F-17: what the Hold list sends home, Logan's drop-off puts in the chest."""
