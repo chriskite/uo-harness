@@ -40,7 +40,7 @@ Map the user's shift instructions to `loop_fishing.py` flags (the full list: `py
 - Default: `./ctl.cmd --char "Logan Wolf" run fishing -- --dock dtf --ship "Prom Night" --max-nets 8 --hold-cap 100`
   (these four are the defaults; a bare `run fishing` is the same run).
 - Specific launch dock (e.g. "launch from Winter Harbor"): `--dock "Winter Harbor"`. The dock needs a rune in DTF's
-  `Public Dockmasters` or `Alliance Dockmasters 2` tome. There is no `--dock auto`.
+  `Public Dockmasters` or `Alliance Dockmasters 2` tome.
 - Short trial (e.g. "1 spot test" or "one crate"): `--max-spots 1` or `--max-crates 1`. At the limit the ship docks
   and the run ends at home.
 - Timed voyage (e.g. "for 45 minutes"): `--max-min 45`. The ship heads for a dock at the limit; it ends later, at home.

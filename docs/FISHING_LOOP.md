@@ -46,7 +46,7 @@ Status: the runner (`harness/loop_fishing.py` with `ocean_nav.py`, `boat_ctl.py`
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--dock DOCK` | `dtf` | The Dockmaster to launch from when the run starts ashore. `dtf` (also `guild`, `bigdockenergy`, `allied_dtf_gh`) is the DTF Guild House. Anything else is matched against the Dockmaster list by exact id, exact name, or all of its words (`"Winter Harbor"`, `pub_southreach_inn`). There is no `auto`. |
+| `--dock DOCK` | `dtf` | The Dockmaster to launch from when the run starts ashore. `dtf` (also `guild`, `bigdockenergy`, `allied_dtf_gh`) is the DTF Guild House. Anything else is matched against the Dockmaster list by exact id, exact name, or all of its words (`"Winter Harbor"`, `pub_southreach_inn`). |
 | `--ship SHIP` | `Prom Night` | The ship's name in the Dockmaster menu (a substring match, case-blind). |
 | `--max-nets N` | `8` | Special Fishing Nets (backpack plus Hold) at which the ship heads for a Shipping Crate. |
 | `--hold-cap N` | `100` | Hold item count at which the ship heads for a Shipping Crate. |
@@ -553,16 +553,12 @@ Each change of plan is published to the proxy's state port (`Link.intent`; nothi
 
 ## 15. Not built
 
-- **A shift of several voyages in one run:** a run ends at home after its one Dock Ship; the Seer starts the next run. Not to be built (user, 2026-12-31).
-- **`--dock auto`:** there is no such value; it fails with "no friendly dockmaster matches 'auto'" and the run aborts. Name the dock, or use `dtf`. Not to be built (user, 2026-12-31).
 - **Launching from a Dockmaster that has no rune in DTF's two dock tomes** (one known only from `harness.db`): the run aborts before travel. Such a dock is still used for Shipping Crates and docking at sea. The decision "any friendly Dockmaster" stands.
-- **A crew check in combat:** nothing reads the Crew hotbar `0x66B1ACF3`; `[ReadyCrew` is said once, in the startup after a launch, and not at all when the run starts aboard. Not to be built (user, 2026-12-31).
 - **Fishing Codex abilities `[Rouse`, `[Scourge`, `[Buoy`:** not sent (deferred by the user, 2026-12-30). Only Mariner's Fortune is pressed.
 - **A cost for lawless waters:** routes do not avoid the Corpse Creek region; only its dock and Castaways bound for it are excluded.
 - **A patrol tour with a 20-minute memory:** patrol picks one waypoint at a time and remembers its last 24 positions, with no clock.
 - **A loot bag in the Hold for unidentified items:** they go into the Hold itself.
 - **Reading "You have caught: ..." lines:** exotic fish are found by graphic in the backpack; anything else that is caught is dumped only if the allowlist or its name covers it.
-- **Episode fields** for gold and doubloons banked, NPC-ship encounters, hull damage taken, and repair kits, spyglasses or nets consumed: not recorded. The row holds the fields of 14.4. Not to be built (user, 2026-12-31).
 - **Job events `hull_low` and `death`:** not posted. A low hull shows as repairs and, below 45%, as the `critical hull` dock reason in the log; a death is a juncture only.
 - **`out_of_supplies` at sea:** the juncture is posted only ashore before a launch. At sea, low supplies dock the ship and the run ends `restock`; if the shelf cannot fill the loadout, the next run's launch check reports it.
 - **Detecting or stopping Razor scripts:** the runner does neither; the user stops them before a shift.
