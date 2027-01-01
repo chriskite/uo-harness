@@ -35,7 +35,7 @@ from dataclasses import dataclass, field, replace
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import actions  # noqa: E402
-from agent_link import SERVER_QUIET_S, Abort, Link, Mover, WalkFailed, log, serial_of  # noqa: E402
+from agent_link import SERVER_QUIET_S, Abort, GatePaused, Link, Mover, WalkFailed, log, serial_of  # noqa: E402
 from humanize import Human  # noqa: E402
 import alerts  # noqa: E402
 import boat_alarm  # noqa: E402
@@ -71,6 +71,8 @@ SPOT_SEEN_MARGIN = 10.0           # a spot this much farther from a sighted play
 SPOT_ARRIVAL_R = 5.5
 CORPSE_LOOT_REACH = 3.5
 DOCK_ARRIVAL_R = 5.0
+LANDING_ARRIVAL_R = 3.0           # a castaway's landing (fs.CASTAWAY_LANDINGS) lies 5 tiles and more past the zone's line
+LANDING_WAIT_S = 1.5              # 'arrived home!' comes within a tile of the line: the ship lies still this long for it
 WAYPOINT_ARRIVAL_R = 8.0
 RECENT_SPOTS_MAX = 18
 VISITED_PATROL_MAX = 24
@@ -272,8 +274,19 @@ class _TapIO:
     def __init__(self, inner, sink):
         self._inner = inner
         self._sink = sink
+        self.at_sea = lambda: False
+
+    def arm_gate(self, pkt: bytes | None = None):
+        """At sea an action the user's pause refuses is dropped with the rest of its tick (Link.end_on_pause:
+        GatePaused, caught in run()), not sent when the gate reopens: by then he may have sailed or docked the ship.
+        Live 20270101 01:15:48 the runner asked for Terran's Dockmaster and the Hold from Logan's House. The drop of a
+        lifted item (0x08, 0x13) is waited out, or the item would stay on the cursor."""
+        link = getattr(self._inner, "link", None)
+        if hasattr(link, "end_on_pause"):
+            link.end_on_pause = self.at_sea() and (pkt is None or pkt[0] not in (0x08, 0x13))
 
     def send(self, pkt: bytes):
+        self.arm_gate(pkt)
         self._inner.send(pkt)
 
     def poll(self):
@@ -462,6 +475,7 @@ class FishingLoop:
         self._dock_crated: bool = False             # this stop at a dock has sent its Shipping Crate
         self._castaway_arrived: bool = False        # stopped at the castaway's town dock (its dump under way)
         self._castaway_stalls: dict[int, int] = {}  # castaway -> deliveries given up at the helm's stall limit
+        self._castaway_stops: dict[int, int] = {}   # castaway -> stops made for it (its dock, then the landings)
         self._tick_t0: float = 0.0                  # when this tick began (the loot's time budget)
         self._cut_tries: dict[int, int] = {}        # exotic fish -> cuts that left it whole
         self._heavy_unloaded_t: float | None = None  # a heavy pack was unloaded at sea at this time
@@ -1913,20 +1927,36 @@ class FishingLoop:
         pos: tuple[int, int],
         hazards: list[ocean_nav.Hazard],
     ) -> bool:
-        """Route to the closest safe (non-Corpse-Creek) Dockmaster for `town`."""
+        """Route to the closest safe (non-Corpse-Creek) Dockmaster for `town` (the crate leaves there), and after a
+        stop that did not bring the castaway home to the town's landings (fs.CASTAWAY_LANDINGS), one after the
+        other; after the last one the delivery is off."""
         if fs.is_lawless_town(town):
             self.skipped_castaways.add(ca.serial)
             log(f"skipping castaway 0x{ca.serial:08X} bound for lawless {town}")
             return False
-        pick = boat_dock.pick_town_dock(
-            town, pos, self.om, mem_con=self.mem.con if self.mem else None, exclude_lawless=True,
-            reachable=lambda ap_c: self._route_to(pos, ap_c, hazards),
-        )
-        if pick is None:
-            return False
-        town_dm, ap = pick
-        if (self.route_goal != ap or not self.route) and not self._route_to(pos, ap, hazards):
-            return False
+        stops = self._castaway_stops.get(ca.serial, 0)
+        if stops == 0:
+            pick = boat_dock.pick_town_dock(
+                town, pos, self.om, mem_con=self.mem.con if self.mem else None, exclude_lawless=True,
+                reachable=lambda ap_c: self._route_to(pos, ap_c, hazards),
+            )
+            if pick is None:
+                return False
+            town_dm, ap = pick
+            if (self.route_goal != ap or not self.route) and not self._route_to(pos, ap, hazards):
+                return False
+            where = town_dm["name"]
+        else:
+            town_dm, landings = None, fs.CASTAWAY_LANDINGS.get(town, ())
+            while stops <= len(landings) and not self._route_to(pos, landings[stops - 1], hazards):
+                stops += 1
+            self._castaway_stops[ca.serial] = stops
+            if stops > len(landings):
+                log(f"castaway 0x{ca.serial:08X} did not go home at {town}: delivery off")
+                self.skipped_castaways.add(ca.serial)
+                return False
+            ap = landings[stops - 1]
+            where = f"guard zone at {ap[0]},{ap[1]}"
         self._castaway_arrived = False
         self.castaway_escort_town = town
         self.castaway_dock = town_dm
@@ -1935,7 +1965,20 @@ class FishingLoop:
         self.target_spot = None
         self.fisher.reset()
         self.phase = "castaway"
-        log(f"escorting castaway 0x{ca.serial:08X} -> {town} ({town_dm['name']})")
+        log(f"escorting castaway 0x{ca.serial:08X} -> {town} ({where})")
+        return True
+
+    def _castaway_home(self, pos: tuple[int, int], own_ser: int | None) -> bool:
+        """True when the castaway being delivered has gone home: 'arrived home!' was heard (the sink has counted it)
+        or it has left the ship, counted here."""
+        st, _ = self.io.poll()
+        if self.castaway_serial is None or self.castaway_escort_town is None:
+            return True
+        if self.castaway_serial in {c.serial for c in self._castaways(st["world"], pos, own_ser) if c.aboard}:
+            return False
+        self.stats.castaways_rescued += 1
+        self._job_event("castaway_rescued", town=self.castaway_escort_town)
+        self.castaway_escort_town = self.castaway_serial = None
         return True
 
     def _dock_without_dockmaster(self, dm: dict, pos: tuple[int, int], now: float) -> str:
@@ -3237,6 +3280,7 @@ class FishingLoop:
             self.helm.reset()
             self.route, self.route_idx = [], 0
             self._spy_pending = None
+            self._castaway_arrived = False
             log("agent gate open again; resuming")
         if self._wind_down_lifted:
             # the break is behind us: the dock trip it alone was for is off (another reason picks its dock again
@@ -3959,7 +4003,8 @@ class FishingLoop:
                 at_town_dm = (dm is not None and dm_in_view is not None
                               and ocean_nav.ocean_dist(pos, (dm["x"], dm["y"])) <= 14.0)
                 arrived, stall_abort = (True, False) if at_town_dm else self._sail_along_route(
-                    pos, own_boat, hazards, now, final_arrival_r=DOCK_ARRIVAL_R,
+                    pos, own_boat, hazards, now,
+                    final_arrival_r=DOCK_ARRIVAL_R if dm is not None else LANDING_ARRIVAL_R,
                 )
             if stall_abort and not arrived and self.castaway_serial is not None:
                 # given up at the helm's stall limit: planned once more (section 8), then this delivery is off,
@@ -3971,7 +4016,9 @@ class FishingLoop:
                     self.skipped_castaways.add(self.castaway_serial)
             if arrived or stall_abort:
                 self._stop_ship(now)
-                if arrived and dm is not None:
+                if arrived and dm is None:
+                    self.sleep(LANDING_WAIT_S)
+                elif arrived:
                     # Wait briefly in case Guard Zone already completed escort; then open town Dockmaster (#12655)
                     if not self.cfg.dry_run:
                         # the pack goes to the Hold first, a few items a tick: the crate this stop ships leaves
@@ -3986,13 +4033,8 @@ class FishingLoop:
                         except Exception as e:
                             log(f"castaway town dockmaster open failed: {e}")
                         self.sleep(0.4)
+                        self._castaway_home(pos, own_ser)
                         st_d, _ = self.io.poll()
-                        # If escort wasn't already tallied by 'arrived home!', count it when castaway left our ship
-                        if self.castaway_escort_town is not None and self.castaway_serial is not None:
-                            aboard_now = {c.serial for c in self._castaways(st_d["world"], pos, own_ser) if c.aboard}
-                            if self.castaway_serial not in aboard_now:
-                                self.stats.castaways_rescued += 1
-                                self._job_event("castaway_rescued", town=self.castaway_escort_town)
                         self._piggyback_shipping_crate(st_d, me, pos, dm, now)
                         # the town Dockmaster's gump we opened for the escort, when no crate closed it: left
                         # open it would be answered at the next dock, from far away
@@ -4005,6 +4047,9 @@ class FishingLoop:
                             self.stats.castaways_rescued += 1
                             self._job_event("castaway_rescued", town=self.castaway_escort_town)
                         self._piggyback_shipping_crate(st, me, pos, dm, now)
+                if arrived and not self.cfg.dry_run and not self._castaway_home(pos, own_ser):
+                    # still aboard: on to the town's next landing (_start_castaway_delivery, section 8)
+                    self._castaway_stops[self.castaway_serial] = self._castaway_stops.get(self.castaway_serial, 0) + 1
                 self._castaway_arrived = False
                 self.castaway_escort_town = None
                 self.castaway_dest = None
@@ -4526,13 +4571,24 @@ class FishingLoop:
                 self.end_reason = "dry_run_ashore"
             else:
                 self.phase = "sail"
-                while True:
-                    now = self.clock()
-                    res = self.step_once(st, evs, now)
-                    if res in ("done", "stopped"):
-                        break
-                    self.sleep(TICK_S)
-                    st, evs = self.io.poll()
+                self.io.at_sea = lambda: self.phase != "dock"      # dock: its steps and the home's wait a pause out
+                try:
+                    while True:
+                        now = self.clock()
+                        self.io.arm_gate()
+                        try:
+                            res = self.step_once(st, evs, now)
+                        except GatePaused:
+                            log("agent gate paused: the action it refused is dropped; sending nothing until it reopens")
+                            self._gate_held = "paused"
+                            res = self.phase
+                        if res in ("done", "stopped"):
+                            break
+                        self.sleep(TICK_S)
+                        st, evs = self.io.poll()
+                finally:
+                    self.io.at_sea = lambda: False
+                    self.io.arm_gate()
         except EndAshore as e:
             self.end_reason = e.reason
             self._set_intent(f"Not launching ({e.reason.replace('_', ' ')}): {e}", "stopped")

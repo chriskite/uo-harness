@@ -784,6 +784,23 @@ CASTAWAY_TOWNS = (
 )
 
 
+# Where a Castaway goes home: water inside the town's guard zone, a few tiles past the line it was crossed at. Each of
+# the four rescues at lawful towns on record (ship's tracks of 2026-12-30 to 2027-01-01) ended as the ship crossed it; the
+# Dockmaster's context menu completed none (live 20270101 01:12:46-01:13:36, Terran: opened a dozen times from 8 tiles).
+# Terran's and Anchor's Rest's lie 120-130 tiles from the dock. The zones are not in the client data. [INFERENCE] for the
+# towns marked so: the reachable water nearest to the town's bank or to a tile known to be guarded.
+CASTAWAY_LANDINGS: dict[str, tuple[tuple[int, int], ...]] = {
+    "Terran": ((660, 1426),),
+    "Anchor's Rest": ((3790, 577),),
+    "Shelter Island": ((1943, 2645),),
+    "Prevalia": ((2020, 1636),),
+    "Horseshoe Bay": ((2025, 2139), (2033, 2170)),      # [INFERENCE]
+    "Outpost": ((3069, 600), (3092, 573)),              # [INFERENCE]
+    "Andaria": ((2247, 773), (2213, 455)),              # [INFERENCE]
+    "Cambria": ((1837, 3164), (1796, 2871)),            # [INFERENCE]
+}
+
+
 def parse_castaway_town(text: str | None) -> str | None:
     """Extract a Castaway's destination town from a single-click label or speech line
     (e.g. 'Kelsey the castaway (Prevalia)' or 'Please take me to Horseshoe Bay!')."""
