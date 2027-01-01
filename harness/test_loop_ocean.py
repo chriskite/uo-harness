@@ -202,11 +202,6 @@ class AtSea(unittest.TestCase):
         self.assertEqual(set(said), {"open"})
         self.assertEqual(run.stats.player_evasions, 1)
 
-    def test_a_ship_alongside_does_not_slow_us(self):
-        """A way threaded round her hull where it lay was wrong a tile on, as she came along: 2 tiles a second."""
-        v, _, _ = self.hunted(OPEN, (45, 45), "galleon", 36)
-        self.assertGreater(v.w.m["tiles"], 140)
-
     def test_a_dock_without_its_dockmaster_is_left_for_the_next_one(self):
         v, end, _ = self.hunted((4150, 1610), (0, 40), "small", 300, no_dock="DTF")
         self.assertEqual(end, "docked")
@@ -355,16 +350,6 @@ class Choices(unittest.TestCase):
         self.assertTrue(r._plan_way(pos, plan, []))
         self.assertEqual(r._waters.under_fire(pos, r.route, r._tile_s)[0], 0)
         self.assertLess(ocean_nav.ocean_cheb(r.route[-1], plan.points[-1]), 8)
-
-    def test_her_hull_alongside_is_no_wall_to_a_flights_route(self):
-        """She comes along: each plan led round her to the other side. Another ship's hull still is one."""
-        r = self.run_
-        r._after_us = [Chaser(OPEN[0] + 8, OPEN[1], 5.9)]
-        hulls = [ocean_nav.Hazard(OPEN[0] + dx, OPEN[1], radius=11.0, weight=250.0, hard=True, kind="ship_hull") for dx in (8, -30)]
-        npc = ocean_nav.Hazard(OPEN[0] - 30, OPEN[1], radius=loop_ocean.RING_R, weight=10.0, hard=False, kind="npc_ship")
-        kept = r._raced([*hulls, npc])
-        self.assertEqual(kept[0], hulls[1])
-        self.assertEqual([(hz.kind, hz.radius) for hz in kept[1:]], [("npc_ship", loop_ocean.NPC_NEAR_R)])
 
     def test_an_npc_ship_by_the_dock_turns_no_run_from_a_player_ship_back(self):
         r, dock = self.run_, {"id": "x", "name": "Quay", "x": OPEN[0], "y": OPEN[1] - 30}

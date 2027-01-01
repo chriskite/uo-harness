@@ -192,10 +192,9 @@ class Pilot:
 
     # ------------------------------------------------------------ a tick
     def step(self, pos, facing: int, legs, *, arrival_r: float, final: bool, room: HullRoom | None, foes=(),
-             open_water: bool = False, now: float, company: bool = False) -> HelmAction:
+             open_water: bool = False, now: float) -> HelmAction:
         """The command for a ship at `pos` bound along `legs` (waypoints from the next one on). `final`: the next one is
-        the last, and the ship stops within `arrival_r` tiles of it. `open_water`: nothing solid within OPEN_TILES.
-        `company`: a ship keeps beside us wherever we go."""
+        the last, and the ship stops within `arrival_r` tiles of it. `open_water`: nothing solid within OPEN_TILES."""
         facing &= 6
         if now - self._asked_t > AWAY_S:
             # someone else had the ship meanwhile (a stop to fish, loot, board): what was under way then says nothing now
@@ -211,7 +210,7 @@ class Pilot:
         stalled = self._watch(pos, facing, now)
         if self._turn_t is not None:
             return HelmAction(waiting_turn=True, stalled=stalled)
-        cmd = self._next(pos, facing, legs, arrival_r, room, foes, open_water, now, company=company,
+        cmd = self._next(pos, facing, legs, arrival_r, room, foes, open_water, now,
                          beset=any(ocean_cheb(pos, (f.x, f.y)) <= BESET_R for f in foes))
         if cmd is None:
             if not stalled:
@@ -273,11 +272,9 @@ class Pilot:
 
     # ------------------------------------------------------------ which command
     def _next(self, pos, facing, legs, arrival_r: float, room, foes, open_water: bool, now: float,
-              beset: bool = False, company: bool = False) -> str | None:
+              beset: bool = False) -> str | None:
         if self._thread:
-            # (a thread laid round where such a ship lies now is wrong a tile on, and laid again each time it was: ours
-            # crept beside her under her guns)
-            cmd = self._along_thread(pos, facing, legs, arrival_r, room, now, again=not company)
+            cmd = self._along_thread(pos, facing, legs, arrival_r, room, now)
             if cmd is not None:
                 self._best = (*self._best[:2], now)     # (a thread may lead away first)
                 self._look_along(pos, cmd)
