@@ -108,8 +108,26 @@ WAIT_R, WAIT_MAX_S = 30.0, 180.0  # a slow ship that cannot be nearer than this 
                                   # this long. From here she needs 3 s to her guns, and a ship that has lain still is docked
                                   # in two
 WORTH_A_CRATE = 20                # things in the Hold, or a single special net, that a Shipping Crate is sent for in passing
+KEEP_LOG_WAIT_MS = 200            # another process writing to the store is waited for no longer under way: nothing steers meanwhile
+HUNT_S, HUNT_GAP_S = 35.0, 10.0   # a flight this long was from a ship that hunts us: a passer-by's ended within 30 s (34 flights
+                                  # in the simulator), a hunter's went on for 41 and more, all but one. A gap under the second: the same
 LURE = False                      # draw an NPC ship off a spot (--lure)
 HARBOUR_IN_R = 30                 # this near its dock a flight is a docking like any other
+
+
+class _Thrower(fs.SpotFisher):
+    """The base's, telling `thrown` the tile of each prop a net goes to."""
+
+    def __init__(self, thrown):
+        super().__init__()
+        self._thrown = thrown
+
+    def next_throw(self, world, *a, **kw):
+        prop = super().next_throw(world, *a, **kw)
+        if prop is not None:
+            it = world["items"][f"0x{prop:08X}"]
+            self._thrown((it["x"], it["y"]))
+        return prop
 
 
 class OceanLoop(FishingLoop):
@@ -164,6 +182,7 @@ class OceanLoop(FishingLoop):
         self._options: list[dict] = []           # what was weighed for it, best first
         self._angler = fisher.FisherProfile()
         self._throw_watch = fisher.ThrowWatch(self._angler)
+        self.fisher = _Thrower(self._throw_watch.at)
         self._throws: list[fisher.Throw] = []    # not stored yet
         self._sectors = fishing_opt.SectorWatch(self._water)
         self._voyage, self._kept_t = f"voyage-{self.wall():.0f}", self.clock()
@@ -171,43 +190,57 @@ class OceanLoop(FishingLoop):
         if self.mem is not None:
             try:
                 known = fishing_opt.sectors(self.mem.con, self.wall())
+                self._angler.recall(self.mem.con, self.mem.char_serial)
             except sqlite3.Error as e:
                 log(f"the ocean's record can't be read, searching as if there were none: {e}")
-        self._rich = fishing_opt.Richness(known, random.Random(self._voyage))
+        self._rich = fishing_opt.richness(known, random.Random(self._voyage))
+        self._fled: tuple = (None, -math.inf, -math.inf)    # the last flight: from where (None once it is noted), since, until
 
     # ------------------------------------------------------------ what later voyages go by
     def observe_events(self, evs, times=None, st=None) -> None:
-        batch = self._last_batch
+        # (a helper's events come twice: from its poll, and in the list it fills)
+        new = [(e, times and times[i] or self.wall()) for i, e in enumerate(evs or ()) if id(e) not in self._seen_events]
         super().observe_events(evs, times, st)
-        if not evs or evs is batch:
-            return
-        now = self.wall()
-        if self.target_spot is not None:
-            self._throw_watch.at(self.target_spot)
-        for e in evs:
-            self._angler.hear(e, now)
-            th = self._throw_watch.hear(e, now)
+        for e, t in new:
+            self._angler.hear(e, t)
+            th = self._throw_watch.hear(e, t)
             if th is not None:
                 self._throws.append(th)
 
     def _tick(self, st, evs, now: float) -> str:
         res = super()._tick(st, evs, now)
         self._angler.observe(st["world"], (), self.wall())
-        if now - self._kept_t >= KEEP_LOG_S:
-            self._keep_log()
+        if self._flight is not None:
+            at, since, until = self._fled
+            if now - until > HUNT_GAP_S:
+                at, since = self._helm_pos, now
+            if at is not None and now - since >= HUNT_S:
+                self._sectors.hunted.append(at)
+                at = None
+            self._fled = at, since, now
+        elif now - self._kept_t >= KEEP_LOG_S:
+            self._keep_log(KEEP_LOG_WAIT_MS)
         return res
 
-    def _keep_log(self) -> None:
+    def _keep_log(self, wait_ms: int | None = None) -> None:
+        """Stores what this voyage has found. `wait_ms`: how long for another's write (None: as long as the store's other
+        writes wait); what can't be stored now is stored the next time."""
         self._kept_t = self.clock()
         if self.mem is None or self.cfg.dry_run:
             return
+        con = self.mem.con
+        patience = con.execute("PRAGMA busy_timeout").fetchone()[0]
         try:
+            if wait_ms is not None:
+                con.execute(f"PRAGMA busy_timeout = {wait_ms}")
             me = ((self._last_st or {}).get("movement") or {}).get("self_serial")
-            fisher.store(self.mem.con, me, self._throws, self._voyage)
+            fisher.store(con, me, self._throws, self._voyage)
             self._throws = []
-            fishing_opt.store(self.mem.con, self._voyage, self.wall(), self._sectors.rows(self.belief.coverage.looked))
+            fishing_opt.store(con, self._voyage, self.wall(), self._sectors.rows(self.belief.coverage.looked))
         except sqlite3.Error as e:
-            log(f"this voyage's record is not stored: {e}")
+            log(f"this voyage's record is not stored{'' if wait_ms is None else ' yet'}: {e}")
+        finally:
+            con.execute(f"PRAGMA busy_timeout = {patience}")
 
     def run(self) -> dict:
         try:
@@ -438,7 +471,6 @@ class OceanLoop(FishingLoop):
         if fl is None:
             self.stats.player_evasions += 1
             self._job_event("player_ship_evade", pos, count=len(chasers))
-            self._sectors.hunted.append((chasers[0].x, chasers[0].y))
             self._lure = self.target_corpse = None
             self._dodging, self._dodge_goal, self._closing_in, self._evade_direct = False, None, False, False
             self.route, self.route_idx, self.route_goal = [], 0, None
@@ -846,7 +878,7 @@ class OceanLoop(FishingLoop):
                     continue
                 if any(ocean_dist((x, y), v) < 20 for v in self.visited_patrol[-3:]):
                     continue                # one we were at, or had no route to
-                new = self.belief.coverage.fresh((x, y), radius, t) * self._rich.at(x, y)
+                new = self.belief.coverage.fresh((x, y), radius, t, worth=self._rich)
                 s = new / (dist * 0.17 + PATROL_START_S)
                 if any(ocean_dist((x, y), (hz.x, hz.y)) < hz.radius for hz in hazards):
                     s -= 1.0

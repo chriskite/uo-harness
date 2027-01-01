@@ -31,6 +31,7 @@ TARGET_SKILL = 205.0                    # the calculator's: small fish stop (1,6
 LEATHERS = {"leather": 0, "dullhide": 2, "shadowhide": 4, "copperhide": 6, "bronzehide": 8, "goldenhide": 10, "rosehide": 12,
             "verehide": 14, "valehide": 16, "avarhide": 18}
 EXCEPTIONAL_SKILL, MASTERCRAFTED_SKILL = 4, 8
+NET_USES, NET_USES_A_SKILL = 100, 6.25  # a net's throws: 100 in plain leather, the more the better its leather
 XP_A_TIER, XP_TIER_MAX = 500, 10        # the xp line's cap is 500 x (tier + 1) on tiers 0-4; higher ones unseen
 
 OUTCOMES = {"You catch a fish.": "small", "You catch a large fish.": "large", "You catch a crab.": "crab",
@@ -65,6 +66,16 @@ class FisherProfile:
         self.aspect_xp: tuple[float, float] | None = None
         self.fortune_until = -math.inf
         self._nets: set[int] = set()
+        self._net_was: Reading | None = None        # its bonus as last stored (recall)
+
+    def recall(self, con, char_serial: int | None = None):
+        """Each part as the throws on record last had it, until it is read again: no runner opens the Mastery Chain or the
+        ship's page, so what was read while someone played is all there is."""
+        for part, attr in (("fishing", "fishing"), ("links", "links"), ("harvest", "tier"), ("ship", "ship"), ("net", "_net_was")):
+            row = con.execute("SELECT t, json_extract(parts, ?1) FROM fishing_throws WHERE (?2 IS NULL OR char_serial = ?2) "
+                              "AND json_extract(parts, ?1) IS NOT NULL ORDER BY t DESC LIMIT 1", (f"$.{part}", char_serial)).fetchone()
+            if row is not None:
+                setattr(self, attr, Reading(row[1] - 3 * (part == "harvest"), row[0]))
 
     def observe(self, world: dict, events, now: float):
         """Take in a state snapshot (its open gumps too) and the events since the last one."""
@@ -125,10 +136,13 @@ class FisherProfile:
                 self.fortune_until = now + FORTUNE_S
 
     def net_bonus(self) -> float | None:
+        was = self._net_was.value if self._net_was is not None else None
         if self.leather is None:
-            return None
-        return (LEATHERS[self.leather] + EXCEPTIONAL_SKILL * self.exceptional
-                + MASTERCRAFTED_SKILL * bool(self.mastercrafted))
+            return was
+        bonus = LEATHERS[self.leather] + EXCEPTIONAL_SKILL * self.exceptional
+        if self.mastercrafted or (self.mastercrafted is None and was == bonus + MASTERCRAFTED_SKILL):
+            bonus += MASTERCRAFTED_SKILL        # (only a click shows it: the same net as on record, which had it)
+        return bonus
 
     def parts(self) -> dict[str, float | None]:
         v = lambda r: None if r is None else r.value    # noqa: E731
@@ -153,7 +167,8 @@ class FisherProfile:
     def to_json(self, now: float) -> dict:
         """The Live page's spot skill (docs/FISHING_AI.md §5.2)."""
         times = {"fishing": self.fishing and self.fishing.t, "links": self.links and self.links.t,
-                 "harvest": self.tier and self.tier.t, "ship": self.ship and self.ship.t, "net": self.net_t or None}
+                 "harvest": self.tier and self.tier.t, "ship": self.ship and self.ship.t,
+                 "net": self.net_t or (self._net_was and self._net_was.t)}
         return {"skill": self.skill(now, False), "with_fortune": self.skill(now, True), "target": TARGET_SKILL,
                 "fortune": self.fortune(now), "aspect_full": self.aspect_full(),
                 "net": None if self.leather is None else {"leather": self.leather, "exceptional": self.exceptional,
@@ -183,7 +198,8 @@ class ThrowWatch:
         self.n = 0
 
     def at(self, xy: tuple[int, int]):
-        """A Fishing Spot's prop at `xy` was clicked."""
+        """A net is thrown at a Fishing Spot's prop at `xy`. (Not where a runner is bound: it may have left for the next
+        spot before the last throw's outcome comes.)"""
         if self.spot is None or max(abs(xy[0] - self.spot[0]), abs(xy[1] - self.spot[1])) > 6:
             self.spot, self.n = xy, 0
 
@@ -204,12 +220,12 @@ class ThrowWatch:
 
 def store(con, char_serial: int | None, throws, source: str):
     """Add throws to fishing_throws; one already there (same character and moment) is left as it is."""
-    con.executemany(
-        "INSERT OR IGNORE INTO fishing_throws(t, char_serial, x, y, n, outcome, skill, fortune, parts, source) "
-        "VALUES(?,?,?,?,?,?,?,?,?,?)",
-        [(th.t, char_serial or 0, th.x, th.y, th.n, th.outcome, th.skill, int(th.fortune), json.dumps(th.parts), source)
-         for th in throws])
-    con.commit()
+    with con:           # (rolled back when the store is locked: a transaction left open reads the store as it was from then on)
+        con.executemany(
+            "INSERT OR IGNORE INTO fishing_throws(t, char_serial, x, y, n, outcome, skill, fortune, parts, source) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?)",
+            [(th.t, char_serial or 0, th.x, th.y, th.n, th.outcome, th.skill, int(th.fortune), json.dumps(th.parts), source)
+             for th in throws])
 
 
 def fit_small(rows) -> tuple[float, float] | None:
@@ -268,15 +284,18 @@ def main(argv=None) -> int:
     ap.add_argument("--db", default=None, help="store the throws in this memory store")
     a = ap.parse_args(argv)
     profile, rows = FisherProfile(), []
-    con = None
+    con, sailed = None, []
     if a.db:
+        import fishing_opt
         import memory
         con = memory.connect(a.db)
+        sailed = fishing_opt.voyages(con)
     for base in a.captures:
         me, ths = throws_in(base, profile)
         rows += ths
         if con is not None:
-            store(con, me, ths, os.path.basename(base))
+            # the runner's own voyages are captured too, and stored by itself
+            store(con, me, [th for th in ths if not any(t0 <= th.t <= t1 for t0, t1 in sailed)], os.path.basename(base))
         end = ths[-1].t if ths else 0.0
         n = len(ths)
         c = collections.Counter(th.outcome for th in ths)
