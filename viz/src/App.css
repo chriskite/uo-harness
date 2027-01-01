@@ -1266,6 +1266,10 @@ table.evtable {
 .ship-chip-infamy {
   color: #fdba74;
 }
+.ship-chip-infamy-unknown {
+  color: var(--muted);
+  border-style: dotted;
+}
 .ship-chip-evade {
   color: #fecaca;
   background: rgba(239, 68, 68, 0.35);

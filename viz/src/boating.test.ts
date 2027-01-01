@@ -633,14 +633,16 @@ describe("ocean belief", () => {
 
   it("says what the belief adds to a row", () => {
     const texts = (over: Partial<BeliefTrack>) => trackChips(mkTrack(over)).map((c) => c.text);
-    expect(texts({})).toEqual([]);
+    expect(texts({})).toEqual(["INF ?"]);
     expect(texts({ tier: "evade", why: "closing, 12 s off", infamy: 4, range_rate: -5.8, spread: 11.6 })).toEqual([
       "EVADE",
       "INF ≥ 4",
       "-5.8/s",
       "±12",
     ]);
-    expect(texts({ tier: "watch", range_rate: 2.1 })).toEqual(["WATCH", "+2.1/s"]);
+    expect(texts({ tier: "watch", range_rate: 2.1 })).toEqual(["WATCH", "INF ?", "+2.1/s"]);
+    expect(texts({ kind: "player_friendly", tier: "friendly" })).toEqual([]);
+    expect(trackChips(mkTrack({}))[0]!.title).toContain("does not make it safe");
     expect(texts({ kind: "npc_ship", tier: "passive_npc", range_rate: -0.4 })).toEqual(["PASSIVE"]);
     expect(texts({ kind: "npc_ship", tier: "hostile_npc" })).toEqual([]);
     const [evade, infamy] = trackChips(mkTrack({ tier: "evade", why: "red", infamy: 30 }));

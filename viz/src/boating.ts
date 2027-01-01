@@ -533,24 +533,36 @@ export function matchTracks(hits: readonly SpyglassHit[], tracks: readonly Belie
 }
 
 export interface TrackChip {
-  kind: "infamy" | "evade" | "watch" | "nearing" | "leaving" | "passive" | "spread";
+  kind: "infamy" | "infamy-unknown" | "evade" | "watch" | "nearing" | "leaving" | "passive" | "spread";
   text: string;
   title: string;
+}
+
+/** What is known of a player ship's Infamy: "INF ≥ 7", or "INF ?" when it showed no farther off than its hull would
+ *  with none, which says nothing. Null for what is no player ship, and for a friend with nothing to say. */
+export function infamyText(t: Pick<BeliefTrack, "kind" | "infamy">): string | null {
+  if (t.kind !== "player_unknown" && t.kind !== "player_infamous" && t.kind !== "player_friendly") return null;
+  if (t.infamy > 0) return `INF ≥ ${t.infamy}`;
+  return t.kind === "player_friendly" ? null : "INF ?";
 }
 
 /** What the belief adds to a contact's Spyglass row. */
 export function trackChips(t: BeliefTrack): TrackChip[] {
   const out: TrackChip[] = [];
-  const player = t.kind === "player_unknown" || t.kind === "player_infamous" || t.kind === "player_friendly";
   if (t.tier === "evade") out.push({ kind: "evade", text: "EVADE", title: t.why });
   else if (t.tier === "watch") out.push({ kind: "watch", text: "WATCH", title: t.why || "nothing says it is after us" });
   else if (t.tier === "passive_npc") out.push({ kind: "passive", text: "PASSIVE", title: t.why });
-  if (player && t.infamy > 0) {
-    out.push({
-      kind: "infamy",
-      text: `INF ≥ ${t.infamy}`,
-      title: `inferred from how far off it showed, by the wiki's wake table`,
-    });
+  const infamy = infamyText(t);
+  if (infamy !== null) {
+    out.push(
+      t.infamy > 0
+        ? { kind: "infamy", text: infamy, title: "the least its Infamy can be, inferred from how far off it showed, by the wiki's wake table" }
+        : {
+            kind: "infamy-unknown",
+            text: infamy,
+            title: "its Infamy is unknown: it has shown no farther off than its hull would with none. That does not make it safe",
+          },
+    );
   }
   if (t.range_rate !== null && Math.abs(t.range_rate) >= 0.5) {
     const nearing = t.range_rate < 0;

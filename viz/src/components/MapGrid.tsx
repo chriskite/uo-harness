@@ -26,6 +26,7 @@ import {
   parseShipHud,
   radarHitMatchesExact,
   seamX,
+  infamyText,
   shortenSpyglassName,
   spotShownExactly,
   trackHeading,
@@ -1103,7 +1104,16 @@ export function MapGrid({
             ctx.lineWidth = 1;
             ctx.stroke();
           }
-          if (t.in_view) continue;
+          const infamy = infamyText(t);
+          const caption = `${contactCaption(t.kind, shortenSpyglassName(t.name, t.kind))} ${t.distance}t${infamy ? ` · ${infamy}` : ""}`;
+          if (t.in_view) {
+            // its hull is drawn already; a player's still gets its caption
+            if (infamy !== null) {
+              const [lx, ly] = C(px, py);
+              pendingLabels.push({ text: caption, x: lx + 12, y: ly + 4, color: col.text, prio: priority(t.kind), alpha });
+            }
+            continue;
+          }
 
           ctx.fillStyle = col.stroke;
           ctx.globalAlpha = alpha * 0.45;
@@ -1143,7 +1153,7 @@ export function MapGrid({
             const off = contactMarker(t.kind, mx, my, t.kind === "fishing_spot" && t.spread > BELIEF_PINNED_TILES);
             if (t.kind !== "npc_ship" || z >= 1.2 || t.distance <= 90) {
               pendingLabels.push({
-                text: `${contactCaption(t.kind, shortenSpyglassName(t.name, t.kind))} ${t.distance}t`,
+                text: caption,
                 x: mx + off,
                 y: my + 4,
                 color: col.text,
@@ -1152,7 +1162,7 @@ export function MapGrid({
               });
             }
           } else if (isDanger) {
-            drawOffscreenChevron(px, py, `${col.tag} ${t.distance}t`, col.stroke);
+            drawOffscreenChevron(px, py, `${col.tag} ${t.distance}t${infamy ? ` · ${infamy}` : ""}`, col.stroke);
           }
         }
         ctx.restore();
