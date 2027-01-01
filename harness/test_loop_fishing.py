@@ -873,6 +873,51 @@ class TestLoopFishing(unittest.TestCase):
         self.assertEqual(runner.stats.spots_fished, 1)
         self.assertIsNone(runner.target_spot)
 
+    def test_boarded_castaway_is_not_asked_again_while_the_stopped_ship_lists_no_passenger(self):
+        """Live 20261231 22:28:40: the Castaway answered 'I thank thee!' and came aboard, but a ship stopped at a
+        spot sends no 0xF6, so its passenger list did not show him: asked three more times, then skipped."""
+        om = _synthetic_ocean()
+        st = _ship_state(240, 240, facing=0)
+        st["world"]["items"]["0x79000001"] = {
+            "graphic": 0x722C, "x": 240, "y": 234, "z": -6, "container": None, "name": "fishing spot",
+        }
+        st["world"]["mobiles"]["0x008E436C"] = {"name": "Birkita", "x": 241, "y": 234, "z": 4, "notoriety": 7}
+        st["world"]["labels"]["0x008E436C"] = "Birkita the castaway"
+
+        class BoardIO(ScriptedIO):
+            def send(self, pkt):
+                super().send(pkt)
+                if pkt and pkt[0] == 0x03 and b"I will take thee" in pkt:
+                    if st["world"]["mobiles"]["0x008E436C"]["y"] == 234:
+                        st["world"]["mobiles"]["0x008E436C"].update(x=240, y=241)   # onto our deck, no 0xF6
+                        self.next_events.append({"ev": "speech_heard", "serial": 0x008E436C,
+                                                 "text": "I thank thee! Let us return to Terran!"})
+                    else:
+                        self.next_events.append({"ev": "speech_heard", "serial": 0xFFFFFFFF, "text":
+                                                 "You must wait a moment before you may accept this passenger."})
+
+        io = BoardIO(st)
+        now = [1200.0]
+        runner = _runner(io, now=now)
+        runner.om = om
+        runner.own_ship_serial = SHIP
+        runner.phase, runner.target_spot = "fish", (240, 234)
+        runner._fish_deck_positioned = True
+        runner.fish_entered_t = 1190.0
+        runner.last_spy_open_t = now[0]
+        runner.step_once(st, [{"ev": "speech_heard", "serial": 0x008E436C, "text": "(Terran)"}], now[0])
+        now[0] += 5.0
+        runner.step_once(st, [{"ev": "speech_heard", "serial": ME, "text": "Something emerges from the water!"}],
+                         now[0])
+        for _ in range(int(12 / lf.TICK_S)):
+            now[0] += lf.TICK_S
+            s, evs = runner.io.poll()
+            runner.step_once(s, evs, now[0])
+        self.assertEqual(sum(1 for p in io.sent if p[0] == 0x03 and b"I will take thee" in p), 1)
+        self.assertNotIn(0x008E436C, runner.skipped_castaways)
+        self.assertEqual((runner.castaway_serial, runner.castaway_escort_town), (0x008E436C, "Terran"))
+        self.assertNotIn("0x008E436C", st["world"]["boats"][f"0x{SHIP:08X}"]["passengers"])
+
     def test_castaway_boarded_after_first_creature_spawn_before_spot_finishes(self):
         """Live 2026-12-31 bug: finishing a Fishing Spot despawns (0x1D) any unboarded Castaway
         standing on the spot raft. Runner must board the Castaway right after the first creature

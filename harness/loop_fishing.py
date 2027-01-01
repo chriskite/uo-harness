@@ -30,7 +30,7 @@ import os
 import sys
 import time
 from collections import OrderedDict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -353,6 +353,7 @@ class FishingLoop:
         self.castaway_serial: int | None = None
         self.castaway_towns: dict[int, str] = {}
         self.skipped_castaways: set[int] = set()
+        self._boarded_castaways: set[int] = set()   # taken aboard by us: the ship's passenger list lags (_castaways)
         self.castaway_board_attempts: dict[int, int] = {}
         self._spawned_spot_xy: tuple[int, int] | None = None
         self.last_opportunistic_crate_t: dict[str, float] = {}
@@ -1789,6 +1790,18 @@ class FishingLoop:
         log(f"escorting castaway 0x{ca.serial:08X} -> {town} ({town_dm['name']})")
         return True
 
+    def _castaways(self, world: dict, pos, own_ser: int | None) -> list[fs.CastawayInfo]:
+        """fs.find_castaways, with the Castaways we took aboard counted as aboard. The ship's passenger list is
+        the last 0xF6's, and a ship stopped at a spot sends none: live 20261231 22:28:40 a Castaway who had
+        answered 'I thank thee! Let us return to Anchor's Rest!' was asked three more times and then skipped."""
+        found = fs.find_castaways(world, pos, own_ship_serial=own_ser)
+        self._boarded_castaways.intersection_update({c.serial for c in found})
+        if not self._boarded_castaways:
+            return found
+        out = [replace(c, aboard=True) if c.serial in self._boarded_castaways else c for c in found]
+        out.sort(key=lambda c: 0 if c.aboard else 1)
+        return out
+
     def _try_board_castaway(
         self,
         ca: fs.CastawayInfo,
@@ -1802,7 +1815,7 @@ class FishingLoop:
         """Verify destination town (skipping Corpse Creek), step/nudge within 8 tiles (#12655),
         say 'I will take thee', and confirm the Castaway boarded our ship."""
         w = st["world"]
-        aboard_cnt = sum(1 for c in fs.find_castaways(w, pos, own_ship_serial=own_ser) if c.aboard)
+        aboard_cnt = sum(1 for c in self._castaways(w, pos, own_ser) if c.aboard)
         if aboard_cnt >= 2:
             return False, None, st
         town = self._resolve_castaway_town(ca, w)
@@ -1845,13 +1858,20 @@ class FishingLoop:
             self.sleep(0.2)
             st, evs = self.io.poll()
             for ev in evs:
-                if ev.get("ev") == "speech_heard" and "danger still lurks" in (ev.get("text") or "").lower():
+                if ev.get("ev") != "speech_heard":
+                    continue
+                said = (ev.get("text") or "").lower()
+                if "danger still lurks" in said:
                     # Spot hasn't triggered a qualifying creature spawn yet; wait for the next spawn.
                     self._spawned_spot_xy = None
                     return False, town, st
+                if "i thank thee" in said and combat._serial(ev.get("serial") or 0) == ca.serial:
+                    self._boarded_castaways.add(ca.serial)      # its own word for it: it is aboard
+                    return True, town, st
             w2 = st["world"]
             pass_set = set(((w2.get("boats") or {}).get(own_key) or {}).get("passengers") or ()) if own_key else set()
             if ck in pass_set:
+                self._boarded_castaways.add(ca.serial)
                 return True, town, st
             cm = (w2.get("mobiles") or {}).get(ck)
             if cm and cm.get("x") is not None and cm.get("y") is not None:
@@ -1859,6 +1879,7 @@ class FishingLoop:
                 # Castaways on Fishing Spot rafts already stand at z=4, so require actual movement
                 # onto our deck (changed coords + within 3t of ship center), not merely z >= -3.
                 if (cx_now, cy_now) != (ca.x, ca.y) and max(abs(cx_now - pos[0]), abs(cy_now - pos[1])) <= 3:
+                    self._boarded_castaways.add(ca.serial)
                     return True, town, st
         return False, town, st
 
@@ -3654,7 +3675,7 @@ class FishingLoop:
                     and self._spawned_spot_xy == self.target_spot
                     and any(
                         not ca.aboard and ca.serial not in self.skipped_castaways
-                        for ca in fs.find_castaways(w, pos, own_ship_serial=own_ser)
+                        for ca in self._castaways(w, pos, own_ser)
                     )
                 )
                 castaway_crate_on_route = (
@@ -3762,7 +3783,7 @@ class FishingLoop:
                         st_d, _ = self.io.poll()
                         # If escort wasn't already tallied by 'arrived home!', count it when castaway left our ship
                         if self.castaway_escort_town is not None and self.castaway_serial is not None:
-                            aboard_now = {c.serial for c in fs.find_castaways(st_d["world"], pos, own_ship_serial=own_ser) if c.aboard}
+                            aboard_now = {c.serial for c in self._castaways(st_d["world"], pos, own_ser) if c.aboard}
                             if self.castaway_serial not in aboard_now:
                                 self.stats.castaways_rescued += 1
                                 self._job_event("castaway_rescued", town=self.castaway_escort_town)
@@ -3988,7 +4009,7 @@ class FishingLoop:
                     return self.phase
                 # Check for any Castaway still at the spot OR already boarded mid-spot!
                 if self.cfg.rescue_castaways:
-                    for ca in fs.find_castaways(w, pos, own_ship_serial=own_ser):
+                    for ca in self._castaways(w, pos, own_ser):
                         if ca.serial in self.skipped_castaways:
                             continue
                         if ca.aboard:
@@ -4015,7 +4036,7 @@ class FishingLoop:
                 and self.target_spot is not None
                 and self._spawned_spot_xy == self.target_spot
             ):
-                for ca in fs.find_castaways(w, pos, own_ship_serial=own_ser):
+                for ca in self._castaways(w, pos, own_ser):
                     if ca.aboard or ca.serial in self.skipped_castaways:
                         continue
                     prev_spawned = self._spawned_spot_xy
@@ -4185,7 +4206,7 @@ class FishingLoop:
         self.phase = "sail"
         self.enroute_spot_active = False
         if self.cfg.rescue_castaways:
-            for ca in fs.find_castaways(w, pos, own_ship_serial=own_ser):
+            for ca in self._castaways(w, pos, own_ser):
                 if not ca.aboard or ca.serial in self.skipped_castaways:
                     continue
                 town = self._resolve_castaway_town(ca, w)

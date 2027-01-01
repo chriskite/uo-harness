@@ -15760,6 +15760,12 @@ change takes effect at the proxy's next restart.
   lasts until every NPC ship is 34 tiles off (`NPC_CLEAR_R`, 60 s at most) and a spot the ship is driven off twice is
   given up (`SPOT_DODGES_MAX`). The 34 tiles are a guess [INFERENCE]: how far NPC cannons reach and how far an NPC ship
   follows is not measured. A ship repair now logs `ship repair: hull|sails|guns`.
+- **A boarded Castaway was asked three more times and then skipped** (22:28:40-22:28:46, `Franklin the castaway`,
+  Anchor's Rest). He answered `I thank thee! Let us return to Anchor's Rest!` to the first `I will take thee`, but the
+  ship lay stopped at the spot, so no 0xF6 put him in `boats[ship]["passengers"]` and `find_castaways` still read him
+  as not aboard; each repeat got `You must wait a moment before you may accept this passenger.` The runner now
+  remembers whom it took aboard (`FishingLoop._castaways`, `_boarded_castaways`) and takes the Castaway's own
+  `I thank thee` as the boarding.
 - **A button press must name the gump open now.** The ship hotbars are re-sent every 3 s and the Spyglass gump every
   6 s, each time under a new serial. At 22:00:51.19 the runner pressed Mariner's Fortune on hotbar `0x090CCFC7`
   (sent 22:00:47.02) 1.17 s after the server had replaced it with `0x090CD1AD`: no answer, and the ability stayed
