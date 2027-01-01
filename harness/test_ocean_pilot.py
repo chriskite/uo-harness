@@ -117,7 +117,24 @@ class PilotTest(unittest.TestCase):
         boat = Boat(sea(), 200, 300, 0)
         took = boat.sail(Pilot(), [(200, 200)], foes=[Foe(215, 250)])
         self.assertIsNotNone(took)
-        self.assertLess(took, 23.0)
+        self.assertLess(took, 18.5)                         # 16.9 s at full speed
+
+    def test_a_gap_between_hostile_ships_is_sailed_through_or_round_not_waited_at(self):
+        """What waking them costs can't be put off: the ship went sideways before such a gap until it was called idle."""
+        for d in (17, 21, 23):
+            with self.subTest(tiles_off=d):
+                boat = Boat(sea(), 200, 300, 0)
+                took = boat.sail(Pilot(), [(200, 200)], foes=[Foe(200 + d, 250), Foe(200 - d, 250)])
+                self.assertIsNotNone(took)
+                self.assertLess(took, 21.0)
+
+    def test_a_ship_the_route_brushes_is_sailed_round(self):
+        boat, nearest = Boat(sea(), 200, 300, 0), []
+        advance = boat.advance
+        boat.advance = lambda dt: (advance(dt), nearest.append(ocean_nav.ocean_cheb((boat.x, boat.y), (219, 250))))
+        took = boat.sail(Pilot(), [(200, 200)], foes=[Foe(219, 250)])
+        self.assertLess(took, 20.0)
+        self.assertGreaterEqual(min(nearest), 24)
 
     def test_a_sleeping_ship_beside_the_way_is_not_woken(self):
         """A berth 27 tiles off an NPC ship: the quickest way in swung three tiles into its reach."""
@@ -139,6 +156,15 @@ class PilotTest(unittest.TestCase):
         boat = Boat(om, 190, 200, 4, [(193, 192, other), (187, 211, other)])
         took = boat.sail(Pilot(), [(230, 206)], foes=[Foe(193, 192), Foe(187, 211)], arrival_r=6.0)
         self.assertIsNotNone(took)
+
+    def test_a_thread_is_not_gone_back_to(self):
+        """Ticks come every tile or two: past a bend or its end the ship sailed back for the tile it had missed."""
+        boat, pilot = Boat(sea(), 206, 273, 0), Pilot()
+        pilot._rel = 0
+        pilot._thread = [(208, 275, 0), (207, 274, 0), *((207, y, 0) for y in range(273, 255, -1))]
+        self.assertEqual(pilot._along_thread((206, 273), 0, [(207, 200)], 2.0, boat.room(), 0.0), "[ForwardRight")
+        pilot._thread = [(206, 275, 0), (206, 274, 0)]
+        self.assertIsNone(pilot._along_thread((206, 273), 0, [(207, 200)], 2.0, boat.room(), 0.0))
 
     def test_a_berth_the_hull_only_fits_one_way_round_is_taken_or_called_near_enough(self):
         """Seed 18: a berth at DTF's dock that wants the ship east-west; it backed and filled there for half an hour."""
@@ -162,6 +188,20 @@ class PilotTest(unittest.TestCase):
         self.assertEqual(pilot.stall_count, 0)              # nothing was refused: there was nothing to try
         boat.hulls = []
         self.assertIsNotNone(boat.sail(pilot, [(240, 200)], within=20.0))
+
+    def test_a_ship_that_gets_away_by_a_thread_is_boxed_in_no_more(self):
+        """The runner calls for help when a ship has been boxed in for 20 s: it did with the ship long under way."""
+        h = hull.hull_tiles(PROM_NIGHT)
+        walls = [(200 + dx, 200 + dy, h) for dx, dy in ((-5, 0), (5, 0), (0, -12), (0, 12))]
+        boat, pilot = Boat(sea(), 200, 200, 0, walls), Pilot()
+        foe = [Foe(205, 200)]
+        boat.sail(pilot, [(200, 260)], within=3.0, foes=foe)
+        self.assertIsNotNone(pilot.boxed_t)
+        boat.hulls = walls[:3]
+        pilot._thread_none_t = -math.inf                    # a thread is due to be looked for just as the way opens
+        boat.sail(pilot, [(200, 260)], within=1.5, foes=foe)
+        self.assertGreater(boat.y, 200)
+        self.assertIsNone(pilot.boxed_t)
 
     def test_a_refused_way_is_noticed_and_another_taken(self):
         """Something we can't see blocks the bow: nothing tells us but the ship lying still."""

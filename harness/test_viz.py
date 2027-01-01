@@ -245,6 +245,17 @@ def test_intent_fields():
     for started in (True, 0, -5, float("nan"), float("inf"), "1792250000"):
         tap.set_intent({**fight, "started": started})
         check(f"bad started dropped: {started!r}", "started" not in tap.intent, str(tap.intent))
+    sail = {"text": "Sailing to Fishing Spot 1,2", "kind": "to_spot", "loop": "fishing", "target": [1, 2]}
+    ai = {"helm": {"cmd": "[Forward", "pose": [1, 2, 0], "chosen": [[1, 1], [1, 2]], "rejected": []}}
+    tap.set_intent({**sail, "ai": ai})
+    check("the ocean runner's ai passes as it is", tap.intent.get("ai") == ai, str(tap.intent))
+    n = len(tap.intents)
+    tap.set_intent({**sail, "ai": {"helm": {"cmd": "[Left"}}})
+    check("the helm said again each second stays one step", len(tap.intents) == n
+          and tap.intent["ai"]["helm"]["cmd"] == "[Left", str(tap.intents[-1]))
+    for ai in ([1], "x", {"helm": "x" * proxy.INTENT_AI_MAX}):
+        tap.set_intent({**sail, "ai": ai})
+        check(f"malformed ai dropped: {str(ai)[:30]}", "ai" not in tap.intent, str(tap.intent)[:200])
     import loop_hunt                                     # the hunt runner's intent through the proxy
 
     class Sent:

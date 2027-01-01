@@ -35,13 +35,12 @@ AWAY_S = 1.0
 ADRIFT_S = 0.5                    # no tile sailed for this long as a turn comes round: something stopped the ship meanwhile
 TURN_WAIT_S = 1.2                 # a turn not seen by then was refused
 REFUSED_TTL_S = 15.0              # a refusal is believed this long: what blocked it may have sailed
-CMD_REPEAT_S = 8.0                # a ship lying still this long after a command that had worked gets it again
 STOP_CONFIRM_S = 0.6
 OPEN_TILES = 34                   # with this much water on every side and nothing in it, nothing is in the way
 FOE_R = 24.0                      # an NPC ship goes for us from here on (know: docs/NOTES.md "NPC cannons reach 21 tiles")
 BESET_R = 16                      # a hostile hull this near may shut the way out any moment: the exact way first
-FOE_COST = 0.4                    # seconds a second within a hostile ship's reach costs, twice that alongside: always
-                                  # under 1, or the ship would lie waiting where the route takes it past one
+FOE_COST = 0.4                    # seconds a second within a hostile ship's reach costs, twice that alongside, and no more
+                                  # for two of them: always under 1, or the ship would wait where its route passes one
 PASS_R = 8                        # a waypoint this near is reached, the next one steered for
 AHEAD_TILES = 44                  # waypoints are looked at this far along: past what HORIZON_S sails, or the end of the
                                   # last of them would be a reason to wait
@@ -50,7 +49,7 @@ NEARLY_TILES = 4.0
 NEW_WAY_S = 3.0                   # so much farther to go all at once is another route
 IDLE_S, IDLE_GAIN_S = 4.0, 1.0    # under way this long and this little nearer, the look ahead is going round in circles:
                                   # land beyond its horizon is news every other tick. A thread is exact, and kept to
-WAKE_S = 3.0                      # what coming within a hostile ship's reach costs where the route needs not
+WAKE_S = 3.0                      # what waking a hostile ship costs, once, on the way played ahead or on the rest of it
 WAKE_SPARE = 2.0                  # kept that many tiles out of it where there is room: a command takes a tile or two to tell
 LEAST_GAIN_S = 1.2                # a look ahead that gets less nearer than this is a pocket: thread it
 THREAD_AHEAD = (24.0, 34.0, 44.0, 12.0)
@@ -95,6 +94,39 @@ def time_to(dx: float, dy: float, facing: int) -> float:
     return best
 
 
+def _nearest(a, way, x: float, y: float) -> float:
+    """How near (x, y) a route from `a` along `way` passes, in Chebyshev tiles (looked at every other tile)."""
+    best = max(abs(a[0] - x), abs(a[1] - y))
+    for b in way:
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        n = max(1, int(max(abs(dx), abs(dy)) // 2))
+        best = min(best, min(max(abs(a[0] + dx * i / n - x), abs(a[1] + dy * i / n - y)) for i in range(1, n + 1)))
+        a = b
+    return best
+
+
+def _enters(x: float, y: float, way, fx: float, fy: float, r: float) -> bool:
+    """Whether a route from (x, y) along `way` comes within `r` Chebyshev tiles of (fx, fy), starting outside."""
+    if abs(fx - x) <= r and abs(fy - y) <= r:
+        return False
+    for bx, by, _ in way:
+        lo, hi = 0.0, 1.0
+        for a, b, f in ((x, bx, fx), (y, by, fy)):
+            d = b - a
+            if d == 0:
+                if abs(f - a) > r:
+                    break
+                continue
+            t0, t1 = (f - r - a) / d, (f + r - a) / d
+            lo, hi = max(lo, min(t0, t1)), min(hi, max(t0, t1))
+            if lo > hi:
+                break
+        else:
+            return True
+        x, y = bx, by
+    return False
+
+
 class Pilot:
     """One ship's helm. `step` is asked every tick while under way."""
 
@@ -114,7 +146,7 @@ class Pilot:
         # the plan in hand: the command, until when, and the one after it. The time is fixed when the plan is made: a
         # turn that is always half a second away is never made
         self._plan: tuple[str, float, str] | None = None
-        self._thread: list[tuple[int, int, int]] = []
+        self._thread: list[tuple[int, int, int]] = []   # from the last place the ship was at on it
         self._thread_none_t = -math.inf
         self._best: tuple = (None, math.inf, 0.0)       # (goal, the least seconds to go to it yet, since when)
         self._as_near = None                    # a goal the hull got no nearer to than NEARLY_TILES short
@@ -166,7 +198,7 @@ class Pilot:
         facing &= 6
         if now - self._asked_t > AWAY_S:
             # someone else had the ship meanwhile (a stop to fish, loot, board): what was under way then says nothing now
-            self._turn_t, self._plan, self._best = None, None, (None, math.inf, now)
+            self._turn_t, self._plan, self._best, self.boxed_t = None, None, (None, math.inf, now), None
         self._asked_t = now
         self._note(pos, facing, now)
         goal = legs[0]
@@ -186,8 +218,9 @@ class Pilot:
             return HelmAction(command=self.stop(now), stalled=True)
         if cmd == "[Stop" and self._rel is None:
             return HelmAction(stalled=stalled)
-        if cmd in TURNS or _CMD_TO_REL.get(cmd) != self._rel or (
-                now - self.cmd_t >= CMD_REPEAT_S and now - self._moved_t >= 1.0):
+        if cmd != "[Stop":
+            self.boxed_t = None
+        if cmd in TURNS or _CMD_TO_REL.get(cmd) != self._rel:
             return HelmAction(command=self._issue(cmd, now), stalled=stalled)
         return HelmAction(stalled=stalled)
 
@@ -244,6 +277,7 @@ class Pilot:
             cmd = self._along_thread(pos, facing, legs, arrival_r, room, now)
             if cmd is not None:
                 self._best = (*self._best[:2], now)     # (a thread may lead away first)
+                self._look_along(pos, cmd)
                 return cmd
         free = None
         if room is not None and not (open_water and not room.solid):
@@ -262,15 +296,15 @@ class Pilot:
         if beset and free is not None and self._plan_thread(pos, facing, legs, arrival_r, room, now):
             cmd = self._along_thread(pos, facing, legs, arrival_r, room, now)
             if cmd is not None:
-                self.look = Look(cmd, [(x, y) for x, y, _ in self._thread[::3]], [])
+                self._look_along(pos, cmd)
                 return cmd
         near_foes = [(wrap_dx(pos[0], f.x), f.y - pos[1], f.vx, f.vy) for f in foes if ocean_cheb(pos, (f.x, f.y)) <= 60]
         foes = []
         for fx, fy, vx, vy in near_foes:
-            # it lies outside its reach now, and so does the route: there is no need to wake it
-            need = min(max(abs(fx - x), abs(fy - y)) for x, y in ((0, 0), *way))
-            wake_r = min(FOE_R + WAKE_SPARE, need - 1) if vx == vy == 0 and need > FOE_R else 0.0
-            foes.append((fx, fy, vx, vy, max(wake_r, FOE_R) if wake_r else 0.0))
+            # one that lies still and not within reach of it is best left asleep, with a tile or two to spare unless the
+            # route has less
+            asleep = vx == vy == 0 and max(abs(fx), abs(fy)) > FOE_R
+            foes.append((fx, fy, vx, vy, max(FOE_R, min(FOE_R + WAKE_SPARE, _nearest((0, 0), way, fx, fy) - 1)) if asleep else 0.0))
         plan = self._plan
         if plan is not None and now >= plan[1]:
             plan = self._plan = plan[2], math.inf, plan[2]
@@ -291,11 +325,12 @@ class Pilot:
         idle = self._idle(legs, time_to(*way[0], facing), now)
         if idle and room is not None:
             free = room.free()
-        if free is not None and (cmd is None or idle or cost > still + HORIZON_S * 0.5) and still > LEAST_GAIN_S \
+        wakes = WAKE_S * sum(_enters(0, 0, ahead, fx, fy, r) for fx, fy, _, _, r in foes if r)     # (no pocket's fault)
+        if free is not None and (cmd is None or idle or cost > still + wakes + HORIZON_S * 0.5) and still > LEAST_GAIN_S \
                 and self._plan_thread(pos, facing, legs, arrival_r, room, now):
             cmd2 = self._along_thread(pos, facing, legs, arrival_r, room, now)
             if cmd2 is not None:
-                self.look = Look(cmd2, [(x, y) for x, y, _ in self._thread[::3]], [])
+                self._look_along(pos, cmd2)
                 return cmd2
         self.boxed_t = (self.boxed_t or now) if cost == math.inf else None
         if cost == math.inf:
@@ -303,7 +338,7 @@ class Pilot:
         if idle and free is not None and len(legs) == 1:
             near_by = room.thread(facing, legs[0], arrival_r + NEARLY_TILES)
             if near_by is not None:                 # as near as the hull gets: that is there, as far as sailing goes
-                self._as_near, self._thread = legs[0], near_by
+                self._as_near, self._thread = legs[0], [(*pos, facing), *near_by]
                 return self._along_thread(pos, facing, legs, arrival_r, room, now) or "[Stop"
         if idle and free is not None and not self._thread:
             # nearly in place, and no thread to anywhere on the route: the route leads where the hull can't go
@@ -316,6 +351,9 @@ class Pilot:
         self.look = Look(cmd, [(pos[0] + x, pos[1] + y) for x, y in ways.get(cmd, ())],
                          [[(pos[0] + x, pos[1] + y) for x, y in w] for k, w in ways.items() if k != cmd and len(w) > 1])
         return cmd
+
+    def _look_along(self, pos, cmd: str):
+        self.look = Look(cmd, [pos, *((x, y) for x, y, _ in self._thread)])
 
     def _idle(self, legs, first_s: float, now: float) -> bool:
         """Whether the ship has come no nearer to the end of its way for IDLE_S than it once was."""
@@ -336,10 +374,13 @@ class Pilot:
         last = len(ahead) - 1
         best = math.inf
         track = [(0, 0)]
+        asleep = [(fx, fy, r) for fx, fy, _, _, r in foes if r]
 
         def to_go(x, y, f, k) -> float:
             gx, gy, rest = ahead[k]
-            return time_to(gx - x, gy - y, f) + rest
+            # (a ship the way still leads to will wake too, or putting that off would seem to save it)
+            wakes = sum(_enters(x, y, ahead[k:], fx, fy, r) for fx, fy, r in asleep) if asleep else 0
+            return time_to(gx - x, gy - y, f) + rest + WAKE_S * wakes
 
         def sail(x, y, f, rel, t, until, risk, k, track):
             """The ship on in `rel` until the time is up or something is in the way."""
@@ -351,12 +392,14 @@ class Pilot:
                 if free is not None and not free[f >> 1, y + dy + NEAR_TILES, x + dx + NEAR_TILES]:
                     return x, y, t, risk, k, True
                 x, y, t = x + dx, y + dy, t + dt
+                nearest = math.inf
                 for fx, fy, vx, vy, wake_r in foes:
                     d = max(abs(fx + vx * t - x), abs(fy + vy * t - y))
                     if d <= wake_r < max(abs(fx - x + dx), abs(fy - y + dy)):
                         risk += WAKE_S              # the tile that wakes it
-                    if d <= FOE_R:
-                        risk += dt * FOE_COST * (1.0 + (FOE_R - d) / 12.0)
+                    nearest = min(nearest, d)
+                if nearest <= FOE_R:
+                    risk += dt * FOE_COST * (2.0 - nearest / FOE_R)
                 while k < last and max(abs(ahead[k][0] - x), abs(ahead[k][1] - y)) <= PASS_R:
                     k += 1
                 if track is not None:
@@ -364,10 +407,13 @@ class Pilot:
                 if ends and t >= ends[0]:
                     ends.pop(0)
                     best = min(best, t + risk + to_go(x, y, f, k))
-                if near and k == last:              # the ship may stop anywhere on its way
+                if near and k == last:              # the ship may stop anywhere near its berth
                     gx, gy, _ = ahead[k]
-                    there = max(abs(gx - x), abs(gy - y)) <= near
-                    best = min(best, t + risk + (0.0 if there else CMD_LAG_S + max(0.0, to_go(x, y, f, k) - near * AHEAD_S)))
+                    off = max(abs(gx - x), abs(gy - y))
+                    if off <= near:
+                        best = min(best, t + risk)
+                    elif off <= PASS_R:             # (farther off it would be a way round the risks still ahead)
+                        best = min(best, t + risk + CMD_LAG_S + max(0.0, to_go(x, y, f, k) - near * AHEAD_S))
             return x, y, t, risk, k, False
 
         x = y = k = 0
@@ -445,7 +491,7 @@ class Pilot:
             last = key == (round(legs[-1][0]), round(legs[-1][1]))
             path = room.thread(facing, goal, max(1.0, min(3.0, arrival_r)) if last else 3.0)
             if path:
-                self._thread = path
+                self._thread = [(*pos, facing), *path]
                 return True
         self._thread_none_t = now
         return False
@@ -458,10 +504,27 @@ class Pilot:
         here = next((i for i in range(len(self._thread) - 1, -1, -1)      # (x 31 and 4699 are one place)
                      if self._thread[i][1:] == (pos[1], facing) and wrap_dx(pos[0], self._thread[i][0]) == 0), None)
         if here is not None:
-            self._thread = self._thread[here + 1:]
-        if not self._thread:
+            self._thread = self._thread[here:]
+            ahead = self._thread[1:]
+        else:
+            # a tile past a bend: on to the farthest step a straight line from here leads to, never back to the bend. Off
+            # it at its end: it is done
+            on = 1
+            x, y, f = self._thread[-1]
+            if f == facing and max(abs(wrap_dx(pos[0], x)), abs(y - pos[1])) <= THREAD_OFF:
+                on = len(self._thread)
+            for i, (x, y, f) in enumerate(self._thread[on:on + 2 * THREAD_OFF + 2], on):
+                if f != facing:
+                    break
+                dx, dy = abs(wrap_dx(pos[0], x)), abs(y - pos[1])
+                n = int(max(dx, dy))
+                if 0 < n <= THREAD_OFF and min(dx, dy) in (0, n) and room.room(facing, ocean_dir(pos, (x, y)), n) >= n:
+                    on = i
+            ahead = self._thread[on:]
+        if not ahead:
+            self._thread = []
             return None
-        x, y, f = self._thread[0]
+        x, y, f = ahead[0]
         off = max(abs(wrap_dx(pos[0], x)), abs(y - pos[1]))
         cmd = None
         if off == 0:

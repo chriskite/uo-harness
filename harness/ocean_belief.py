@@ -212,7 +212,7 @@ class OceanBelief:
         self.vel = (0.0, 0.0)
         self._pos_log: list[tuple[float, float, float]] = []
         self._scan_t: float | None = None
-        self._page: tuple[tuple, tuple[float, float]] | None = None     # the last search's rows, and from where
+        self._page: tuple[tuple, tuple[float, float], float] | None = None      # the last search's rows, from where, when
         self._ids = itertools.count(1)
 
     # ------------------------------------------------------------ input
@@ -235,14 +235,18 @@ class OceanBelief:
                       for r in spy.rows if r.direction.lower() in fs.COMPASS_ANGLES]
             origin = float(scan["x"]), float(scan["y"])
             # the page is sent again with its old rows on every click on it (Track, Continuous Search): the same rows from
-            # another place are no search made there
+            # another place are no search made there. One or two rows can stay the same through a real search, though: a
+            # ship that keeps up with us, or a contact far to one side (distances go by the larger axis)
             page = tuple((s.kind, s.name, s.distance, s.bearing) for s in sights)
-            again = self._page is not None and page == self._page[0] and page and max(
-                abs(wrap_dx(self._page[1][0], origin[0])), abs(origin[1] - self._page[1][1])) >= 2
+            again = False
+            if page and self._page is not None and page == self._page[0]:
+                _, was, at = self._page
+                moved = max(abs(wrap_dx(was[0], origin[0])), abs(origin[1] - was[1])) >= 2
+                again = moved and not (len(page) <= 2 and t - at >= SCAN_GAP_S - 0.3)
             if again:
                 fresh = False
             else:
-                self._page = page, origin
+                self._page = page, origin, t
                 self.scan(sights, origin, t, full=len(spy.rows) >= 8)
         self._forget(now)
         return fresh

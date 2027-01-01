@@ -31,7 +31,7 @@ from ocean_pilot import OPEN_TILES, Foe, Pilot, time_to
 
 ENGAGE_R = 24                     # an NPC ship goes for us from here on, and lets go beyond LEASH_R (docs/NOTES.md)
 LEASH_R = 28
-CLEAR_R = 30                      # a dodge ends with every hostile ship this far off
+CLEAR_R = LEASH_R + 2             # a dodge ends with every hostile ship this far off
 KEEP_R = 26                       # a spot is fished from no nearer a hostile ship than this
 RING_R = 37.0                     # a route keeps about this far from a hostile ship: its reach is a square (Chebyshev),
                                   # with corners 34 tiles off
@@ -51,6 +51,8 @@ DELIVERY_TRIES = 2                # a castaway who stays aboard at his own dock 
 EMPTY_MAX = 3                     # a spot we lay at this often with nothing to throw at is left
 ROUTE_RISK_S = 5.0                # a way to a spot that spends longer than this in a hostile ship's reach is none
 AI_EVERY_S = 1.0
+TERMITE_S = 6.0                   # Hull lost this soon after a termite was about is its work: the hotbar that shows the
+                                  # Hull comes every 3 s, and the termite may be dead by then
 PASS_COST_S = 1.5                 # a second in reach, in seconds of sailing
 REPOSE_MAX = 2                    # a spot is moved round this often for ships that come near, then left
 PATROL_DISTS = (90, 180, 280, 400)
@@ -59,6 +61,7 @@ ESCAPE_DISTS = (40, 56, 76, 110, 160)
 ESCAPE_TRIES = 6
 BERTH_R, BERTH_W = 20.0, 30.0     # an escape gives each hostile hull this wide a berth where there is room
 ESCAPE_PLAN_S = 3.0
+ESCAPE_RETRY_S = 1.0              # with no way out found it is looked for again this soon: a plan takes up to 0.4 s
 SQUEEZE_AHEAD, SQUEEZE_TILES, SQUEEZE_R = 40, 12, 14
 CROWD_R = 36
 TURNBACK_MAX, TURNBACK_S = 4, 150.0       # turned back this often in this time, it is not drawn off: past it then
@@ -82,6 +85,8 @@ class OceanLoop(FishingLoop):
         self.threats: list[Threat] = []
         self._turned_hostile: set[str] = set()   # crews taken for passive that have fired on us this run
         self._hull_pct: float | None = None
+        self._termite_t = -math.inf              # when a termite was last in view
+        self._held = False                       # a captcha holds the ship this tick: nothing but an escape sails it
         self._dodging = False
         self._dodge_goal: tuple[int, int] | None = None
         self._dodge_plan_t = -math.inf
@@ -99,7 +104,7 @@ class OceanLoop(FishingLoop):
         t = self.wall()
         self.belief.update(world, t, own_ser)
         self.threats = self.belief.threats()
-        self._note_shots(world, pos)
+        self._note_shots(world, pos, now)
         by_serial = {a.track.serial: a for a in self.threats if a.track.serial is not None}
         hazards = self._in_view_spot_hazards(world) + self.helm.blocked_hazards(now)
         foes, seen = [], []
@@ -145,10 +150,14 @@ class OceanLoop(FishingLoop):
     def _is_hostile(self, a: Threat) -> bool:
         return a.tier == "hostile_npc" or (a.tier == "passive_npc" and a.track.name in self._turned_hostile)
 
-    def _note_shots(self, world: dict, pos):
-        """Hull lost with nobody but a passive crew in cannon reach: that crew fires after all, for the rest of the run."""
+    def _note_shots(self, world: dict, pos, now: float):
+        """Hull lost with nobody but a passive crew in cannon reach, and no termite to have gnawed it: that crew fires
+        after all, for the rest of the run."""
+        if any("termite" in (m.get("name") or "").lower() for m in (world.get("mobiles") or {}).values()):
+            self._termite_t = now
         pct = fc.parse_ship_status(world).hull_pct
-        if pct is not None and self._hull_pct is not None and pct < self._hull_pct - 0.01:
+        if pct is not None and self._hull_pct is not None and pct < self._hull_pct - 0.01 \
+                and now - self._termite_t > TERMITE_S:
             near = [a for a in self.threats if ocean_cheb(pos, a.track.mean()) <= 21 + a.track.spread()]
             if near and all(a.tier == "passive_npc" for a in near):
                 for a in near:
@@ -194,7 +203,21 @@ class OceanLoop(FishingLoop):
         (more than its cloud says: 4 tiles with a spread of 1.7), or a good spot is written off for a wrong guess."""
         return KEEP_R if f.spread == 0.0 else KEEP_R - 5.0 - f.spread
 
+    def _unreachable_spot(self, xy) -> None:
+        super()._unreachable_spot(xy)
+        if self.phase == "to_spot" and self.route:
+            self._spot_goal = self.route_goal       # a nearer spot had no way to it: still bound for the one we hold
+
+    def _evade_players(self, pos, own_boat, hazards, player_threats, captcha_stop, scan_t, spy_refreshed, now) -> bool:
+        self._held = captcha_stop
+        return super()._evade_players(pos, own_boat, hazards, player_threats, captcha_stop, scan_t, spy_refreshed, now)
+
     def _keep_route(self, w, pos, hazards, spy, captcha_up, scan_t, spy_refreshed, now) -> None:
+        if self._dodging:
+            # an escape's route is its own (_plan_dodge): planned here, it would know the ships as a small cost
+            if spy_refreshed:
+                self.last_spy_scan_t = scan_t
+            return
         super()._keep_route(w, pos, hazards, spy, captcha_up, scan_t, spy_refreshed, now)
         if spy_refreshed and self.phase == "to_spot" and self.target_spot is not None and not self._closing_in \
                 and any(ocean_cheb(self._spot_goal, (f.x, f.y)) < self._keep(f) for f in self._placed()):
@@ -252,7 +275,8 @@ class OceanLoop(FishingLoop):
             log(f"helm stall {self.helm.stall_count} at {pos[0]},{pos[1]} ({self.phase})")
             if self.helm.stall_count >= lf.STALL_ABORT_LIMIT:
                 return False, True
-            if self.route_goal is not None:
+            # (the legs of an escape from a player ship each keep off it, a way planned to their end would not)
+            if self.route_goal is not None and not self._escape_route:
                 self._plan_route(pos, self.route_goal, hazards + self.helm.blocked_hazards(now))
         if act.arrived and last:
             self.route, self.route_idx = [], 0
@@ -311,7 +335,7 @@ class OceanLoop(FishingLoop):
                 continue
             if spread <= PINNED_TILES and self._lie_at(origin, at, ()) is None:
                 continue
-            s = time_to(wrap_dx(origin[0], at[0]), at[1] - origin[1], 0)
+            s = time_to(wrap_dx(origin[0], at[0]), at[1] - origin[1], self._helm_facing & 6)
             s += 4.0 * sum(ocean_dist(at, (hz.x, hz.y)) < hz.radius for hz in ship_hazards if hz.kind in ("npc_ship", "npc_region"))
             if toward is not None:
                 rest, now = ocean_dist(at, toward), ocean_dist(origin, toward)
@@ -423,11 +447,12 @@ class OceanLoop(FishingLoop):
     # ------------------------------------------------------------ NPC ships
     def _avoid_npcs(self, pos, own_boat, hazards, now: float) -> bool:
         """A hostile ship about to come for us, or after us: under way the route and the pilot keep off it; a ship lying
-        at its work goes round the spot, or runs until the last of them has let go."""
+        at its work goes round the spot, or runs until the last of them has let go. A ship held by a captcha isn't
+        under way, whatever its phase: it runs."""
         dock = self.target_dock
         near = [f for f in self.foes if ocean_cheb(pos, (f.x, f.y)) <= (
             CLEAR_R if self._dodging else ENGAGE_R + (f.vx != 0 or f.vy != 0))]
-        docking = self.phase == "dock" or (self.phase == "to_dock" and dock is not None
+        docking = self.phase == "dock" or (self.phase == "to_dock" and dock is not None and not self._held
                                            and ocean_cheb(pos, (dock["x"], dock["y"])) <= lf.DOCK_RUN_R
                                            and not (near and not self._dodging and now >= self._press_on_until
                                                     and self._squeezed(pos, near)))
@@ -439,30 +464,33 @@ class OceanLoop(FishingLoop):
         if not self._dodging:
             self._box = None
             bound = self.route[-1] if self.route else None
-            tight = self._squeezed(pos, near) and now >= self._press_on_until
+            tight = not self._held and self._squeezed(pos, near) and now >= self._press_on_until
             if tight:
                 self._turnbacks = [t for t in self._turnbacks if now - t < TURNBACK_S] + [now]
                 if len(self._turnbacks) >= TURNBACK_MAX:
                     self._turnbacks, self._press_on_until = [], now + TURNBACK_S
                 log(f"no room past an NPC ship ahead at {pos[0]},{pos[1]}: turning back ({self.phase})")
-            if self.phase in ("sail", "to_dock", "castaway") and bound is not None and not tight:
-                return False
-            if not tight and self.phase == "to_spot" and self._spot_goal is not None and self.route \
-                    and all(ocean_cheb(self._spot_goal, (f.x, f.y)) >= KEEP_R for f in self.foes):
-                return False
-            if not tight and self.target_spot is not None and self.phase in ("fish", "fight", "to_spot") \
-                    and self._move_round(pos, hazards):
-                return False
+            if not (tight or self._held):
+                if self.phase in ("sail", "to_dock", "castaway") and bound is not None:
+                    return False
+                if self.phase == "to_spot" and self._spot_goal is not None and self.route \
+                        and all(ocean_cheb(self._spot_goal, (f.x, f.y)) >= KEEP_R for f in self.foes):
+                    return False
+                if self.target_spot is not None and self.phase in ("fish", "fight", "to_spot") \
+                        and self._move_round(pos, hazards):
+                    return False
             self._dodging = True
-            self._dodge_goal = None
+            self._dodge_goal, self._dodge_plan_t = None, -math.inf
             if self.target_spot is not None:
                 log(f"leaving Fishing Spot {self.target_spot[0]},{self.target_spot[1]}: an NPC ship "
                     f"{min(ocean_cheb(pos, (f.x, f.y)) for f in near):.0f} tiles off")
                 self._abandon_spot()
             self.target_corpse = None
             self.phase = "sail"
-        if (self._dodge_goal is None or not self.route or now - self._dodge_plan_t >= ESCAPE_PLAN_S) \
-                and not self._plan_dodge(pos, hazards, now):
+        since = now - self._dodge_plan_t
+        if (since >= ESCAPE_RETRY_S if self._dodge_goal is None else not self.route or since >= ESCAPE_PLAN_S):
+            self._plan_dodge(pos, hazards, now)
+        if self._dodge_goal is None:
             if self._boxed_in(pos, now):
                 return False
             self._set_intent(f"Steering clear of NPC ship ({len(near)}): no water to run to", "sail")
@@ -472,7 +500,7 @@ class OceanLoop(FishingLoop):
         self._set_intent(f"Steering clear of NPC ship ({len(near)})", "sail", target=self._dodge_goal)
         arrived, given_up = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=8.0)
         if arrived or given_up:
-            self._dodge_goal = None
+            self._dodge_goal, self._dodge_plan_t = None, -math.inf
             if given_up:
                 self.helm.reset()
         return True
@@ -563,6 +591,7 @@ class OceanLoop(FishingLoop):
                 best, best_s = (self.route, self.route_idx, goal), s
         if best is None:
             self.route, self.route_idx, self.route_goal = [], 0, None
+            self._dodge_goal = None
             return False
         self.route, self.route_idx, self.route_goal = best
         self._dodge_goal = best[2]

@@ -296,19 +296,39 @@ Every phase is self-contained, ships with its own deterministic tests + **matchi
 ### Phase 3: 4-Heading Kinodynamic Lattice A\*, Rail-Aware Goal Poses, & 11-Action Discrete MPC Helm — done 2027-01-01
 * **Result:** `harness/ocean_pilot.py` (the helm) and `harness/loop_ocean.py` (the runner's first version). `ocean_run.py --runner ocean|legacy` sails either on the same seeds. An hour at sea:
 
-@@TABLE@@
+  | 50 voyages, seeds 1-50 | Legacy | New |
+  |---|---|---|
+  | Voyages lost | 0 | 0 |
+  | Special nets banked | 14.5 | 18.3 (standard error 0.5) |
+  | Spots fished | 20.9 | 26.4 |
+  | Gold, and as many doubloons | 15,500 | 19,000 |
+  | NPC ships that came for us | 14.8 | 3.5 |
+  | Volleys taken | 3.6 | 1.3 |
+  | Hull lost, of it to cannons | 864, 146 | 948, 54 |
+  | Evasions, all from harmless ships | 5.5 | 2.4 |
+  | Helm stalls | 0.23 | 0.14 |
+  | Ship moved again for a corpse out of reach | 1.4 | 1.6 |
 
-* **Hull lost an hour is up, and it is not the sailing:** cannon fire is down by @@CAN@@. The rest is termites gnawing at the ship while it fishes, the same per spot as before, and there are more spots. Per net banked it is @@PER@@. Killing termites sooner is Phase 6.
+  On seeds 51-100 the new one banks 17.8. With three hunters an hour both still lose most voyages (18 of 24, the legacy runner 20 of 24): that is Phase 4.
+* **Hull lost an hour is up, and it is not the sailing:** cannon fire is down by 63 %. The rest is termites gnawing at the ship while it fishes, the same per spot as before, and there are more spots. Per net banked it is 52 against 59. Killing termites sooner is Phase 6.
+* **Not met of the gate below:** less Hull lost (see above), and corpse close-ins near zero (Corpses are approached the legacy way; the whole of it takes 1.6 % of the time at sea). No Dockmaster was out of reach in either batch.
 * **How it differs from the plan below, and why:**
   * **No lattice over the whole ocean.** A diagonal tile takes as long as a straight one and the bow's three directions are all at full speed, so in open water facing decides little: `ocean_pilot.time_to` is exact there without a search. Facing matters in tight water, and there `HullRoom.thread` searches every tile and facing with the exact hull. The 4-tile router stays for the long way, on a map that leaves out water our hull has less than a quarter of a cell to lie in (`OceanMap.for_hull`).
-  * **No facing in the goals.** A berth 8-12 tiles from a spot reaches it whichever way the ship lies. Only its place is chosen, by how soon it is reached and how far it is from hostile ships (`_lie_at`). Corpses and Castaways are still approached the legacy way.
+  * **No facing in the goals.** A berth 8-12 tiles from a spot reaches it whichever way the ship lies. Only its place is chosen, by how soon it is reached and how far it is from hostile ships (`_lie_at`). Corpses and Castaways are still approached the legacy way, docks by the legacy's approach point, reached to 2 tiles.
   * **No broadside cones.** No capture shows that NPC ships fire only abeam; their reach is a square of 21 tiles.
+  * **The helm weighs the ten moving commands,** each held for 0.55 or 1.6 s and then followed by any of the ten. `[Stop` is given only at the end of the way or where no tile is free. A tick of it takes 3 ms (99 of 100 under 10 ms), the whole tick 4-5 ms (99 of 100 under 70 ms, the longest 0.2 s). Its cost to go is sailing time over the waypoints, as there is no lattice to ask.
+  * **Damaged Sails are not reckoned with:** they slow every command alike (by 30 % at most in the simulator), so the choice between them hardly changes.
   * **Lawless water has no extra cost yet:** it comes with the sector data in Phase 6.
 * **What a short look ahead gets wrong,** each found by a voyage that lay or circled somewhere for half an hour (`harness/test_ocean_pilot.py` keeps them):
-  * Risk priced above a second's progress makes the ship wait for ever where its route passes a hostile ship. The router decides whether to pass, the pilot only how.
+  * Risk priced above a second's progress makes the ship wait for ever where its route passes a hostile ship. The router decides whether to pass, the pilot only how. The same goes for two ships' risks added up, and for a cost paid once (waking a ship) that waiting puts beyond the horizon: what the rest of the way will wake is part of the cost to go.
+  * A command that could end the look ahead anywhere on its way ended it before the risk. It may end early only near the berth.
   * A plan made afresh every tick puts its next turn off for ever. The plan in hand keeps its switch time and is dropped only for a clearly better one.
   * The look ahead must reach past what it sails: waypoints by distance, not by number, and a second command that may end early.
   * Land just past the horizon is news every other tick. With no progress for 4 s the ship follows an exact thread instead.
+* **What only shows live or in rare cases,** found in review:
+  * A harvest captcha stops the ship whatever it was doing, so a ship on patrol with an NPC ship coming lay under its guns until the solve. Held by a captcha it now runs, as it does from a spot.
+  * A Spyglass page with one or two rows can read the same after 36 tiles of sailing (a ship that keeps up with us; a contact far to one side, as distances go by the larger axis). Taken for a page sent again on a click, it lost the track of a pursuer. Such a page is a new search when a search was due.
+  * The Hull is read off a hotbar that comes every 3 s. Hull lost to a termite, dead by then, made an enemy of the fisherman ship beside us for the rest of the run.
 * **What lost or trapped ships:** NPC ships measure their reach by the larger axis, so its corners are 34 tiles off; a ship that lies in a pier's gap with an NPC ship coming has to turn back; a route that treats another hull as a 22-tile wall finds no way out of a bay and lies under fire.
 
 * **Goal:** Time-optimal routing in $(cx, cy, \text{facing}, t)$ with `5x13` directional clearances, lawless-water cost, predicted NPC broadside/wake tubes, opposite-side spot standoffs (**Layer B**), proactive polygon-sweep MPC steering, and Live route/MPC visualization.

@@ -6,6 +6,8 @@ import math
 import os
 import sys
 import unittest
+from types import SimpleNamespace
+from unittest import mock
 
 import numpy as np
 
@@ -107,6 +109,38 @@ class Belief(unittest.TestCase):
         self.assertEqual(b.coverage.age(1030, 1000, 118.0), 0)
         self.assertEqual(b.coverage.age(1150, 1000, 118.0), 12)      # only the searches before it looked there
         self.assertEqual(b.coverage.age(1500, 1000, 118.0), math.inf)
+
+
+class Pages(unittest.TestCase):
+    """The Spyglass's page as the client has it: a search each 6.01 s, and the same page again on every click on it."""
+
+    def setUp(self):
+        self.rows = []
+        for name, fake in (("find_spyglass_gump", lambda w: w), ("parse_spyglass_gump", lambda g: SimpleNamespace(
+                rows=self.rows, player_radius=97, other_radius=194))):
+            patch = mock.patch.object(fs, name, fake)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.b = ob.OceanBelief(sea(), seed=1)
+
+    def page(self, us, t, *rows):
+        self.rows = [SimpleNamespace(kind=k, name=n, distance=d, direction=w) for k, n, d, w in rows]
+        return self.b.update({"self": {"serial": "0x1", "x": us[0], "y": us[1]},
+                              "spyglass_scan": {"x": us[0], "y": us[1], "t": t}}, t)
+
+    def test_a_page_sent_again_on_a_click_is_no_search(self):
+        rows = [("npc_ship", "a large norse ship", 80, "North"), ("fishing_spot", "a fishing spot", 60, "East")]
+        self.assertTrue(self.page((1000, 1000), 100.0, *rows))
+        self.assertFalse(self.page((1000, 1018), 103.0, *rows))
+        self.assertEqual({t.rows for t in self.b.tracks.values()}, {1})
+
+    def test_a_ship_that_keeps_up_with_us_is_not_lost(self):
+        """Its row reads the same in every search: as far off, in the same direction."""
+        for i in range(10):
+            self.assertTrue(self.page((1000, 1000 + 36 * i), 100.0 + 6.01 * i, ("player_unknown", "a small ship", 80, "North")))
+        (tr,) = self.b.tracks.values()
+        self.assertEqual(tr.rows, 10)
+        self.assertLess(off(tr, (1000, 1000 + 36 * 9 - 80)), 40)
 
 
 def heard(text, **kw):

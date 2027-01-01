@@ -18,6 +18,7 @@ import loop_fishing as lf  # noqa: E402
 import loop_ocean  # noqa: E402
 import ocean_nav  # noqa: E402
 import uomap  # noqa: E402
+from boat_ctl import HelmAction  # noqa: E402
 from humanize import Human  # noqa: E402
 from ocean_pilot import Foe  # noqa: E402
 from sim import clock as simclock  # noqa: E402
@@ -124,6 +125,46 @@ class AtSea(unittest.TestCase):
         self.assertGreater(ocean.cheb(s.x, s.y, v.w.x, v.w.y), 26)
         self.assertLessEqual(v.w.m["volleys"], 1)
 
+    def test_a_captcha_leaves_no_ship_lying_under_fire(self):
+        """It stops the ship whatever its phase, so a ship on patrol is no more under way than one at a spot."""
+        for patrol in (True, False):
+            with self.subTest(patrol=patrol):
+                v = Voyage(ships=[(200, 0, "orc", "medium")], spots=() if patrol else [(0, 0)])
+                up = []
+
+                def until(r):
+                    if not up and (r.route and v.w.m["tiles"] > 40 if patrol else r.fisher.throws >= 2):
+                        up.append(v.clock.monotonic())
+                        r._captcha = {"mode": "human"}
+                        r._captcha_step = lambda *_: "wait"
+                        r._captcha_threat = lambda *_: None
+                        s = v.w.ships[0]
+                        s.x, s.y = v.w.x + 24, v.w.y
+                        v.w._xy[0] = (s.x, s.y)
+                    return bool(up) and v.clock.monotonic() - up[0] > 60
+                v.sail(300, until=until)
+                self.assertTrue(up)
+                s = v.w.ships[0]
+                self.assertGreater(ocean.cheb(s.x, s.y, v.w.x, v.w.y), 26)
+                self.assertLessEqual(v.w.m["volleys"], 1)
+
+    def test_termites_at_a_spot_make_no_enemy_of_the_fisherman_beside_it(self):
+        """The Hull is read off a hotbar that comes every 3 s: the last of the loss shows with the termite dead."""
+        v, died = Voyage(ships=[(9, 0, "fishing", "small")], spots=[(0, 0)]), []
+
+        def until(r):
+            if not died and r.fisher.throws >= 1 and not v.w.mobs:
+                v.w.add_mob("giant termite")
+            if not died and v.w.m["hull_lost"]:
+                died.append(v.clock.monotonic())
+                v.w.hurt_ship("hull", 150, "termite")
+                for m in list(v.w.mobs.values()):
+                    v.w.hurt_mob(m, 1e6)
+            return bool(r._turned_hostile) or bool(died) and v.clock.monotonic() - died[0] > 5
+        run = v.sail(200, until=until)
+        self.assertTrue(died)
+        self.assertEqual(run._turned_hostile, set())
+
     def test_the_intent_carries_the_helm_for_the_live_page(self):
         v = Voyage(spots=[(0, 0)])
         v.sail(12)
@@ -151,6 +192,27 @@ class Choices(unittest.TestCase):
         """Nothing is seen across it: the ship lay at 4697 with the spot at 33 and had nothing to throw at."""
         x, _ = self.run_._lie_at((4600, 1400), (36, 1400), ())
         self.assertLess(x, 60)
+
+    def test_a_nearer_spot_without_a_way_leaves_us_bound_for_ours(self):
+        r = self.run_
+        r.target_spot, r.phase = (OPEN[0], OPEN[1] + 100), "to_spot"
+        berth = r._spot_standoff_goal(OPEN, r.target_spot, [])
+        self.assertTrue(r._plan_route(OPEN, berth, []))
+        other = (OPEN[0] + 60, OPEN[1])
+        r._spot_standoff_goal(OPEN, other, [])
+        r._unreachable_spot(other)
+        self.assertEqual(r._spot_goal, berth)
+
+    def test_a_stall_keeps_the_legs_of_an_escape_from_a_player_ship(self):
+        """Each of them keeps off the pursuer; a route planned to their end goes by costs, and may pass it."""
+        r = self.run_
+        for escape_route, kept in ((True, True), (False, False)):
+            with self.subTest(escape_route=escape_route):
+                legs = [(OPEN[0], OPEN[1] + 90), (OPEN[0] + 90, OPEN[1] + 90)]
+                r.route, r.route_idx, r.route_goal, r._escape_route = list(legs), 0, legs[-1], escape_route
+                r.helm.step = lambda *_, **__: HelmAction(stalled=True)
+                r._sail_along_route(OPEN, {"facing": 0}, [], 0.0)
+                self.assertEqual(r.route == legs, kept)
 
     def test_an_escape_ends_out_of_every_leash(self):
         r = self.run_
