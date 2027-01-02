@@ -1037,6 +1037,12 @@ def test_run_act(proxy):
     # a wrapper that died without reporting (crash, reboot) must not lock the character out
     gone = subprocess.Popen([PY, "-c", "pass"])
     gone.wait()
+    here = {"pid": os.getpid(), "pid_created": tw.proc_created(os.getpid())}
+    check("a running wrapper is alive, an exited one and a reused pid are not", tw.entry_alive(here)
+          and not tw.entry_alive({"pid": gone.pid, "pid_created": time.time()})
+          and not tw.entry_alive({**here, "pid_created": here["pid_created"] - 60}))
+    if tw.WINDOWS:      # live 2027-01-01 23:53: a fishing run was dropped as gone while it was fishing
+        check("a process Windows won't let us open is not gone", tw.entry_alive({"pid": 4, "pid_created": None}))
     m = Memory(db)
     tw.meta_set(m, tw.TASKS_KEY, json.dumps([{"task_id": "ghost-1", "task": "lumber", "args": [], "pid": gone.pid,
                                               "pid_created": time.time() - 3, "started": time.time() - 3,

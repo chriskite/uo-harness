@@ -108,9 +108,15 @@ def patch_entry(mem: Memory, task_id: str, **fields) -> bool:
 
 # ------------------------------------------------------------------ processes
 def proc_created(pid: int) -> float | None:
-    """OS creation time (epoch s) of a running process, None if it isn't running."""
+    """OS creation time (epoch s) of a running process, None if it isn't running or Windows won't say."""
+    return proc_state(pid)[1]
+
+
+def proc_state(pid: int) -> tuple[bool, float | None]:
+    """(running, creation time in epoch s). Only an answer that there is no such process, or that it has exited,
+    makes it (False, None); a question Windows didn't answer (access denied, say) is (True, None)."""
     if not pid:
-        return None
+        return False, None
     if WINDOWS:
         import ctypes
         from ctypes import wintypes
@@ -119,30 +125,30 @@ def proc_created(pid: int) -> float | None:
         k32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
         h = k32.OpenProcess(0x1000, False, pid)   # PROCESS_QUERY_LIMITED_INFORMATION
         if not h:
-            return None
+            return ctypes.get_last_error() != 87, None    # ERROR_INVALID_PARAMETER: no process has this pid
         try:
             code = wintypes.DWORD()
-            if not k32.GetExitCodeProcess(h, ctypes.byref(code)) or code.value != 259:  # STILL_ACTIVE
-                return None
+            if k32.GetExitCodeProcess(h, ctypes.byref(code)) and code.value != 259:  # STILL_ACTIVE
+                return False, None
             c, e, k, u = (wintypes.FILETIME() for _ in range(4))
             if not k32.GetProcessTimes(h, ctypes.byref(c), ctypes.byref(e), ctypes.byref(k), ctypes.byref(u)):
-                return None
+                return True, None
             ticks = (c.dwHighDateTime << 32) | c.dwLowDateTime
-            return ticks / 1e7 - 11644473600.0
+            return True, ticks / 1e7 - 11644473600.0
         finally:
             k32.CloseHandle(h)
     try:
         os.kill(pid, 0)
     except OSError:
-        return None
+        return False, None
     try:
         with open(f"/proc/{pid}/stat") as f:
             start_ticks = int(f.read().rsplit(")", 1)[1].split()[19])
         with open("/proc/stat") as f:
             btime = next(int(line.split()[1]) for line in f if line.startswith("btime"))
-        return btime + start_ticks / os.sysconf("SC_CLK_TCK")
+        return True, btime + start_ticks / os.sysconf("SC_CLK_TCK")
     except (OSError, ValueError, StopIteration, IndexError):
-        return time.time()       # alive; identity unknown on this platform
+        return True, time.time()       # alive; identity unknown on this platform
 
 
 def is_ours(pid: int | None, created: float | None) -> bool:
@@ -179,10 +185,13 @@ def terminate(pid: int, created: float | None) -> bool:
 
 
 def entry_alive(entry: dict, now: float | None = None) -> bool:
+    """The entry's wrapper still runs, as far as can be told: dropping a live one lets a second runner start."""
     now = time.time() if now is None else now
     if entry.get("pid") is None:
         return now - entry.get("started", 0) < SPAWN_GRACE_S
-    return is_ours(entry["pid"], entry.get("pid_created"))
+    running, created = proc_state(entry["pid"])
+    was = entry.get("pid_created")
+    return running and (created is None or was is None or abs(created - was) <= IDENTITY_SLACK_S)
 
 
 # ----------------------------------------------------------------------- tail

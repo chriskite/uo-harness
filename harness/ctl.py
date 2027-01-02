@@ -243,7 +243,9 @@ def running_tasks(mem: Memory) -> list:
                          f"{e['task']} ended without a report (its wrapper is gone)"[:300],
                          severity="attention",
                          data={"task_id": e["task_id"], "task": e["task"], "args": e.get("args", []),
-                               "exit_code": None, "log": e.get("log"), "tail": tw.read_tail(e.get("log", ""))},
+                               "exit_code": None, "log": e.get("log"), "tail": tw.read_tail(e.get("log", "")),
+                               "pid": e.get("pid"), "pid_created": e.get("pid_created"),
+                               "proc_now": tw.proc_state(e.get("pid"))},
                          char_serial=e.get("char_serial"))
     return [e for e in alive if tw.in_scope(e.get("char_serial"), mem.char_serial)]
 
