@@ -523,6 +523,37 @@ class AtSea(unittest.TestCase):
             v.sail(240, until=until)
         self.assertEqual([(a[0], a[2], a[3]) for a in asked], [("Harvest", None, False)])
 
+    def test_a_full_aspect_without_the_cores_ends_the_voyage_at_a_dock(self):
+        at = 4150 - OPEN[0], 1610 - OPEN[1]
+        v, full = Voyage(start=(at[0], at[1] + 50), spots=[at]), []
+
+        def until(r):
+            if not full and r.fisher.throws >= 2:
+                v.w.send(P.says(v.w.player.serial, "Logan Wolf", "(Harvest Aspect 3,000.0/3000 xp)"))
+                full.append(v.w.t)
+            return False
+        with self.assertRaises(ocean.VoyageOver) as e:
+            v.sail(400, until=until)
+        self.assertEqual(e.exception.why, "docked")
+
+    def test_a_full_aspect_is_raised_at_home_with_what_it_takes(self):
+        v = Voyage()
+        run, did = v.sail(1), []
+        sec = {"aspect": "Harvest", "tier": 5, "upgrade": 16, "cost": (3, 2)}
+        h = {"dropoff": {"steps": [{"serial": "0x62657BB3", "name": "an aspect item tome", "in": "0x5656B661"}]}}
+
+        def go(up, taken=True):
+            did.clear()
+            with mock.patch.multiple(loop_ocean.aspects, read=lambda io, human: {"sections": {"armor": {**sec, "upgrade": up}}},
+                                     take_from_tome=lambda io, tome, name, cost, human: did.append((tome, name, cost)) or {"ok": taken},
+                                     upgrade=lambda io, name, human: did.append(name) or {"ok": True}):
+                run._raise_at_home(h)
+            return list(did)
+        took = (0x62657BB3, "Harvest", (3, 2))
+        self.assertEqual((go(None), go(16)), ([], [took, "Harvest"]))
+        self.assertEqual(run._aspects_left, set())
+        self.assertEqual((go(16, taken=False), run._aspects_left), ([took], {"Harvest"}))     # and the next voyage isn't cut short for it
+
     def test_a_crash_leaves_no_ship_sailing_on(self):
         v, moving = Voyage(spots=()), []
         run = v.sail(60, until=lambda r: v.w.rel is not None)

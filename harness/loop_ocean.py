@@ -40,7 +40,7 @@ import fishing_spot as fs
 import hull
 import loop_fishing as lf
 import ocean_nav
-from agent_link import WalkFailed
+from agent_link import WalkFailed, containers_to_open
 from loop_fishing import FishingLoop, log
 from ocean_belief import SPEED_TPS, OceanBelief, Threat, hull_class
 from ocean_fields import GUN_R, SLOWER, Chaser, Escape, Waters, chase_tps
@@ -92,6 +92,7 @@ BOXED_TILES, BOXED_S = 5, 12.0    # a dodge that gets no farther than this in th
 ATTACK_AGAIN_S = 3.5, 7.5          # he attacks a monster again once no swing at it was seen for this long (a swing takes 2.6 s).
                                   # The user did so with 19 of 114; every 2.58 s it was a clock's (live 2027-01-01)
 ASPECT_CORE, ASPECT_DISTILLATION = 0x0F91, 0x4516
+LEVEL_DUE = "levelling the"              # the docking's reason when one is to be raised at home
 ASPECT_CLEAR_R = 45.0
 HAND_JITTER_S = 0.12              # no steering command goes out on the loop's tick itself
 TILE_S = 0.172                    # our ship's seconds a tile, bow on (docs/NOTES.md)
@@ -199,6 +200,7 @@ class OceanLoop(FishingLoop):
         self._attack_again_s = ATTACK_AGAIN_S[0]
         self._aspects_left: set[str] = set()     # not to be tried again this run
         self._aspect_full: str | None = None     # the worn aspect whose level has all its XP, till it is raised
+        self._level_due: str | None = None       # the one to raise at home, where the cores and distillations are
         self._relaunched = False                 # this voyage has been ashore from a player ship once
         self._mend_t: float | None = None        # launched again with a broken Hull: at the dock to repair, since when
         self._steps: dict[int, tuple[float, float]] = {}        # track id -> (the fastest it went in view, when)
@@ -718,7 +720,8 @@ class OceanLoop(FishingLoop):
         name, self._aspect_full = self._aspect_full, None
         if not {ASPECT_CORE, ASPECT_DISTILLATION} <= carried:
             self._aspects_left.add(name)
-            log(f"{name} aspect: the level's XP is full, and no cores and distillation in the pack to raise it")
+            self._level_due = name
+            log(f"{name} aspect: the level's XP is full: home, for the cores and distillations to raise it")
             return False
         try:
             res = aspects.upgrade(self.io, name, self.human)
@@ -915,7 +918,42 @@ class OceanLoop(FishingLoop):
     def _must_dock(self, world, me, now):
         if self._flight is not None and self._flight.kind == "dock":
             return f"{self._chaser_name or 'a player ship'} after us"
-        return super()._must_dock(world, me, now)
+        why = super()._must_dock(world, me, now)
+        return f"{LEVEL_DUE} {self._level_due} aspect" if why is None and self._level_due is not None else why
+
+    def _home_unpack_and_dropoff(self, h: dict) -> None:
+        super()._home_unpack_and_dropoff(h)
+        if not self.cfg.dry_run:
+            try:
+                self._raise_at_home(h)
+            except Exception as e:             # (as its neighbours: no step at home keeps him from sailing)
+                log(f"aspect level at home skipped: {e}")
+
+    def _raise_at_home(self, h: dict) -> None:
+        """A level with all its XP is raised with the cores and distillations it takes, out of the tome (user 2027-01-01: "go
+        home and get the necessary cores and distills out of the tome and level it up"). After the dropoff, which puts
+        into the tome whatever of them is in the pack."""
+        tome = next((s for s in (h.get("dropoff") or {}).get("steps") or () if "aspect item tome" in s["name"]), None)
+        ready = next((s for s in aspects.read(self.io, self.human)["sections"].values() if s["upgrade"] is not None and s["cost"]), None)
+        if tome is None or ready is None:
+            return
+        name = ready["aspect"]
+        self._set_intent(f"Raising the {name} aspect to tier {ready['tier'] + 1}", "home")
+        world = self.io.poll()[0]["world"]
+        serial = combat._serial(tome["serial"])
+        for c in containers_to_open(world, serial) if f"0x{serial:08X}" in world["items"] else [combat._serial(tome["in"])]:
+            self.human.wait("use")
+            self.io.send(actions.dclick(c))
+            self.sleep(1.0)
+        res = aspects.take_from_tome(self.io, serial, name, ready["cost"], self.human)
+        if res["ok"]:
+            res = aspects.upgrade(self.io, name, self.human)
+        if not res["ok"]:
+            self._aspects_left.add(name)
+        self._level_due = None
+        log(f"{name} aspect: " + (f"raised to tier {ready['tier'] + 1} at home" if res["ok"] else f"not raised ({res.get('error')})"))
+        self._job_event("aspect_raised" if res["ok"] else "aspect_not_raised", None, aspect=name, tier=ready["tier"], cost=ready["cost"],
+                        error=res.get("error"))
 
     def _keep_route(self, w, pos, hazards, spy, captcha_up, scan_t, spy_refreshed, now) -> None:
         if self._dodging or self._lure is not None:
@@ -1302,7 +1340,7 @@ class OceanLoop(FishingLoop):
     def _ending(self, w, me, now: float) -> bool:
         """The ship is to be docked for good, and not in haste."""
         why = self._must_dock(w, me, now)
-        return why is not None and why.startswith(("shift limit", "low supplies")) and "spyglass" not in why
+        return why is not None and why.startswith(("shift limit", "low supplies", LEVEL_DUE)) and "spyglass" not in why
 
     def _throw_in_fight(self, w, me, pos, s_xy, own_ser, now) -> None:
         """The nets go on flying while he shoots: a throw costs him no shot (245 of them between two shots in five captures,

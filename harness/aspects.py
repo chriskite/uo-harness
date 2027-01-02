@@ -28,6 +28,8 @@ import time
 import actions
 
 ASPECT_GUMP = 0x907FC735
+TOME_GUMP = 0x0FD08D73              # the aspect item tome's (double-clicked at home; `take_from_tome`)
+TOME_PAGES = ("Aspect Cores", "Aspect Distillations")       # its item types a level takes; cores come up first
 SECTIONS = ("weapon", "spellbook", "armor")       # top to bottom
 CONFIRM_TEXT = "Click again to confirm."
 # Each section's action label, at the same height in its band: "Activate", or "Unlock Aspect" when the section's shown
@@ -97,6 +99,11 @@ def parse(layout: str, lines) -> dict:
         if xp:
             sec["xp"], sec["xp_max"] = _num(xp.group(1)), _num(xp.group(2))
         up = next(((x, y) for x, y, s in band if s == "Upgrade Tier"), None)
+        # what the next level takes, "2 + 1" under its XP: cores, distillations (the user took just that out, 22:59:57)
+        plus = next(((x, y) for x, y, s in band if s == "+"), None)
+        nums = [[int(s) for x, y, s in band if s.isdigit() and plus is not None
+                and y == plus[1] and 0 < (plus[0] - x) * side <= 40] for side in (1, -1)]
+        sec["cost"] = (nums[0][0], nums[1][0]) if all(nums) else None
         sec["upgrade"] = next((bid for bx, by, bid in buttons if up is not None and 0 < up[0] - bx <= 60 and abs(by - up[1]) <= 8), None)
         if not sec["locked"]:       # the button by "Unlock Aspect" unlocks; never press it as Activate
             act = [(abs(bx - ax), bid) for bx, by, bid in buttons if ay - 10 <= by <= ay + 25 and 0 < ax - bx <= 60]
@@ -108,6 +115,28 @@ def parse(layout: str, lines) -> dict:
         sec["hue"] = icon[0] if icon else None
         out["sections"][name] = sec
     return out
+
+
+def parse_tome(layout: str, lines) -> dict:
+    """{page, rows: {aspect: (button, in stock)}, item_type} of the aspect item tome's gump: the left column, which holds the
+    cores on its first page and the distillations on the next ("Item Type"). A row's button takes one out."""
+    texts, buttons = [], []
+    for f in (t.split() for t in _TOKEN.findall(layout or "")):
+        if f and f[0] == "text" and int(f[4]) < len(lines):
+            texts.append((int(f[1]), int(f[2]), lines[int(f[4])].strip()))
+        elif f and f[0] == "button":
+            buttons.append((int(f[1]), int(f[2]), int(f[7])))
+    rows = {}
+    for bx, by, bid in buttons:
+        row = [(x, s) for x, y, s in texts if abs(y + 3 - by) <= 2]
+        if 200 <= bx <= 250 and 100 <= bid < 200:
+            name = next((s for x, s in row if x < bx - 100), None)
+            n = next((s for x, s in row if bx < x <= bx + 40 and s.replace(",", "").isdigit()), None)
+            if name and n:
+                rows[name] = bid, _num(n)
+    at = next(((x, y) for x, y, s in texts if s == "Item Type"), None)
+    return {"page": next((s for x, y, s in sorted(texts) if s.startswith("Aspect ") and x < 300 and s != "Aspect Item Tome"), None),
+            "rows": rows, "item_type": next((b for x, y, b in buttons if at and 0 < x - at[0] <= 100 and abs(y - at[1]) <= 5), None)}
 
 
 def activated_text(text: str) -> bool:
@@ -168,8 +197,8 @@ def armor_check(menu: dict, world: dict, me: int) -> dict:
 class _Menu:
     """One visit to the menu over the IO: what the server sent, the open gump."""
 
-    def __init__(self, io, human):
-        self.io, self.human, self.texts, self.g = io, human, [], None
+    def __init__(self, io, human, gump: int = ASPECT_GUMP):
+        self.io, self.human, self.texts, self.g, self.gump = io, human, [], None, gump
 
     def send(self, pkt, until) -> list:
         """Send (the IO raises its own error on a proxy refusal), then collect what the
@@ -185,7 +214,7 @@ class _Menu:
             time.sleep(0.05)
         self.texts += [e.get("text") for e in got if e.get("ev") == "speech_heard" and e.get("text")]
         g = next((e for e in reversed(got) if e.get("ev") == "gump_open"
-                  and _id(e.get("gump_id")) == ASPECT_GUMP), None)
+                  and _id(e.get("gump_id")) == self.gump), None)
         if g is not None:
             self.g = g
         return got
@@ -203,8 +232,8 @@ class _Menu:
     def press(self, button: int, until=None) -> list:
         g, self.g = self.g, None
         self.human.wait("menu")
-        got = self.send(actions.gump_reply(_id(g["serial"]), ASPECT_GUMP, button, g.get("layout") or "",
-                                           g.get("lines") or []), until or _has_gump)
+        got = self.send(actions.gump_reply(_id(g["serial"]), self.gump, button, g.get("layout") or "",
+                                           g.get("lines") or []), until or (lambda evs: _has_gump(evs, self.gump)))
         return got
 
     def close(self):
@@ -216,8 +245,8 @@ def _id(v) -> int:
     return int(v, 16) if isinstance(v, str) else int(v)
 
 
-def _has_gump(evs) -> bool:
-    return any(e.get("ev") == "gump_open" and _id(e.get("gump_id")) == ASPECT_GUMP for e in evs)
+def _has_gump(evs, gump: int = ASPECT_GUMP) -> bool:
+    return any(e.get("ev") == "gump_open" and _id(e.get("gump_id")) == gump for e in evs)
 
 
 def read(io, human) -> dict:
@@ -233,6 +262,36 @@ def full(text: str) -> str | None:
     """The aspect whose level has all its XP, by the server's line over the character's head; None for any other line."""
     m = _GAIN.match(text or "")
     return m.group(1) if m and float(m.group(2).replace(",", "")) >= _num(m.group(3)) else None
+
+
+def take_from_tome(io, tome: int, aspect: str, cost: tuple[int, int], human) -> dict:
+    """Takes a level's cores and distillations of `aspect` out of the tome within reach, one a press as the user does (live
+    2026-12-31 22:59:55). Nothing is taken when the tome has too few cores; {ok, taken: (cores, distillations), error?}."""
+    m, taken = _Menu(io, human, TOME_GUMP), [0, 0]
+    try:
+        human.wait("use")
+        m.send(actions.dclick(tome), lambda evs: _has_gump(evs, TOME_GUMP))
+        for i, (page, n) in enumerate(zip(TOME_PAGES, cost)):
+            at = None
+            for _ in range(4):
+                at = parse_tome(m.g.get("layout"), m.g.get("lines") or []) if m.g is not None else None
+                if at is None or at["page"] == page or at["item_type"] is None:
+                    break
+                m.press(at["item_type"])
+            if at is None or at["page"] != page:
+                return {"ok": False, "taken": tuple(taken), "error": f"the tome shows no {page}"}
+            button, stock = at["rows"].get(aspect, (None, 0))
+            if stock < n:
+                return {"ok": False, "taken": tuple(taken), "error": f"{stock} of {n} {aspect} {page.split()[1].lower()} in the tome"}
+            while taken[i] < n:
+                m.press(button)
+                left = parse_tome(m.g.get("layout"), m.g.get("lines") or [])["rows"].get(aspect, (None, stock))[1] if m.g else stock
+                if left >= stock:
+                    return {"ok": False, "taken": tuple(taken), "error": f"the tome gave none: {m.texts[-1:]}"}
+                taken[i], stock = taken[i] + 1, left
+        return {"ok": True, "taken": tuple(taken)}
+    finally:
+        m.close()
 
 
 def upgrade(io, aspect: str, human) -> dict:

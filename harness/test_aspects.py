@@ -166,6 +166,53 @@ def test_upgrade():
     check("not full after all: nothing pressed", not r["ok"] and srv.sent == ["[aspect", 0], (r, srv.sent))
 
 
+class TomeServer:
+    """The aspect item tome (the user's own visit, 20270101_155009 16:46:51): 17 Harvest cores, 57 distillations."""
+
+    def __init__(self, cores=17, distillations=57):
+        self.stock, self.page, self.sent, self.queue = [cores, distillations], 0, [], []
+
+    def gump(self):
+        g = G[("tome_cores", "tome_distillations")[self.page]]
+        lines = list(g["lines"])
+        row = next(f.split() for f in aspects._TOKEN.findall(g["layout"]) if f.split()[0:3] == ["text", "250", "367"])
+        lines[int(row[4])] = str(self.stock[self.page])
+        return {"ev": "gump_open", "serial": 0x5400000 + len(self.sent), "gump_id": aspects.TOME_GUMP, "layout": g["layout"], "lines": lines}
+
+    def send(self, pkt):
+        if pkt[0] == 0x06:
+            self.sent.append("open")
+        else:
+            button = int.from_bytes(pkt[11:15], "big")
+            self.sent.append(button)
+            if button == 0:
+                return
+            if button == 8:
+                self.page = 1
+            if button == 114:
+                self.stock[self.page] -= 1
+        self.queue.append(self.gump())
+
+    def poll(self):
+        evs, self.queue = self.queue, []
+        return {"movement": {"self_serial": ME}, "world": {"items": {}}}, evs
+
+
+def test_tome():
+    print("== a level's cores and distillations, out of the tome ==")
+    check("what the level takes: cores, distillations", [parse("upgrade")["sections"][k]["cost"] for k in aspects.SECTIONS] == [(2, 1)] * 3,
+          parse("upgrade")["sections"])
+    t = aspects.parse_tome(G["tome_cores"]["layout"], G["tome_cores"]["lines"])
+    check("its rows", (t["page"], t["rows"]["Agorawave"], t["rows"]["Harvest"][0], t["item_type"]) == ("Aspect Cores", (100, 4), 114, 8), t)
+    s = TomeServer()
+    r = aspects.take_from_tome(s, 0x62657BB3, "Harvest", (3, 2), Human())
+    check("three cores, the next page, two distillations, closed", r["ok"] and s.sent == ["open", 114, 114, 114, 8, 114, 114, 0]
+          and s.stock == [14, 55], (r, s.sent, s.stock))
+    s = TomeServer(cores=2)
+    r = aspects.take_from_tome(s, 0x62657BB3, "Harvest", (3, 2), Human())
+    check("too few: none taken", not r["ok"] and s.sent == ["open", 0] and s.stock[0] == 2, (r, s.sent))
+
+
 def test_flow():
     print("== reading and activating, as the user did it ==")
     s = Server()
@@ -253,6 +300,7 @@ if __name__ == "__main__":
     test_gump()
     test_lines()
     test_upgrade()
+    test_tome()
     test_flow()
     test_suit()
     test_armor_check()
