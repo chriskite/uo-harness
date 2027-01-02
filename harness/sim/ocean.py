@@ -1,6 +1,6 @@
 """The simulated ocean for the fishing runner (docs/SIM.md "The ocean").
 
-`OceanWorld` is the server's side of one voyage: Prom Night on the real water of `map0.uoo` with its east-west seam,
+`OceanWorld` is the server's side of one voyage: Prom Night on the real water of `map0.uoo` with its two seams,
 Fishing Spots, what the nets bring up, sea monsters, NPC ships with cannons, passing player ships, Dockmasters, the
 Spyglass and the ship's gumps. It speaks packets (sim/packets.py) and sits behind `sim.link.SimLink`, so the runner
 under test is the unmodified `loop_fishing.FishingLoop` on the client's own world model. Numbers: harness/data/sim/
@@ -29,7 +29,8 @@ import fishing_combat as fc
 import fishing_spot as fs
 import ocean_nav
 from hull import hull_tiles
-from ocean_nav import DIR_DELTAS, WRAP_EAST_X, WRAP_WEST_X, WRAP_WIDTH, wrap_dx
+from ocean_nav import (CELL, DIR_DELTAS, SOUTH_Y, WRAP_EAST_X, WRAP_HEIGHT, WRAP_NORTH_Y, WRAP_SOUTH_Y, WRAP_WEST_X, WRAP_WIDTH,
+                       far_side, ocean_cheb, ocean_offset, wrap_dx, wrap_dy, wrap_x, wrap_y)
 from sim import packets as P
 
 DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "sim", "ocean.json")
@@ -73,27 +74,25 @@ def hull(multi: int) -> tuple[np.ndarray, np.ndarray, frozenset]:
     return a[:, 0], a[:, 1], tiles
 
 
-def wrap_x(x: int) -> int:
-    """`x` on the side of the seam the server keeps it: 30 to 4699 (12 crossings in the captures)."""
-    return x - WRAP_WIDTH if x >= WRAP_EAST_X else x + WRAP_WIDTH if x < WRAP_WEST_X - 2 else x
-
-
-def sail_x(x: int, dx: int) -> int:
-    """A ship's x after a step of `dx`: over the seam it changes sides and gains no tile (4699 -> 31, 30 -> 4698)."""
-    return x + dx if wrap_x(x + dx) == x + dx else wrap_x(x + dx) - dx
+def sail(x: int, y: int, dx: int, dy: int) -> tuple[int, int]:
+    """A ship's tile after a step of (dx, dy): over a seam it changes sides and gains no tile (x 4699 -> 31, 30 -> 4698; y
+    30 -> 6111, 6112 -> 31: 18 crossings in the captures)."""
+    nx, ny = wrap_x(x + dx), wrap_y(y + dy)
+    return nx if nx == x + dx else nx - dx, ny if ny == y + dy else ny - dy
 
 
 def cheb(ax, ay, bx, by) -> float:
-    return max(abs(wrap_dx(ax, bx)), abs(by - ay))
+    return ocean_cheb((ax, ay), (bx, by))
 
 
 def view_dist(ax, ay, bx, by) -> float:
-    """How far off a thing is as the server shows things: nothing is seen across the seam."""
+    """How far off a thing is as the server shows things, the Spyglass too: nothing is seen across a seam."""
     return max(abs(bx - ax), abs(by - ay))
 
 
 def compass(ax, ay, bx, by) -> int:
-    return int((math.degrees(math.atan2(wrap_dx(ax, bx), ay - by)) % 360 + 22.5) // 45) % 8
+    dx, dy = ocean_offset((ax, ay), (bx, by))
+    return int((math.degrees(math.atan2(dx, -dy)) % 360 + 22.5) // 45) % 8
 
 
 def rotate(dx: int, dy: int, facing: int) -> tuple[int, int]:
@@ -207,7 +206,7 @@ class OceanWorld:
             "nets_banked", "nets_looted", "gold", "doubloons", "crates", "castaways", "contracts", "net_breaks", "spyglasses",
             "scans", "repairs", "volleys", "balls", "hull_lost", "sails_lost", "guns_lost", "hits_lost", "blocked", "tiles",
             "turns", "commands", "heal_potions", "bandages", "npc_engaged", "player_contacts", "hunters", "hunter_volleys", "sargassos", "board_tries", "boarded", "swings", "relaunches",
-            "castaways_home")}
+            "castaways_home", "seam_crossings", "far_s")}
         self.m.update(min_hull=1.0, min_hits=1.0, docked=False, deaths=0, sunk=False, sunk_by=None, skill_sum=0.0, hull_lost_to={},
                       hits_lost_to={}, kills_by={})
         sh, me = sc["ship"], sc["logan"]
@@ -350,19 +349,21 @@ class OceanWorld:
             raise ValueError(f"no room for the ship at {start}")
         self._carry()
 
-    def _sea(self, clearance: int, away: float = 0.0) -> tuple[int, int]:
-        cells = self._cells(clearance)
+    def _sea(self, clearance: int, away: float = 0.0, rng=None, far: bool = False) -> tuple[int, int]:
+        rng, cells = rng or self.rng, self._cells(clearance, far)
         while True:
-            cy, cx = cells[self.rng.randrange(len(cells))]
+            cy, cx = cells[rng.randrange(len(cells))]
             x, y = self.om.to_world(int(cx), int(cy))
             if cheb(x, y, self.x, self.y) >= away:
-                return x + self.rng.randrange(-1, 2), y + self.rng.randrange(-1, 2)
+                return x + rng.randrange(-1, 2), y + rng.randrange(-1, 2)
 
     @functools.lru_cache(maxsize=8)
-    def _cells(self, clearance: int) -> np.ndarray:
+    def _cells(self, clearance: int, far: bool) -> np.ndarray:
+        """Water of our side, or of the `far` one (ocean_nav.SOUTH_Y)."""
         c = self.om.clearance
         a = np.argwhere(c >= clearance)
-        return a[(a[:, 0] > 24) & (a[:, 0] < 990) & (a[:, 1] > WRAP_WEST_X // 4) & (a[:, 1] < WRAP_EAST_X // 4 - 1)]
+        lo, hi = (SOUTH_Y // CELL, WRAP_SOUTH_Y // CELL - 1) if far else (24, 990)
+        return a[(a[:, 0] > lo) & (a[:, 0] < hi) & (a[:, 1] > WRAP_WEST_X // 4) & (a[:, 1] < WRAP_EAST_X // 4 - 1)]
 
     def _populate(self, hunters_per_hour: float):
         sp, np_, ps = self.sc["spots"], self.sc["npc_ships"], self.sc["player_ships"]
@@ -370,16 +371,17 @@ class OceanWorld:
         names = np_["names"]
         weights = [n[2] for n in names]
         self.ships: list[Ship] = []
-        for fac, size, _w in self.rng.choices(names, weights, k=np_["count"]):
-            z = np_["sizes"][size]
-            x, y = self._sea(4, away=40)
-            s = Ship(self.serial(), f"a {fac} {size}" if size in ("carrack", "galleon", "longship") else f"a {size} {fac} ship",
-                     "npc", z["multi"], x, y, self.rng.randrange(4) * 2, self.rng.randint(*z["cs"]))
-            s.balls, s.hostile = z["balls"], fac not in np_["passive"]
-            s.crew = [(self.serial(), f"a {fac} captain"), (self.serial(), f"a {fac} crewman")]
-            self.ships.append(s)
-        self.by_serial = {s.serial: s for s in self.ships}
-        self._xy = np.array([(s.x, s.y) for s in self.ships], dtype=np.float64).reshape(-1, 2)
+
+        def npc_ships(n: int, rng, far: bool):
+            for fac, size, _w in rng.choices(names, weights, k=n):
+                z = np_["sizes"][size]
+                x, y = self._sea(4, 40, rng, far)
+                s = Ship(self.serial(), f"a {fac} {size}" if size in ("carrack", "galleon", "longship") else f"a {size} {fac} ship",
+                         "npc", z["multi"], x, y, rng.randrange(4) * 2, rng.randint(*z["cs"]))
+                s.balls, s.hostile = z["balls"], fac not in np_["passive"]
+                s.crew = [(self.serial(), f"a {fac} captain"), (self.serial(), f"a {fac} crewman")]
+                self.ships.append(s)
+        npc_ships(np_["count"], self.rng, False)
         self.players: list[Ship] = []
         if ps["per_hour"]:
             self.after(self.rng.expovariate(ps["per_hour"] / 3600.0), self._player_ship)
@@ -390,12 +392,18 @@ class OceanWorld:
             if d.get("facet") == 0 and not d.get("hidden"):
                 self.docks.append({"id": d["id"], "name": d["name"], "x": int(d["x"]), "y": int(d["y"]), "serial": self.serial(),
                                    "seen": False})
+        # the far side, by chances of its own: a seed's voyage on our side is what it was without one
+        rng = random.Random(f"far side {self.seed}")
+        self.spots += [self._new_spot(rng=rng, far=True) for _ in range(sp["count_far"])]
+        npc_ships(np_["count_far"], rng, True)
+        self.by_serial = {s.serial: s for s in self.ships}
+        self._xy = np.array([(s.x, s.y) for s in self.ships], dtype=np.float64).reshape(-1, 2)
 
-    def _new_spot(self, away: float = 0.0) -> Spot:
-        sp = self.sc["spots"]
-        x, y = self._sea(4, away=away)
-        props = [(self.serial(), x + dx, y + dy, g, z) for dx, dy, g, z in self.rng.choice(sp["props"])]
-        return Spot(self.serial(), x, y, props, sp["throws"], self.rng.random() < sp["castaway_p"])
+    def _new_spot(self, away: float = 0.0, rng=None, far: bool = False) -> Spot:
+        sp, rng = self.sc["spots"], rng or self.rng
+        x, y = self._sea(4, away, rng, far)
+        props = [(self.serial(), x + dx, y + dy, g, z) for dx, dy, g, z in rng.choice(sp["props"])]
+        return Spot(self.serial(), x, y, props, sp["throws"], rng.random() < sp["castaway_p"])
 
     def login_packets(self) -> list[bytes]:
         pl = self.player
@@ -417,18 +425,16 @@ class OceanWorld:
         dx, dy, tiles = hull(self.sc["ship"]["multi"] + (facing >> 1))
         xs, ys = x + dx, y + dy
         seam = (xs >= WRAP_EAST_X) | (xs < WRAP_WEST_X - 1)
-        if ys.min() < 0 or ys.max() >= self.water.shape[0]:
-            return False                    # the map's north and south ends
-        ok = self.water[ys, np.clip(xs, 0, self.water.shape[1] - 1)] | seam
+        ok = self.water[ys, np.clip(xs, 0, self.water.shape[1] - 1)] | seam     # (the rows past the other seam show what lies over it)
         if not ok.all():
             return False
         for s in getattr(self, "near", ()):
             if cheb(x, y, s.x, s.y) < 18:
-                ox, oy = int(wrap_dx(x, s.x)), s.y - y
+                ox, oy = ocean_offset((x, y), (s.x, s.y))
                 if any((ox + a, oy + b) in tiles for a, b in hull(s.graphic)[2]):
                     return False
         for sp in getattr(self, "near_spots", ()):
-            if cheb(x, y, sp.x, sp.y) < 14 and any((int(wrap_dx(x, px)), py - y) in tiles for _s, px, py, _g, _z in sp.props):
+            if cheb(x, y, sp.x, sp.y) < 14 and any(ocean_offset((x, y), (px, py)) in tiles for _s, px, py, _g, _z in sp.props):
                 return False
         return True
 
@@ -437,7 +443,7 @@ class OceanWorld:
         if cheb(x, y, self.x, self.y) > 24:
             return False
         ours = hull(self.sc["ship"]["multi"] + (self.facing >> 1))[2]
-        ox, oy = int(wrap_dx(self.x, x)), y - self.y
+        ox, oy = ocean_offset((self.x, self.y), (x, y))
         return any((ox + a, oy + b) in ours for a, b in hull(multi)[2])
 
     def _carry(self):
@@ -535,13 +541,14 @@ class OceanWorld:
             return
         d = (self.facing + self.rel) % 8
         dx, dy = DIR_DELTAS[d]
-        x, y = sail_x(self.x, dx), self.y + dy
+        x, y = sail(self.x, self.y, dx, dy)
         if not self._hull_free(x, y, self.facing):
             self.m["blocked"] += 1          # the server says nothing (no such line in any capture): the ship lies still
             self._halt()
             return
-        if abs(x - self.x) > 1000:
-            # over the seam: what is in view there is sent afresh, the client has dropped it all
+        if max(abs(x - self.x), abs(y - self.y)) > 1000:
+            # over a seam: what is in view there is sent afresh, the client has dropped it all
+            self.m["seam_crossings"] += abs(y - self.y) > 1000
             for o in (*self.near, *self.near_spots):
                 o.seen = False
             if self.dock is not None:
@@ -857,7 +864,7 @@ class OceanWorld:
             self.send(P.confirm_walk(seq))
             return
         dx, dy = DIR_DELTAS[d]
-        to = (int(wrap_dx(self.x, pl.x)) + dx, pl.y - self.y + dy)
+        to = (int(wrap_dx(self.x, pl.x)) + dx, int(wrap_dy(self.y, pl.y)) + dy)
         off = rotate(*to, (8 - self.facing) % 8)
         if off not in self.DECK or any(m.off == off for m in self.mobs.values()):
             self.send(P.deny_walk(seq, pl.x, pl.y, pl.z, pl.d))
@@ -1020,9 +1027,9 @@ class OceanWorld:
             tiles = hull(self.sc["ship"]["multi"] + (self.facing >> 1))[2]
             ring = [(dx, dy) for dx in range(-7, 8) for dy in range(-7, 8) if (dx, dy) not in tiles and min(
                 max(abs(dx - a), abs(dy - b)) for a, b in tiles) in (1, 2)
-                and self.water[min(max(self.y + dy, 0), 4127), min(max(wrap_x(self.x + dx), 0), 4735)]]
+                and self.water[wrap_y(self.y + dy), min(max(wrap_x(self.x + dx), 0), 4735)]]
             dx, dy = self.rng.choice(ring or [(4, 4)])
-            x, y = wrap_x(self.x + dx), self.y + dy
+            x, y = wrap_x(self.x + dx), wrap_y(self.y + dy)
         else:
             taken = {m.off for m in self.mobs.values()} | {self.player.off}
             off = self.rng.choice([o for o in self.DECK if o not in taken] or [(0, 4)])
@@ -1070,6 +1077,7 @@ class OceanWorld:
         pl, lo = self.player, self.sc["logan"]
         if pl.dead:
             return
+        self.m["far_s"] += far_side(self.y)
         if self.in_fray and self.ashore is None and self.t - self.last_combat >= self.sc["ship"]["fray_s"]:
             self.in_fray = False
             self._sys("We're clear of the fray!")
@@ -1086,7 +1094,7 @@ class OceanWorld:
                     continue
                 if far > 7:
                     i = compass(m.x, m.y, self.x, self.y)
-                    m.x, m.y = wrap_x(m.x + 3 * DIR_DELTAS[i][0]), m.y + 3 * DIR_DELTAS[i][1]
+                    m.x, m.y = wrap_x(m.x + 3 * DIR_DELTAS[i][0]), wrap_y(m.y + 3 * DIR_DELTAS[i][1])
                     self.send(P.move(m.serial, m.x, m.y, -5))
             if self.t >= m.swing_t and cheb(m.x, m.y, pl.x, pl.y) <= (10 if m.off is not None else 12):
                 m.swing_t = self.t + 2.5        # this tick is every 1 s, so a swing each 3 s, half of them hits
@@ -1114,7 +1122,8 @@ class OceanWorld:
     def _slow(self):
         """Every second: which ships, spots and docks are near enough to matter."""
         self.after(1.0, self._slow)
-        d = np.maximum(np.abs((self._xy[:, 0] - self.x + WRAP_WIDTH / 2) % WRAP_WIDTH - WRAP_WIDTH / 2), np.abs(self._xy[:, 1] - self.y))
+        size = np.array((WRAP_WIDTH, WRAP_HEIGHT))
+        d = np.abs((self._xy - (self.x, self.y) + size / 2) % size - size / 2).max(axis=1)
         near = [self.ships[i] for i in np.nonzero(d <= 60)[0]]
         near += [s for s in self.players if cheb(s.x, s.y, self.x, self.y) <= 60]
         for s in self.near:
@@ -1184,7 +1193,7 @@ class OceanWorld:
 
     def _sail(self, s: Ship, d: int) -> bool:
         """One tile of another ship in direction `d`, its bow brought round to it; False when land or a hull is there."""
-        x, y = sail_x(s.x, DIR_DELTAS[d][0]), s.y + DIR_DELTAS[d][1]
+        x, y = sail(s.x, s.y, *DIR_DELTAS[d])
         f = d if d % 2 == 0 else s.facing
         if not self.om.is_sailable(x, y, 2) or self._into_us(x, y, s.multi + (f >> 1)):
             return False
@@ -1257,22 +1266,22 @@ class OceanWorld:
         s.hue = ps["hue"]
         if self.rng.random() < ps["still_p"]:
             s.fx, s.fy = self._inside(radius * self.rng.uniform(0.6, 0.95))
-            s.x, s.y = wrap_x(round(s.fx)), round(s.fy)
+            s.x, s.y = wrap_x(round(s.fx)), wrap_y(round(s.fy))
             s.until = self.t + self.rng.uniform(*ps["stay_s"])
         else:
-            a = math.atan2(self.y - s.y, wrap_dx(s.x, self.x)) + self.rng.uniform(-0.9, 0.9)
+            a = math.atan2(wrap_dy(s.y, self.y), wrap_dx(s.x, self.x)) + self.rng.uniform(-0.9, 0.9)
             s.heading, s.until = a, self.t + 2.2 * radius * (cs * 0.01 + 0.02)
         self.players.append(s)
         self.after(1.0, self._player_sail, s)
 
     def _inside(self, r: float) -> tuple[float, float]:
         a = self.rng.uniform(0, 2 * math.pi)
-        return self.x + r * math.cos(a), min(max(self.y + r * math.sin(a), 120), 4000)
+        return self.x + r * math.cos(a), self.y + r * math.sin(a)
 
     def _at_rim(self, name, size, cs, radius) -> Ship | None:
         for _ in range(30):
             x, y = self._inside(radius + 4)
-            x, y = wrap_x(round(x)), round(y)
+            x, y = wrap_x(round(x)), wrap_y(round(y))
             if self.om.is_sailable(x, y, 3):
                 s = Ship(self.serial(), name, "player", self.sc["npc_ships"]["sizes"][size]["multi"], x, y, 0, cs)
                 s.radius = radius
@@ -1290,7 +1299,7 @@ class OceanWorld:
         if s.heading is not None:
             n = 1.0 / (s.cs * 0.01 + 0.02)
             s.fx, s.fy = s.fx + n * math.cos(s.heading), s.fy + n * math.sin(s.heading)
-            x, y = wrap_x(round(s.fx)), round(s.fy)
+            x, y = wrap_x(round(s.fx)), wrap_y(round(s.fy))
             if not self.om.is_sailable(x, y, 2) or cheb(x, y, self.x, self.y) < 18:
                 s.heading += 0.8            # round the land, or round us
                 s.fx, s.fy = float(s.x), float(s.y)
@@ -1385,7 +1394,7 @@ class OceanWorld:
         self.fortune_ready = self.t + self.sc["fisher"]["fortune_cooldown_s"]
         self.m["sargassos"] += 1
         for _ in range(w["tiles_a_gun"] * w["guns_a_side"]):
-            at = her.x + self.rng.randint(-w["radius"], w["radius"]), her.y + self.rng.randint(-w["radius"], w["radius"])
+            at = wrap_x(her.x + self.rng.randint(-w["radius"], w["radius"])), wrap_y(her.y + self.rng.randint(-w["radius"], w["radius"]))
             self.weed[at] = self.t + w["lasts_s"]
             ser = self.serial()
             self.send(P.ground_item(ser, 0xB8AB, 1, *at, -5))
@@ -1396,7 +1405,7 @@ class OceanWorld:
             return False
         self.weed = {at: t for at, t in self.weed.items() if t > self.t}
         tiles = hull(graphic)[2]
-        return any((int(wrap_dx(x, a)), b - y) in tiles for a, b in self.weed)
+        return any(ocean_offset((x, y), at) in tiles for at in self.weed)
 
     # ------------------------------------------------------------ the Spyglass
     def _use_spyglass(self, ser: int):
@@ -1421,14 +1430,14 @@ class OceanWorld:
         self.m["scans"] += 1
         pl = self.player
         r, rows = self.spy_r, []
-        d = np.maximum(np.abs((self._xy[:, 0] - pl.x + WRAP_WIDTH / 2) % WRAP_WIDTH - WRAP_WIDTH / 2), np.abs(self._xy[:, 1] - pl.y))
+        d = np.abs(self._xy - (pl.x, pl.y)).max(axis=1)
         rows += [(int(d[i]), self.ships[i].name, 2102, 5363, self.ships[i]) for i in np.nonzero(d <= r)[0]]
         for sp in self.spots:
-            k = cheb(pl.x, pl.y, sp.x, sp.y)
+            k = view_dist(pl.x, pl.y, sp.x, sp.y)
             if k <= r:
                 rows.append((int(k), "a fishing spot", 2603, 28837, sp))
         for s in self.players:
-            k = cheb(pl.x, pl.y, s.x, s.y)
+            k = view_dist(pl.x, pl.y, s.x, s.y)
             if k <= s.radius:
                 rows.append((int(k), s.name, s.hue, 5363, s))
                 if s.serial not in self._contacts:

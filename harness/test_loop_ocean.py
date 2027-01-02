@@ -46,8 +46,8 @@ class Voyage:
     def __init__(self, ships=(), spots=(), start=(0, 60), seed=3):
         sc = copy.deepcopy(ocean.load())
         sc["player_ships"]["per_hour"] = 0
-        sc["npc_ships"]["count"] = max(1, len(ships))
-        sc["spots"]["count"] = max(1, len(spots))
+        sc["npc_ships"].update(count=max(1, len(ships)), count_far=0)
+        sc["spots"].update(count=max(1, len(spots)), count_far=0)
         w = self.w = ocean.OceanWorld(sc, seed=seed, start=(OPEN[0] + start[0], OPEN[1] + start[1]), ocean_map=OM)
         for s, (dx, dy, faction, size) in zip(w.ships, ships):
             z = sc["npc_ships"]["sizes"][size]
@@ -880,6 +880,75 @@ class AtSea(unittest.TestCase):
 
 
 @unittest.skipUnless(OM is not None, "map0.uoo not installed")
+class NorthSeam(unittest.TestCase):
+    """Live 2027-01-02 02:12:33 bound for Outpost she crossed the north seam, off the runner's map: it called itself boxed in, and
+    what followed cost Logan's life. Now the sea goes on there."""
+
+    @staticmethod
+    def off(at):
+        return at[0] - OPEN[0], at[1] - OPEN[1]
+
+    def sail_by(self, v, goals, seconds):
+        """The runner sent from one of `goals` to the next; (it, each tick's (place, boxed in, tracks known), goals left)."""
+        left, log = list(goals), []
+
+        def until(r):
+            at = r._helm_pos
+            log.append((at, r.helm.boxed_t is not None, {t.name for t in r.belief.tracks.values()}))
+            if at is not None and left and ocean_nav.ocean_cheb(at, left[0]) <= 20:
+                left.pop(0)
+                r.route = []
+            return not left
+        with mock.patch.object(loop_ocean.OceanLoop, "_patrol_to", lambda _r, pos, _hz: left[0]):
+            return v.sail(seconds, until), log, left
+
+    def test_a_ship_sails_over_it_and_back_without_a_halt_and_knows_what_she_left(self):
+        v = Voyage(ships=[(*self.off((4330, 100)), "orc", "medium")], start=self.off((4400, 60)))
+        run, log, left = self.sail_by(v, [(4193, 45), (4193, 6000), (4193, 60)], 150)
+        self.assertEqual((left, v.w.m["seam_crossings"]), ([], 2))
+        self.assertEqual((run.stats.stalls, v.w.m["blocked"], any(boxed for _, boxed, _ in log)), (0, 0, False))
+        self.assertLess(v.w.t, 110)                     # 530 tiles of way
+        over = [known for at, _, known in log if at is not None and ocean_nav.far_side(at[1])]
+        self.assertGreater(len(over), 50)
+        self.assertTrue(all("a medium orc ship" in known for known in over))
+        self.assertIn("a medium orc ship", log[-1][2])
+
+    def test_ships_across_the_way_along_the_north_edge_are_passed_over_the_seam(self):
+        """Two abreast: between the seam and the shore at y 100 there is no water out of their reach."""
+        for ships in ((), [(*self.off((3300, 45)), "orc", "medium"), (*self.off((3300, 82)), "norse", "large")]):
+            with self.subTest(ships=len(ships)):
+                v = Voyage(ships=ships, start=self.off((3100, 60)))
+                run, _, left = self.sail_by(v, [(3425, 60)], 120)
+                self.assertEqual((left, v.w.m["seam_crossings"] > 0), ([], len(ships) > 0))
+                self.assertFalse(ocean_nav.far_side(v.w.y))
+                self.assertEqual((v.w.m["volleys"], run.stats.stalls), (0, 0))
+
+    def test_an_escape_leads_over_it(self):
+        """A pocket of the north coast, land east and south, the galleon at its mouth."""
+        v = Voyage(start=self.off((3600, 42)))
+        name, size, wake, cs, infamy = next(t for t in v.w.sc["hunters"]["types"] if t[1] == "galleon")
+        her = v.w.add_hunter(name, size, wake, cs, infamy)
+        her.x, her.y = 3530, 42
+        run = v.sail(90)
+        self.assertGreater(v.w.m["seam_crossings"], 0)
+        self.assertEqual((v.w.m["hunter_volleys"], run.stats.stalls), (0, 0))
+        self.assertGreater(ocean_nav.ocean_cheb((v.w.x, v.w.y), (her.x, her.y)), 150)
+
+    def test_a_ship_on_the_far_side_comes_back_by_herself_and_only_then_fishes(self):
+        """4292,5963 is where the runner stood helpless."""
+        v = Voyage(spots=[self.off((4310, 5925)), self.off((4400, 80))], start=self.off((4292, 5963)))
+        bound = set()
+
+        def until(r):
+            bound.update(at for at in (r.target_spot, r.route_goal) if at is not None)
+            return r.stats.spots_fished >= 1
+        run = v.sail(300, until)
+        self.assertEqual((run.stats.spots_fished, v.w.m["seam_crossings"], run.stats.stalls), (1, 1, 0))
+        self.assertFalse([at for at in bound if ocean_nav.far_side(at[1])])
+        self.assertEqual(v.w.spots[0].left, 10)                 # the one beside her was let be
+
+
+@unittest.skipUnless(OM is not None, "map0.uoo not installed")
 class Ashore(unittest.TestCase):
     """Docked from a player ship: where Logan may wait, and out again."""
     DTF, SHELTER = (4150, 1610), (1961, 2637)
@@ -1223,6 +1292,39 @@ class Choices(unittest.TestCase):
         r._last_st["world"]["tracking"] = {"arrow": {"x": OPEN[0] + 80, "y": OPEN[1], "text": "[Spyglass] A Fishing Spot"}}
         self.assertIsNone(r._pick_spot(page, OPEN))
         self.assertEqual(r._tour, [(OPEN[0] + 80, OPEN[1])])
+
+    def test_nothing_on_the_far_side_is_sailed_for(self):
+        r = self.run_
+        here, near, far = (2000, 4080), (2000, 4020), (2000, 4160)
+        r._pick_spot(self.page(here, near, far), here)
+        self.assertEqual(r._tour, [near])
+        r._pick_spot(self.page(here, far), here, toward=(2000, 5000))
+        self.assertEqual(r._tour, [])
+        r._last_st["world"]["tracking"] = {"arrow": {"x": far[0], "y": far[1], "text": "[Spyglass] A Fishing Spot"}}
+        self.assertIsNone(r._arrow())
+        # every leg that could be one, and the best of them, from both borders
+        for pos in (here, (2000, 70)):
+            asked = []
+            with mock.patch.object(r, "_plan_route", lambda _p, xy, _h: asked.append(xy)):
+                r._patrol_to(pos, [])
+            self.assertGreater(len(asked), 20)
+            self.assertFalse([xy for xy in asked if ocean_nav.far_side(xy[1])])
+
+    def test_the_far_side_is_dear_while_there_is_fishing_to_do_on_the_way(self):
+        """Simulated voyage 3017: a castaway for Cambria from 552,151, 341 s through the far side without a throw."""
+        r, here, town = self.run_, (552, 151), (1837, 3164)
+        r._last_st["world"]["tracking"] = {}
+        far = lambda: any(ocean_nav.far_side(y) for _, y in r.route)      # noqa: E731
+        self.assertTrue(r._plan_route(here, town, []))
+        self.assertFalse(far())
+        self.assertLess(r._detour_s(here, (560, 400), town), 15)            # (the way is ours: a spot south of us is on it)
+        r._docking_for_good = True
+        self.assertTrue(r._plan_route(here, town, []))
+        self.assertTrue(far())
+        # Outpost off Winter Harbor is over the seam all the same: 1,480 tiles, not 2,840
+        r._docking_for_good = False
+        self.assertTrue(r._plan_route((4193, 45), (3092, 573), []))
+        self.assertTrue(far())
 
     def test_a_spot_over_a_headland_is_not_on_the_way(self):
         """Seed 402: 24 s out of the way in a straight line, 230 s by water; the ship took 131 s to get there."""

@@ -23,8 +23,8 @@
   "spy_base": 130.0, "spy_ship": 13.8
  },
  "spots": {
-  "src": "captures: 2.02 spots per 100,000 tiles of water over 268 scans 120 tiles apart (the page's 8 rows allowed for); 149 of 168 spots gave exactly 10 throws; outcome 3.06-3.24 s after the click; refused until 3.51 s; castaways about 19 in 190 spots",
-  "count": 233, "throws": 10, "outcome_s": [3.06, 3.24], "refuse_s": 3.51, "range": 12,
+  "src": "captures: 2.02 spots per 100,000 tiles of water over 268 scans 120 tiles apart (the page's 8 rows allowed for); 149 of 168 spots gave exactly 10 throws; outcome 3.06-3.24 s after the click; refused until 3.51 s; castaways about 19 in 190 spots. count_far: on the far side (south of y 4128) 1.1 spots a search against our side's 1.9, by one trip of 5 minutes (20270101_182223, 2027-01-02 02:48:41-02:53:57): that share of our density over its 9.3 million tiles",
+  "count": 233, "count_far": 108, "throws": 10, "outcome_s": [3.06, 3.24], "refuse_s": 3.51, "range": 12,
   "respawn_s": [60, 600], "castaway_p": 0.10, "castaway_spawn_by": 5,
   "small_zero": 196.0, "small_slope": 0.006, "spawn_p": 0.09, "unique_p": 0.076, "unique_at": 165.0,
   "props": [[[-1, 1, 2646, -3], [0, 0, 28857, -3]], [[-1, 2, 26687, -3], [0, -1, 26686, -6], [1, 1, 26683, -5]], [[0, 1, 13350, -5], [1, 0, 27637, -5]], [[1, 1, 13488, -2], [3, 2, 13484, 0], [4, -2, 13446, -3]], [[0, 1, 28820, -5]], [[-1, 0, 13345, -5], [0, 0, 13350, -4]], [[-1, 1, 2646, -7], [2, 1, 28857, -3], [3, 0, 28865, -1]]],
@@ -57,8 +57,8 @@
   "supplies": {"bandage": 200, "heal": 30, "cure": 20, "refresh": 20, "strength": 10, "agility": 10, "resist": 10, "repair_kits": 8, "food": 3}
  },
  "npc_ships": {
-  "src": "captures: 4.61 ships per 100,000 tiles of water; names by their count over 268 scans. Idle until we come near (95 % of scans unmoved); engaged, 80-97 % of their steps came closer. 8 balls the usual volley, 185 points of damage a volley over Hull, Sails and Guns. Fisherman ships never fired (213 s within 26 tiles). fire_range: 118 volleys, none from beyond 21 tiles (docs/NOTES.md 'NPC cannons reach 21 tiles'). crew_dps [INFERENCE] (Logan lost hits beside a tradesman ship, 2026-12-31 22:52). No ramming: hulls touched in 40 steps and no Hull fall was over 355 (know 7229 says 20 % of it)",
-  "count": 534, "engage_r": 24, "leash_r": 28, "fire_range": 21, "keep_r": 7, "reload_s": [9.0, 13.0], "closer_p": 0.85, "duty": 0.75, "ball_damage": 23.0, "ball_hit_p": 0.85,
+  "src": "captures: 4.61 ships per 100,000 tiles of water; names by their count over 268 scans. Idle until we come near (95 % of scans unmoved); engaged, 80-97 % of their steps came closer. 8 balls the usual volley, 185 points of damage a volley over Hull, Sails and Guns. Fisherman ships never fired (213 s within 26 tiles). fire_range: 118 volleys, none from beyond 21 tiles (docs/NOTES.md 'NPC cannons reach 21 tiles'). crew_dps [INFERENCE] (Logan lost hits beside a tradesman ship, 2026-12-31 22:52). No ramming: hulls touched in 40 steps and no Hull fall was over 355 (know 7229 says 20 % of it). count_far: on the far side 2.7 a search against 5.8, as the spots'. Player ships come as often there as anywhere [INFERENCE]",
+  "count": 534, "count_far": 199, "engage_r": 24, "leash_r": 28, "fire_range": 21, "keep_r": 7, "reload_s": [9.0, 13.0], "closer_p": 0.85, "duty": 0.75, "ball_damage": 23.0, "ball_hit_p": 0.85,
   "crew_range": 11, "crew_dps": 2.0,
   "sizes": {"small": {"multi": 0, "cs": [15, 17], "balls": 4}, "medium": {"multi": 8, "cs": [16, 21], "balls": 7}, "large": {"multi": 16, "cs": [18, 19], "balls": 8}, "carrack": {"multi": 24, "cs": [22, 26], "balls": 10}, "galleon": {"multi": 28, "cs": [22, 27], "balls": 12}, "longship": {"multi": 76, "cs": [20, 25], "balls": 14}},
   "passive": ["fishing"],

@@ -212,8 +212,8 @@ A launch that cannot complete (no such ship in the menu, every placement tile re
 
 ### 6.1 The map
 
-- A grid of 4-tile cells over `x` in `[0, 4736)`, `y` in `[0, 4128)`, built from `map0.uoo` and the statics, each cell holding its Chebyshev distance to the nearest non-sailable cell. It is cached in `logs/ocean_grid_f0.npz` (version 2, with the routing graph) and rebuilt when the map files change.
-- The ocean wraps east-west: `x = 4700` joins `x = 32` (live `4699 -> 31` in `20261230_181501`), 4668 tiles wide. Distances, directions and routes all take the shorter way across the seam.
+- A grid of 4-tile cells over `x` in `[0, 4736)`, `y` in `[0, 6144)`, built from `map0.uoo` and the statics, each cell holding its Chebyshev distance to the nearest non-sailable cell. It is cached in `logs/ocean_grid_f0.npz` (version 4, with the routing graph) and rebuilt when the map files change.
+- The ocean wraps east-west: `x = 4700` joins `x = 32` (live `4699 -> 31` in `20261230_181501`), 4668 tiles wide. North-south `y = 30` joins `y = 6111` (live `30 -> 6111` and `6112 -> 31` in `20270101_182223`), 6081 tiles. Distances, directions and routes all take the shorter way across the seams; what a route pays for the far side, the water south of `y = 4128`, is in `docs/FISHING_AI.md` "The sea goes on over its north edge".
 
 ### 6.2 Routing
 

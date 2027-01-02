@@ -15912,6 +15912,16 @@ Five captures, `20261230_181501`, `_205751`, `_215327`, `_233551`, `20261231_213
   one,** when the ship's own tile does: in 1,648 steps within 20 tiles of it nobody aboard was ever on the other side
   (Logan stood at x 4703 with the ship at 4699). The simulator wrapped each on his own until 2027-01-01, which dropped the
   ship from the client's model and was the one "sunk" voyage of its batches.
+- **The seam, north and south** (know 17543; `20270101_182223`, our ship's own `0xF6`, 2027-01-02): northbound 30 -> 6111 at
+  02:12:33 (x 4176), 02:12:43 (4144) and 02:48:40 (4456), southbound 6112 -> 31 at 02:13:58 (4143) and 02:53:56 (3465), and
+  6112 -> 30 at 02:12:36 (4175), where the step after it was a westerly one. Two steps' time lies between the two packets
+  (0.33-0.35 s), as at the east-west seam: the step onto row 29 or 6113 and the carrying over are not sent. So 30 and 6111 are
+  one place, 31 and 6112 another, and the ocean is **6081** tiles round (`ocean_nav.WRAP_HEIGHT`; 4668 the other way). `x` is
+  kept. All of `map0.uoo` from y 4128 to 6143 is open water for x < 4734, every row.
+- **The Spyglass sees over neither seam:** of 504 searches within 60 tiles of the east-west one (three captures) none has a row
+  that has to lie over it, and five rows at x 4671 were eight others at x 35 six seconds later (23:44:24); six rows at y 31
+  were a single other one at y 6113 (02:12:43). (The one page that seems to, 23:43:50, is the page of 3 s before sent again.)
+  The simulator and `ocean_belief` took it to see across until 2027-01-02: a crossing then ruled out every contact left behind.
 - **A Spyglass page comes again on every click on it** (Track, Continuous Search), 0.04-0.06 s later, with its old rows: 113
   times in `20261231_213615`, up to 19 tiles from where they were seen. It is no new search (`ocean_belief.OceanBelief`).
 - **Hulls, spot props and land are solid:** 49,731 steps, no overlap with a hull or a prop, 2 with land. A gap of one tile was

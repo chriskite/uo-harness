@@ -7,6 +7,9 @@ contact on a known line some 0.8 x its distance long; the next, from elsewhere, 
 places and velocities that fit every row so far: a thing that lies still is pinned within a few searches by our own
 sailing, a moving one shows its course. Ships in view are exact (world.boats).
 
+The Spyglass sees over no seam (docs/NOTES.md "The seam"): a search shows and rules out only what lies on our side of it. What was
+seen before a crossing is kept as what has not been looked at since.
+
 `OceanBelief.update(world, now)` takes state-port snapshots and sends nothing.
 """
 from __future__ import annotations
@@ -20,7 +23,7 @@ import numpy as np
 
 import fishing_spot as fs
 import hull as hull_mod
-from ocean_nav import OCEAN_X_MAX, OCEAN_Y_MAX, WRAP_EAST_X, WRAP_WEST_X, WRAP_WIDTH, OceanMap, wrap_dx
+from ocean_nav import OCEAN_X_MAX, SOUTH_Y, WRAP_HEIGHT, WRAP_WIDTH, OceanMap, ocean_cheb, ocean_offset, wrap_x, wrap_y
 
 PARTICLES = 160
 SECTOR = math.radians(22.5 + 1.0)       # half a compass word's width, with a tile's rounding
@@ -81,14 +84,13 @@ def infamy_floor(distance: float, player_radius: float | None, name: str) -> int
     return max(0, math.ceil((distance - max(MIN_PLAYER_RADIUS, player_radius * WAKE[k])) / INFAMY_TILES))
 
 
-def _wrap(x):
-    return np.where(x >= WRAP_EAST_X, x - WRAP_WIDTH, np.where(x < WRAP_WEST_X - 2, x + WRAP_WIDTH, x))
+def _round(d, size: float):
+    return np.where(d > size / 2, d - size, np.where(d < -size / 2, d + size, d))
 
 
 def _offsets(ox: float, oy: float, x, y):
     """(dx, dy) from the origin to each place, the short way round the ocean."""
-    dx = x - ox
-    return np.where(dx > WRAP_WIDTH / 2, dx - WRAP_WIDTH, np.where(dx < -WRAP_WIDTH / 2, dx + WRAP_WIDTH, dx)), y - oy
+    return _round(x - ox, WRAP_WIDTH), _round(y - oy, WRAP_HEIGHT)
 
 
 @dataclass
@@ -127,9 +129,11 @@ class Track:
     def _measure(self) -> tuple:
         """Middle and spread, asked several times a tick and new only when a search gave the cloud new arrays."""
         if not (self._sums[0] is self.x and self._sums[1] is self.y and self._sums[2] is self.w):
-            x0 = float(self.x[int(np.argmax(self.w))])
-            dx, _ = _offsets(x0, 0.0, self.x, self.y)
-            mx, my = float(_wrap(np.array(x0 + float(np.sum(self.w * dx))))), float(np.sum(self.w * self.y))
+            i = int(np.argmax(self.w))
+            x0, y0 = float(self.x[i]), float(self.y[i])
+            dx, dy = _offsets(x0, y0, self.x, self.y)
+            ys = np.where(np.abs(self.y - y0) > WRAP_HEIGHT / 2, y0 + dy, self.y)
+            mx, my = wrap_x(x0 + float(np.sum(self.w * dx))), wrap_y(float(np.sum(self.w * ys)))
             dx, dy = _offsets(mx, my, self.x, self.y)
             self._sums = self.x, self.y, self.w, (mx, my), float(math.sqrt(np.sum(self.w * (dx * dx + dy * dy))))
         return self._sums
@@ -172,43 +176,37 @@ class Threat:
 
 
 class Coverage:
-    """When each 16-tile square of the ocean was last searched, and how near the search reached."""
+    """When each 16-tile square of our side of the ocean was last searched, and how near the search reached. The far side, which
+    is not fished (ocean_nav.SOUTH_Y), is no part of it."""
     CELL = 16
 
     def __init__(self):
-        self.h, self.w = -(-OCEAN_Y_MAX // self.CELL), -(-OCEAN_X_MAX // self.CELL)
+        self.h, self.w = -(-SOUTH_Y // self.CELL), -(-OCEAN_X_MAX // self.CELL)
         self.swept = np.full((self.h, self.w), -np.inf)
         self.looked = np.zeros((self.h, self.w), dtype=np.float32)     # how often, a look sooner than RENEW_S counting less
 
+    def _shown(self, origin, radius: float) -> tuple[slice, slice]:
+        """The squares a search from `origin` shows."""
+        n, cx, cy = int(radius // self.CELL), int(origin[0] // self.CELL), int(origin[1] // self.CELL)
+        return slice(min(max(0, cy - n), self.h), min(self.h, cy + n + 1)), slice(max(0, cx - n), min(self.w, cx + n + 1))
+
     def sweep(self, origin, radius: float, now: float):
         """A search from `origin` that would have shown anything within `radius`."""
-        c = self.CELL
-        ox, oy = origin
-        n = int(radius // c)
-        ys = np.arange(max(0, int(oy // c) - n), min(self.h, int(oy // c) + n + 1))
-        xs = np.arange(int(ox // c) - n, int(ox // c) + n + 1)
-        xs = np.unique(_wrap(xs * c + c // 2) // c)
-        at = np.ix_(ys, xs)
+        at = self._shown(origin, radius)
         self.looked[at] += np.minimum(now - self.swept[at], RENEW_S) / RENEW_S
         self.swept[at] = now
 
     def age(self, x: float, y: float, now: float) -> float:
         """Seconds since (x, y) was searched; inf: never."""
-        cx, cy = int(_wrap(np.array(x)) // self.CELL), int(y // self.CELL)
+        cx, cy = int(wrap_x(x) // self.CELL), int(wrap_y(y) // self.CELL)
         return now - float(self.swept[cy, cx]) if 0 <= cy < self.h and 0 <= cx < self.w else math.inf
 
     def fresh(self, origin, radius: float, now: float, stale_s: float = 300.0, worth: np.ndarray | None = None) -> float:
-        """The share of the squares a search from `origin` would show that were not searched within `stale_s`, each counted
-        by its `worth` when given."""
-        c = self.CELL
-        n = int(radius // c)
-        ys = np.arange(max(0, int(origin[1] // c) - n), min(self.h, int(origin[1] // c) + n + 1))
-        xs = np.unique(_wrap((np.arange(int(origin[0] // c) - n, int(origin[0] // c) + n + 1)) * c + c // 2) // c)
-        if not len(ys):
-            return 0.0
-        at = np.ix_(ys, xs)
+        """The share of a search's squares from `origin` that it would show and that were not searched within `stale_s`, each
+        counted by its `worth` when given. At a seam it shows one side only."""
+        at = self._shown(origin, radius)
         new = now - self.swept[at] > stale_s
-        return float(np.mean(new if worth is None else new * worth[at]))
+        return float(np.sum(new if worth is None else new * worth[at])) / (2 * int(radius // self.CELL) + 1) ** 2
 
 
 class OceanBelief:
@@ -252,8 +250,8 @@ class OceanBelief:
             again = False
             if page and self._page is not None and page == self._page[0]:
                 _, was, at = self._page
-                moved = max(abs(wrap_dx(was[0], origin[0])), abs(origin[1] - was[1])) >= 2
-                again = moved and not (len(page) <= 2 and t - at >= SCAN_GAP_S - 0.3)
+                moved = max(abs(origin[0] - was[0]), abs(origin[1] - was[1]))      # (as it sees: over a seam is far off)
+                again = moved >= 2 and not (len(page) <= 2 and t - at >= SCAN_GAP_S - 0.3 and moved < 1000)
             if again:
                 fresh = False
             else:
@@ -272,7 +270,8 @@ class OceanBelief:
         self.pos = (x, y)
         t0, x0, y0 = log[0]
         dt = now - t0
-        v = (wrap_dx(x0, x) / dt, (y - y0) / dt) if dt > 0.2 else self.vel
+        dx, dy = ocean_offset((x0, y0), (x, y))
+        v = (dx / dt, dy / dt) if dt > 0.2 else self.vel
         self.vel = v if math.hypot(*v) <= 2 * MAX_SPEED else (0.0, 0.0)      # a recall is no sailing
 
     def _ships_in_view(self, world: dict, now: float, own_ship: int | None):
@@ -290,8 +289,7 @@ class OceanBelief:
             if me is not None and me in (b.get("passengers") or ()):
                 continue
             x, y = (b or it).get("x"), (b or it).get("y")
-            if x is None or y is None or (ok is None and self.pos is not None
-                                          and max(abs(wrap_dx(self.pos[0], x)), abs(y - self.pos[1])) <= 6):
+            if x is None or y is None or (ok is None and self.pos is not None and ocean_cheb(self.pos, (x, y)) <= 6):
                 continue
             serial = int(k, 16)
             shown.add(serial)
@@ -336,7 +334,7 @@ class OceanBelief:
         t.vx, t.vy = np.full(n, v[0]), np.full(n, v[1])
         t.w = np.full(n, 1.0 / n)
         t.t = t.seen_t = now
-        t.distance = max(abs(wrap_dx(self.pos[0], x)), abs(y - self.pos[1]))
+        t.distance = ocean_cheb(self.pos, (x, y))
 
     # ------------------------------------------------------------ a search
     def scan(self, sights: list[Sight], origin: tuple[float, float], t: float, full: bool = False):
@@ -369,11 +367,11 @@ class OceanBelief:
     def _ahead(self, tr: Track, t: float):
         """The cloud carried to time `t`."""
         dt = max(0.0, t - tr.t)
-        return _wrap(tr.x + tr.vx * dt), tr.y + tr.vy * dt
+        return self.om.place(tr.x + tr.vx * dt, tr.y + tr.vy * dt)
 
     def _misfit(self, cloud, tr: Track, s: Sight, origin, t: float) -> float | None:
         """How badly a row fits a track, or None when the contact can't have got there."""
-        dx, dy = _offsets(*origin, *cloud)
+        dx, dy = cloud[0] - origin[0], cloud[1] - origin[1]
         off = np.abs(np.maximum(np.abs(dx), np.abs(dy)) - s.distance)
         turn = np.abs((np.arctan2(dy, dx) - s.bearing + math.pi) % (2 * math.pi) - math.pi)
         side = np.maximum(0.0, turn - SECTOR) * np.maximum(s.distance, 1)
@@ -383,15 +381,16 @@ class OceanBelief:
         return best if best <= reach else None
 
     def _ring(self, s: Sight, origin, n: int):
-        """`n` places at the row's distance within its compass word, on water."""
+        """`n` places at the row's distance within its compass word, on water this side of the seams."""
         d = float(s.distance)
         keep_x, keep_y = [], []
         for _ in range(4):
             a = s.bearing + self.rng.uniform(-SECTOR, SECTOR, 2 * n)
             c, sn = np.cos(a), np.sin(a)
             k = d / np.maximum(np.abs(c), np.abs(sn))
-            x, y = _wrap(np.round(origin[0] + c * k)), np.round(origin[1] + sn * k)
-            ok = self._water(x, y)
+            x, y = np.round(origin[0] + c * k), np.round(origin[1] + sn * k)
+            px, py = self.om.place(x, y)
+            ok = self._water(x, y) & (px == x) & (py == y)
             keep_x.append(x[ok])
             keep_y.append(y[ok])
             if sum(map(len, keep_x)) >= n:
@@ -400,7 +399,7 @@ class OceanBelief:
         if len(x) == 0:                             # a compass word all land: a contact in a harbour the grid misses
             a = s.bearing + self.rng.uniform(-SECTOR, SECTOR, n)
             k = d / np.maximum(np.abs(np.cos(a)), np.abs(np.sin(a)))
-            return _wrap(origin[0] + np.cos(a) * k), origin[1] + np.sin(a) * k
+            return self.om.place(origin[0] + np.cos(a) * k, origin[1] + np.sin(a) * k)
         pick = self.rng.integers(0, len(x), n) if len(x) < n else slice(0, n)
         return x[pick], y[pick]
 
@@ -449,9 +448,9 @@ class OceanBelief:
             turn = moving & (self.rng.random(n) < COURSE_CHANGE_P)
             if turn.any():
                 nvx, nvy = self._speeds(tr.group, tr.name, n)
-                px, py = np.where(turn, tr.x + nvx * dt, px), np.where(turn, tr.y + nvy * dt, py)
+                px, py = self.om.place(np.where(turn, tr.x + nvx * dt, px), np.where(turn, tr.y + nvy * dt, py))
                 vx, vy = np.where(turn, nvx, vx), np.where(turn, nvy, vy)
-        dx, dy = _offsets(*origin, px, py)
+        dx, dy = px - origin[0], py - origin[1]
         off = s.distance - np.maximum(np.abs(dx), np.abs(dy))
         # a moving place may be out by its course's error: put it on the ring, along the way from us, and weigh it by
         # how far that shifted it
@@ -462,7 +461,7 @@ class OceanBelief:
         nx, ny = np.where(shift, dx * scale, dx), np.where(shift, dy * scale, dy)
         turn = np.abs((np.arctan2(ny, nx) - s.bearing + math.pi) % (2 * math.pi) - math.pi)
         w *= np.exp(-0.5 * (np.maximum(0.0, turn - SECTOR) * s.distance / 2.0) ** 2)
-        x, y = _wrap(origin[0] + nx), origin[1] + ny
+        x, y = self.om.place(origin[0] + nx, origin[1] + ny)
         w *= np.where(self._water(x, y), 1.0, 0.02)
         # the velocity that took it there
         mx, my = _offsets(0.0, 0.0, x - tr.x, y - tr.y)
@@ -491,8 +490,9 @@ class OceanBelief:
             w = np.full(n, 1.0 / n)
             # twins spread a little: a still one by under a tile, along its line
             move = (vx != 0) | (vy != 0)
-            x = _wrap(x + np.where(move, self.rng.normal(0, 1.0, n), self.rng.normal(0, 0.35, n)))
+            x = x + np.where(move, self.rng.normal(0, 1.0, n), self.rng.normal(0, 0.35, n))
             y = y + np.where(move, self.rng.normal(0, 1.0, n), self.rng.normal(0, 0.35, n))
+            x, y = self.om.place(x, y)
             vx = np.where(move, vx + self.rng.normal(0, 0.35, n), 0.0)
             vy = np.where(move, vy + self.rng.normal(0, 0.35, n), 0.0)
         tr.range_rate = (s.distance - tr.distance) / dt
@@ -503,8 +503,8 @@ class OceanBelief:
         self._note_infamy(tr, s)
 
     def _missed(self, tr: Track, cloud, origin, t: float, reach: float) -> bool:
-        """A search without this track: its places that the search would have shown are ruled out. -> False when that is
-        all of them (fished out, sunk, or not there)."""
+        """A search without this track: its places that the search would have shown are ruled out, none of those over a seam.
+        -> False when that is all of them (fished out, sunk, or not there)."""
         if tr.serial is not None:
             # (a ship in view that a search of its water does not name is another than we took it for)
             return float(np.max(np.maximum(*map(np.abs, _offsets(*origin, tr.x, tr.y))))) > min(reach, MIN_PLAYER_RADIUS) - 2
@@ -513,8 +513,7 @@ class OceanBelief:
             k = hull_class(tr.name)
             own = max(MIN_PLAYER_RADIUS, (self.player_radius or 0) * WAKE.get(k or "", 1.0))
             r = min(r, own)
-        dx, dy = _offsets(*origin, *cloud)
-        hidden = np.maximum(np.abs(dx), np.abs(dy)) > r - 2
+        hidden = np.maximum(np.abs(cloud[0] - origin[0]), np.abs(cloud[1] - origin[1])) > r - 2
         left = float(np.sum(tr.w[hidden]))
         if left < 0.05:
             return False

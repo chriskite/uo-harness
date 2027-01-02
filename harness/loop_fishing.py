@@ -755,7 +755,7 @@ class FishingLoop:
             if not self._ship_confirmed:
                 window = SHIP_FIND_S
         elif s_xy is not None and own_boat.get("x") is not None and own_boat.get("y") is not None:
-            off = max(abs(ocean_nav.wrap_dx(int(own_boat["x"]), s_xy[0])), abs(s_xy[1] - int(own_boat["y"])))
+            off = ocean_nav.ocean_cheb((int(own_boat["x"]), int(own_boat["y"])), s_xy)
             if off > OFF_SHIP_TILES:
                 why = f"off the ship, {off:.0f} tiles from it"
         if why is None:
@@ -1148,7 +1148,7 @@ class FishingLoop:
                     rx, ry = (hw, hl) if (g & 1) == 0 else (hl, hw)
                     crew = [m for m in mobiles.values()
                             if (m.get("flags") or 0) & 0x20 and m.get("x") is not None and m.get("y") is not None
-                            and abs(ocean_nav.wrap_dx(x, m["x"])) <= rx and abs(m["y"] - y) <= ry]
+                            and abs(ocean_nav.wrap_dx(x, m["x"])) <= rx and abs(ocean_nav.wrap_dy(y, m["y"])) <= ry]
                     if self._friends_ship(crew):
                         continue
                     hazards.append(ocean_nav.Hazard(x, y, radius=IN_VIEW_NPC_RADIUS, weight=85.0, hard=False, kind="npc_ship"))
@@ -1186,23 +1186,20 @@ class FishingLoop:
                 continue
             if seg >= rem:
                 frac = rem / seg
-                dx = ocean_nav.wrap_dx(cur[0], wp[0])
-                dy = wp[1] - cur[1]
+                dx, dy = ocean_nav.ocean_offset(cur, wp)
                 pts.append((cur[0] + dx * frac, cur[1] + dy * frac))
                 break
             pts.append((float(wp[0]), float(wp[1])))
             rem -= seg
             cur = pts[-1]
         for a, b in zip(pts, pts[1:]):
-            dx = ocean_nav.wrap_dx(a[0], b[0])
-            dy = b[1] - a[1]
+            dx, dy = ocean_nav.ocean_offset(a, b)
             seg_len2 = dx * dx + dy * dy
             for nx, ny in npcs:
                 if seg_len2 <= 1e-6:
                     d = ocean_nav.ocean_dist(a, (nx, ny))
                 else:
-                    adx = ocean_nav.wrap_dx(a[0], nx)
-                    ady = ny - a[1]
+                    adx, ady = ocean_nav.ocean_offset(a, (nx, ny))
                     t = max(0.0, min(1.0, (adx * dx + ady * dy) / seg_len2))
                     d = math.hypot(adx - t * dx, ady - t * dy)
                 if d <= danger_r:
@@ -1380,11 +1377,12 @@ class FishingLoop:
         takes a one-cell channel where that is the way, and a failure is remembered there (asking again is a
         lookup). A search that soft zones (ships' danger rings, remembered player ships) spent its budget on is
         asked once more with the hard obstacles only: a way through a zone to keep clear of beats none."""
-        pts = self.om.route(pos, goal, hazards=hazards, min_clearance=2, allow_wrap=True)
+        far_cost = self._far_cost()
+        pts = self.om.route(pos, goal, hazards=hazards, min_clearance=2, allow_wrap=True, far_cost=far_cost)
         if not pts:
             hard = [hz for hz in hazards if hz.hard]
             if len(hard) != len(hazards):
-                pts = self.om.route(pos, goal, hazards=hard, min_clearance=2, allow_wrap=True)
+                pts = self.om.route(pos, goal, hazards=hard, min_clearance=2, allow_wrap=True, far_cost=far_cost)
         if not pts:
             return False
         self.route = pts
@@ -1392,6 +1390,10 @@ class FishingLoop:
         self.route_goal = goal
         self._escape_route = False
         return True
+
+    def _far_cost(self) -> float:
+        """What a cell of the far side costs a route more than one of ours."""
+        return ocean_nav.FAR_COST
 
     def _replan_route(self, pos: tuple[int, int], goal: tuple[int, int], hazards: list[ocean_nav.Hazard],
                       now: float) -> bool:
@@ -1408,7 +1410,7 @@ class FishingLoop:
 
         def heading(route, idx):
             for wp in route[idx:]:
-                dx, dy = ocean_nav.wrap_dx(pos[0], wp[0]), wp[1] - pos[1]
+                dx, dy = ocean_nav.ocean_offset(pos, wp)
                 n = math.hypot(dx, dy)
                 if n >= ROUTE_HEADING_MIN_TILES:
                     return dx / n, dy / n
@@ -1445,7 +1447,7 @@ class FishingLoop:
         dist = ocean_nav.ocean_dist(boat_xy, goal)
         if dist > CORPSE_DIRECT_MAX:
             return False
-        dx, dy = ocean_nav.wrap_dx(boat_xy[0], goal[0]), goal[1] - boat_xy[1]
+        dx, dy = ocean_nav.ocean_offset(boat_xy, goal)
         steps = max(1, int(math.ceil(dist)))
         for i in range(1, steps + 1):
             if not self.om.is_sailable(boat_xy[0] + dx * i / steps, boat_xy[1] + dy * i / steps):
@@ -1596,10 +1598,10 @@ class FishingLoop:
             return False
         a = (float(pos[0]), float(pos[1]))
         for b in legs:
-            dx, dy = ocean_nav.wrap_dx(a[0], b[0]), b[1] - a[1]
+            dx, dy = ocean_nav.ocean_offset(a, b)
             seg2 = dx * dx + dy * dy
             for hz in hard:
-                adx, ady = ocean_nav.wrap_dx(a[0], hz.x), hz.y - a[1]
+                adx, ady = ocean_nav.ocean_offset(a, (hz.x, hz.y))
                 t = 0.0 if seg2 <= 1e-6 else max(0.0, min(1.0, (adx * dx + ady * dy) / seg2))
                 if math.hypot(adx - t * dx, ady - t * dy) <= hz.radius:
                     return True
@@ -1626,18 +1628,19 @@ class FishingLoop:
         away = ocean_nav.ocean_dir(nearest, pos)
         hard = [hz for hz in hazards if hz.hard]
         x_max, y_max = self.om.w * self.om.cell, self.om.h * self.om.cell
+        here = None
         for d in (away, (away + 1) & 7, (away - 1) & 7):
             dx, dy = ocean_nav.DIR_DELTAS[d]
             run = 0
             for step in range(4, EVADE_DIRECT_RUN + 1, 4):
-                px, py = pos[0] + dx * step, pos[1] + dy * step
+                px, py = self.om.place(pos[0] + dx * step, pos[1] + dy * step)
                 if not (0 <= px < x_max and 0 <= py < y_max) or not self.om.is_sailable(px, py):
                     break
                 if any(ocean_nav.ocean_dist((px, py), (hz.x, hz.y)) <= hz.radius for hz in hard):
                     break
-                run = step
+                run, here = step, (int(px), int(py))
             if run >= EVADE_DIRECT_MIN:
-                return int(pos[0] + dx * run), int(pos[1] + dy * run)
+                return here
         return None
 
     def _plan_escape(
@@ -1710,10 +1713,7 @@ class FishingLoop:
         best, best_len = None, math.inf
         for dist in BREAKOUT_DISTS:
             for a in range(16):
-                gx = pos[0] + dist * math.cos(a * math.pi / 8)
-                gy = pos[1] + dist * math.sin(a * math.pi / 8)
-                if self.om.wraps:
-                    gx = (gx - ocean_nav.WRAP_WEST_X) % ocean_nav.WRAP_WIDTH + ocean_nav.WRAP_WEST_X
+                gx, gy = self.om.place(pos[0] + dist * math.cos(a * math.pi / 8), pos[1] + dist * math.sin(a * math.pi / 8))
                 if not self.om.is_sailable(gx, gy, 3) or any(ocean_nav.ocean_dist((gx, gy), n) < NPC_LEASH_R + 10 for n in npcs):
                     continue
                 goal = (int(gx), int(gy))
@@ -1786,7 +1786,7 @@ class FishingLoop:
                 return pt
         step = min(CLOSE_IN_NUDGE, d_now - SPOT_KEEP_OFF)
         if step >= CLOSE_IN_MIN_MOVE:
-            dx, dy = ocean_nav.wrap_dx(pos[0], spot[0]), spot[1] - pos[1]
+            dx, dy = ocean_nav.ocean_offset(pos, spot)
             gx, gy = int(round(pos[0] + dx / d_now * step)), int(round(pos[1] + dy / d_now * step))
             if self.om.is_sailable(gx, gy):
                 return gx, gy
@@ -3489,14 +3489,12 @@ class FishingLoop:
         if player_threats and self.phase == "to_dock" and self.target_dock is not None and not captcha_stop:
             # (not when a pending captcha is about to stop us: the exemption counts on the sprint going on)
             dock_xy = self.route_goal or (self.target_dock["x"], self.target_dock["y"])
-            vx = ocean_nav.wrap_dx(pos[0], dock_xy[0])
-            vy = dock_xy[1] - pos[1]
+            vx, vy = ocean_nav.ocean_offset(pos, dock_xy)
             vlen = math.hypot(vx, vy)
             if vlen <= 140.0:
                 dock_moves_away = True
                 for t_xy in player_threats:
-                    ax = ocean_nav.wrap_dx(t_xy[0], pos[0])
-                    ay = pos[1] - t_xy[1]
+                    ax, ay = ocean_nav.ocean_offset(t_xy, pos)
                     alen = math.hypot(ax, ay)
                     if ocean_nav.ocean_dist(dock_xy, t_xy) < 75.0:
                         dock_moves_away = False
@@ -3695,12 +3693,10 @@ class FishingLoop:
             )
             if not need_fresh_evade and self.route:
                 nxt = self.route[min(self.route_idx, len(self.route) - 1)]
-                rdx = ocean_nav.wrap_dx(pos[0], nxt[0])
-                rdy = nxt[1] - pos[1]
+                rdx, rdy = ocean_nav.ocean_offset(pos, nxt)
                 rlen = math.hypot(rdx, rdy)
                 nearest = min(close_npcs, key=lambda np_xy: ocean_nav.ocean_dist(pos, np_xy))
-                adx = ocean_nav.wrap_dx(nearest[0], pos[0])
-                ady = pos[1] - nearest[1]
+                adx, ady = ocean_nav.ocean_offset(nearest, pos)
                 alen = math.hypot(adx, ady)
                 if rlen > 1e-3 and alen > 1e-3 and (rdx * adx + rdy * ady) / (rlen * alen) < 0.2:
                     need_fresh_evade = True

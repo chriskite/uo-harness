@@ -1,7 +1,7 @@
 """Who is where first on the ocean, for getting away from a player ship (docs/FISHING_AI.md §4.4).
 
 On the router's graph of 16-tile blocks of connected water (ocean_nav._Graph) a flood gives the way to sail from one
-place to every other, round the land and over the seam: a diagonal block takes as long as a straight one, so each layer
+place to every other, round the land and over the seams: a diagonal block takes as long as a straight one, so each layer
 of the flood is one block further. Flooded from every ship after us it says when the first of them has a block under her
 guns; flooded from us, only through blocks we get to before that, it is the water we keep out of their guns in. An escape
 stays in it as long as there is any, and a way is worth as much as the time it keeps us out of their guns if we sail on
@@ -14,7 +14,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ocean_belief import SPEED_TPS, hull_class
-from ocean_nav import COARSE, WRAP_WEST_X, WRAP_WIDTH, OceanMap, ocean_cheb, wrap_dx
+from ocean_nav import COARSE, WRAP_HEIGHT, WRAP_WIDTH, OceanMap, ocean_cheb, ocean_offset
 
 BLOCK_TILES = COARSE * 4
 GUN_R = 14.0                      # a hunter this near has caught us (its guns; sim hunters fire from 12)
@@ -28,9 +28,11 @@ DOCKING_S = 12.0                  # the ship lies still this long at the Dockmas
 KEEP_DOCK_S = 10.0                # what another dock has to gain over the one we are running for
 KEEP_END_S, END_R = 15.0, 96.0    # and another way over open water than to within so many tiles of the last end: turning
                                   # about in front of her costs the gap
+FAR_END_S = 15.0                  # a way over open water that ends on the far side (ocean_nav.SOUTH_Y) is worth this much less: no
+                                  # dock there to run to next, and the way back. Over the seam it goes where that gains more
 SLOWER = 0.95                     # of our speed: one that goes faster is not lost at sea, a turn or a shore lets her close
 FAR = np.float32(1e9)
-KEPT = 48                         # floods kept: the docks' and the spots' about (220 KB each)
+KEPT = 48                         # floods kept: the docks' and the spots' about (360 KB each)
 
 
 def chase_tps(name: str, step_tps: float = 0.0) -> float:
@@ -67,8 +69,9 @@ class Waters:
     def __init__(self, om: OceanMap):
         self.om = om
         self.g = om._graph()
-        self._from: dict[int, np.ndarray] = {}      # node -> blocks from it to every node, the last KEPT of them
+        self._from: dict[tuple[int, bool], np.ndarray] = {}     # (node, `dear`) -> blocks from it to every node, the last KEPT of them
         self._x, self._y = self.g.cx * om.cell, self.g.cy * om.cell
+        self._mention = np.zeros(len(self.g.adj), dtype=np.int32)       # `blocks`: each node's last place in a layer
         self._last: tuple[int, np.ndarray] | None = None        # the last plan's own node and its `_theirs`
         self._tie: dict[int, tuple[int, int]] = {}  # node -> a water cell of it
 
@@ -87,32 +90,39 @@ class Waters:
         return int(box[ny, nx])
 
     def blocks(self, start: int, *, theirs: np.ndarray | None = None, off: np.ndarray | None = None,
-               tile_s: float = 0.0, most: int = 100_000) -> np.ndarray:
+               tile_s: float = 0.0, most: int = 100_000, dear: bool = False) -> np.ndarray:
         """Blocks from node `start` to every node (FAR: not to be reached). With `theirs`, only through nodes we get to
-        before those seconds are up, `off` tiles from us as the crow flies."""
+        before those seconds are up, `off` tiles from us as the crow flies. `dear`: each on the far side counts twice."""
         adj = self.g.adj
         out = np.full(len(adj), FAR, dtype=np.float32)
         if start == 0:
             return out
-        out[start] = 0
-        front, n = np.array([start]), 0
-        while front.size and n < most:
+        out[0], out[start] = -1, 0                  # (node 0, the padding, is never reached)
+        front, n, last = np.array([start]), 0, self._mention
+        held = front[:0]                            # far nodes of the layer before, which lead on a layer late
+        while (front.size or held.size) and n < most:
             n += 1
+            if dear:
+                far = self.g.cy[front] >= self.om.far_cy
+                front, held = np.concatenate((front[~far], held)), front[far]
             nb = adj[front].ravel()
-            nb = nb[nb != 0]
             nb = nb[out[nb] == FAR]
             if theirs is not None:
                 nb = nb[theirs[nb] > np.maximum(off[nb], BLOCK_TILES * (n - 0.5)) * tile_s]
-            if not nb.size:
+            if not nb.size and not held.size:
                 break
             out[nb] = n
-            front = np.unique(nb)
+            mention = np.arange(nb.size, dtype=np.int32)
+            last[nb] = mention
+            front = nb[last[nb] == mention]         # each node once, without a sort
+        out[0] = FAR
         return out
 
     def _off(self, x: float, y: float) -> np.ndarray:
         """Tiles from a place to every node's middle as the crow flies, by the larger axis."""
-        dx = np.abs(self._x - x)
-        return np.maximum(np.minimum(dx, np.abs(WRAP_WIDTH - dx)) if self.om.wraps else dx, np.abs(self._y - y))
+        dx, dy = np.abs(self._x - x), np.abs(self._y - y)
+        return np.maximum(np.minimum(dx, np.abs(WRAP_WIDTH - dx)) if self.om.wraps else dx,
+                          np.minimum(dy, np.abs(WRAP_HEIGHT - dy)) if self.om.wraps_ns else dy)
 
     def _theirs(self, start: int, chasers, reach: float = GUN_R) -> np.ndarray:
         """Seconds until the first of `chasers` has each node within `reach`, under her guns."""
@@ -132,14 +142,12 @@ class Waters:
         start, theirs = self._last
         a, t, fire, lead = (float(pos[0]), float(pos[1])), 0.0, 0.0, np.inf
         for b in legs:
-            dx, dy = wrap_dx(a[0], b[0], self.om.wraps), b[1] - a[1]
+            dx, dy = ocean_offset(a, b, self.om.wraps)
             n = max(1, int(max(abs(dx), abs(dy)) // 8))
             step = max(abs(dx), abs(dy)) / n * tile_s
             for i in range(1, n + 1):
-                x, t = a[0] + dx * i / n, t + step
-                if self.om.wraps:
-                    x = (x - WRAP_WEST_X) % WRAP_WIDTH + WRAP_WEST_X
-                k = self.node(x, a[1] + dy * i / n)
+                t += step
+                k = self.node(*self.om.place(a[0] + dx * i / n, a[1] + dy * i / n))
                 if k not in (0, start):
                     lead = min(lead, float(theirs[k]) - t)
                     fire += step * bool(theirs[k] < t)
@@ -176,19 +184,20 @@ class Waters:
             cell = self._tie[n] = self.om.to_world(bx + int(dx), by + int(dy))
         return cell
 
-    def _flood(self, n: int) -> np.ndarray:
+    def _flood(self, n: int, dear: bool = False) -> np.ndarray:
         """Blocks from everywhere to node `n`, kept: for the places asked about again, a dock or a spot."""
-        flood = self._from.pop(n, None)
+        flood = self._from.pop((n, dear), None)
         if flood is None:
-            flood = self.blocks(n)
+            flood = self.blocks(n, dear=dear)
             while len(self._from) >= KEPT:
                 del self._from[next(iter(self._from))]
-        self._from[n] = flood
+        self._from[n, dear] = flood
         return flood
 
-    def sail_s(self, a, b, tile_s: float) -> float:
-        """Seconds from place `a` to `b` round the land; inf: no way. `b`'s flood is kept: give the place that stays."""
-        way = float(self._flood(self.node(*b))[self.node(*a)])
+    def sail_s(self, a, b, tile_s: float, dear: bool = False) -> float:
+        """Seconds from place `a` to `b` round the land; inf: no way. `b`'s flood is kept: give the place that stays. `dear`:
+        by the way a route takes that prices the far side at twice its length (loop_ocean.UNFISHED_COST), and at that price."""
+        way = float(self._flood(self.node(*b), dear)[self.node(*a)])
         if way >= FAR:
             return float("inf")
         # (the blocks say nothing of where in them the two lie: a block less than that is no detour)
@@ -277,6 +286,7 @@ class Waters:
         ends = got[reach[got] == k]
         ahead = theirs[ends] - k * block_s
         score = lasts[ends] + 0.5 * np.minimum(ahead, 40.0) + 0.1 * self.g.best[ends]
+        score -= FAR_END_S * (self.g.cy[ends] >= self.om.far_cy)
         for x, y, r in avoid:
             score -= 40.0 * (self._off(x, y)[ends] < r)
         if on is not None and on.kind == "open":

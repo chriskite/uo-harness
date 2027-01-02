@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 
 from boat_ctl import HelmAction, _CMD_TO_REL, _REL_CMD
 from hull import AHEAD_S, ASTERN_S, NEAR_TILES, HullRoom
-from ocean_nav import DIR_DELTAS, Hazard, ocean_cheb, ocean_dir, wrap_dx
+from ocean_nav import DIR_DELTAS, Hazard, ocean_cheb, ocean_dir, ocean_offset
 
 CMD_LAG_S = 0.22                  # from a command to its first tile
 TURN_S = 0.55                     # from a turn to the new facing
@@ -226,7 +226,7 @@ class Pilot:
         self._note(pos, facing, now)
         self._haste = any(ocean_cheb(pos, (f.x, f.y)) <= HASTE_R for f in foes)
         goal = legs[0]
-        gx, gy = wrap_dx(pos[0], goal[0]), goal[1] - pos[1]
+        gx, gy = ocean_offset(pos, goal)
         if final and max(abs(gx), abs(gy)) <= arrival_r + (NEARLY_TILES if goal == self._as_near else 0):
             if self._rel is not None:
                 return HelmAction(command=self.stop(now))
@@ -261,8 +261,8 @@ class Pilot:
             self._facing = facing
         if pos != self._pos:
             if self._pos is not None:
-                dx, dy = wrap_dx(self._pos[0], pos[0]), pos[1] - self._pos[1]
-                if dx or dy:                    # (x 31 and 4699 are one place)
+                dx, dy = ocean_offset(self._pos, pos)
+                if dx or dy:                    # (x 31 and 4699 are one place, and so are y 31 and 6112)
                     self._came = DIR_DELTAS.index(((dx > 0) - (dx < 0), (dy > 0) - (dy < 0)))
             self._pos, self._moved_t = pos, now
             if self._stall_at is not None and (ocean_cheb(pos, self._stall_at[0]) >= 8 or now - self._stall_at[1] >= 8.0):
@@ -317,7 +317,7 @@ class Pilot:
         # the waypoints ahead as offsets, each with the seconds of sailing from it to the last of them
         way = []
         for b in legs:
-            way.append((wrap_dx(pos[0], b[0]), b[1] - pos[1]))
+            way.append(ocean_offset(pos, b))
             if max(abs(way[-1][0]), abs(way[-1][1])) >= AHEAD_TILES:
                 break
         near = arrival_r if len(way) == len(legs) else 0.0      # the last of them is where the ship stops
@@ -330,7 +330,7 @@ class Pilot:
             if cmd is not None:
                 self._look_along(pos, cmd)
                 return cmd
-        near_foes = [(wrap_dx(pos[0], f.x), f.y - pos[1], f.vx, f.vy) for f in foes if ocean_cheb(pos, (f.x, f.y)) <= 60]
+        near_foes = [(*ocean_offset(pos, (f.x, f.y)), f.vx, f.vy) for f in foes if ocean_cheb(pos, (f.x, f.y)) <= 60]
         foes = []
         for fx, fy, vx, vy in near_foes:
             # one that lies still and not within reach of it is best left asleep, with a tile or two to spare unless the
@@ -530,7 +530,7 @@ class Pilot:
         for ahead in THREAD_AHEAD:
             a, left, goal = (float(pos[0]), float(pos[1])), ahead, None
             for b in legs:
-                dx, dy = wrap_dx(a[0], b[0]), b[1] - a[1]
+                dx, dy = ocean_offset(a, b)
                 n = math.hypot(dx, dy)
                 if n >= left:
                     goal = a[0] + dx * left / n, a[1] + dy * left / n
@@ -555,8 +555,8 @@ class Pilot:
         if room is None:
             self._thread = []
             return None
-        here = next((i for i in range(len(self._thread) - 1, -1, -1)      # (x 31 and 4699 are one place)
-                     if self._thread[i][1:] == (pos[1], facing) and wrap_dx(pos[0], self._thread[i][0]) == 0), None)
+        here = next((i for i in range(len(self._thread) - 1, -1, -1)
+                     if self._thread[i][2] == facing and ocean_offset(pos, self._thread[i]) == (0, 0)), None)
         if here is not None:
             self._thread = self._thread[here:]
             ahead = self._thread[1:]
@@ -565,12 +565,12 @@ class Pilot:
             # it at its end: it is done
             on = 1
             x, y, f = self._thread[-1]
-            if f == facing and max(abs(wrap_dx(pos[0], x)), abs(y - pos[1])) <= THREAD_OFF:
+            if f == facing and ocean_cheb(pos, (x, y)) <= THREAD_OFF:
                 on = len(self._thread)
             for i, (x, y, f) in enumerate(self._thread[on:on + 2 * THREAD_OFF + 2], on):
                 if f != facing:
                     break
-                dx, dy = abs(wrap_dx(pos[0], x)), abs(y - pos[1])
+                dx, dy = map(abs, ocean_offset(pos, (x, y)))
                 n = int(max(dx, dy))
                 if 0 < n <= THREAD_OFF and min(dx, dy) in (0, n) and room.room(facing, ocean_dir(pos, (x, y)), n) >= n:
                     on = i
@@ -579,7 +579,7 @@ class Pilot:
             self._thread = []
             return None
         x, y, f = ahead[0]
-        off = max(abs(wrap_dx(pos[0], x)), abs(y - pos[1]))
+        off = ocean_cheb(pos, (x, y))
         cmd = None
         if off == 0:
             if self._rel is not None:

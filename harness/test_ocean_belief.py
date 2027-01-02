@@ -17,25 +17,24 @@ import fisher  # noqa: E402
 import fishing_spot as fs  # noqa: E402
 import memory  # noqa: E402
 import ocean_belief as ob  # noqa: E402
-from ocean_nav import WRAP_EAST_X, WRAP_WEST_X, OceanMap, wrap_dx  # noqa: E402
+from ocean_nav import WRAP_EAST_X, WRAP_WEST_X, OceanMap, ocean_dist, ocean_offset  # noqa: E402
 
 WORDS = ("east", "southeast", "south", "southwest", "west", "northwest", "north", "northeast")
 
 
-def sea():
-    return OceanMap.from_sailable(np.ones((1000, 1184), dtype=np.bool_), wrap_west_x=WRAP_WEST_X, wrap_east_x=WRAP_EAST_X)
+def sea(h=1000):
+    return OceanMap.from_sailable(np.ones((h, 1184), dtype=np.bool_), wrap_west_x=WRAP_WEST_X, wrap_east_x=WRAP_EAST_X)
 
 
 def sight(us, at, kind="npc_ship", name="a large norse ship"):
     """The row a search from `us` shows of something at `at`: the exact Chebyshev distance and the compass word."""
-    dx, dy = wrap_dx(us[0], at[0]), at[1] - us[1]
+    dx, dy = ocean_offset(us, at)
     a = math.atan2(dy, dx)
     return ob.Sight(kind, name, round(max(abs(dx), abs(dy))), fs.COMPASS_ANGLES[WORDS[round(a / (math.pi / 4)) % 8]])
 
 
 def off(tr, at):
-    m = tr.mean()
-    return math.hypot(wrap_dx(m[0], at[0]), m[1] - at[1])
+    return ocean_dist(tr.mean(), at)
 
 
 class Belief(unittest.TestCase):
@@ -98,11 +97,38 @@ class Belief(unittest.TestCase):
         b.scan([sight((1000, 1000), (1020, 1000), name="a small orc ship")], (1000, 1000), 106.0)
         self.assertEqual([t.name for t in b.tracks.values()], ["a small orc ship"])
 
-    def test_across_the_seam(self):
-        b = self.belief()
-        self.sail(b, (4600, 1000), (20, 15), lambda i: (90, 1030), 8, kind="fishing_spot", name="a fishing spot")
+    def test_what_lies_over_a_seam_is_neither_seen_nor_ruled_out(self):
+        """Of 504 searches within 60 tiles of the east-west seam none showed what lay over it, and over the north one six rows
+        gave way to a single other (live 2027-01-02 02:12:43, docs/NOTES.md "The seam")."""
+        for us, step, ship, over, back in (((4600, 1000), (10, 5), (4630, 1060), (40, 1030), (4680, 1050)),
+                                           ((4176, 130), (5, -8), (4240, 90), (4220, 6100), (4215, 60))):
+            with self.subTest(ship=ship):
+                b = ob.OceanBelief(sea(1536), seed=1)
+                b.player_radius, b.other_radius = 97, 194
+                self.sail(b, us, step, lambda i: ship, 8)
+                tr = next(iter(b.tracks.values()))
+                self.assertLess(off(tr, ship), 5)
+                # over the seam a search shows other things; she is not among them, and still where she was
+                b.scan([sight(over, (over[0] + 30, over[1] - 20), name="a small orc ship")], over, 160.0)
+                self.assertIn(tr.id, b.tracks)
+                self.assertLess(off(tr, ship), 5)
+                self.assertAlmostEqual(b.coverage.age(*ship, 160.0), 18.0)       # (not searched from there)
+                # and back again the row is hers
+                b.scan([sight(back, ship)], back, 172.0)
+                self.assertEqual(b.tracks[tr.id].rows, 9)
+                # a search of her water without her ends it
+                b.scan([], back, 178.0)
+                self.assertNotIn(tr.id, b.tracks)
+
+    def test_no_place_is_over_the_seam_from_where_a_row_was_seen(self):
+        """Live 2027-01-02 02:08:27, a spot 73 tiles northeast of y 74: the middle of that lies past the edge."""
+        row = fs.SpyglassRow(0, "fishing_spot", "a fishing spot", 73, "Northeast", 28837, 2603, 100, 200)
+        self.assertEqual(row.est_pos((4271, 90)), (4344, 30))
+        b = ob.OceanBelief(sea(1536), seed=1)
+        b.other_radius = 194
+        b.scan([ob.Sight("fishing_spot", "a fishing spot", 73, fs.COMPASS_ANGLES["northeast"])], (4271, 74), 100.0)
         tr = next(iter(b.tracks.values()))
-        self.assertLess(off(tr, (90, 1030)), 4)
+        self.assertTrue((tr.y >= 30).all() and (tr.y < 74).all())
 
     def test_a_ship_on_a_course_at_us_is_called_dangerous_and_one_sailing_off_is_not(self):
         b = self.belief(radius=97)

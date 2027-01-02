@@ -3,7 +3,7 @@
 
     python harness/fishing_opt.py CAPTURE [CAPTURE ...] [--db PATH]     # learn from captures (--db: store it, else print)
 
-The ocean is cut into sectors of 256 x 256 tiles. A voyage leaves one row for each it searched (`ocean_sectors`): how much
+Our side of the ocean (ocean_nav.SOUTH_Y; the far side is not fished) is cut into sectors of 256 x 256 tiles. A voyage leaves one row for each it searched (`ocean_sectors`): how much
 of its water the Spyglass showed, in whole sectors' worth (the same water again counts in full only after ocean_belief.RENEW_S: till then
 it shows the same spots), how many spots that turned up, and how many ships came for us there. Its `source` names the voyage
 (`voyage-<start, unix seconds>`; `t` is its end) or the capture, so learning it twice changes nothing. Read together a row's
@@ -29,7 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import fishing_brain as brain  # noqa: E402
 from ocean_belief import Coverage  # noqa: E402
-from ocean_nav import OCEAN_X_MAX, OCEAN_Y_MAX, OceanMap, ocean_cheb  # noqa: E402
+from ocean_nav import OCEAN_X_MAX, SOUTH_Y, OceanMap, far_side, ocean_cheb  # noqa: E402
 
 SECTOR = 256
 CELLS = SECTOR // Coverage.CELL
@@ -67,19 +67,19 @@ class SectorWatch:
         k = CELLS
         h, w = looked.shape
         part = np.zeros((-(-h // k) * k, -(-w // k) * k))
-        part[:h, :w] = looked * self.water
+        part[:h, :w] = looked * self.water[:h]
         swept = part.reshape(part.shape[0] // k, k, part.shape[1] // k, k).sum(axis=(1, 3)) / (k * k)
         found: list[tuple[float, float]] = []
         for at in self.spots.values():
             if all(ocean_cheb(at, f) > SAME_SPOT_R for f in found):
                 found.append(at)
-        n = [collections.Counter(sector(*at) for at in v) for v in (found, self.npc, self.hunted)]
+        n = [collections.Counter(sector(*at) for at in v if not far_side(at[1])) for v in (found, self.npc, self.hunted)]
         at = {(int(sx), int(sy)) for sy, sx in np.argwhere(swept > 0.01)} | set().union(*n)
         return [(sx, sy, round(float(swept[sy, sx]), 3), *(c[(sx, sy)] for c in n)) for sx, sy in sorted(at)]
 
 
 def sector(x: float, y: float) -> tuple[int, int]:
-    return int(x % OCEAN_X_MAX) // SECTOR, int(min(max(y, 0), OCEAN_Y_MAX - 1)) // SECTOR
+    return int(x % OCEAN_X_MAX) // SECTOR, int(min(max(y, 0), SOUTH_Y - 1)) // SECTOR
 
 
 def water_share(om: OceanMap) -> np.ndarray:
@@ -137,7 +137,7 @@ def richness(known: dict[tuple[int, int], dict], rng: random.Random) -> np.ndarr
     mean = ocean_mean(sum(v["swept"] for v in known.values()), sum(v["spots"] for v in known.values()))
     new = {"a": PRIOR_SPOTS, "b": PRIOR_SPOTS / mean, "hunted": 0.0}
     c = Coverage
-    h, w = -(-OCEAN_Y_MAX // c.CELL), -(-OCEAN_X_MAX // c.CELL)
+    h, w = -(-SOUTH_Y // c.CELL), -(-OCEAN_X_MAX // c.CELL)
     drawn = np.empty((-(-h // CELLS), -(-w // CELLS)))
     for (sy, sx), _ in np.ndenumerate(drawn):
         v = known.get((sx, sy), new)

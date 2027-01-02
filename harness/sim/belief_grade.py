@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import argparse
 import collections
-import math
 import os
 import statistics
 import sys
@@ -23,13 +22,9 @@ import cpu_budget  # noqa: E402
 import fishing_spot as fs  # noqa: E402
 import ocean_belief as ob  # noqa: E402
 import ocean_nav  # noqa: E402
-from ocean_nav import wrap_dx  # noqa: E402
+from ocean_nav import ocean_dist as gap  # noqa: E402
 
 BUCKETS = ((1, 1), (2, 3), (4, 7), (8, 15), (16, 10 ** 6))
-
-
-def gap(a, b) -> float:
-    return math.hypot(wrap_dx(a[0], b[0]), b[1] - a[1])
 
 
 def _pct(v, p):

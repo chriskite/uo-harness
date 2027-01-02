@@ -13,7 +13,7 @@ from dataclasses import dataclass
 import boat_alarm
 import combat
 import healing
-from ocean_nav import Hazard, ocean_dist
+from ocean_nav import WRAP_EAST_X, WRAP_NORTH_Y, WRAP_SOUTH_Y, WRAP_WEST_X, Hazard, ocean_dist
 
 # Gump IDs
 GUMP_SPYGLASS = boat_alarm.GUMP_SPYGLASS       # 0xAC42384C
@@ -170,11 +170,13 @@ class SpyglassRow:
     def est_pos(self, origin: tuple[float, float]) -> tuple[float, float]:
         """The middle of the row's compass sector at its distance, which is the larger of the two axes' (Chebyshev):
         live 20261231 23:41 a ship lying at x 3950 read 118, 146, 149, 151 and 153 tiles from x 4070, 4096, 4099,
-        4101 and 4103, whether it was due west or 130 tiles north as well. So 'Northwest' at 100 is 100 each way."""
+        4101 and 4103, whether it was due west or 130 tiles north as well. So 'Northwest' at 100 is 100 each way. Never over
+        a seam, which the Spyglass doesn't see across (docs/NOTES.md "The seam"): a middle past one is at it."""
         ang = COMPASS_ANGLES.get(self.direction.lower(), 0.0)
         dx, dy = math.cos(ang), math.sin(ang)
         k = self.distance / max(abs(dx), abs(dy))
-        return (origin[0] + dx * k, origin[1] + dy * k)
+        return (min(max(origin[0] + dx * k, WRAP_WEST_X - 2), WRAP_EAST_X - 1),
+                min(max(origin[1] + dy * k, WRAP_NORTH_Y - 2), WRAP_SOUTH_Y - 1))
 
 
 @dataclass
