@@ -4,6 +4,7 @@ that come for us, narrows, patrols.
     python harness/test_loop_ocean.py
 """
 import copy
+import math
 import os
 import random
 import sys
@@ -702,6 +703,30 @@ class AtSea(unittest.TestCase):
                 with self.subTest(change=list(change)), mock.patch.multiple(r, **change):
                     r._stow_under_way()
                     self.assertEqual(len(calls), 1)
+
+    def test_a_patrol_goes_where_a_route_leads(self):
+        """Live 2027-01-02 00:18:38, off Anchor's Rest: all but the water behind the wall west of the bay was searched already."""
+        v = Voyage(start=(3800 - OPEN[0], 582 - OPEN[1]))
+        r = v.sail(0)
+        cover = r.belief.coverage
+        cover.swept[:] = v.clock.time()
+        cover.swept[:, : 3700 // cover.CELL] = -math.inf
+        st = r.io.poll()[0]
+        pos = r._me_and_boat(st)[1]
+        hazards = r._house_hazards()
+        self.assertFalse(lf.FishingLoop._plan_route(r, pos, (3620, 582), hazards))       # the wall
+        to = r._patrol_to(pos, hazards)
+        self.assertTrue(to is not None and r.route and r.route_goal == to)
+
+    def test_with_no_patrol_leg_at_all_the_seer_is_told_once(self):
+        v, told = Voyage(), []
+        r = v.sail(0)
+        r._juncture = lambda kind, *a, **kw: told.append(kind)
+        r._plan_route = lambda *a: False
+        for _ in range(4):
+            self.assertIsNone(r._patrol_to((v.w.x, v.w.y), []))
+            v.clock.sleep(15.0)
+        self.assertEqual(told, ["stuck_at_sea"])
 
     def test_a_crash_leaves_no_ship_sailing_on(self):
         v, moving = Voyage(spots=()), []

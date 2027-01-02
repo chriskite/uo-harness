@@ -79,6 +79,7 @@ TERMITE_S = 6.0                   # Hull lost this soon after a termite was abou
 PASS_COST_S = 1.5                 # a second in reach, in seconds of sailing
 REPOSE_MAX = 2                    # a spot is moved round this often for ships that come near, then left
 PATROL_DISTS = (90, 180, 280, 400)
+NO_LEG_S = 20.0                  # with no patrol leg to sail for this long the Seer is told
 PATROL_START_S = 15.0             # a leg costs this on top of its sailing: a turn, and the searches that see it
 ESCAPE_DISTS = (40, 56, 76, 110, 160)
 ESCAPE_TRIES = 6
@@ -206,6 +207,7 @@ class OceanLoop(FishingLoop):
         self._spot_goal: tuple[int, int] | None = None                  # where we lie to fish target_spot
         self._empty: tuple[tuple[int, int] | None, int] = (None, 0)     # (spot, times we lay there with nothing in reach)
         self._houses: dict[str, tuple[int, int, frozenset]] = {f"wall {i}": wall for i, wall in enumerate(SERVER_WALLS)}        # houses seen that stand in the water
+        self._no_leg_t: float | None = None      # since when no patrol leg was to be had
         self._waters: Waters | None = None
         self._berths: list[tuple[dict, tuple[int, int]]] = []
         self._flight: Escape | None = None       # the way out we are on, from a player ship
@@ -1394,9 +1396,11 @@ class OceanLoop(FishingLoop):
         return super()._can_fish_here(w, pos, s_xy) and not any(ocean_cheb(pos, (f.x, f.y)) < KEEP_R for f in self.foes)
 
     def _patrol_to(self, pos, hazards) -> tuple[int, int] | None:
-        """The leg that shows the most water not searched lately for its time, clear of the ships where it can be."""
+        """The leg that shows the most water not searched lately for its time, clear of the ships where it can be, of those a
+        route leads to: `reachable` knows nothing of the walls and houses (live 2027-01-02 00:18:38: off Anchor's Rest the two
+        best lay behind SERVER_WALLS, were picked in turn, and she lay there for four and a half minutes)."""
         t, radius = self.wall(), self.belief.other_radius or 160
-        best, best_s = None, -math.inf
+        legs = []
         x_max, y_max = self.om.w * self.om.cell, self.om.h * self.om.cell
         for dist in PATROL_DISTS:
             for k in range(16):
@@ -1407,14 +1411,27 @@ class OceanLoop(FishingLoop):
                 if not (0 <= x < x_max and 0 <= y < y_max) or not self.om.is_sailable(x, y, 3) or not self.om.reachable(pos, (x, y)):
                     continue
                 if any(ocean_dist((x, y), v) < 20 for v in self.visited_patrol[-3:]):
-                    continue                # one we were at, or had no route to
+                    continue                # one we were at
                 new = self.belief.coverage.fresh((x, y), radius, t, worth=self._rich)
                 s = new / (dist * self._tile_s + PATROL_START_S)
                 if any(ocean_dist((x, y), (hz.x, hz.y)) < hz.radius for hz in hazards):
                     s -= 1.0
-                if s > best_s:
-                    best, best_s = (int(x), int(y)), s
-        return best
+                legs.append((s, (int(x), int(y))))
+        legs.sort(key=lambda leg: -leg[0])
+        now = self.clock()
+        for _, xy in legs:
+            if self._plan_route(pos, xy, hazards):
+                self._no_leg_t = None
+                return xy
+        if self._no_leg_t is None:
+            self._no_leg_t = now
+        elif now - self._no_leg_t >= NO_LEG_S:
+            self._no_leg_t = math.inf           # said once
+            why = f"no way to any of the {len(legs)} places to search from here for {NO_LEG_S:.0f} s"
+            log(f"lying still at {pos[0]},{pos[1]}: {why}")
+            self._juncture("stuck_at_sea", "attention", f"{self.cfg.ship_name} lies still at {pos[0]},{pos[1]}: {why}",
+                           pos=list(pos), why=why, phase=self.phase)
+        return None
 
     def _work(self, st, me, pos, s_xy, own_ser, own_boat, spy, hazards, captcha_up, captcha_stop, now) -> str:
         if self._mend_t is not None and self._mend(st["world"], me, now):
