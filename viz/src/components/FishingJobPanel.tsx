@@ -1,7 +1,7 @@
 // Left-column Fishing job pane: auto-shown while a fishing runner (`loop_fishing.py`) is active.
 import { useEffect, useState } from "react";
 import { fmtDuration } from "../format.ts";
-import { bankMeter, escapeText, fishingPhase, type FishingPhase, type Meter, spotMeters } from "../fishingjob.ts";
+import { bankMeter, escapeText, fishingPhase, type FishingPhase, type Meter, salvageMeter, spotMeters } from "../fishingjob.ts";
 import type { Tone } from "../jobs.ts";
 import type { AgentIntent } from "../types.ts";
 import { Badge, Panel } from "./common.tsx";
@@ -44,6 +44,7 @@ export function FishingJobPanel({ intent }: { intent: AgentIntent }) {
   const tally = intent.tally ?? {};
   const elapsed = intent.started ? Math.max(0, wallNow - intent.started) : null;
   const bank = bankMeter(intent.ai);
+  const salvage = salvageMeter(intent.ai);
   const spots = spotMeters(intent.ai);
   const target = intent.target ? `${intent.target[0]},${intent.target[1]}` : null;
 
@@ -74,9 +75,10 @@ export function FishingJobPanel({ intent }: { intent: AgentIntent }) {
             {escapeText(intent.ai.escape)}
           </div>
         )}
-        {(bank || spots.length > 0) && (
+        {(bank || salvage || spots.length > 0) && (
           <div style={{ marginTop: 6 }}>
             {bank && <MeterBar m={bank} color={bank.share >= 1 ? "#4ade80" : "#fbbf24"} />}
+            {salvage && <MeterBar m={salvage} color={salvage.share >= 1 ? "#4ade80" : "#a78bfa"} />}
             {spots.map((m) => (
               <MeterBar key={m.label} m={m} color={m.next ? "#22d3ee" : "#64748b"} />
             ))}

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import json
 import math
 import os
 import random
@@ -26,12 +27,16 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import fishing_brain as brain  # noqa: E402
 from ocean_belief import Coverage  # noqa: E402
 from ocean_nav import OCEAN_X_MAX, OCEAN_Y_MAX, OceanMap, ocean_cheb  # noqa: E402
 
 SECTOR = 256
 CELLS = SECTOR // Coverage.CELL
 HALF_LIFE_DAYS = 14.0
+RATE_HALF_LIFE_DAYS = 7.0
+PRIOR_RATE_HOURS = 3.0
+MIN_VOYAGE_S = 300.0
 MEAN_SPOTS = 1.6                # spots a sector's worth of searching, over five captures (242 searched, 392 spots)
 PRIOR_SPOTS = 8.0               # their best fit (6-13 as good): sectors differ by 36 % either way (the variance of their richness
                                 # 0.13 +- 0.04 between captures 4-24 h apart, when the spots themselves have long changed)
@@ -141,11 +146,74 @@ def richness(known: dict[tuple[int, int], dict], rng: random.Random) -> np.ndarr
     return drawn.repeat(CELLS, axis=0).repeat(CELLS, axis=1)[:h, :w]
 
 
+def market_prices(con) -> tuple[float, float]:
+    """(special_net_gp, doubloon_gp) from `prices` when recorded, else `fishing_brain`'s defaults."""
+    net_gp, doubloon_gp = brain.NET_GP, brain.DOUBLOON_GP
+    for item, price in con.execute(
+            "SELECT LOWER(item), price_gp FROM prices WHERE LOWER(item) IN "
+            "('special fishing net', 'loot:special fishing net', 'doubloon', 'doubloons', 'loot:doubloon', 'loot:doubloons') "
+            "ORDER BY t"):
+        if price > 0:
+            if "net" in item:
+                net_gp = float(price)
+            else:
+                doubloon_gp = float(price)
+    return net_gp, doubloon_gp
+
+
+def live_rate(con, now: float) -> float:
+    """Cross-voyage Hold gold/s (`r_earn`) shrunk toward a 3-hour prior at `fishing_brain`'s yardstick and clamped to
+    `RATE_BOUNDS`. Never estimated from the voyage under way: two quick sea serpents would price out every spot."""
+    net_gp, doubloon_gp = market_prices(con)
+    t_gp = brain.throw_gp(net_gp, doubloon_gp)
+    prior = brain.THROWS_PER_S * t_gp
+    prior_s = PRIOR_RATE_HOURS * 3600.0
+    gp, sec = prior * prior_s, prior_s
+    covered: list[tuple[float, float]] = []
+    for t0, t1, raw in con.execute("SELECT t_start, t_end, data FROM episodes WHERE loop = 'fishing'"):
+        try:
+            d = json.loads(raw or "{}")
+        except ValueError:
+            continue
+        dur = float(d.get("duration_s") or ((t1 - t0) if (t0 is not None and t1 is not None) else 0.0))
+        spots = int(d.get("spots") or d.get("spots_fished") or 0)
+        kills = int(d.get("kills") or 0)
+        nets = int(d.get("special_nets") or d.get("special_nets_looted") or 0)
+        if dur < MIN_VOYAGE_S or (spots <= 0 and kills <= 0 and nets <= 0):
+            continue
+        serpents = d.get("serpents")
+        if serpents is None:
+            serpents = d.get("serpents_killed")
+        cap = int(serpents) if serpents is not None else (kills if kills > 0 else nets)
+        nets_ok = min(max(0, nets), max(0, cap))
+        end_t = float(t1 if t1 is not None else (d.get("t_end") or now))
+        start_t = float(t0 if t0 is not None else (d.get("t_start") or (end_t - dur)))
+        w = 0.5 ** (max(0.0, now - end_t) / 86_400.0 / RATE_HALF_LIFE_DAYS)
+        gp += w * (nets_ok * net_gp + max(0, kills) * brain.KILL_GOLD * (1.0 + doubloon_gp))
+        sec += w * dur
+        covered.append((start_t - 5.0, end_t + 5.0))
+    throws_by = dict(con.execute(
+        "SELECT source, COUNT(*) FROM fishing_throws WHERE source LIKE 'voyage-%' GROUP BY source"))
+    for src, end_t in con.execute(
+            "SELECT source, MAX(t) FROM ocean_sectors WHERE source LIKE 'voyage-%' GROUP BY source"):
+        try:
+            start_t = float(src.removeprefix("voyage-"))
+        except ValueError:
+            continue
+        dur = float(end_t) - start_t
+        n_throws = int(throws_by.get(src, 0))
+        if dur < MIN_VOYAGE_S or n_throws <= 0 or any(a <= start_t <= b for a, b in covered):
+            continue
+        w = 0.5 ** (max(0.0, now - float(end_t)) / 86_400.0 / RATE_HALF_LIFE_DAYS)
+        gp += w * (n_throws * t_gp)
+        sec += w * dur
+    lo, hi = brain.RATE_BOUNDS
+    return min(hi, max(lo, gp / sec))
+
+
 # ------------------------------------------------------------ the plan
 def skill_view(con, now: float) -> dict | None:
     """The spot skill as last thrown with, and what each part could still bring (docs/FISHING_AI.md §2)."""
-    import json
-
     import fisher
     row = con.execute("SELECT t, skill, fortune, parts FROM fishing_throws WHERE skill IS NOT NULL ORDER BY t DESC LIMIT 1").fetchone()
     if row is None:
@@ -183,7 +251,8 @@ def plan(con, now: float, home: tuple[int, int] | None = None, top: int = 6) -> 
         if home is not None and ocean_cheb(home, at((sx, sy))) <= NEAR_HOME_R:
             warnings.append(f"a player ship was after us near {at((sx, sy))[0]},{at((sx, sy))[1]}, close to the dock the ship "
                             f"leaves from, on the voyage that ended {(now - t) / 3600:.0f} h ago")
-    return {"voyages": _sources(con), "sectors": len(known), "best": [brief(k, v) for k, v in best],
+    return {"voyages": _sources(con), "sectors": len(known), "rate_gp_s": round(live_rate(con, now), 1),
+            "best": [brief(k, v) for k, v in best],
             "hunted": [brief(k, v) for k, v in known.items() if v["hunted"] >= 0.2], "warnings": warnings,
             "skill": skill_view(con, now)}
 
@@ -201,7 +270,8 @@ def heat(con, now: float) -> dict:
 
 def plan_text(p: dict) -> str:
     """The plan in lines a person reads."""
-    out = [f"{p['voyages']} voyages on record, {p['sectors']} sectors"]
+    rate_txt = f", {p['rate_gp_s']:.1f} gp/s" if p.get("rate_gp_s") is not None else ""
+    out = [f"{p['voyages']} voyages on record, {p['sectors']} sectors{rate_txt}"]
     out += [f"! {w}" for w in p["warnings"]]
     for b in p["best"]:
         out.append(f"  {b['at'][0]},{b['at'][1]}: {b['density']} spots a sector searched (±{b['sd']}, {b['worth']}x the average; "

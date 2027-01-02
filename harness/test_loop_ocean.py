@@ -1003,6 +1003,61 @@ class Ashore(unittest.TestCase):
         self.assertEqual(v.w.m["crates"], 1)
         self.assertGreaterEqual(v.w.m["nets_banked"], 3)
 
+    def test_voluntary_touch_and_go_routes_to_guarded_dock_skips_3min_wait_and_repeats(self):
+        """Pending salvage locks in via Crate + Dock Ship + ~60 s relaunch at a guarded dock (skipping closer unguarded
+        docks and the 3-minute PK ashore hold) without spending the once-a-voyage PK relaunch."""
+        start = OM.approach_point((self.SHELTER[0] + 70, self.SHELTER[1]), min_clearance=4, max_radius=40)
+        v = Voyage(start=(start[0] - OPEN[0], start[1] - OPEN[1]), spots=[(80, 0), (-80, 0)])
+        v.w.land = True
+        v.w.sc["spots"]["spawn_p"] = 0.0
+        # Keep guarded Shelter Island (70t W) + a closer unguarded dock (35t E, outside 11t opportunistic-crate range)
+        shelter = next(d for d in v.w.docks if d["id"] == "pub_shelter_island")
+        unguarded_xy = OM.approach_point((start[0] + 35, start[1]), min_clearance=3, max_radius=12)
+        unguarded = {**shelter, "id": "pub_saltshore", "name": "Saltshore", "x": unguarded_xy[0], "y": unguarded_xy[1], "seen": False}
+        v.w.docks = [unguarded, shelter]
+        v.w.sc["docks"]["guarded"] = ["pub_shelter_island"]
+        v.w._give(ocean.NET, 6, v.w.hold, name="a special fishing net")
+        # Damaged before docking (`_recovering=True`): relaunch clears `_gauges` inside `_work` without KeyError
+        v.w.g.update(hull=0.55 * v.w.sc["ship"]["max"]["hull"])
+
+        tng_times: list[tuple[float, float]] = []
+        docked_where: list[str] = []
+        orig_ashore = v.w._go_ashore
+        v.w._go_ashore = lambda k: (docked_where.append(k["id"]), orig_ashore(k))
+        seeded = [0]
+
+        def until(r):
+            if seeded[0] == 0:
+                seeded[0] = 1
+                r._hunters[99] = v.clock.monotonic()            # wary risk after a recent contact
+                r.observe_events([
+                    {"ev": "speech_heard", "text": "2 Crew Contracts added to pending salvage."},
+                    {"ev": "speech_heard", "text": "*2 Crew Contracts added to pending salvage*"},
+                    {"ev": "speech_heard", "text": "1 Ship Upgrades added to pending salvage."},
+                ])
+                self.assertEqual((r._pending_contracts, r._pending_upgrades), (2, 1))
+            if v.w.m["relaunches"] == seeded[0] and v.w.ashore is None and len(tng_times) < seeded[0]:
+                tng_times.append((v.w.docked_t, v.w.t))
+                if seeded[0] == 1:
+                    seeded[0] = 2
+                    r.observe_events([{"ev": "speech_heard", "text": "3 Ship Upgrades added to pending salvage."}])
+                else:
+                    return True
+            return False
+
+        walk = ocean_run.walker(v.w, v.clock.sleep)
+        with mock.patch.object(loop_ocean.dockmasters_mod, "load_dockmasters", return_value=[unguarded, shelter]), \
+                mock.patch.object(loop_ocean.OceanLoop, "_walk_land", lambda _r, *a: walk(*a)), \
+                mock.patch.object(loop_ocean.OceanLoop, "_recall_own_rune", ocean_run._gone_home):
+            run = v.sail(700, until, max_min=60.0)
+        self.assertEqual(docked_where, ["pub_shelter_island", "pub_shelter_island"])
+        self.assertEqual(len(tng_times), 2)
+        for t_dock, t_out in tng_times:
+            self.assertLess(t_out - t_dock, 110.0)              # ~60 s cooldown, NOT the 180 s PK wait
+        self.assertEqual((v.w.m["crates"], v.w.m["nets_banked"]), (1, 6))
+        self.assertFalse(run._relaunched)                       # PK once-a-voyage relaunch still available
+        self.assertEqual((run._pending_contracts, run._pending_upgrades), (0, 0))
+
 
 @unittest.skipUnless(OM is not None, "map0.uoo not installed")
 class Choices(unittest.TestCase):
@@ -1208,6 +1263,65 @@ class Choices(unittest.TestCase):
         r.belief.coverage.sweep((OPEN[0] + 300, OPEN[1]), 190, -1e9)
         to = r._patrol_to(OPEN, [])
         self.assertGreater(to[0], OPEN[0] + 60)
+
+    def test_pending_salvage_waits_for_a_live_castaway_aboard_and_ignores_hold_emotes(self):
+        r, now = self.run_, self.run_.clock()
+        r.observe_events([
+            {"ev": "speech_heard", "text": "1 Crew Contracts added to pending salvage."},
+            {"ev": "speech_heard", "text": "*1 Crew Contracts added to pending salvage*"},
+            {"ev": "speech_heard", "text": "1 Crew Contracts added to pending salvage"},
+            {"ev": "speech_heard", "text": "4 Ship Upgrades added to pending salvage."},
+            {"ev": "speech_heard", "text": "*4 Ship Upgrades added to pending salvage*"},
+        ])
+        self.assertEqual((r._pending_contracts, r._pending_upgrades), (2, 4))
+        r._hunters[1] = now
+        me = int(r._last_st["world"]["self"]["serial"], 16)
+        ca = fs.CastawayInfo(serial=0x5AC5D, name="Nona", town="Prevalia", x=OPEN[0], y=OPEN[1], aboard=True)
+        with mock.patch.object(r, "_castaways", return_value=[ca]):
+            need, must, _ = r._needs_bank(r._last_st["world"], me, now)
+            self.assertEqual((need, must, r._tng_planned), (False, False, False))
+        with mock.patch.object(r, "_castaways", return_value=[]):
+            need, must, why = r._needs_bank(r._last_st["world"], me, now)
+            self.assertEqual((need, must, r._tng_planned), (True, True, True))
+            self.assertIn("Touch-and-Go", why)
+        r.observe_events([{"ev": "speech_heard", "text": "You dock the ship at the dockmaster."}])
+        self.assertEqual((r._pending_contracts, r._pending_upgrades), (0, 0))
+
+    def test_post_flight_repairs_guns_above_boarding_floor_and_holds_spots_until_mended(self):
+        """Live 2027-01-01 21:15:47: with Hull 57% and Guns 30% on combat cooldown, she sailed to a spot and later mended
+        Hull/Sails four times before Guns."""
+        v = Voyage(spots=[(35, 0)])
+        v.w.sc["spots"]["spawn_p"] = 0.0
+        v.w.sc["ship"]["crew_repair"]["every_s"] = [9999, 9999]
+        top = v.w.sc["ship"]["max"]
+        v.w.g.update(hull=0.57 * top["hull"], sails=0.72 * top["sails"], guns=0.30 * top["guns"])
+        v.w._enter_fray()
+        v.w.last_combat = v.w.t - 45.0                          # 15 s of fray left, repair on combat cooldown
+        v.w.repair_ready_t = v.w.t + 90.0
+
+        repaired_order: list[str] = []
+        fray_cleared: list[float] = []
+        orig_done = v.w._repair_done
+        v.w._repair_done = lambda part: (repaired_order.append(part), orig_done(part))
+        orig_sys = v.w._sys
+        v.w._sys = lambda text: (fray_cleared.append(v.w.t) if "clear of the fray" in text.lower() else None, orig_sys(text))
+
+        throws_while_crippled: list[int] = []
+
+        def until(r):
+            guns_pct = 100.0 * v.w.g["guns"] / top["guns"]
+            hull_pct = 100.0 * v.w.g["hull"] / top["hull"]
+            if guns_pct < 45.0 or hull_pct < 60.0:
+                throws_while_crippled.append(v.w.m["throws"])
+            return v.w.m["throws"] >= 1
+
+        v.sail(260, until)
+        self.assertEqual(len(fray_cleared), 1)
+        self.assertEqual(throws_while_crippled and max(throws_while_crippled), 0)
+        self.assertGreaterEqual(len(repaired_order), 4)
+        self.assertEqual(repaired_order[0], "guns")             # Guns 30% -> 52% before routine Hull 57%!
+        self.assertGreaterEqual(100.0 * v.w.g["hull"] / top["hull"], 85.0)
+        self.assertGreaterEqual(100.0 * v.w.g["guns"] / top["guns"], 74.0)
 
 
 @unittest.skipUnless(OM is not None, "map0.uoo not installed")

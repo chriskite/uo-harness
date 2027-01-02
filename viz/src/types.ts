@@ -371,9 +371,20 @@ export interface FishingAi {
     lasts_s: number;
     way: Tile[];
   };
-  /** What the brain weighs (harness/fishing_brain.py), in gold: what is aboard, and from how much on the nearest dock,
-   * `dock_s` away, is worth the way. Empty until first weighed. */
-  bank?: { aboard?: number; at?: number | null; dock_s?: number | null };
+  /** What the brain weighs (harness/fishing_brain.py), in gold: what is aboard, Pending Salvage awaiting a Dock Ship,
+   * and from how much on a Shipping Crate (`at`, `dock_s` away) or guarded Touch-and-Go (`tng_at`, `tng_dock_s` away) pays. */
+  bank?: {
+    aboard?: number;
+    salvage?: number;
+    contracts?: number;
+    upgrades?: number;
+    at?: number | null;
+    tng_at?: number | null;
+    salv_inc_at?: number | null;
+    dock_s?: number | null;
+    tng_dock_s?: number | null;
+    mode?: "crate" | "tng" | null;
+  };
   /** The Fishing Spots to fish next, in order; the best of those weighed; and what a second earns on average. */
   tour?: Tile[];
   options?: { at: Tile; gp_s: number }[];

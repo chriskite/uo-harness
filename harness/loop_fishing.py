@@ -2372,6 +2372,13 @@ class FishingLoop:
             return True, False, heavy
         return False, False, ""
 
+    def _pick_bank_dock(self, pos: tuple[int, int], avoid_pts: list[tuple[float, float]], can_sail_to):
+        docks = [d for d in dockmasters_mod.load_dockmasters(self.mem.con if self.mem else None)
+                 if d.get("id") not in self._dead_docks]
+        return boat_dock.pick_nearest_dock(
+            pos, self.om, dock_list=docks, avoid_points=avoid_pts, reachable=can_sail_to,
+        )
+
     def _run_sustain_and_repair(self, world: dict, me: int, evs: list[dict], now: float,
                                 captcha: str | None = None) -> bool:
         """Run one sustain or ship-repair action if due. Returns True if an action was sent.
@@ -4111,11 +4118,7 @@ class FishingLoop:
                         connected.append(ap_c)
                         return self._plan_route(pos, ap_c, hazards)
 
-                    docks = [d for d in dockmasters_mod.load_dockmasters(self.mem.con if self.mem else None)
-                             if d.get("id") not in self._dead_docks]
-                    pick = boat_dock.pick_nearest_dock(
-                        pos, self.om, dock_list=docks, avoid_points=avoid_pts, reachable=can_sail_to,
-                    )
+                    pick = self._pick_bank_dock(pos, avoid_pts, can_sail_to)
                     if (pick is not None and (self.route_goal != pick[1] or not self.route)
                             and not can_sail_to(pick[1])):
                         pick = None

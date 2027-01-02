@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import math
 import random
+import re
 import sqlite3
 import sys
 from dataclasses import replace
@@ -132,6 +133,8 @@ GUARDS_R = 20                     # that notice counts no farther than this from
                                   # untold (docs/NOTES.md "Guard zone notices"). Prevalia South's comes 17 tiles before its dock
 GUARDS_WAIT_S = 2.0               # it comes with the docking, in the same second
 GUILD_DOCK = "allied_dtf_gh"
+GUARDED_DOCK_IDS = frozenset({GUILD_DOCK, "pub_shelter_island", "pub_prevalia_south", "pub_terran"})
+_SALVAGE_ADDED_RE = re.compile(r"^(\d+)\s+(crew contracts?|ship upgrades?)\s+added to pending salvage\.?$", re.I)
 ASHORE_S, ASHORE_CLEAR_S = 180.0, 30.0    # ashore at least this long, and no player ship in view for the last of it: a launch is
                                   # refused for 60 s, and the Spyglass is of no use on land
 ASHORE_MAX_S = 600.0
@@ -148,6 +151,7 @@ HUNT_S, HUNT_GAP_S = 35.0, 10.0   # a flight this long was from a ship that hunt
 HUNTED_REPAIR = "line"            # which gauge a chase's repair goes to: "line" (brain.repair_first; user 2027-01-01), "sails"
                                   # (the Hull only below HULL_LOW), "today" (the base's order: the Hull first below 85 %)
 HULL_LOW = 45.0
+RECOVER_HULL_AT, RECOVER_SAILS_AT, RECOVER_GUNS_AT = 60.0, 55.0, 55.0   # damaged past these: cruise clear water till mended
 FALLS_S = 30.0                    # how fast a gauge falls is read over this long
 DOCKING_S = 10.0                  # lying still till a ship in combat is docked (know 11892)
 OPEN_NEED_S = 60.0                # a chase with no dock to end it lasts this much longer, as far as repairs go
@@ -190,6 +194,7 @@ class OceanLoop(FishingLoop):
         self._hull_pct: float | None = None
         self._gauges: dict[str, float] = {}      # Hull, Sails and Guns in percent, as last read
         self._falls: list[tuple[float, str, float]] = []        # (when, which, points lost), the last FALLS_S
+        self._recovering = False                 # holding off new Fishing Spots while heavy ship damage is mended
         self._termite_t = -math.inf              # when a termite was last in view
         self._held = False                       # a captcha holds the ship this tick: nothing but an escape sails it
         self._dodging = False
@@ -228,6 +233,10 @@ class OceanLoop(FishingLoop):
         self._aspect_full: str | None = None     # the worn aspect whose level has all its XP, till it is raised
         self._level_due: str | None = None       # the one to raise at home, where the cores and distillations are
         self._relaunched = False                 # this voyage has been ashore from a player ship once
+        self._guarded_docks: set[str] = set(GUARDED_DOCK_IDS)
+        self._pending_contracts = 0
+        self._pending_upgrades = 0
+        self._tng_planned = False                # bound for a guarded dock to lock in Pending Salvage and relaunch
         self._mend_t: float | None = None        # launched again with a broken Hull: at the dock to repair, since when
         self._steps: dict[int, tuple[float, float]] = {}        # track id -> (the fastest it went in view, when)
         self._said_t = -math.inf                 # when the last steering command went out
@@ -247,10 +256,13 @@ class OceanLoop(FishingLoop):
         self._throws: list[fisher.Throw] = []    # not stored yet
         self._sectors = fishing_opt.SectorWatch(self._water)
         self._voyage, self._kept_t = f"voyage-{self.wall():.0f}", self.clock()
+        self._rate = brain.RATE
         known = {}
         if self.mem is not None:
             try:
-                known = fishing_opt.sectors(self.mem.con, self.wall())
+                now_wall = self.wall()
+                known = fishing_opt.sectors(self.mem.con, now_wall)
+                self._rate = fishing_opt.live_rate(self.mem.con, now_wall)
                 self._angler.recall(self.mem.con, self.mem.char_serial)
             except sqlite3.Error as e:
                 log(f"the ocean's record can't be read, searching as if there were none: {e}")
@@ -266,6 +278,32 @@ class OceanLoop(FishingLoop):
             if e.get("ev") == "cliloc" and e.get("cliloc") in (ENTER_GUARDS, LEAVE_GUARDS):
                 at = self._char_xy(st or self._last_st or {}, None)
                 self._guards_at = at if e["cliloc"] == ENTER_GUARDS else None
+                if e["cliloc"] == ENTER_GUARDS and at is not None:
+                    for d, _ in self._berths:
+                        did = d.get("id")
+                        if did and did not in self._guarded_docks and ocean_cheb(at, (d["x"], d["y"])) <= GUARDS_R:
+                            try:
+                                boat_dock.resolve_launch_dock(did, mem_con=self.mem.con if self.mem else None)
+                                self._guarded_docks.add(did)
+                            except boat_dock.DockError:
+                                pass
+            if e.get("ev") == "speech_heard":
+                raw = (e.get("text") or "").strip()
+                low = raw.lower()
+                if "we're clear of the fray" in low and not self.repair_clock.working:
+                    self.repair_clock.retry_t = 0.0
+                elif "repair attempt fails" in low:
+                    self.repair_clock.retry_t, self.repair_clock.working = 0.0, False
+                if m := _SALVAGE_ADDED_RE.match(raw):
+                    n_salv = int(m.group(1))
+                    if "upgrade" in m.group(2).lower():
+                        self._pending_upgrades += n_salv
+                    else:
+                        self._pending_contracts += n_salv
+                    self._bank_t = -math.inf
+                elif "you dock the ship" in low:
+                    self._pending_contracts = self._pending_upgrades = 0
+                    self._bank_t = -math.inf
             if e.get("ev") == "speech_heard" and aspects.full(e.get("text")) and combat._serial(e.get("serial") or 0) == self._me_serial():
                 self._aspect_full = next(iter({aspects.full(e["text"])} - self._aspects_left), self._aspect_full)
             if "arrived home!" in (e.get("text") or "").lower() and e.get("serial") is not None:
@@ -653,6 +691,7 @@ class OceanLoop(FishingLoop):
             self.stats.player_evasions += 1
             self._job_event("player_ship_evade", pos, count=len(chasers))
             self._lure = self.target_corpse = None
+            self._tng_planned = False
             self._dodging, self._dodge_goal, self._closing_in, self._evade_direct = False, None, False, False
             self.route, self.route_idx, self.route_goal = [], 0, None
         if self.target_spot is not None and (self._near_player_hazard(self.target_spot, hazards) or any(
@@ -724,16 +763,20 @@ class OceanLoop(FishingLoop):
         return self._crate_fails < lf.CRATE_TRIES and self._hull_share() >= LAST_HULL
 
     def _sail_again(self) -> bool:
-        """Docked to be rid of a player ship. At the guild house, or where the town guards stand, Logan waits till she is gone
-        and launches again: once a voyage, for one who waits for us would keep us at it. Anywhere else he goes home."""
+        """Docked to be rid of a player ship, or for a salvage Touch-and-Go. At the guild house, or where the town guards stand,
+        a flight waits till she is gone and launches again (once a voyage); a Touch-and-Go launches as soon as the 60 s server
+        cooldown is up. Anywhere else Logan goes home."""
         dock = self.target_dock
-        if self._flight is None or dock is None:
+        tng = self._tng_planned and self._flight is None
+        self._tng_planned = False
+        self._pending_contracts = self._pending_upgrades = 0
+        if (not tng and self._flight is None) or dock is None:
             return False
         self._ashore, self.own_ship_serial, self._ship_confirmed = True, None, False
-        if not self._launch_again(dock, self._chaser_name or "a player ship"):
+        if not self._launch_again(dock, self._chaser_name or "a player ship", tng=tng):
             # (dead he goes nowhere: the next tick's business)
             return bool((self.io.poll()[0]["world"].get("self") or {}).get("dead"))
-        self._job_event("relaunched", (int(dock["x"]), int(dock["y"])), dock=dock["name"])
+        self._job_event("relaunched", (int(dock["x"]), int(dock["y"])), dock=dock["name"], tng=tng)
         self._ashore = False                            # (launched by the user meanwhile, _ensure_launched had nothing to do)
         self._flight = self._wait = self.evade_clear_since = None
         self.target_dock = self.target_spot = self.target_corpse = self.castaway_dock = self._lure = None
@@ -742,26 +785,44 @@ class OceanLoop(FishingLoop):
         self._dodging, self._dodge_goal, self._closing_in = False, None, False
         self.route, self.route_idx, self.route_goal = [], 0, None
         self._gauges, self._falls, self._hull_pct = {}, [], None
+        self._recovering = False
         self._crate_fails, self._bank_t = 0, -math.inf
         self.fisher.reset()
         self.helm.reset()
         self._mend_t, self.phase = self.clock(), "sail"
         return True
 
-    def _launch_again(self, dock, name) -> bool:
-        """Waits ashore and launches. False: no second leg, and no ship of ours afloat."""
+    def _launch_again(self, dock, name, *, tng: bool = False) -> bool:
+        """Waits ashore and launches. False: no next leg, and no ship of ours afloat."""
         try:
             self.sleep(GUARDS_WAIT_S)
             st = self._ashore_guard()
-            why = self._no_second_leg(st, dock)
+            why = self._no_second_leg(st, dock, tng=tng)
             if why is not None:
+                if why == "no town guards here" and dock.get("id"):
+                    self._guarded_docks.discard(dock["id"])
                 log(f"docked at {dock['name']}, and home: {why}")
                 return False
-            self._relaunched = True
-            self._job_event("ashore", (int(dock["x"]), int(dock["y"])), dock=dock["name"], chaser=name)
-            log(f"docked at {dock['name']}: waiting ashore till {name} is gone, then out again")
-            if not self._wait_ashore(st, dock, name):
-                return False
+            if tng:
+                self._job_event("touch_and_go", (int(dock["x"]), int(dock["y"])), dock=dock["name"])
+                w = st["world"]
+                self.belief.update(w, self.wall(), None)
+                player_here = bool(self._players_on_water(w, None)) or any(
+                    a.track.group == "player" and a.tier != "friendly" and a.track.serial is not None
+                    for a in self.belief.threats()
+                )
+                if player_here:
+                    log(f"Touch-and-Go at {dock['name']}: a player ship is in view, waiting till she is gone")
+                    if not self._wait_ashore(st, dock, "a player ship", min_wait_s=ASHORE_CLEAR_S):
+                        return False
+                else:
+                    log(f"Touch-and-Go at {dock['name']}: pending salvage locked in, relaunching after cooldown")
+            else:
+                self._relaunched = True
+                self._job_event("ashore", (int(dock["x"]), int(dock["y"])), dock=dock["name"], chaser=name)
+                log(f"docked at {dock['name']}: waiting ashore till {name} is gone, then out again")
+                if not self._wait_ashore(st, dock, name):
+                    return False
             cfg, self.cfg = self.cfg, replace(self.cfg, launch_dock=dock["id"])
             try:
                 self._ensure_launched(self._ashore_guard())
@@ -777,15 +838,18 @@ class OceanLoop(FishingLoop):
         return self._stop_requested(now)[1] or self.wind_down is not None or self._time_up(now) or \
             self.cfg.max_min > 0 and now - self.started_mono + need_s > self.cfg.max_min * 60.0
 
-    def _no_second_leg(self, st, dock) -> str | None:
+    def _no_second_leg(self, st, dock, *, tng: bool = False) -> str | None:
         """Why Logan goes home from here."""
         world = st["world"]
-        if self._relaunched:
+        if not tng and self._relaunched:
             return "ashore from a player ship once already"
+        if self._level_due is not None:
+            return f"{LEVEL_DUE} {self._level_due} aspect"
         if dock.get("id") != GUILD_DOCK and (self._guards_at is None or ocean_cheb(
                 self._guards_at, self._char_xy(st, (dock["x"], dock["y"]))) > GUARDS_R):
             return "no town guards here"
-        if self._nearly_over(self.clock(), ASHORE_S + SECOND_LEG_S):
+        wait_s = brain.TNG_STOP_S if tng else ASHORE_S
+        if self._nearly_over(self.clock(), wait_s + SECOND_LEG_S):
             return "the voyage is nearly over"
         sup = boat_dock.supply_check(world, int(world["self"]["serial"], 16), min_scissors=int(self.cfg.cut_exotic))
         kits = 1 + math.ceil(max(0.0, MEND_HULL - self._gauges.get("hull", 100.0)) / brain.REPAIRS["hull"])
@@ -793,7 +857,7 @@ class OceanLoop(FishingLoop):
             return "short of " + (", ".join(sup.missing) or f"repair kits for the Hull ({kits} needed)")
         return None
 
-    def _wait_ashore(self, st, dock, name) -> bool:
+    def _wait_ashore(self, st, dock, name, *, min_wait_s: float = ASHORE_S) -> bool:
         """Till no player ship has been in view for a while. False: he goes home instead (or is dead)."""
         since = seen = self.clock()
         well = 0
@@ -813,7 +877,7 @@ class OceanLoop(FishingLoop):
             if over or now - since > ASHORE_MAX_S:
                 log(f"{'the voyage is nearly over' if over else 'a player ship stays'} at {dock['name']}: home")
                 return False
-            if now - since >= ASHORE_S and now - seen >= ASHORE_CLEAR_S:
+            if now - since >= min_wait_s and now - seen >= ASHORE_CLEAR_S:
                 return True
             self._set_intent(f"Ashore at {dock['name']} till {name} is gone ({now - since:.0f} s)", "dock", spot=dock["name"])
             self.sleep(1.0)
@@ -1000,17 +1064,36 @@ class OceanLoop(FishingLoop):
                 self._gauges[part] = v
 
     def _repair_at(self, world, captcha, now):
-        """In a chase, the gauge that decides it first; the base's order otherwise."""
+        """In a chase, the gauge that decides it first; out of one, Sails or Guns near the boarding floor before routine Hull."""
         at = super()._repair_at(world, captcha, now)
         self._read_gauges(world, now)               # (repairs come before anything else in a tick)
-        if captcha is not None or len(self._gauges) < 3 or HUNTED_REPAIR == "today" or (self._flight is None and self._wait is None):
+        if captcha is not None or len(self._gauges) < 3 or HUNTED_REPAIR == "today":
             return at
+        if self._flight is None and self._wait is None:
+            first = brain.boarding_repair(self._gauges)
+            return at if first is None else tuple(101.0 if p == first else -1.0 for p in ("hull", "sails", "guns"))
         if HUNTED_REPAIR == "sails":
             return HULL_LOW, at[1], at[2]
-        under = now - self._falls[0][0] + 3.0 if self._falls else 0.0       # (the hotbar tells of them every 3 s)
+        under_fire = bool(self._falls)
+        under = now - self._falls[0][0] + 3.0 if under_fire else 0.0       # (the hotbar tells of them every 3 s)
         rates = {p: brain.fall_rate(sum(n for _, q, n in self._falls if q == p), under) for p in brain.REPAIRS}
-        first = brain.repair_first(self._gauges, rates, self._safe_in_s())
+        first = brain.repair_first(self._gauges, rates, self._safe_in_s(),
+                                   min_share=brain.HUNTED_REPAIR_SHARE if under_fire else brain.REPAIR_SHARE,
+                                   under_fire=under_fire)
         return at if first is None else tuple(101.0 if p == first else -1.0 for p in ("hull", "sails", "guns"))
+
+    def _update_recovery(self, world, me) -> bool:
+        """True while ship damage is heavy enough to hold off new Fishing Spots and cruise clear water till mended."""
+        g = self._gauges
+        if len(g) < 3 or not fc.healing.in_pack(world, me, fc.REPAIR_KIT_GRAPHIC):
+            self._recovering = False
+            return False
+        if g["hull"] < RECOVER_HULL_AT or g["sails"] < RECOVER_SAILS_AT or g["guns"] < RECOVER_GUNS_AT:
+            self._recovering = True
+        elif (g["hull"] >= self.cfg.hull_repair_at and g["sails"] >= self.cfg.sails_repair_at
+              and g["guns"] >= self.cfg.guns_repair_at):
+            self._recovering = False
+        return self._recovering
 
     def _safe_in_s(self) -> float:
         """Seconds till the ship is docked, in a flight to a dock."""
@@ -1032,29 +1115,96 @@ class OceanLoop(FishingLoop):
                     gold[it["graphic"]] += int(it.get("amount") or 1)
         return brain.hold_gp(self._nets_aboard(world, me), gold[fs.GOLD_GRAPHIC], gold[fs.DOUBLOON_GRAPHIC], 0)
 
+    def _salvage_gp(self) -> float:
+        return brain.salvage_gp(self._pending_contracts, self._pending_upgrades)
+
+    @staticmethod
+    def _tng_stop_s(dock: dict) -> float:
+        return brain.TNG_DTF_STOP_S if dock.get("id") == GUILD_DOCK else brain.TNG_STOP_S
+
+    def _tng_docks(self) -> list[tuple[dict, tuple[int, int]]]:
+        _, docks = self._sea()
+        return [(d, at) for d, at in docks if d.get("id") in self._guarded_docks]
+
+    def _pick_bank_dock(self, pos, avoid_pts, can_sail_to):
+        if not self._tng_planned:
+            return super()._pick_bank_dock(pos, avoid_pts, can_sail_to)
+        waters, _ = self._sea()
+        cands = []
+        for d, ap in self._tng_docks():
+            way = waters.sail_s(pos, ap, self._tile_s)
+            if way == math.inf:
+                continue
+            pen = sum(450.0 for ax, ay in avoid_pts if ocean_dist(ap, (ax, ay)) < lf.PLAYER_SPOT_AVOID_R)
+            cands.append((1.5 * way + self._tng_stop_s(d) + pen, d, ap))
+        for _, d, ap in sorted(cands, key=lambda c: c[0]):
+            if can_sail_to(ap):
+                return d, ap
+        return None
+
     def _loss_per_s(self, now: float) -> float:
         hunted = now - max(self._hunters.values(), default=-math.inf) < brain.WARY_S
         return brain.LOSS_SEEN_PER_S if hunted else brain.LOSS_PER_S
 
     def _needs_bank(self, world, me, now):
         if self._errand is not None and self.phase == "castaway" and self._ending(world, me, now):
+            self._tng_planned = False
             return False, False, ""
         need = super()._needs_bank(world, me, now)
-        if need[0]:
+        if need[0] and need[1]:
+            self._tng_planned = False
             return need
-        if now - self._bank_t >= BANK_EVERY_S:
+        pos = self._me_and_boat(self._last_st)[1]
+        if now - self._bank_t >= BANK_EVERY_S and pos is not None:
             self._bank_t = now
-            pos = self._me_and_boat(self._last_st)[1]
             waters, docks = self._sea()
             way = min((waters.sail_s(pos, at, self._tile_s) for _, at in docks), default=math.inf)
+            tng_cands = [(waters.sail_s(pos, at, self._tile_s), self._tng_stop_s(d)) for d, at in self._tng_docks()]
+            tng_way, tng_stop = min(tng_cands, key=lambda ws: 1.5 * ws[0] + ws[1], default=(math.inf, brain.TNG_STOP_S))
             left = self.cfg.max_min * 60.0 - (now - self.started_mono) if self.cfg.max_min > 0 else math.inf
-            at = brain.bank_at(1.5 * way + HOME_S, self._loss_per_s(now), left)
-            self._bank = {"aboard": round(self._aboard_gp(world, me)), "dock_s": round(way) if way < math.inf else None,
-                          "at": round(at) if at < math.inf else None}
+            aboard = self._aboard_gp(world, me)
+            salvage = self._salvage_gp()
+            plan = brain.plan_bank(
+                aboard, salvage,
+                1.5 * way + HOME_S if way < math.inf else math.inf,
+                1.5 * tng_way + tng_stop if tng_way < math.inf else math.inf,
+                self._loss_per_s(now), left, rate=self._rate,
+            )
+            self._bank = {
+                "aboard": round(aboard),
+                "salvage": round(salvage),
+                "contracts": self._pending_contracts,
+                "upgrades": self._pending_upgrades,
+                "dock_s": round(way) if way < math.inf else None,
+                "tng_dock_s": round(tng_way) if tng_way < math.inf else None,
+                "at": round(plan.crate_at) if plan.crate_at < math.inf else None,
+                "tng_at": round(plan.tng_at) if plan.tng_at < math.inf else None,
+                "salv_inc_at": round(plan.salv_inc_at) if plan.salv_inc_at < math.inf else None,
+                "mode": plan.action,
+            }
         b = self._bank
+        riders_aboard = pos is not None and any(
+            c.aboard and c.serial not in self.skipped_castaways
+            for c in self._castaways(world, pos, self._own_ser)
+        )
+        can_tng = (not riders_aboard and bool(b.get("salvage"))
+                   and not self._nearly_over(now, brain.TNG_STOP_S + SECOND_LEG_S))
+        if need[0]:
+            if can_tng and b.get("salv_inc_at") is not None and b["salvage"] >= b["salv_inc_at"]:
+                self._tng_planned = True
+                return True, True, f"{need[2]} + {b['salvage'] / 1000:.0f}k pending salvage (Touch-and-Go)"
+            self._tng_planned = False
+            return need
         if self.target_spot is not None and self.phase in ("fish", "loot_corpse"):
             return need                     # a spot begun is fished out first: left, it was sailed to and begun again
-        if b["at"] is not None and b["aboard"] >= b["at"]:
+        if can_tng and b.get("mode") == "tng":
+            self._tng_planned = True
+            tot_k = (b["aboard"] + b["salvage"]) / 1000
+            return (True, True,
+                    f"{b['salvage'] / 1000:.0f}k pending salvage, {tot_k:.0f}k at risk "
+                    f"(Touch-and-Go from {b['tng_at'] / 1000:.0f}k, dock {b['tng_dock_s']} s off)")
+        self._tng_planned = False
+        if b.get("at") is not None and b["aboard"] >= b["at"]:
             return True, False, f"{b['aboard'] / 1000:.0f}k gold's worth aboard (from {b['at'] / 1000:.0f}k a dock {b['dock_s']} s off pays)"
         return need
 
@@ -1216,7 +1366,7 @@ class OceanLoop(FishingLoop):
             helm["pose"] = [int(self.route[-1][0]), int(self.route[-1][1]), self._helm_facing & 6]
         fishing = self.phase in ("sail", "to_spot", "fish", "fight", "loot_corpse")
         ai: dict = {"helm": helm, "bank": self._bank, "tour": self._tour if fishing else [], "options": self._options if fishing else [],
-                    "rate": round(brain.RATE, 1)}
+                    "rate": round(self._rate, 1)}
         fl = self._flight
         if fl is not None and fl.points:
             sailed = [*self.route[self.route_idx::4], self.route[-1]] if self.route else fl.points
@@ -1258,12 +1408,13 @@ class OceanLoop(FishingLoop):
         st, now = self._last_st, self.clock()
         riders = sum(c.aboard and c.serial not in self.skipped_castaways
                      for c in self._castaways(st["world"], self._me_and_boat(st)[1], self._own_ser))
-        price = brain.wait_gp_s(self._bank.get("aboard", 0), self._loss_per_s(now), riders)
+        at_risk = self._bank.get("aboard", 0) + self._bank.get("salvage", 0)
+        price = brain.wait_gp_s(at_risk, self._loss_per_s(now), riders, rate=self._rate)
         return stop.value > price * (stop.service_s + detour_s)
 
     def _try_enroute_fishing_spot(self, world, pos, dest_xy, spy, hazards, now) -> bool:
         """A spot on the way to a dock or a castaway's town, when it is worth what it costs of the way."""
-        if self._errand is not None or ocean_dist(pos, dest_xy) <= lf.ENROUTE_MIN_DEST_DIST:
+        if self._recovering or self._errand is not None or ocean_dist(pos, dest_xy) <= lf.ENROUTE_MIN_DEST_DIST:
             return False
         at = self._arrow()
         if at is not None and not any(ocean_dist(at, p) <= 24.0 for p in self.recent_spots) and not self._near_player_hazard(at, hazards):
@@ -1282,6 +1433,9 @@ class OceanLoop(FishingLoop):
         with `toward`, the nearest of those worth their detour on the way there. By where the belief has them, each with a
         place to lie out of every hostile ship's reach. None too when the arrow points at it already: a click would bring
         the same arrow, for ever where the caller has its reasons not to follow it."""
+        if self._recovering:
+            self._tour, self._options = [], []
+            return None
         rows, stops, places, first = [], [], [], []
         tracks, arrow, tracked = self.belief.spots(), self._arrow(), None
         players = [hz for hz in ship_hazards if hz.kind.startswith("player_")]
@@ -1333,7 +1487,7 @@ class OceanLoop(FishingLoop):
         if self.phase == "to_spot" and self.target_spot is not None:
             near = min(places, key=lambda p: ocean_cheb(p, self.target_spot))
             bound = near if ocean_cheb(near, self.target_spot) <= 24 else None
-        order = brain.tour(stops, first, between, rate=brain.RATE, bound_for=bound)
+        order = brain.tour(stops, first, between, rate=self._rate, bound_for=bound)
         self._tour = [places[i] for i in order]
         self._options = sorted(({"at": list(places[i]), "gp_s": round(stops[i].value / (stops[i].service_s + first[i]), 1)}
                                 for i in range(len(rows)) if first[i] < math.inf), key=lambda o: -o["gp_s"])[:3]
@@ -1438,12 +1592,26 @@ class OceanLoop(FishingLoop):
             return self.phase
         if self._aspect_full is not None and not captcha_up and self._raise_aspect(st["world"], me, pos, now):
             return self.phase
+        recovering = self._update_recovery(st["world"], me)
+        if recovering and self.phase == "to_spot" and self.target_spot is not None:
+            log(f"holding off Fishing Spot {self.target_spot[0]},{self.target_spot[1]} until ship damage is mended")
+            self.target_spot = None
+            self._closing_in = self.enroute_spot_active = False
+            self.fisher.reset()
+            self.route, self.route_idx, self.route_goal = [], 0, None
+            self.phase = "sail"
         was, spot, throws = self.phase, self.target_spot, self.fisher.throws
         if now - self.sustain.last_action_t < fc.ACTION_GAP_S:
             self._item_used = True          # the server refuses a net clicked this soon after a potion
         if not captcha_up:
             self._end_at_castaways_town(st["world"], me, pos, own_ser, hazards, now)
-        res = super()._work(st, me, pos, s_xy, own_ser, own_boat, spy, hazards, captcha_up, captcha_stop, now)
+        st_work = ({**st, "world": {**st["world"], "tracking": None}}
+                   if recovering and self.phase == "sail" else st)
+        res = super()._work(st_work, me, pos, s_xy, own_ser, own_boat, spy, hazards, captcha_up, captcha_stop, now)
+        if self._recovering and self.phase == "sail" and len(self._gauges) == 3:
+            g = self._gauges
+            self._set_intent(f"Mending ship damage (Hull {g['hull']:.0f}% Sails {g['sails']:.0f}% Guns {g['guns']:.0f}%)",
+                             "sail", target=self.route_goal)
         if was == "fight" and self.phase == "fight" and not captcha_up:
             self._throw_in_fight(st["world"], me, pos, s_xy, own_ser, now)
         if self.fisher.throws > throws:
@@ -1488,7 +1656,7 @@ class OceanLoop(FishingLoop):
             elif not self._stops_tried[c.serial] and not self._places.of(town):
                 ways += [(waters.sail_s(pos, at, self._tile_s), 1, c, town, (d, at)) for d, at in self._town_docks(c)]
         for way, _, c, town, dock in sorted(ways, key=lambda v: v[:2]):
-            if way - nearest > brain.CASTAWAY_GP / brain.RATE:
+            if way - nearest > brain.CASTAWAY_GP / self._rate:
                 return
             if dock is None:
                 if self._start_castaway_delivery(c, town, pos, hazards):
