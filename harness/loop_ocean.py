@@ -95,6 +95,9 @@ ATTACK_AGAIN_S = 3.5, 7.5          # he attacks a monster again once no swing at
 ASPECT_CORE, ASPECT_DISTILLATION = 0x0F91, 0x4516
 ERRANDS_RESUMED_MAX = 2                 # a ship that keeps coming back is not to draw a voyage's end out
 LANDING_PAST = 5                        # tiles past the line he went home at, for the ship stops up to 3 short of where it is sent
+# Water by the map that the server lets no ship over: (x, y, its tiles from there). Anchor's Rest: over the undersea passage between
+# the two buildings west of the bay (live 2027-01-01 21:23:44-21:24:32: each of 9 rows refused with the bow at 3720).
+SERVER_WALLS = ((3720, 597, frozenset((dx, dy) for dx in (-2, -1, 0) for dy in range(-13, 9))),)
 LEVEL_DUE = "levelling the"              # the docking's reason when one is to be raised at home
 ASPECT_CLEAR_R = 45.0
 HAND_JITTER_S = 0.12              # no steering command goes out on the loop's tick itself
@@ -193,7 +196,7 @@ class OceanLoop(FishingLoop):
         self._deliveries: dict[int, int] = {}    # castaway -> deliveries begun with his dock already beside us
         self._spot_goal: tuple[int, int] | None = None                  # where we lie to fish target_spot
         self._empty: tuple[tuple[int, int] | None, int] = (None, 0)     # (spot, times we lay there with nothing in reach)
-        self._houses: dict[str, tuple[int, int, frozenset]] = {}        # houses seen that stand in the water
+        self._houses: dict[str, tuple[int, int, frozenset]] = {f"wall {i}": wall for i, wall in enumerate(SERVER_WALLS)}        # houses seen that stand in the water
         self._waters: Waters | None = None
         self._berths: list[tuple[dict, tuple[int, int]]] = []
         self._flight: Escape | None = None       # the way out we are on, from a player ship
