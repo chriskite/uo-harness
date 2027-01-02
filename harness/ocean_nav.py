@@ -48,7 +48,7 @@ WRAP_HEIGHT = WRAP_SOUTH_Y - WRAP_NORTH_Y   # 6081 tiles
 
 CLEARANCE_CAP = 63                # max stored clearance in cells (63 * 4 = 252 tiles)
 HULL_ROOM = 4                     # of a cell's 16 tiles (OceanMap.for_hull)
-CACHE_VERSION = 4                 # 2: adds the routing graph; 4: the far side and the seam to it
+CACHE_VERSION = 5                 # 2: adds the routing graph; 4: the far side and the seam to it
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -356,7 +356,9 @@ def water_tiles(m: uomap.UoMap) -> np.ndarray:
         is_wet = np.isin(sg, g_wet) & (sz == -5)
         water[sy[is_wet], sx[is_wet]] = True
     if g_block:
-        is_blk = np.isin(sg, g_block) & (sz >= -10) & (sz <= 20)
+        # however high: no ship passes under a bridge (live 2027-01-02 12:07:36: stopped under the Outpost's, its walls at z 58-92;
+        # of 377,000 tiles our hulls have lain over none had anything solid above it)
+        is_blk = np.isin(sg, g_block) & (sz >= -10)
         water[sy[is_blk], sx[is_blk]] = False
     water[:WRAP_NORTH_Y - 2] = water[WRAP_HEIGHT:WRAP_HEIGHT + WRAP_NORTH_Y - 2]
     water[WRAP_SOUTH_Y:] = water[WRAP_NORTH_Y:OCEAN_Y_MAX - WRAP_HEIGHT]

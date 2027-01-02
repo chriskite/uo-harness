@@ -267,6 +267,27 @@ class PilotTest(unittest.TestCase):
         self.assertTrue(arrived)
         self.assertGreaterEqual(stalls, 1)
 
+    @unittest.skipUnless(os.path.exists(os.path.join(uomap.INSTALL, "map0.uoo")), "map0.uoo not installed")
+    def test_what_refused_her_once_is_gone_round(self):
+        """Live 2027-01-02 11:59:43-12:00:18: a wave at 3905,1368, water by the map, refused her eight times in 35 s."""
+        om = ocean_nav.OceanMap.load()
+        for start in ((3910, 1374), (3913, 1371), (3907, 1375)):
+            with self.subTest(start=start):
+                boat, pilot = Boat(om, *start, 0, [(3905, 1368, frozenset({(0, 0)}))]), Pilot()
+                route, stalls, t0 = om.route(start, (3743, 1292), min_clearance=2), 0, boat.t
+                while boat.x > 3880 and boat.t - t0 < 40:
+                    while len(route) > 1 and ocean_nav.ocean_cheb(route[0], (boat.x, boat.y)) <= 8:
+                        route.pop(0)
+                    act = pilot.step((boat.x, boat.y), boat.f, route, arrival_r=3.0, final=False,
+                                     room=hull.HullRoom(om, PROM_NIGHT, (boat.x, boat.y), ()), now=boat.t)
+                    stalls += act.stalled
+                    if act.command:
+                        boat.take(act.command)
+                    boat.advance(TICK)
+                self.assertLessEqual(boat.x, 3880)
+                self.assertLessEqual(stalls, 2)
+                self.assertLess(boat.t - t0, 25)
+
     def test_a_pause_for_other_work_is_no_refused_turn(self):
         boat, pilot = Boat(sea(), 200, 200, 0), Pilot()
         act = pilot.step((200, 200), 0, [(200, 260)], arrival_r=2.0, final=True, room=boat.room(), now=boat.t)

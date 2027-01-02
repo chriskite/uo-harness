@@ -283,14 +283,14 @@ class _TapIO:
         self._sink = sink
         self.at_sea = lambda: False
 
-    def arm_gate(self, pkt: bytes | None = None):
+    def arm_gate(self, pkt: bytes | bool | None = None):
         """At sea an action the user's pause refuses is dropped with the rest of its tick (Link.end_on_pause:
         GatePaused, caught in run()), not sent when the gate reopens: by then he may have sailed or docked the ship.
         Live 20270101 01:15:48 the runner asked for Terran's Dockmaster and the Hold from Logan's House. The drop of a
-        lifted item (0x08, 0x13) is waited out, or the item would stay on the cursor."""
+        lifted item (0x08, 0x13) is waited out, or the item would stay on the cursor. False: not armed."""
         link = getattr(self._inner, "link", None)
         if hasattr(link, "end_on_pause"):
-            link.end_on_pause = self.at_sea() and (pkt is None or pkt[0] not in (0x08, 0x13))
+            link.end_on_pause = pkt is not False and self.at_sea() and (pkt is None or pkt[0] not in (0x08, 0x13))
 
     def send(self, pkt: bytes):
         self.arm_gate(pkt)
@@ -4748,6 +4748,9 @@ class FishingLoop:
                         if res in ("done", "stopped"):
                             break
                         self.sleep(TICK_S)
+                        # (nothing is sent between two ticks: a pause read here is the next one's to hold for. Live 2027-01-02
+                        # 12:10:30 it ended the run, and the next, as the user took the helm from a player ship)
+                        self.io.arm_gate(False)
                         st, evs = self.io.poll()
                 finally:
                     self.io.at_sea = lambda: False

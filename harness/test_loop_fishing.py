@@ -4076,6 +4076,46 @@ class TestGateMidTick(unittest.TestCase):
         self.assertTrue(res["end_reason"].startswith("abort: the ship is gone"), res["end_reason"])
         self.assertFalse(io.link.end_on_pause)
 
+    def test_a_pause_between_two_ticks_holds_the_run_and_does_not_end_it(self):
+        # live 20270102 12:10:30: the user took the helm from a player ship, the pause came with the poll between two ticks, and
+        # the run ended in a traceback, the one started after it as well
+        st = _ship_state(240, 240, facing=2)
+        st["gate"] = dict(GATE_OPEN)
+        polls, sent_at = [], []
+
+        class PausedIO(ScriptedIO):
+            def poll(self):
+                polls.append(1)
+                if 6 <= len(polls) < 30:
+                    self.state["gate"] = {"blocked": True, "state": "paused", "reason": "agent paused", "paused": True}
+                    if self.link.end_on_pause:                  # (agent_link.Link._query)
+                        raise lf.GatePaused("the agent gate was paused (the user took over)")
+                elif len(polls) >= 30:
+                    self.state["gate"] = dict(GATE_OPEN)
+                return super().poll()
+
+            def send(self, pkt):
+                sent_at.append(len(polls))
+                super().send(pkt)
+
+        io = PausedIO(st)
+        io.link = mock.Mock(spec=["on_gate_wait", "end_on_pause"], end_on_pause=False)
+        now = [1000.0]
+        runner = _runner(io, now=now)
+        runner.own_ship_serial = SHIP
+        ticks = []
+
+        def sleep(dt):
+            now[0] += dt
+            ticks.append(dt)
+            if len(ticks) > 60:
+                raise Abort("enough")
+        runner.sleep = sleep
+        res = runner.run()
+        self.assertEqual(res["end_reason"], "abort: enough")
+        self.assertFalse([n for n in sent_at if 6 <= n < 30])
+        self.assertTrue([n for n in sent_at if n >= 30])
+
     def test_a_drop_is_waited_out_and_so_is_everything_in_the_dock_phase(self):
         io = ScriptedIO({})
         io.link = mock.Mock(spec=["end_on_pause"], end_on_pause=False)

@@ -16,10 +16,11 @@ from __future__ import annotations
 
 import math
 import random
+from collections import deque
 from dataclasses import dataclass, field
 
 from boat_ctl import HelmAction, _CMD_TO_REL, _REL_CMD
-from hull import AHEAD_S, ASTERN_S, NEAR_TILES, HullRoom
+from hull import AHEAD_S, ASTERN_S, NEAR_TILES, HullRoom, hull_tiles
 from ocean_nav import DIR_DELTAS, Hazard, ocean_cheb, ocean_dir, ocean_offset
 
 CMD_LAG_S = 0.22                  # from a command to its first tile
@@ -44,6 +45,8 @@ TRY_AFTER_S = 1.5                 # with no tile to go to by what we know for th
 ADRIFT_S = 0.5                    # no tile sailed for this long as a turn comes round: something stopped the ship meanwhile
 TURN_WAIT_S = 1.2                 # a turn not seen by then was refused
 REFUSED_TTL_S = 15.0              # a refusal is believed this long: what blocked it may have sailed
+SHUT_S = 120.0                    # and the tiles the step would have added to those under her, for solid (`_note_shut`)
+BEEN_POSES = 40                   # but for those she lay over on her last tiles
 STOP_CONFIRM_S = 0.6
 OPEN_TILES = 34                   # with this much water on every side and nothing in it, nothing is in the way
 FOE_R = 24.0                      # an NPC ship goes for us from here on (know: docs/NOTES.md "NPC cannons reach 21 tiles")
@@ -157,6 +160,9 @@ class Pilot:
         self._rel: int | None = None            # the direction under way, relative to the bow; None: stopped
         self._turn_t: float | None = None
         self._refused: dict[tuple, float] = {}  # (x, y, facing, command) -> believed until
+        self._shut: dict[tuple[int, int], float] = {}   # tile -> taken for solid until
+        self._been: deque[tuple[int, int, int]] = deque(maxlen=BEEN_POSES)       # (x, y, facing) she lay at
+        self._balked: int | None = None         # the world direction of a step just refused
         # the plan in hand: the command, until when, and the one after it. The time is fixed when the plan is made: a
         # turn that is always half a second away is never made
         self._plan: tuple[str, float, str] | None = None
@@ -232,6 +238,8 @@ class Pilot:
                 return HelmAction(command=self.stop(now))
             return HelmAction(arrived=True)
         stalled = self._watch(pos, facing, now)
+        if room is not None:
+            self._note_shut(pos, facing, room, now)
         if self._turn_t is not None:
             return HelmAction(waiting_turn=True, stalled=stalled)
         cmd = self._next(pos, facing, legs, arrival_r, room, foes, open_water, now,
@@ -282,6 +290,7 @@ class Pilot:
                 self._rel = self.active_cmd = self._try = None
                 return False
             self._refuse(pos, facing, _REL_CMD[self._rel], now)
+            self._balked = (facing + self._rel) & 7
             self._rel = self.active_cmd = None
         else:
             return False
@@ -289,6 +298,24 @@ class Pilot:
         self._plan = None
         self._count_stall(pos, now)
         return True
+
+    def _note_shut(self, pos, facing: int, room: HullRoom, now: float):
+        """Something the map has as water stopped her, and only one of the tiles she would have come over can have: none of them is sailed
+        at again for a while. Live 2027-01-02 11:59:43-12:00:18 a wave at 3905,1368 refused her three ways past it, each tried anew from
+        a tile or two back, for 35 s."""
+        if not self._been or self._been[-1] != (*pos, facing):
+            self._been.append((*pos, facing))
+        d, self._balked = self._balked, None
+        if d is not None:
+            dx, dy = DIR_DELTAS[d]
+            tiles = {(pos[0] + dx + a, pos[1] + dy + b) for a, b in hull_tiles(room.multi + (facing >> 1))}
+            for x, y, f in self._been:
+                tiles -= {(x + a, y + b) for a, b in hull_tiles(room.multi + (f >> 1))}
+            self._shut.update(dict.fromkeys(tiles, now + SHUT_S))
+        if self._shut:
+            self._shut = {xy: t for xy, t in self._shut.items() if t > now}
+            for x, y in self._shut:
+                room.block(x, y, ((0, 0),))
 
     def _count_stall(self, pos, now: float):
         self.stall_count += 1

@@ -414,8 +414,8 @@ class TestOceanNavRealMap(unittest.TestCase):
     def test_a_route_crosses_the_north_seam_where_that_is_shorter_and_not_where_it_is_not(self):
         for start, goal, tiles, over in (
                 ((4193, 45), (4193, 6000), 140, True), ((4193, 6000), (4193, 45), 140, True),
-                # bound for Outpost off Winter Harbor (live 2027-01-02 02:12:33): 2,840 tiles round the land
-                ((4193, 45), (3092, 573), 1600, True),
+                # from Winter Harbor to the north of Outpost; its own bay opens to the south only (test_no_ship_passes_under_a_bridge)
+                ((4193, 45), (3140, 400), 1400, True), ((4193, 45), (3092, 573), 3300, False),
                 ((200, 500), (200, 4040), 2600, True),
                 ((4121, 43), (4400, 60), 300, False),
                 # 3,141 tiles on our side, 2,940 over the seam: a near tie stays
@@ -449,6 +449,12 @@ class TestOceanNavRealMap(unittest.TestCase):
             self.assertEqual(self.om.ways_home(pos)[0][1], y)
             self.assertEqual(self.om.patrol_waypoint(pos)[1], y)
 
+    def test_no_ship_passes_under_a_bridge(self):
+        """Live 2027-01-02 12:07:36-12:09:42: two minutes at the Outpost's, whose walls stand at z 58-92 over open water."""
+        self.assertFalse(self.om.tiles[483, 3142:3147].any())
+        path = self.om.route((3142, 489), (3140, 360), min_clearance=2)
+        self.assertTrue(path is None or not any(3136 <= x <= 3150 and 470 <= y <= 486 for x, y in path))
+
     def test_all_seeded_friendly_dockmasters_have_a_route_from_open_sea(self):
         dms = dockmasters.load_seed()
         self.assertGreaterEqual(len(dms), 29)
@@ -468,12 +474,14 @@ class TestOceanNavRealMap(unittest.TestCase):
             if dt_ms > 500.0:
                 slow.append((dm["name"], round(dt_ms)))
         self.assertEqual(no_approach, [], f"dockmasters without water approach: {no_approach}")
-        self.assertEqual(no_route, [], f"dockmasters the ship cannot be routed to from {OPEN_SEA}: {no_route}")
+        # (Prevalia West lies up a river behind the town's bridge, 42 high)
+        self.assertEqual([n[0] for n in no_route], ["Prevalia West"], f"dockmasters the ship cannot be routed to from {OPEN_SEA}: {no_route}")
         self.assertEqual(slow, [], f"dock routes over 500 ms: {slow}")
 
     def test_dock_route_survives_the_hazards_met_at_sea(self):
-        # Prevalia West sits up a one-cell river: NPC ship beside the start, player zone over the dock
-        ap = self.om.approach_point((1682, 1635), min_clearance=2, max_radius=24)
+        # NPC ship beside the start, player zone over the dock (Prevalia South)
+        dm = next(d for d in dockmasters.load_seed() if d["id"] == "pub_prevalia_south")
+        ap = self.om.approach_point((dm["x"], dm["y"]), min_clearance=2, max_radius=24)
         hazards = [
             ocean_nav.Hazard(OPEN_SEA[0] + 40, OPEN_SEA[1], radius=14.0, weight=250.0, hard=True, kind="ship_hull"),
             ocean_nav.Hazard(OPEN_SEA[0] + 40, OPEN_SEA[1], radius=60.0, weight=85.0, kind="npc_ship"),

@@ -1367,9 +1367,9 @@ class Choices(unittest.TestCase):
         r._docking_for_good = True
         self.assertTrue(r._plan_route(here, town, []))
         self.assertTrue(far())
-        # Outpost off Winter Harbor is over the seam all the same: 1,480 tiles, not 2,840
+        # the sea north of Outpost from Winter Harbor is over the seam all the same: 1,369 tiles
         r._docking_for_good = False
-        self.assertTrue(r._plan_route((4193, 45), (3092, 573), []))
+        self.assertTrue(r._plan_route((4193, 45), (3140, 400), []))
         self.assertTrue(far())
 
     def test_a_spot_over_a_headland_is_not_on_the_way(self):
@@ -1519,13 +1519,10 @@ class Choices(unittest.TestCase):
 
 @unittest.skipUnless(OM is not None, "map0.uoo not installed")
 class HullMap(unittest.TestCase):
-    def test_the_gap_under_the_pier_is_shore_and_every_dock_stays_in_reach(self):
-        """Seed 45: the 4-tile router sent the ship under the pier at Anchor's Rest, 3862,534."""
+    def test_every_dock_stays_in_reach_of_the_hull(self):
         import dockmasters
         import hull
         om = OM.for_hull(0xC, [hull.hull_tiles(0xC + f) for f in range(4)], cache_dir=None)
-        self.assertTrue(OM.is_sailable(3862, 534))
-        self.assertFalse(om.is_sailable(3862, 534))
         sea = (4150, 1406)
         for d in dockmasters.load_dockmasters(None):
             was = OM.approach_point((d["x"], d["y"]), min_clearance=1, max_radius=11)
