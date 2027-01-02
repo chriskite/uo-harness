@@ -594,8 +594,8 @@ class AtSea(unittest.TestCase):
         r._water = r.om = mine
         with mock.patch.object(ocean_nav.OceanMap, "for_hull", lambda om, *a, **kw: om):
             room = r._room(world, 1, 0x42FEE593, pos)
-        self.assertTrue(room.fits(0, 0, 4))
-        self.assertGreater(min(room.room(4, d) for d in range(8)), 0)
+        at = hull.NEAR_TILES
+        self.assertTrue(room.free()[2, at - 1:at + 2, at - 1:at + 2].all())         # (what the pilot steers by)
 
     def test_a_crash_leaves_no_ship_sailing_on(self):
         v, moving = Voyage(spots=()), []
