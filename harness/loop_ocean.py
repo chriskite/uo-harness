@@ -102,6 +102,8 @@ SERVER_WALLS = ((3720, 597, frozenset((dx, dy) for dx in (-2, -1, 0) for dy in r
 CLOSE_QUARTERS = 20.0                   # a player ship after us this near: ocean_pilot.INERTIA
 SARGASSO_R = 12.0                       # tiles from ship to ship it reaches (live 2027-01-01 22:30:47, at 12)
 SEAWEED = 0xB8AB                        # a patch of it, as the server shows it
+STOW_CLEAR, STOW_FOES, STOW_LEFT = 16, 45.0, 24      # loot goes to the Hold under way with this much water round us, no hostile ship
+                                        # nearer, and farther than this to go: an item takes the helm's eyes off it for a second
 STUCK_S, STUCK_TILES = 6.0, 3         # under way for this long and no farther than this: she is stuck
 MAYDAY_EVERY_S = 15.0
 COMPASS = ("north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest")
@@ -215,6 +217,7 @@ class OceanLoop(FishingLoop):
         self._errand: int | None = None          # the castaway taken to his town's guard zone as the voyage's last thing
         self._errands_resumed = 0                # times a chase was over and he was still to be taken there
         self._chaser_d = math.inf                # how near the nearest player ship after us is
+        self._stowing = False                   # the Hold is being filled under way: no stop for it, and no walk
         self._ability_t = -math.inf              # no press of the ship's abilities before this
         self._underway: tuple | None = None      # (where, since, till) she has been meant to sail and got nowhere
         self._mayday_t: float | None = None      # when the user was last called for a stuck ship with a player about
@@ -277,6 +280,7 @@ class OceanLoop(FishingLoop):
         res = super()._tick(st, evs, now)
         self._angler.observe(st["world"], (), self.wall())
         self._call_if_stuck(now)
+        self._stow_under_way()
         self._keep_sargasso(st["world"], now)
         if self._flight is not None:
             at, since, until = self._fled
@@ -289,6 +293,35 @@ class OceanLoop(FishingLoop):
         elif now - self._kept_t >= KEEP_LOG_S:
             self._keep_log(KEEP_LOG_WAIT_MS)
         return res
+
+    def _organize_loot(self, world: dict, me: int) -> int:
+        """At a Fishing Spot the loot stays in the pack, for the Hold is filled on the way to the next one (user 2027-01-01: it took
+        258 s of an hour's voyage with the ship lying still, and the server takes it under way). A heavy pack and a dock don't wait."""
+        if self.cfg.dry_run or self._stowing or self._unloading or self.phase not in ("fight", "fish", "loot_corpse") \
+                or self.hold_serial is None or self._pack_heavy(world) is not None:
+            return super()._organize_loot(world, me)
+        if self.phase == "fish" and self.fisher.fished_out and not self._repair_at_work():
+            hatch = (world.get("items") or {}).get(f"0x{self.hold_serial:08X}") or {}
+            if hatch.get("x") is not None:
+                self._stop_ship(self.clock())
+                self._step_on_deck_toward((int(hatch["x"]), int(hatch["y"])), max_steps=10)      # in reach of it before we sail
+        return 0
+
+    def _stow_under_way(self) -> None:
+        """One item (or one cut) a tick, between two looks at the helm."""
+        if self.phase not in ("sail", "to_spot", "castaway", "to_dock") or self.cfg.dry_run or self.helm.is_stationary(self.clock()) \
+                or self._flight is not None or self._dodging or self._captcha is not None or self._item_used or not self.route:
+            return
+        st = self._last_st
+        me, pos, _, _ = self._me_and_boat(st)
+        if pos is None or ocean_cheb(pos, self.route[-1]) < STOW_LEFT or self.om.clearance_tiles(*pos) < STOW_CLEAR or any(
+                ocean_cheb(pos, (f.x, f.y)) <= STOW_FOES for f in self.foes):
+            return
+        self._tick_lifts, self._tick_t0, self._stowing = 1, self.clock(), True
+        try:
+            super()._organize_loot(st["world"], me)
+        finally:
+            self._stowing = False
 
     def _note_underway(self, pos, now: float) -> None:
         at = self._underway
@@ -802,6 +835,8 @@ class OceanLoop(FishingLoop):
     def _step_on_deck_toward(self, target_xy, *, own_boat=None, max_steps: int = 12, allow_sidestep: bool = True, stop_dist: int = 2):
         """To loot, only where a free tile of the deck is near enough: a corpse no tile reaches is the ship's business, and
         walking for it used up every tick's time for anything else (live 2027-01-01 17:44: round the mast for 113 s)."""
+        if self._stowing:
+            return self._char_xy(self.io.poll()[0], None)
         link = getattr(self.io, "link", None)
         if stop_dist == 2 and link is not None and not self.cfg.dry_run:
             st = link.state()
@@ -1113,6 +1148,8 @@ class OceanLoop(FishingLoop):
         self._said_t = self.clock()
 
     def _stop_ship(self, now: float):
+        if self._stowing:
+            return
         cmd = self.helm.stop(now)
         if cmd:
             self._steer(cmd)

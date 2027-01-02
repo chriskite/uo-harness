@@ -665,6 +665,44 @@ class AtSea(unittest.TestCase):
         room = r._room({"items": {**ship, "0x02": weed(0, -14)}, "boats": {}, "self": {}}, 1, 1, (x, y))
         self.assertEqual(room.solid, {(0, -14)})
 
+    def test_the_hold_is_filled_under_way(self):
+        """User 2027-01-01: it took 258 s of an hour with the ship lying still."""
+        v, put = Voyage(spots=[(0, 0), (0, -150)]), []
+        v.w.sc["spots"]["spawn_p"] = 0.0
+        drag = loop_ocean.boat_dock.paced_drag_drop
+
+        def spy(io, serial, amount, dest, **kw):
+            ok = drag(io, serial, amount, dest, **kw)
+            if dest == v.w.hold:
+                put.append((v.w.rel is not None, ok))
+            return ok
+
+        def until(r):
+            if r.fisher.throws == 2 and not v.w.items_given:
+                v.w.items_given = [v.w._give(ocean.NET, 1, v.w.pack, name="a special fishing net") for _ in range(5)]
+            return len(put) >= 5
+        v.w.items_given, v.w.sc["ship"]["crew"] = [], []      # (they stand in his way to the hatch)
+        with mock.patch.object(loop_ocean.boat_dock, "paced_drag_drop", spy):
+            r = v.sail(200, until=until)
+        self.assertEqual(r.stats.spots_fished, 1)
+        self.assertEqual(put, [(True, True)] * 5)
+
+    def test_it_is_not_filled_near_a_hostile_ship_or_in_a_flight_or_close_to_the_berth(self):
+        v = Voyage(spots=[(0, -150)])
+        r = v.sail(60, until=lambda r: r.phase == "to_spot" and v.w.rel is not None and len(r.route) > 0)
+        calls = []
+        with mock.patch.object(lf.FishingLoop, "_organize_loot", lambda self, w, me: calls.append(1)), \
+                mock.patch.object(r, "_last_st", r.io.poll()[0]):
+            r.foes, r._item_used = [], False
+            r._stow_under_way()
+            self.assertEqual(len(calls), 1)
+            pos = v.w.x, v.w.y
+            for change in (dict(foes=[Foe(pos[0] + 40, pos[1])]), dict(_flight=Escape("open", [pos], 0.0, 0.0)), dict(route=[(pos[0], pos[1] - 10)]),
+                           dict(phase="fish"), dict(_item_used=True)):
+                with self.subTest(change=list(change)), mock.patch.multiple(r, **change):
+                    r._stow_under_way()
+                    self.assertEqual(len(calls), 1)
+
     def test_a_crash_leaves_no_ship_sailing_on(self):
         v, moving = Voyage(spots=()), []
         run = v.sail(60, until=lambda r: v.w.rel is not None)
