@@ -37,6 +37,7 @@ SWITCH_S = 0.3                    # what another plan than the one in hand has t
 SHUT_S = 4.0                      # a way that runs into something costs this
 STALL_S = 1.1                     # a command with no tile sailed this long after it was refused
 AWAY_S = 1.0
+TRY_AFTER_S = 1.5                 # with no tile to go to by what we know for this long, the server is asked: it may know better
 ADRIFT_S = 0.5                    # no tile sailed for this long as a turn comes round: something stopped the ship meanwhile
 TURN_WAIT_S = 1.2                 # a turn not seen by then was refused
 REFUSED_TTL_S = 15.0              # a refusal is believed this long: what blocked it may have sailed
@@ -142,6 +143,9 @@ class Pilot:
         self.stall_count = 0
         self.boxed_t: float | None = None       # since when there has been no tile to move to
         self.look = Look()
+        self._try: str | None = None            # a command under way that nothing we know of has room for
+        self._tried: dict[tuple, float] = {}    # such a command the server refused here -> not again before. No word on the way once one opens
+        self._came: int | None = None           # the world direction of the last tile sailed
         self._pos: tuple[int, int] | None = None
         self._facing: int | None = None
         self._asked_t = -math.inf
@@ -234,8 +238,8 @@ class Pilot:
             return HelmAction(command=self.stop(now), stalled=True)
         if cmd == "[Stop" and self._rel is None:
             return HelmAction(stalled=stalled)
-        if cmd != "[Stop":
-            self.boxed_t = None
+        if cmd not in ("[Stop", self._try):
+            self.boxed_t = self._try = None
         if cmd in TURNS or _CMD_TO_REL.get(cmd) != self._rel:
             return HelmAction(command=self._issue(cmd, now), stalled=stalled)
         return HelmAction(stalled=stalled)
@@ -252,6 +256,10 @@ class Pilot:
                 self.active_cmd = _REL_CMD[self._rel] if self._rel is not None else None
             self._facing = facing
         if pos != self._pos:
+            if self._pos is not None:
+                dx, dy = wrap_dx(self._pos[0], pos[0]), pos[1] - self._pos[1]
+                if dx or dy:                    # (x 31 and 4699 are one place)
+                    self._came = DIR_DELTAS.index(((dx > 0) - (dx < 0), (dy > 0) - (dy < 0)))
             self._pos, self._moved_t = pos, now
             if self._stall_at is not None and (ocean_cheb(pos, self._stall_at[0]) >= 8 or now - self._stall_at[1] >= 8.0):
                 self._stall_at, self.stall_count = None, 0
@@ -265,6 +273,10 @@ class Pilot:
             self._turn_t = None
             self.active_cmd = _REL_CMD[self._rel] if self._rel is not None else None
         elif self._rel is not None and now - max(self.cmd_t, self._moved_t) >= STALL_S:
+            if self._try is not None:           # no stall: nothing said it would go
+                self._tried[(*pos, facing, self._try)] = now + REFUSED_TTL_S
+                self._rel = self.active_cmd = self._try = None
+                return False
             self._refuse(pos, facing, _REL_CMD[self._rel], now)
             self._rel = self.active_cmd = None
         else:
@@ -351,7 +363,7 @@ class Pilot:
                 return cmd2
         self.boxed_t = (self.boxed_t or now) if cost == math.inf else None
         if cost == math.inf:
-            return "[Stop"                          # not one tile to go: lie still, and look again next tick
+            return self._try_anyway(pos, facing, now) or "[Stop"        # not one tile to go: lie still, and look again next tick
         if idle and free is not None and len(legs) == 1:
             near_by = room.thread(facing, legs[0], arrival_r + NEARLY_TILES, slow=self.slow)
             if near_by is not None:                 # as near as the hull gets: that is there, as far as sailing goes
@@ -368,6 +380,25 @@ class Pilot:
         self.look = Look(cmd, [(pos[0] + x, pos[1] + y) for x, y in ways.get(cmd, ())],
                          [[(pos[0] + x, pos[1] + y) for x, y in w] for k, w in ways.items() if k != cmd and len(w) > 1])
         return cmd
+
+    def _try_anyway(self, pos, facing: int, now: float) -> str | None:
+        """No move fits by the map and the hulls in view, and one of them is wrong as likely as not: each direction is tried, the
+        way she came first, and the server refuses what it must (live 2027-01-01 21:10:29-21:14:25: she lay "boxed in" for four
+        minutes without a word, till the user said `[Backward` under a carrack's guns, and off she went)."""
+        if now - self.boxed_t < TRY_AFTER_S:
+            self._tried = {k: t for k, t in self._tried.items() if t > now}
+            return None
+        if self._try is not None and _CMD_TO_REL[self._try] == self._rel:
+            return self._try                        # she goes, or it is not known yet
+        back = (facing if self._came is None else self._came) + 4
+        for off in (0, 1, -1, 2, -2, 3, -3, 4):
+            cmd = _REL_CMD[(back + off - facing) & 7]
+            if self._tried.get((*pos, facing, cmd), -math.inf) <= now and not self._shut_here(pos, facing, cmd, now):
+                self._try = cmd
+                self.look = Look(cmd, [pos])
+                return cmd
+        self._try = None
+        return None
 
     def _look_along(self, pos, cmd: str):
         self.look = Look(cmd, [pos, *((x, y) for x, y, _ in self._thread)])

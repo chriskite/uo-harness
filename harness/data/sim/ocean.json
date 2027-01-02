@@ -70,8 +70,11 @@
   "types": [["a galleon", "galleon", 2.0, 21, 70], ["a carrack", "carrack", 1.5, 21, 25], ["a large dragon ship", "large", 1.0, 20, 5]]
  },
  "hunters": {
-  "src": "[INFERENCE] no player ship has attacked in a capture: a stress test, off unless --hunters asks for it. Speeds: the 6.5 tiles/s cap (know 11872). aims: what share of a volley hits Hull, Sails and Guns under each Targeting Mode, a guess; aim null: each hunter draws one. Boarding (know 11885, 13941): from 4 tiles hull to hull, below 33 % Sails or Guns, every 15 s, the chance growing to 1 at 0",
-  "types": [["a small dragon ship", "small", 0.5, 15, 0], ["a medium dragon ship", "medium", 0.75, 15, 15], ["a galleon", "galleon", 2.0, 20, 35]],
+  "src": "One attack on record (docs/PVP_CARRACK_20270101.md); what it does not show is a guess. A stress test, off unless --hunters asks for it. salvos: that carrack's two abilities in turn, as they fell on us, each in 8 volleys over lasts_s, the next every_s after it began (ready after 14.1 s, fired after 18.1); by cannons a side for other ships (know 11867). --hunter-fire volley: the guess before it, `volley` every reload_s. Speeds: the 6.5 tiles/s cap (know 11872). aims: what share of a volley hits Hull, Sails and Guns under each Targeting Mode, a guess; aim null: each hunter draws one. Boarding (know 11885, 13941): from 4 tiles hull to hull, below 33 % Sails or Guns, every 15 s, the chance growing to 1 at 0",
+  "types": [["a small dragon ship", "small", 0.5, 15, 0], ["a medium dragon ship", "medium", 0.75, 15, 15], ["a galleon", "galleon", 2.0, 20, 35], ["a carrack", "carrack", 1.5, 20, 0]],
+  "fire": "salvo",
+  "salvos": {"every_s": [14.1, 18.1], "lasts_s": 3.9, "volleys": 8, "guns": 5, "fall": [{"hull": 351, "sails": 995, "guns": 649}, {"hull": 1303, "sails": 1271, "guns": 1357}]},
+  "guns_a_side": {"small": 2, "medium": 3, "large": 4, "carrack": 5, "galleon": 6},
   "sight": 97, "fire_range": 12, "aims": {"even": [0.334, 0.333, 0.333], "hull": [0.6, 0.2, 0.2], "sails": [0.2, 0.6, 0.2], "guns": [0.2, 0.2, 0.6]}, "aim": null, "board_r": 9, "board_s": 15.0, "board_below": 0.33, "reload_s": 6.0, "volley": 420, "give_up_s": 240, "leave_s": [20, 240], "logan_dps": 6.0
  },
  "docks": {

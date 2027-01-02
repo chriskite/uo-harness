@@ -27,6 +27,7 @@ from dataclasses import replace
 import numpy as np
 
 import actions
+import alerts
 import aspects
 import boat_ctl
 import boat_dock
@@ -98,6 +99,9 @@ LANDING_PAST = 5                        # tiles past the line he went home at, f
 # Water by the map that the server lets no ship over: (x, y, its tiles from there). Anchor's Rest: over the undersea passage between
 # the two buildings west of the bay (live 2027-01-01 21:23:44-21:24:32: each of 9 rows refused with the bow at 3720).
 SERVER_WALLS = ((3720, 597, frozenset((dx, dy) for dx in (-2, -1, 0) for dy in range(-13, 9))),)
+STUCK_S, STUCK_TILES = 6.0, 3         # under way for this long and no farther than this: she is stuck
+MAYDAY_EVERY_S = 15.0
+COMPASS = ("north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest")
 LEVEL_DUE = "levelling the"              # the docking's reason when one is to be raised at home
 ASPECT_CLEAR_R = 45.0
 HAND_JITTER_S = 0.12              # no steering command goes out on the loop's tick itself
@@ -207,6 +211,8 @@ class OceanLoop(FishingLoop):
         self._guards_at: tuple[int, int] | None = None  # where the town guards' protection began, while we are in it
         self._errand: int | None = None          # the castaway taken to his town's guard zone as the voyage's last thing
         self._errands_resumed = 0                # times a chase was over and he was still to be taken there
+        self._underway: tuple | None = None      # (where, since, till) she has been meant to sail and got nowhere
+        self._mayday_t: float | None = None      # when the user was last called for a stuck ship with a player about
         self._attack_again_s = ATTACK_AGAIN_S[0]
         self._aspects_left: set[str] = set()     # not to be tried again this run
         self._aspect_full: str | None = None     # the worn aspect whose level has all its XP, till it is raised
@@ -265,6 +271,7 @@ class OceanLoop(FishingLoop):
     def _tick(self, st, evs, now: float) -> str:
         res = super()._tick(st, evs, now)
         self._angler.observe(st["world"], (), self.wall())
+        self._call_if_stuck(now)
         if self._flight is not None:
             at, since, until = self._fled
             if now - until > HUNT_GAP_S:
@@ -276,6 +283,31 @@ class OceanLoop(FishingLoop):
         elif now - self._kept_t >= KEEP_LOG_S:
             self._keep_log(KEEP_LOG_WAIT_MS)
         return res
+
+    def _note_underway(self, pos, now: float) -> None:
+        at = self._underway
+        self._underway = (pos, now, now) if at is None or now - at[2] > STUCK_S / 2 or ocean_cheb(pos, at[0]) > STUCK_TILES else (*at[:2], now)
+
+    def _call_if_stuck(self, now: float) -> None:
+        """A ship that can't move with a player's about, however far: the user is called at once, and again till it is over (user
+        2027-01-01: a carrack had been on the Spyglass for over three minutes before the first alarm)."""
+        at = self._underway
+        ships = [a.track for a in self.threats if a.track.group == "player" and a.tier != "friendly"]
+        if at is None or now - at[2] > STUCK_S / 2 or at[2] - at[1] < STUCK_S or not ships:
+            self._mayday_t = None
+            return
+        if self._mayday_t is not None and now - self._mayday_t < MAYDAY_EVERY_S:
+            return
+        her = min(ships, key=lambda tr: tr.distance)
+        if self._mayday_t is None:
+            x, y = her.mean()
+            way = COMPASS[ocean_nav.ocean_dir(at[0], (x, y))]
+            said = f"{self.cfg.ship_name} can't move at {at[0][0]},{at[0][1]}, and {her.name} is {her.distance:.0f} tiles {way}: take the helm"
+            log(said)
+            self._juncture("stuck_near_player", "urgent", said, pos=list(at[0]), phase=self.phase, ship=her.name, tiles=round(her.distance))
+        self._mayday_t = now
+        if self.mem is not None:
+            alerts.mayday()
 
     def _keep_log(self, wait_ms: int | None = None) -> None:
         """Stores what this voyage has found. `wait_ms`: how long for another's write (None: as long as the store's other
@@ -593,6 +625,7 @@ class OceanLoop(FishingLoop):
         self.phase = "evade"
         self._set_intent(f"Evading {self._chaser_name or 'a player ship'}", "evade", target=self.route_goal)
         if not self.route:
+            self._note_underway(pos, now)           # (no way out of here at all is as bad)
             self._stop_ship(now)
             return True
         _, given_up = self._sail_along_route(pos, own_boat, hazards, now, final_arrival_r=16.0)
@@ -1048,6 +1081,7 @@ class OceanLoop(FishingLoop):
             final_arrival_r = min(final_arrival_r, DOCK_ARRIVAL_R)
         if self.phase == "to_spot" and self.route[-1] == self._spot_goal:
             final_arrival_r = SPOT_ARRIVAL_R if self._empty[0] != self.target_spot else 1.0
+        self._note_underway(pos, now)
         act = self.helm.step(pos, int((boat or {}).get("facing") or 0), self.route[self.route_idx:],
                              arrival_r=final_arrival_r, final=last, room=self._hull_room,
                              foes=self.foes if self._lure is None or self._lure.stage == "round" else [],

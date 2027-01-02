@@ -21,6 +21,8 @@
   clang-clang-clang). A non-friendly player ship was spotted on Spyglass or in
   view while boating (user request 2026-12-30; the proxy, boat_alarm.PlayerShipWatch,
   and GET /api/sound/foghorn.wav in viz_server.py).
+- mayday(): a siren, three rising sweeps. Our ship can't move and a player's ship is about
+  (user request 2027-01-01; harness/loop_ocean.py, again every 15 s till one of the two is over).
   The synthesized sounds return at once: they play on their own thread, so the
   proxy's relay never waits for them, one at a time.
 """
@@ -70,6 +72,10 @@ SHIP_BELL_PARTIALS = (
 )
 FOGHORN_LEN_S = 1.55
 FOGHORN_LEVEL = 0.82
+# mayday(): sweeps up, one after the other
+MAYDAY_SWEEPS, MAYDAY_SWEEP_S = 3, 0.5
+MAYDAY_HZ = (520.0, 1250.0)
+MAYDAY_LEVEL = 0.7
 
 _wavs: dict[str, bytes] = {}
 _sound_lock = threading.Lock()   # one synthesized sound at a time: a second waits for the first to finish
@@ -170,7 +176,17 @@ def _foghorn_samples():
         yield FOGHORN_LEVEL * fade * math.tanh(0.85 * bell / bell_total)
 
 
-_BUILDERS = {"eerie": _eerie_samples, "spirit": _spirit_samples, "toll": _toll_samples, "foghorn": _foghorn_samples}
+def _mayday_samples():
+    lo, hi = MAYDAY_HZ
+    phase, n = 0.0, int(MAYDAY_SWEEP_S * RATE)
+    for _ in range(MAYDAY_SWEEPS):
+        for i in range(n):
+            u = i / n
+            phase += 2 * math.pi * lo * (hi / lo) ** u / RATE
+            yield MAYDAY_LEVEL * min(1.0, u / 0.03, (1.0 - u) / 0.05) * math.tanh(1.6 * (math.sin(phase) + 0.35 * math.sin(2 * phase)))
+
+
+_BUILDERS = {"mayday": _mayday_samples, "eerie": _eerie_samples, "spirit": _spirit_samples, "toll": _toll_samples, "foghorn": _foghorn_samples}
 
 
 def sound_wav(name: str) -> bytes:
@@ -215,6 +231,11 @@ def toll(sound: bool = True) -> threading.Thread | None:
 def foghorn(sound: bool = True) -> threading.Thread | None:
     """Urgent 3-strike nautical brass ship's bell alarm (player ship spotted), on its own daemon thread."""
     return _start("foghorn", sound)
+
+
+def mayday(sound: bool = True) -> threading.Thread | None:
+    """Our ship can't move and a player's ship is about; returns at once."""
+    return _start("mayday", sound)
 
 
 def open_gm(mem) -> list[int]:

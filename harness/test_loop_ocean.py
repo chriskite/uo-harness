@@ -597,6 +597,33 @@ class AtSea(unittest.TestCase):
         at = hull.NEAR_TILES
         self.assertTrue(room.free()[2, at - 1:at + 2, at - 1:at + 2].all())         # (what the pilot steers by)
 
+    def test_the_user_is_called_when_the_ship_is_stuck_and_a_player_about(self):
+        """Live 2027-01-01 21:10:50: a carrack on the Spyglass, 73 to 108 tiles off for over three minutes, and not a word."""
+        for friend, calls in ((False, 2), (True, 0)):
+            with self.subTest(friend=friend):
+                v, held, said = Voyage(spots=[(0, -60)]), [], []
+
+                def until(r):
+                    if not held and v.w.rel is not None:
+                        her = ocean.Ship(v.w.serial(), "a carrack", "player", 24, v.w.x + 90, v.w.y, 0, 21)
+                        her.radius, her.hue = 400, 68 if friend else v.w.sc["player_ships"]["hue"]
+                        v.w.players.append(her)
+                        held.append((v.w.x, v.w.y, v.clock.monotonic()))
+                        r.mem, r._juncture = mock.Mock(con=None), lambda kind, sev, text, **kw: said.append((kind, sev, text))
+                        r._job_event = lambda *a, **kw: None
+                    if held:
+                        v.w.x, v.w.y = held[0][:2]
+                        v.w.rel = None                          # whatever she is told
+                    return bool(held) and v.clock.monotonic() - held[0][2] > 30
+                with mock.patch.object(loop_ocean.alerts, "mayday") as siren, \
+                        mock.patch.object(loop_ocean.OceanLoop, "_keep_log"):
+                    v.sail(90, until=until)
+                told = [s for s in said if s[0] == "stuck_near_player"]
+                self.assertEqual((len(told), siren.call_count), (min(calls, 1), calls))
+                if told:
+                    self.assertEqual(told[0][1], "urgent")
+                    self.assertRegex(told[0][2], r"a carrack is (8|9)\d tiles east")
+
     def test_a_crash_leaves_no_ship_sailing_on(self):
         v, moving = Voyage(spots=()), []
         run = v.sail(60, until=lambda r: v.w.rel is not None)

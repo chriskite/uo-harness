@@ -139,7 +139,7 @@ def cooldown_text(s: float) -> str:
 class Ship:
     """Any ship but ours."""
     __slots__ = ("serial", "name", "kind", "multi", "x", "y", "facing", "cs", "balls", "hostile", "engaged", "crew", "seen",
-                 "next_fire", "token", "radius", "hue", "until", "heading", "hunter", "infamy", "fx", "fy", "aim", "board_t", "leave_t")
+                 "next_fire", "token", "radius", "hue", "until", "heading", "hunter", "infamy", "fx", "fy", "aim", "board_t", "leave_t", "salvo", "guns")
 
     def __init__(self, serial, name, kind, multi, x, y, facing, cs):
         self.serial, self.name, self.kind, self.multi = serial, name, kind, multi
@@ -147,7 +147,7 @@ class Ship:
         self.balls, self.hostile, self.engaged, self.crew, self.seen = 0, False, False, [], False
         self.next_fire = 0.0
         self.token, self.radius, self.hue, self.until, self.heading = 0, 0, 2102, None, None
-        self.hunter, self.infamy, self.leave_t = None, 0, None
+        self.hunter, self.infamy, self.leave_t, self.salvo, self.guns = None, 0, None, 0, 0
         self.fx, self.fy = float(x), float(y)
 
     @property
@@ -1298,7 +1298,7 @@ class OceanWorld:
             return None
         s.hunter, s.infamy = self.t, infamy
         s.aim = h["aims"][h["aim"] or self.rng.choice(sorted(h["aims"]))]
-        s.board_t = 0.0
+        s.board_t, s.salvo, s.guns = 0.0, self.rng.randrange(2), h["guns_a_side"][size]
         s.radius = round(max(50, self.spy_pr * wake) + 10 * infamy)
         s.hue = self.sc["player_ships"]["infamous_hue" if infamy >= 30 else "hue"]
         self.m["hunters"] += 1
@@ -1324,10 +1324,18 @@ class OceanWorld:
         if r <= h["fire_range"]:
             self.hurt(h["logan_dps"] * (s.cs * 0.01 + 0.02), "hunter")
             if self.t >= s.next_fire:
-                s.next_fire, s.hunter = self.t + h["reload_s"], self.t
+                s.hunter = self.t
                 self.m["hunter_volleys"] += 1
-                for part, share in zip(("hull", "sails", "guns"), s.aim):
-                    self.hurt_ship(part, share * h["volley"] * self.rng.uniform(0.6, 1.4), "hunter")
+                if h["fire"] == "salvo":
+                    v = h["salvos"]
+                    s.next_fire = self.t + self.rng.uniform(*v["every_s"])
+                    fall, s.salvo = v["fall"][s.salvo % len(v["fall"])], s.salvo + 1
+                    for i in range(v["volleys"]):
+                        self.after(i * v["lasts_s"] / v["volleys"], self._salvo, s, fall, s.guns / v["guns"] / v["volleys"])
+                else:
+                    s.next_fire = self.t + h["reload_s"]
+                    for part, share in zip(("hull", "sails", "guns"), s.aim):
+                        self.hurt_ship(part, share * h["volley"] * self.rng.uniform(0.6, 1.4), "hunter")
         if r <= h["board_r"] and self.t >= s.board_t:
             top = self.sc["ship"]["max"]
             low = min(self.g[k] / top[k] for k in ("sails", "guns"))
@@ -1343,6 +1351,12 @@ class OceanWorld:
                 if self._sail(s, (d + turn) % 8):
                     break
         self.after(s.cs * 0.01 + 0.02, self._hunt, s)
+
+    def _salvo(self, s: Ship, fall: dict, share: float):
+        """One of the volleys of an ability: out of her reach it falls in the water."""
+        if s in self.players and cheb(s.x, s.y, self.x, self.y) <= self.sc["hunters"]["fire_range"]:
+            for part, n in fall.items():
+                self.hurt_ship(part, n * share * self.rng.uniform(0.6, 1.4), "hunter")
 
     # ------------------------------------------------------------ the Spyglass
     def _use_spyglass(self, ser: int):

@@ -189,6 +189,41 @@ class PilotTest(unittest.TestCase):
         boat.hulls = []
         self.assertIsNotNone(boat.sail(pilot, [(240, 200)], within=20.0))
 
+    def test_boxed_in_by_what_is_not_there_the_server_is_asked(self):
+        """Live 2027-01-01 21:10:29: no move fitted by a map that had two tiles of land under the hull, none was tried for four
+        minutes, and the first one the user said went."""
+        for came in ((0, 1), (1, 1), None):
+            with self.subTest(came=came):
+                boat, pilot = Boat(sea(), 200, 200, 4), Pilot()
+                if came is not None:
+                    pilot.step((200 - came[0], 200 - came[1]), 4, [(200, 300)], arrival_r=2.0, final=True, room=boat.room(), now=-3.0)
+                for _ in range(int(40 / TICK)):
+                    room = boat.room()
+                    room.block(200, 200, {(0, 0), (-1, 1)})         # what the runner takes for land
+                    act = pilot.step((boat.x, boat.y), boat.f, [(260, 200)], arrival_r=2.0, final=True, room=room, now=boat.t)
+                    if act.arrived:
+                        break
+                    if act.command:
+                        boat.take(act.command)
+                    boat.advance(TICK)
+                moves = [c for c in boat.sent if c != "[Stop"]
+                self.assertEqual(moves[0], {(0, 1): "[Backward", (1, 1): "[BackwardRight", None: "[Backward"}[came])
+                self.assertTrue(act.arrived)
+
+    def test_the_seam_of_the_map_is_no_move(self):
+        pilot = Pilot()
+        for x in (ocean_nav.WRAP_WEST_X, ocean_nav.WRAP_EAST_X):
+            pilot._note((x, 500), 0, 1.0)
+        self.assertIsNone(pilot._came)
+
+    def test_boxed_in_for_real_every_way_is_tried_and_none_is_a_stall(self):
+        h = hull.hull_tiles(PROM_NIGHT)
+        boat, pilot = Boat(sea(), 200, 200, 0, [(200 + dx, 200 + dy, h) for dx, dy in ((-5, 0), (5, 0), (0, -12), (0, 12))]), Pilot()
+        self.assertIsNone(boat.sail(pilot, [(240, 200)], within=14.0))
+        self.assertEqual(len({c for c in boat.sent if c != "[Stop"}), 8)
+        self.assertEqual((boat.x, boat.y, pilot.stall_count), (200, 200, 0))
+        self.assertGreater(boat.t - pilot.boxed_t, 12.0)        # (what calls the user)
+
     def test_a_ship_that_gets_away_by_a_thread_is_boxed_in_no_more(self):
         """The runner calls for help when a ship has been boxed in for 20 s: it did with the ship long under way."""
         h = hull.hull_tiles(PROM_NIGHT)

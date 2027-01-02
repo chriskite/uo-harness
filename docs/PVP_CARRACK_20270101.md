@@ -167,7 +167,7 @@ The first player attack at sea on record. All times are local, to a tenth of a s
 - 21:14:25: "a carrack 0 tiles off" when she was 6 off and at rest. [INFERENCE] The estimate for a ship not yet tied to one in view brought her on to our own tile.
 - 21:14:13 and 21:14:25: "running for Meara" with 57 and 24 s under her guns. The answer that worked, open water, came at 21:14:37.
 
-**Changes the data supports**
+**Changes the data supports** (1, 2 and the salvos of 6 done the same night: docs/FISHING_AI.md "After that fight")
 
 1. **Never lie boxed in without trying.** Send a move and see whether the ship goes. Evidence: one `[Backward` freed her. (Where the ship lies is now water to the runner, `_open_under`, which cures this case only.)
 2. **Lying still is an alarm of its own when a player ship is listed.** Tell the user at once, at any distance. Evidence: 3.6 minutes' notice went unused.
