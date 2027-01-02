@@ -1,8 +1,8 @@
 # FISHING_AI.md — State-of-the-Art Game AI, Viz Live Telemetry, & Phased Implementation Plan for Ocean Fishing
 
-Status: **confirmed architecture & phased implementation plan (2026-12-31)**; Phases 1-3 are done.
+Status: **Phases 1-6 are done and reviewed, Phase 7 (live) is under way; on main since 2027-01-01** (user). `ctl run fishing` starts this runner. Three live voyages so far; what they showed is in Phase 7.
 
-**This is a new runner** (user 2026-12-31). The phases build `harness/loop_ocean.py` and its parts on a branch. `harness/loop_fishing.py`, called the legacy runner here, is left as it is: it goes on fishing live, and it is the yardstick each phase is measured against in the simulator. Parts of it that work (Dockmaster, Hold, supplies, home, captcha, the gate) are imported, not rewritten. When the new runner beats it in the simulator and live (Phase 7), it takes over `ctl run fishing` and the branch replaces main; the legacy loop is deleted then. Companion to `docs/FISHING_LOOP.md` (the runner as currently built) and `docs/BOATING.md` (wire protocol, game systems, world model, and visualizer).
+**This is a new runner** (user 2026-12-31). The phases build `harness/loop_ocean.py` and its parts on a branch. `harness/loop_fishing.py`, called the legacy runner here, is left as it is: it goes on fishing live, and it is the yardstick each phase is measured against in the simulator. Parts of it that work (Dockmaster, Hold, supplies, home, captcha, the gate) are imported, not rewritten. It has taken over `ctl run fishing` (2027-01-01). The legacy file stays: `OceanLoop` is built on its `FishingLoop`, and the simulator still measures against it. Companion to `docs/FISHING_LOOP.md` (the runner as currently built) and `docs/BOATING.md` (wire protocol, game systems, world model, and visualizer).
 
 ---
 
