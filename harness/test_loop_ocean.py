@@ -745,7 +745,7 @@ class AtSea(unittest.TestCase):
         """User 2027-01-02: "supposed to be taking a castaway to Terran but it's actually working its way away from Terran"."""
         r = Voyage().sail(0)
         pos, town = OPEN, (OPEN[0], OPEN[1] + 250)
-        for spot, on_the_way in (((0, 100), True), ((40, 60), True), ((0, -60), False), ((-60, 0), False), ((60, -10), False)):
+        for spot, on_the_way in (((0, 100), True), ((40, 60), True), ((0, -60), False), ((-60, 0), False), ((60, -10), False), ((-120, 20), False)):
             with self.subTest(spot=spot):
                 self.assertEqual(r._detour_s(pos, (OPEN[0] + spot[0], OPEN[1] + spot[1]), town) < math.inf, on_the_way)
 
