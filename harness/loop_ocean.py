@@ -334,6 +334,15 @@ class OceanLoop(FishingLoop):
             self._keep_log(KEEP_LOG_WAIT_MS)
         return res
 
+    def _pick_fight_target(self, w, me, own_ser, now, **kw):
+        """Nothing that stands ashore: it can't be looted, and keeps the ship there (live 2027-01-02 01:09:35 and 01:18:20: a
+        gargoyle on a beach as low as our deck for five minutes, and a troll that healed as fast as he shot it)."""
+        water, aboard = self._water.tiles, ((w.get("boats") or {}).get(f"0x{own_ser or 0:08X}") or {}).get("passengers") or ()
+        mobs = w.get("mobiles") or {}
+        at_sea = {k: m for k, m in mobs.items() if k in aboard or m.get("x") is None or m.get("y") is None
+                  or not (0 <= m["y"] < water.shape[0] and 0 <= m["x"] < water.shape[1]) or water[m["y"], m["x"]]}
+        return super()._pick_fight_target(w if len(at_sea) == len(mobs) else {**w, "mobiles": at_sea}, me, own_ser, now, **kw)
+
     def _organize_loot(self, world: dict, me: int) -> int:
         """At a Fishing Spot the loot stays in the pack, for the Hold is filled on the way to the next one (user 2027-01-01: it took
         258 s of an hour's voyage with the ship lying still, and the server takes it under way). A heavy pack and a dock don't wait."""

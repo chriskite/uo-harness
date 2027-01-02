@@ -704,6 +704,26 @@ class AtSea(unittest.TestCase):
                     r._stow_under_way()
                     self.assertEqual(len(calls), 1)
 
+    def test_what_stands_ashore_is_not_fought(self):
+        """User 2027-01-02: "the runner is fighting a mob on land which it should not do": a gargoyle on a beach at z -2."""
+        v = Voyage()
+        r = v.sail(0)
+        r._water.tiles[v.w.y + 6, v.w.x + 6] = False
+        w = r.io.poll()[0]["world"]
+        me, own = loop_ocean.combat._serial(w["self"]["serial"]), v.w.sc["ship"]["serial"]
+        sx, sy = w["self"]["x"], w["self"]["y"]
+        mob = {"graphic": 0x0004, "name": "a gargoyle", "notoriety": 3, "hits": 72, "hits_max": 100, "z": -2, "flags": 0}
+        try:
+            for dx, dy, aboard, fought in ((0, 0, False, False), (-4, 0, False, True), (0, 0, True, True)):
+                x, y = v.w.x + 6 + dx, v.w.y + 6 + dy
+                boats = {k: {**b, "passengers": [*(b.get("passengers") or ()), *(["0x00000999"] if aboard else [])]} for k, b in w["boats"].items()}
+                boats.setdefault(f"0x{own:08X}", {"passengers": ["0x00000999"] if aboard else []})
+                seen = {**w, "boats": boats, "mobiles": {"0x00000999": {**mob, "x": x, "y": y}}}
+                with self.subTest(at=(x - sx, y - sy), aboard=aboard):
+                    self.assertEqual(r._pick_fight_target(seen, me, own, 0.0, s_xy=(sx, sy)) is not None, fought)
+        finally:
+            r._water.tiles[v.w.y + 6, v.w.x + 6] = True
+
     def test_a_patrol_goes_where_a_route_leads(self):
         """Live 2027-01-02 00:18:38, off Anchor's Rest: all but the water behind the wall west of the bay was searched already."""
         v = Voyage(start=(3800 - OPEN[0], 582 - OPEN[1]))
