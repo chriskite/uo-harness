@@ -92,6 +92,7 @@ BOXED_TILES, BOXED_S = 5, 12.0    # a dodge that gets no farther than this in th
 ATTACK_AGAIN_S = 3.5, 7.5          # he attacks a monster again once no swing at it was seen for this long (a swing takes 2.6 s).
                                   # The user did so with 19 of 114; every 2.58 s it was a clock's (live 2027-01-01)
 ASPECT_CORE, ASPECT_DISTILLATION = 0x0F91, 0x4516
+ERRANDS_RESUMED_MAX = 2                 # a ship that keeps coming back is not to draw a voyage's end out
 LEVEL_DUE = "levelling the"              # the docking's reason when one is to be raised at home
 ASPECT_CLEAR_R = 45.0
 HAND_JITTER_S = 0.12              # no steering command goes out on the loop's tick itself
@@ -197,6 +198,7 @@ class OceanLoop(FishingLoop):
         self._wait: tuple[dict, float] | None = None    # (the dock we lie at till a slow ship is gone, since when)
         self._guards_at: tuple[int, int] | None = None  # where the town guards' protection began, while we are in it
         self._errand: int | None = None          # the castaway taken to his town's guard zone as the voyage's last thing
+        self._errands_resumed = 0                # times a chase was over and he was still to be taken there
         self._attack_again_s = ATTACK_AGAIN_S[0]
         self._aspects_left: set[str] = set()     # not to be tried again this run
         self._aspect_full: str | None = None     # the worn aspect whose level has all its XP, till it is raised
@@ -526,7 +528,15 @@ class OceanLoop(FishingLoop):
             if now - self._hunted_t < self.cfg.evade_clear_s:
                 return self._run_for_dock(pos, own_boat, hazards, now)
             self._flight, self.want_dock_after_crate = None, False
-            if self._nets_aboard(world, int(world["self"]["serial"], 16)) or (
+            me = int(world["self"]["serial"], 16)
+            if self._errands_resumed < ERRANDS_RESUMED_MAX and self._ending(world, me, now) and any(
+                    c.aboard and c.serial not in self.skipped_castaways for c in self._castaways(world, pos, self._own_ser)):
+                # docked for good he is lost (live 2027-01-01 20:12:41, two at once): _end_at_castaways_town weighs the way anew
+                log("nobody after us any more: the castaway aboard first, if his town is near enough")
+                self._errands_resumed += 1
+                self.target_dock, self.phase = None, "sail"
+                self.route, self.route_idx, self.route_goal = [], 0, None
+            elif self._nets_aboard(world, me) or (
                     self.hold_serial is not None and self._hold_count(world)[0] >= WORTH_A_CRATE):
                 log(f"nobody after us any more: on to {fl.dock['name']} with what is aboard")
                 self.enroute_fish_ok = True

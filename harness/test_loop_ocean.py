@@ -296,24 +296,50 @@ class AtSea(unittest.TestCase):
         v.sail(200, until=until)
         self.assertEqual(docking, [(10, 1)])
 
+    def last_rider(self, v, r):
+        """A castaway for Terran aboard, and the voyage's time up."""
+        w = v.w
+        ser = w._new_castaway(w.spots[0])
+        w.castaways[ser].update(town="Terran", aboard=True)
+        w._carry()
+        w._aboard()
+        c = w.castaways[ser]
+        w.send(ocean.P.mobile(ser, 400, c["x"], c["y"], -2, noto=7), ocean.P.name(ser, "Nona the castaway (Terran)"))
+        r._boarded_castaways.add(ser)
+        r.castaway_towns[ser] = "Terran"
+        r.cfg = replace(r.cfg, max_min=0.01)
+        return ser
+
+    def test_a_castaway_is_taken_home_after_all_once_the_pursuer_is_gone(self):
+        """Live 2027-01-01 20:12:41: lost her on the way to a dock, and docked there for good with two aboard. One who keeps
+        coming back does not draw the voyage's end out."""
+        for resumed, home in ((0, 1), (loop_ocean.ERRANDS_RESUMED_MAX, 0)):
+            with self.subTest(resumed=resumed):
+                sent, lost = [], []
+
+                def until(v, r, her):
+                    if not sent and r._last_st is not None:
+                        r._errands_resumed = resumed
+                        sent.append(self.last_rider(v, r))
+                        v.w._give(ocean.NET, 9, v.w.pack, name="a special fishing net")
+                    if not lost and r._flight is not None and r._flight.kind == "dock":
+                        lost.append(v.clock.monotonic())
+                        v.w.players.remove(her)
+                        v.w.near = [s for s in v.w.near if s is not her]
+                        v.w._unsee(her)
+                        r.belief.tracks.clear()
+                    return False
+                v, end, _ = self.hunted((4150, 1640), (0, 40), "small", 500, until)
+                self.assertTrue(lost)
+                self.assertEqual((end, v.w.m["castaways"]), ("docked", home))
+
     def test_a_voyage_ends_at_the_town_of_the_castaway_aboard(self):
         """200 tiles south of DTF's dock with one bound for Terran aboard: docked at the nearest he would be lost."""
         v, sent = Voyage(start=(4150 - OPEN[0], 1640 - OPEN[1])), []
 
         def until(r):
             if not sent and r._last_st is not None:
-                w = v.w
-                ser = w._new_castaway(w.spots[0])
-                w.castaways[ser].update(town="Terran", aboard=True)
-                w._carry()
-                w._aboard()
-                c = w.castaways[ser]
-                w.send(ocean.P.mobile(ser, 400, c["x"], c["y"], -2, noto=7),
-                       ocean.P.name(ser, "Nona the castaway (Terran)"))
-                r._boarded_castaways.add(ser)
-                r.castaway_towns[ser] = "Terran"
-                r.cfg = replace(r.cfg, max_min=0.01)
-                sent.append(ser)
+                sent.append(self.last_rider(v, r))
             return False
         with self.assertRaises(ocean.VoyageOver) as e:
             v.sail(400, until=until)
