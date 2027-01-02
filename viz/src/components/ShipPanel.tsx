@@ -75,7 +75,6 @@ export function ShipPanel({
   onClearDock,
   alarmOn = true,
   onToggleAlarm,
-  onTestAlarm,
 }: {
   hud: ShipHud;
   truth: Tile | null;
@@ -87,7 +86,6 @@ export function ShipPanel({
   onClearDock?: () => void;
   alarmOn?: boolean;
   onToggleAlarm?: () => void;
-  onTestAlarm?: () => void;
 }) {
   const facing = hud.facing !== null ? DIR_NAMES[hud.facing] : null;
   const speedText =
@@ -126,16 +124,6 @@ export function ShipPanel({
               onClick={onToggleAlarm}
             >
               {alarmOn ? "bell on" : "bell off"}
-            </button>
-          )}
-          {onTestAlarm && (
-            <button
-              type="button"
-              className="ship-alarm-btn"
-              title="Test the urgent 3-strike ship's bell alarm"
-              onClick={onTestAlarm}
-            >
-              test
             </button>
           )}
         </span>

@@ -350,7 +350,6 @@ export function App() {
               onClearDock={() => handleTrackDock(null)}
               alarmOn={boatAlarmOn}
               onToggleAlarm={toggleBoatAlarm}
-              onTestAlarm={playFoghorn}
             />
           )}
           {liveMain ? (
