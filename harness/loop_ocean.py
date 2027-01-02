@@ -195,6 +195,7 @@ class OceanLoop(FishingLoop):
         self._hunted_t = -math.inf               # when any ship was
         self._wait: tuple[dict, float] | None = None    # (the dock we lie at till a slow ship is gone, since when)
         self._guards_at: tuple[int, int] | None = None  # where the town guards' protection began, while we are in it
+        self._errand: int | None = None          # the castaway taken to his town's guard zone as the voyage's last thing
         self._attack_again_s = ATTACK_AGAIN_S[0]
         self._aspects_left: set[str] = set()     # not to be tried again this run
         self._aspect_full: str | None = None     # the worn aspect whose level has all its XP, till it is raised
@@ -882,6 +883,8 @@ class OceanLoop(FishingLoop):
         return brain.LOSS_SEEN_PER_S if hunted else brain.LOSS_PER_S
 
     def _needs_bank(self, world, me, now):
+        if self._errand is not None and self.phase == "castaway" and self._ending(world, me, now):
+            return False, False, ""
         need = super()._needs_bank(world, me, now)
         if need[0]:
             return need
@@ -1067,7 +1070,7 @@ class OceanLoop(FishingLoop):
 
     def _try_enroute_fishing_spot(self, world, pos, dest_xy, spy, hazards, now) -> bool:
         """A spot on the way to a dock or a castaway's town, when it is worth what it costs of the way."""
-        if ocean_dist(pos, dest_xy) <= lf.ENROUTE_MIN_DEST_DIST:
+        if self._errand is not None or ocean_dist(pos, dest_xy) <= lf.ENROUTE_MIN_DEST_DIST:
             return False
         at = self._arrow()
         if at is not None and not any(ocean_dist(at, p) <= 24.0 for p in self.recent_spots) and not self._near_player_hazard(at, hazards):
@@ -1249,34 +1252,57 @@ class OceanLoop(FishingLoop):
         return res
 
     def _end_at_castaways_town(self, w, me, pos, own_ser, hazards, now) -> None:
-        """A voyage that ends with a castaway aboard ends at his town, where that is no more out of the way than he is worth:
-        docked anywhere else he is lost."""
+        """A voyage that ends with a castaway aboard ends by way of his town, where that is no more out of the way than he is
+        worth: docked with him aboard he is lost. He goes home in the town's guard zone, never at its dock by any capture
+        (live 2027-01-01 18:06: docked at Horseshoe Bay with two aboard, both lost); a town whose zone isn't known has only that."""
+        if self.phase == "castaway" and self._errand is not None:
+            return
+        self._errand = None
         if self.phase not in ("sail", "to_spot", "fish", "castaway", "loot_corpse") or self._flight is not None:
             return
         riders = [c for c in self._castaways(w, pos, own_ser) if c.serial not in self.skipped_castaways]
-        if not any(c.aboard for c in riders):
-            return
-        why = self._must_dock(w, me, now)
-        if why is None or not why.startswith(("shift limit", "low supplies")) or "spyglass" in why:
+        if not any(c.aboard for c in riders) or not self._ending(w, me, now):
             return
         if self.phase == "fish" and self._spawned_spot_xy == self.target_spot and not all(c.aboard for c in riders):
             return                              # another one to take aboard here first
         waters, docks = self._sea()
-        nearest = min((waters.sail_s(pos, at, self._tile_s) for _, at in docks), default=math.inf)
-        ways = []
+
+        def home_s(at) -> float:
+            return min((waters.sail_s(at, d, self._tile_s) for _, d in docks), default=math.inf)
+        nearest, ways = home_s(pos), []
         for c in riders:
-            if c.aboard and not self._castaway_stops.get(c.serial):
-                ways += [(waters.sail_s(pos, at, self._tile_s), d, at) for d, at in self._town_docks(c)]
-        for way, dock, at in sorted(ways, key=lambda v: v[0]):
+            town = self.castaway_towns.get(c.serial) or c.town
+            if not c.aboard or not town:
+                continue
+            stops = max(self._castaway_stops.get(c.serial, 0), 1)
+            landings = fs.CASTAWAY_LANDINGS.get(town, ())
+            if stops <= len(landings):
+                at = landings[stops - 1]
+                ways.append((waters.sail_s(pos, at, self._tile_s) + home_s(at), 0, c, town, stops, None))
+            elif not landings and not self._castaway_stops.get(c.serial):
+                ways += [(waters.sail_s(pos, at, self._tile_s), 1, c, town, 0, (d, at)) for d, at in self._town_docks(c)]
+        for way, _, c, town, stops, dock in sorted(ways, key=lambda v: v[:2]):
             if way - nearest > brain.CASTAWAY_GP / brain.RATE:
                 return
-            if self._route_to(pos, at, hazards):
-                log(f"{why}: docking at {dock['name']}, {way - nearest:.0f} s farther than the nearest, for the castaway bound for it")
-                self.target_dock, self.want_dock_after_crate, self.enroute_fish_ok = dock, True, False
+            if dock is None:
+                self._castaway_stops[c.serial] = stops
+                if self._start_castaway_delivery(c, town, pos, hazards):
+                    log(f"the voyage ends by way of {town}'s guard zone, {way - nearest:.0f} s round, for the castaway bound for it")
+                    self._errand = c.serial
+                    self.enroute_spot_active, self.target_corpse, self.enroute_fish_ok = False, None, False
+                    return
+            elif self._route_to(pos, dock[1], hazards):
+                log(f"the voyage ends: docking at {dock[0]['name']}, {way - nearest:.0f} s farther than the nearest, for the castaway bound for it")
+                self.target_dock, self.want_dock_after_crate, self.enroute_fish_ok = dock[0], True, False
                 self.enroute_spot_active, self.target_corpse, self.target_spot = False, None, None
                 self.fisher.reset()
                 self.phase = "to_dock"
                 return
+
+    def _ending(self, w, me, now: float) -> bool:
+        """The ship is to be docked for good, and not in haste."""
+        why = self._must_dock(w, me, now)
+        return why is not None and why.startswith(("shift limit", "low supplies")) and "spyglass" not in why
 
     def _throw_in_fight(self, w, me, pos, s_xy, own_ser, now) -> None:
         """The nets go on flying while he shoots: a throw costs him no shot (245 of them between two shots in five captures,

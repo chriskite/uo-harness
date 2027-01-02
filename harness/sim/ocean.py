@@ -1153,7 +1153,8 @@ class OceanWorld:
                 k["seen"] = False
                 self.send(P.delete(k["serial"]))
             if r <= 14:
-                self._castaways_home(k)
+                self._castaways_home(lambda town: town not in fs.CASTAWAY_LANDINGS and town.lower() in k["name"].lower())
+        self._castaways_home(lambda town: any(cheb(self.x, self.y, *at) <= 6 for at in fs.CASTAWAY_LANDINGS.get(town, ())))
 
     def _unsee(self, s: Ship):
         if s.seen:
@@ -1592,9 +1593,10 @@ class OceanWorld:
             self.send(P.move(s, c["x"], c["y"], -2), P.says(s, c["name"], f"I thank thee! Let us return to {c['town']}!"))
             return
 
-    def _castaways_home(self, dock: dict):
+    def _castaways_home(self, here):
+        """In the town's guard zone, where it is known; the towns else at their docks, a guess. No dock did it live."""
         for s, c in list(self.castaways.items()):
-            if c["aboard"] and c["town"].lower() in dock["name"].lower():
+            if c["aboard"] and here(c["town"]):
                 self.m["castaways"] += 1
                 del self.castaways[s]
                 self.send(P.says(s, c["name"], "Thank the gods, I've arrived home!"), P.delete(s))
