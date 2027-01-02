@@ -139,7 +139,7 @@ def cooldown_text(s: float) -> str:
 class Ship:
     """Any ship but ours."""
     __slots__ = ("serial", "name", "kind", "multi", "x", "y", "facing", "cs", "balls", "hostile", "engaged", "crew", "seen",
-                 "next_fire", "token", "radius", "hue", "until", "heading", "hunter", "infamy", "fx", "fy", "aim", "board_t", "leave_t", "salvo", "guns")
+                 "next_fire", "token", "radius", "hue", "until", "heading", "hunter", "infamy", "fx", "fy", "aim", "board_t", "leave_t", "salvo", "guns", "slowed")
 
     def __init__(self, serial, name, kind, multi, x, y, facing, cs):
         self.serial, self.name, self.kind, self.multi = serial, name, kind, multi
@@ -147,7 +147,7 @@ class Ship:
         self.balls, self.hostile, self.engaged, self.crew, self.seen = 0, False, False, [], False
         self.next_fire = 0.0
         self.token, self.radius, self.hue, self.until, self.heading = 0, 0, 2102, None, None
-        self.hunter, self.infamy, self.leave_t, self.salvo, self.guns = None, 0, None, 0, 0
+        self.hunter, self.infamy, self.leave_t, self.salvo, self.guns, self.slowed = None, 0, None, 0, 0, 0.0
         self.fx, self.fy = float(x), float(y)
 
     @property
@@ -206,7 +206,7 @@ class OceanWorld:
             "throws", "spots", "small", "large", "crab", "lobster", "unique", "spawns", "kills", "serpents", "nets_dropped",
             "nets_banked", "nets_looted", "gold", "doubloons", "crates", "castaways", "contracts", "net_breaks", "spyglasses",
             "scans", "repairs", "volleys", "balls", "hull_lost", "sails_lost", "guns_lost", "hits_lost", "blocked", "tiles",
-            "turns", "commands", "heal_potions", "bandages", "npc_engaged", "player_contacts", "hunters", "hunter_volleys", "board_tries", "boarded", "swings", "relaunches",
+            "turns", "commands", "heal_potions", "bandages", "npc_engaged", "player_contacts", "hunters", "hunter_volleys", "sargassos", "board_tries", "boarded", "swings", "relaunches",
             "castaways_home")}
         self.m.update(min_hull=1.0, min_hits=1.0, docked=False, deaths=0, sunk=False, sunk_by=None, skill_sum=0.0, hull_lost_to={},
                       hits_lost_to={}, kills_by={})
@@ -228,6 +228,9 @@ class OceanWorld:
         self.repair = None                  # (part, done at)
         self.repair_ready_t = 0.0
         self.fortune_until = self.fortune_ready = 0.0
+        self.shows_sargasso = False
+        self.weed: dict[tuple[int, int], float] = {}        # Sargasso seaweed -> till when
+        self.slowed = 0.0                       # we are, till then
         self.hotbars: set[int] = set()
         # Logan
         self.war = False
@@ -545,7 +548,11 @@ class OceanWorld:
         self.x, self.y = x, y
         self.m["tiles"] += 1
         self._carry()
+        if self._in_weed(x, y, self.sc["ship"]["multi"] + (self.facing >> 1)):
+            self.slowed = self.t + self.sc["sargasso"]["slow_s"]
         cs = self._speed_cs()
+        if self.t < self.slowed:
+            cs = round(cs / (1 - self.sc["sargasso"]["slow"]))
         self.send(boat_move(self.sc["ship"]["serial"], cs, d, self.facing, x, y, self._aboard()))
         self.after(cs * 0.01 + self.sc["ship"]["step_extra_s"], self._step, token)
 
@@ -593,11 +600,11 @@ class OceanWorld:
     def _bar_abilities(self):
         cd = self._cooldown() if self.repair is None else 0.0
         fort = self.fortune_ready - self.t
-        lines = ["No Ability Installed", "Mariner's Fortune", "Ready" if fort <= 0 else cooldown_text(fort),
+        lines = ["No Ability Installed", "Sargasso" if self.shows_sargasso else "Mariner's Fortune", "Ready" if fort <= 0 else cooldown_text(fort),
                  "Ready" if cd <= 0 else cooldown_text(cd)]
         btn = "{ button 32 232 2151 2154 1 0 7 }" if fort <= 0 else "{ button 32 232 9721 9724 1 0 7 }"
         self._gump(fc.GUMP_SHIP_ABILITIES, "{ text 70 150 2404 0 }{ text 70 193 2404 0 }" + btn
-                   + "{ text 70 226 2606 1 }{ text 70 245 2655 2 }{ text 70 279 2404 0 }{ button 246 200 9909 9909 1 0 14 }"
+                   + "{ text 70 226 2606 1 }{ text 113 245 2655 2 }{ button 68 249 2223 2223 1 0 8 }{ button 89 249 2224 2224 1 0 9 }{ text 70 279 2404 0 }{ button 246 200 9909 9909 1 0 14 }"
                      "{ button 276 195 2151 2154 1 0 15 }{ button 313 200 9903 9903 1 0 16 }{ text 267 286 2655 3 }"
                      "{ button 272 254 2151 2154 1 0 13 }", lines)
 
@@ -1350,13 +1357,37 @@ class OceanWorld:
             for turn in (0, 1, -1, 2, -2, 3, -3):
                 if self._sail(s, (d + turn) % 8):
                     break
-        self.after(s.cs * 0.01 + 0.02, self._hunt, s)
+        if self._in_weed(s.x, s.y, s.graphic):
+            s.slowed = self.t + self.sc["sargasso"]["slow_s"]
+        self.after((s.cs * 0.01 + 0.02) / (1 - self.sc["sargasso"]["slow"] * (self.t < s.slowed)), self._hunt, s)
 
     def _salvo(self, s: Ship, fall: dict, share: float):
         """One of the volleys of an ability: out of her reach it falls in the water."""
         if s in self.players and cheb(s.x, s.y, self.x, self.y) <= self.sc["hunters"]["fire_range"]:
             for part, n in fall.items():
                 self.hurt_ship(part, n * share * self.rng.uniform(0.6, 1.4), "hunter")
+
+    def _sargasso(self):
+        w = self.sc["sargasso"]
+        her = min((s for s in self.near if cheb(s.x, s.y, self.x, self.y) <= w["reach"]),
+                  key=lambda s: cheb(s.x, s.y, self.x, self.y), default=None)
+        if her is None or self.t < self.fortune_ready:
+            return
+        self.fortune_ready = self.t + self.sc["fisher"]["fortune_cooldown_s"]
+        self.m["sargassos"] += 1
+        for _ in range(w["tiles_a_gun"] * w["guns_a_side"]):
+            at = her.x + self.rng.randint(-w["radius"], w["radius"]), her.y + self.rng.randint(-w["radius"], w["radius"])
+            self.weed[at] = self.t + w["lasts_s"]
+            ser = self.serial()
+            self.send(P.ground_item(ser, 0xB8AB, 1, *at, -5))
+            self.after(w["lasts_s"], lambda s=ser: self.send(P.delete(s)))
+
+    def _in_weed(self, x, y, graphic) -> bool:
+        if not self.weed:
+            return False
+        self.weed = {at: t for at, t in self.weed.items() if t > self.t}
+        tiles = hull(graphic)[2]
+        return any((int(wrap_dx(x, a)), b - y) in tiles for a, b in self.weed)
 
     # ------------------------------------------------------------ the Spyglass
     def _use_spyglass(self, ser: int):
@@ -1439,8 +1470,13 @@ class OceanWorld:
                 label = "A Fishing Spot" if o[3] == 28837 else o[1]
                 self.send(quest_arrow(self.arrow, self.player.serial, o[4].x, o[4].y, f"[Spyglass] {label}"))
                 self._spy_gump()
+        elif gid == fc.GUMP_SHIP_ABILITIES and button in (8, 9):
+            self.shows_sargasso = not self.shows_sargasso
+            self._bar_abilities()
         elif gid == fc.GUMP_SHIP_ABILITIES and button == 7:
-            if self.t >= self.fortune_ready:
+            if self.shows_sargasso:
+                self._sargasso()
+            elif self.t >= self.fortune_ready:
                 f = self.sc["fisher"]
                 self.fortune_until, self.fortune_ready = self.t + f["fortune_s"], self.t + f["fortune_cooldown_s"]
                 self._sys("Using mariner's fortune!")

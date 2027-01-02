@@ -69,6 +69,10 @@
   "per_hour": 4.0, "still_p": 0.35, "stay_s": [60, 240], "hue": 1256, "infamous_hue": 38,
   "types": [["a galleon", "galleon", 2.0, 21, 70], ["a carrack", "carrack", 1.5, 21, 25], ["a large dragon ship", "large", 1.0, 20, 5]]
  },
+ "sargasso": {
+  "src": "know 15952: the nearest other ship within 12 tiles; 4 tiles of seaweed a cannon a side, at random within 12 of her, for 60 s; any ship that moves over one 75 % slower for 5 s, ours too. Its clock is Mariner's Fortune's (live 20270101 00:15:29: 18 s left of it, and it had never been used). Live 22:30:47 (the user's own): 12 patches, 15 -> 63 and 33 -> 135 cs a tile, for a hull that touches one",
+  "reach": 12, "tiles_a_gun": 4, "guns_a_side": 3, "radius": 12, "lasts_s": 60, "slow": 0.75, "slow_s": 5.0
+ },
  "hunters": {
   "src": "One attack on record (docs/PVP_CARRACK_20270101.md); what it does not show is a guess. A stress test, off unless --hunters asks for it. salvos: that carrack's two abilities in turn, as they fell on us, each in 8 volleys over lasts_s, the next every_s after it began (ready after 14.1 s, fired after 18.1); by cannons a side for other ships (know 11867). --hunter-fire volley: the guess before it, `volley` every reload_s. Speeds: the 6.5 tiles/s cap (know 11872). aims: what share of a volley hits Hull, Sails and Guns under each Targeting Mode, a guess; aim null: each hunter draws one. Boarding (know 11885, 13941): from 4 tiles hull to hull, below 33 % Sails or Guns, every 15 s, the chance growing to 1 at 0",
   "types": [["a small dragon ship", "small", 0.5, 15, 0], ["a medium dragon ship", "medium", 0.75, 15, 15], ["a galleon", "galleon", 2.0, 20, 35], ["a carrack", "carrack", 1.5, 20, 0]],

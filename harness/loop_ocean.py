@@ -100,6 +100,8 @@ LANDING_PAST = 5                        # tiles past the line he went home at, f
 # the two buildings west of the bay (live 2027-01-01 21:23:44-21:24:32: each of 9 rows refused with the bow at 3720).
 SERVER_WALLS = ((3720, 597, frozenset((dx, dy) for dx in (-2, -1, 0) for dy in range(-13, 9))),)
 CLOSE_QUARTERS = 20.0                   # a player ship after us this near: ocean_pilot.INERTIA
+SARGASSO_R = 12.0                       # tiles from ship to ship it reaches (live 2027-01-01 22:30:47, at 12)
+SEAWEED = 0xB8AB                        # a patch of it, as the server shows it
 STUCK_S, STUCK_TILES = 6.0, 3         # under way for this long and no farther than this: she is stuck
 MAYDAY_EVERY_S = 15.0
 COMPASS = ("north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest")
@@ -213,6 +215,7 @@ class OceanLoop(FishingLoop):
         self._errand: int | None = None          # the castaway taken to his town's guard zone as the voyage's last thing
         self._errands_resumed = 0                # times a chase was over and he was still to be taken there
         self._chaser_d = math.inf                # how near the nearest player ship after us is
+        self._ability_t = -math.inf              # no press of the ship's abilities before this
         self._underway: tuple | None = None      # (where, since, till) she has been meant to sail and got nowhere
         self._mayday_t: float | None = None      # when the user was last called for a stuck ship with a player about
         self._attack_again_s = ATTACK_AGAIN_S[0]
@@ -274,6 +277,7 @@ class OceanLoop(FishingLoop):
         res = super()._tick(st, evs, now)
         self._angler.observe(st["world"], (), self.wall())
         self._call_if_stuck(now)
+        self._keep_sargasso(st["world"], now)
         if self._flight is not None:
             at, since, until = self._fled
             if now - until > HUNT_GAP_S:
@@ -444,6 +448,11 @@ class OceanLoop(FishingLoop):
         room = super()._room(world, me, own_ser, pos)
         if room is not None:
             self._open_under(world["items"][f"0x{own_ser:08X}"]["graphic"], pos)
+        if room is not None:
+            mine = hull.hull_tiles(world["items"][f"0x{own_ser:08X}"]["graphic"])
+            for it in world["items"].values():          # (what lies under us already slows us wherever we go)
+                if it.get("graphic") == SEAWEED and it.get("container") is None and (it["x"] - pos[0], it["y"] - pos[1]) not in mine:
+                    room.block(it["x"], it["y"], ((0, 0),))
         self._note_houses(world)
         for x, y, tiles in self._houses.values() if room is not None else ():
             room.block(x, y, tiles)
@@ -620,6 +629,7 @@ class OceanLoop(FishingLoop):
             self.fisher.reset()
         if spy_refreshed:
             self.last_spy_scan_t = scan_t
+        self._entangle(pos, chasers, now)
         if fl is None or spy_refreshed or now - self._flight_t >= FLEE_PLAN_S or (
                 not self.route and now - self._flight_t >= ESCAPE_RETRY_S):
             self._flee(pos, chasers, hazards, now, new=fl is None)
@@ -636,6 +646,40 @@ class OceanLoop(FishingLoop):
             self.helm.reset()
             self.route = []                         # planned again on the next tick
         return True
+
+    def _press_ability(self, found, now: float) -> None:
+        g, button = found
+        self.io.send(actions.gump_reply(combat._serial(g["serial"]), fc.GUMP_SHIP_ABILITIES, button, g.get("layout") or "", g.get("lines") or ()))
+        self._ability_t = now + self.human.reaction("between")
+
+    def _entangle(self, pos, chasers, now: float) -> None:
+        """Sargasso (user 2027-01-01) at a ship that is as fast as we are or faster, as she comes within its reach: 12 patches of
+        seaweed within 12 tiles of her for a minute, and a hull that touches one goes at a quarter of its speed for 5 s, ours too
+        (live 22:30:47-22:31:28; `_room` keeps us off them). The slower ships are outrun without it."""
+        if self.cfg.dry_run or now < self._ability_t:
+            return
+        near = min((c for c in chasers), key=lambda c: ocean_cheb(pos, (c.x, c.y)))
+        if near.tps * self._tile_s <= SLOWER or ocean_cheb(pos, (near.x, near.y)) > SARGASSO_R:
+            return
+        world = self.io.poll()[0]["world"]          # (the hotbar is sent anew every 3 s: a press answers the one open now)
+        ready = fc.find_ready_ship_ability(world, "sargasso")
+        if ready is not None:
+            self._press_ability(ready, now)
+            log(f"Sargasso at {self._chaser_name or 'a player ship'}, {ocean_cheb(pos, (near.x, near.y)):.0f} tiles off")
+            self._job_event("sargasso", pos, tiles=round(ocean_cheb(pos, (near.x, near.y))))
+            self._ability_t = now + 6.0
+        elif fc.find_ready_ship_ability(world, "mariner's fortune") is not None and (swap := fc.find_ability_swap(world, "sargasso")):
+            self._press_ability(swap, now)
+
+    def _keep_sargasso(self, world, now: float) -> None:
+        """It and Mariner's Fortune have one clock: with a player ship about that is no friend's, the Fortune waits. And when the
+        sea is clear the hotbar is turned back to it."""
+        if any(a.track.group == "player" and a.tier != "friendly" for a in self.threats):
+            self.last_ability_t = max(self.last_ability_t, now + 1.0)
+        elif self._flight is None and now >= self._ability_t and not self.cfg.dry_run and (
+                swap := fc.find_ability_swap(world, "mariner's fortune")):
+            self._press_ability(swap, now)
+            self._ability_t = now + 4.0
 
     def _hull_retreat(self, world, me, now):
         return self._mend_t is None and super()._hull_retreat(world, me, now)       # (at a dock already, repairing)

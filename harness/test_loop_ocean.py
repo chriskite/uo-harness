@@ -624,6 +624,47 @@ class AtSea(unittest.TestCase):
                     self.assertEqual(told[0][1], "urgent")
                     self.assertRegex(told[0][2], r"a carrack is (8|9)\d tiles east")
 
+    def test_sargasso_is_for_a_ship_we_cannot_outrun_and_within_its_reach(self):
+        """Live 2027-01-01 22:34:41: pressed 13 tiles off nothing came of it, at 11 it did. It has one clock with Mariner's Fortune,
+        and the hotbar shows one of the two."""
+        for tps, d, ready, used in ((6.3, 11, True, 1), (6.3, 13, True, 0), (4.5, 11, True, 0), (6.3, 11, False, 0)):
+            with self.subTest(tps=tps, tiles=d, ready=ready):
+                v = Voyage(spots=[(0, 0)])
+                r = v.sail(3)
+                her = ocean.Ship(v.w.serial(), "a small dragon ship", "player", 0, v.w.x + d, v.w.y, 0, 15)
+                v.w._halt()
+                v.w.near = [her]
+                v.w.fortune_ready = v.w.t + (0 if ready else 100)
+                v.w._bar_abilities()
+                for _ in range(40):
+                    r.io.poll()
+                    r._entangle((v.w.x, v.w.y), [Chaser(float(her.x), float(her.y), tps)], v.clock.monotonic())
+                    v.clock.sleep(0.25)
+                self.assertEqual((v.w.m["sargassos"], v.w.shows_sargasso), (used, bool(used)))
+                self.assertEqual(len(v.w.weed), 12 if used else 0)
+
+    def test_the_fortune_waits_while_a_player_ship_is_about_and_comes_back_after(self):
+        v = Voyage(spots=[(0, 0)])
+        r = v.sail(3)
+        about = [mock.Mock(track=mock.Mock(group="player"), tier="watch")]
+        now = v.clock.monotonic()
+        v.w.shows_sargasso = True
+        v.w._bar_abilities()
+        for threats, held, shows in ((about, True, True), ([], False, False)):
+            r.threats, r.last_ability_t = threats, now
+            r._keep_sargasso(r.io.poll()[0]["world"], now)
+            v.clock.sleep(1.0)
+            r.io.poll()
+            self.assertEqual((r.last_ability_t > now, v.w.shows_sargasso), (held, shows))
+
+    def test_our_own_seaweed_is_kept_off_but_what_lies_under_us_holds_no_ship(self):
+        r, (x, y) = Voyage().sail(3), OPEN
+        ship = {"0x00000001": {"graphic": 0x0C, "data_type": 2, "x": x, "y": y}}
+        weed = lambda dx, dy: {"graphic": loop_ocean.SEAWEED, "data_type": 0, "x": x + dx, "y": y + dy, "container": None}
+        self.assertEqual(r._room({"items": {**ship, "0x02": weed(0, 2)}, "boats": {}, "self": {}}, 1, 1, (x, y)).solid, set())
+        room = r._room({"items": {**ship, "0x02": weed(0, -14)}, "boats": {}, "self": {}}, 1, 1, (x, y))
+        self.assertEqual(room.solid, {(0, -14)})
+
     def test_a_crash_leaves_no_ship_sailing_on(self):
         v, moving = Voyage(spots=()), []
         run = v.sail(60, until=lambda r: v.w.rel is not None)
@@ -647,7 +688,8 @@ class AtSea(unittest.TestCase):
                 there.append(v.clock.monotonic())
                 r._captcha = None
                 del r._captcha_step
-        _, end, _ = self.hunted((4150, 1610), (0, 40), "small", 300, until)
+        with mock.patch.object(loop_ocean, "SARGASSO_R", -1.0):         # (it ends the chase before the berth)
+            _, end, _ = self.hunted((4150, 1610), (0, 40), "small", 300, until)
         self.assertTrue(there)
         self.assertEqual(end, "docked")
 

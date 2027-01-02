@@ -83,6 +83,7 @@ ABILITY_COLUMN_DX = 4
 # The status can stand right of the name's x: live 2026-12-31 the hotbar had two small buttons (8, 9) under the
 # name at (68, y + 23) and (89, y + 23) and the status beside them at (113, y + 19). The repair column starts at 234.
 ABILITY_STATUS_DX = 60
+ABILITIES_BTN_SWAP = 9               # the right of the two small arrows under a slot of two abilities (live 20270101 00:15:29)
 ABILITY_BUTTON_DY = 14               # its button: left of the name, within this of its row
 REPAIR_STATUS_PX = 48                # the repair's status: the text nearest button 13 within this in x and in y (the
 #                                      rule of viz/src/boating.ts parseShipRepairStatus, so the HUD and the runner agree)
@@ -514,6 +515,14 @@ def find_ready_ship_ability(world: dict, keyword: str = "mariner's fortune") -> 
         if btn is not None:
             return g, btn[1]
     return None
+
+
+def find_ability_swap(world: dict, keyword: str) -> tuple[dict, int] | None:
+    """(hotbar, button) that brings up ability `keyword`, when the slot of two (an auxiliary one installed) shows the other."""
+    g = _open_gump(world, GUMP_SHIP_ABILITIES)
+    if g is None or any(keyword.lower() in x.lower() for x in g.get("lines") or ()):
+        return None
+    return (g, ABILITIES_BTN_SWAP) if any(b == ABILITIES_BTN_SWAP for _, _, b in _gump_controls(g)[1]) else None
 
 
 @dataclass
