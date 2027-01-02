@@ -30,6 +30,7 @@ import actions
 import aspects
 import boat_ctl
 import boat_dock
+import castaways
 import combat
 import dockmasters as dockmasters_mod
 import fishing_brain as brain
@@ -93,6 +94,7 @@ ATTACK_AGAIN_S = 3.5, 7.5          # he attacks a monster again once no swing at
                                   # The user did so with 19 of 114; every 2.58 s it was a clock's (live 2027-01-01)
 ASPECT_CORE, ASPECT_DISTILLATION = 0x0F91, 0x4516
 ERRANDS_RESUMED_MAX = 2                 # a ship that keeps coming back is not to draw a voyage's end out
+LANDING_PAST = 5                        # tiles past the line he went home at, for the ship stops up to 3 short of where it is sent
 LEVEL_DUE = "levelling the"              # the docking's reason when one is to be raised at home
 ASPECT_CLEAR_R = 45.0
 HAND_JITTER_S = 0.12              # no steering command goes out on the loop's tick itself
@@ -185,6 +187,9 @@ class OceanLoop(FishingLoop):
         self._press_on_until = -math.inf
         self._box: tuple[tuple[int, int], float] | None = None          # (where a dodge got no farther, since when)
         self._reposed: tuple[tuple[int, int] | None, int] = (None, 0)   # (spot, times moved round it)
+        self._places = castaways.Places(self.mem.con if self.mem is not None else None)
+        self._stops_tried: dict[int, list] = {}         # castaway -> the places (and his docks, None) that did not bring him home
+        self._stop_made: dict[int, tuple] = {}          # castaway -> (the place he is taken to, his stops made before)
         self._deliveries: dict[int, int] = {}    # castaway -> deliveries begun with his dock already beside us
         self._spot_goal: tuple[int, int] | None = None                  # where we lie to fish target_spot
         self._empty: tuple[tuple[int, int] | None, int] = (None, 0)     # (spot, times we lay there with nothing in reach)
@@ -245,7 +250,10 @@ class OceanLoop(FishingLoop):
             if e.get("ev") == "speech_heard" and aspects.full(e.get("text")) and combat._serial(e.get("serial") or 0) == self._me_serial():
                 self._aspect_full = next(iter({aspects.full(e["text"])} - self._aspects_left), self._aspect_full)
             if "arrived home!" in (e.get("text") or "").lower() and e.get("serial") is not None:
-                self.skipped_castaways.add(combat._serial(e["serial"]))     # he is a moment longer on the deck: no new delivery
+                ser = combat._serial(e["serial"])
+                self.skipped_castaways.add(ser)         # he is a moment longer on the deck: no new delivery
+                if ser in self._boarded_castaways and self.castaway_towns.get(ser):
+                    self._note_landing(self.castaway_towns[ser], st or self._last_st, t)
             self._angler.hear(e, t)
             th = self._throw_watch.hear(e, t)
             if th is not None:
@@ -280,6 +288,7 @@ class OceanLoop(FishingLoop):
             me = ((self._last_st or {}).get("movement") or {}).get("self_serial")
             fisher.store(con, me, self._throws, self._voyage)
             self._throws = []
+            self._places.store(con)
             fishing_opt.store(con, self._voyage, self.wall(), self._sectors.rows(self.belief.coverage.looked))
         except sqlite3.Error as e:
             log(f"this voyage's record is not stored{'' if wait_ms is None else ' yet'}: {e}")
@@ -347,6 +356,16 @@ class OceanLoop(FishingLoop):
         gump = fs.find_spyglass_gump(world)
         return fs.parse_spyglass_gump(gump) if gump is not None else None, hazards, players
 
+    def _open_under(self, multi: int, pos) -> None:
+        """Where the ship lies is water, whatever the map says: on a tile it has as land no move would fit, and she would lie
+        there for good (live 2027-01-01 21:10:29, two tiles of the shore at 486,1203)."""
+        water = self._water.tiles
+        for dx, dy in hull.hull_tiles(multi):
+            x, y = pos[0] + dx, pos[1] + dy
+            if 0 <= y < water.shape[0] and 0 <= x < water.shape[1] and not water[y, x]:
+                log(f"the map has land at {x},{y}, and we lie on it: water")
+                water[y, x] = True
+
     def _note_houses(self, world: dict) -> None:
         """Houses stand in the water by the shore, houseboats among them, and the map has none of them. They are as solid as
         land: in 58,749 live steps our hull never lay over one of their tiles."""
@@ -386,6 +405,8 @@ class OceanLoop(FishingLoop):
 
     def _room(self, world, me, own_ser, pos):
         room = super()._room(world, me, own_ser, pos)
+        if room is not None:
+            self._open_under(world["items"][f"0x{own_ser:08X}"]["graphic"], pos)
         self._note_houses(world)
         for x, y, tiles in self._houses.values() if room is not None else ():
             room.block(x, y, tiles)
@@ -1322,18 +1343,15 @@ class OceanLoop(FishingLoop):
             town = self.castaway_towns.get(c.serial) or c.town
             if not c.aboard or not town:
                 continue
-            stops = max(self._castaway_stops.get(c.serial, 0), 1)
-            landings = fs.CASTAWAY_LANDINGS.get(town, ())
-            if stops <= len(landings):
-                at = landings[stops - 1]
-                ways.append((waters.sail_s(pos, at, self._tile_s) + home_s(at), 0, c, town, stops, None))
-            elif not landings and not self._castaway_stops.get(c.serial):
-                ways += [(waters.sail_s(pos, at, self._tile_s), 1, c, town, 0, (d, at)) for d, at in self._town_docks(c)]
-        for way, _, c, town, stops, dock in sorted(ways, key=lambda v: v[:2]):
+            at = next(iter(self._landings(c, town, pos)), None)
+            if at is not None:
+                ways.append((waters.sail_s(pos, at, self._tile_s) + home_s(at), 0, c, town, None))
+            elif not self._stops_tried[c.serial] and not self._places.of(town):
+                ways += [(waters.sail_s(pos, at, self._tile_s), 1, c, town, (d, at)) for d, at in self._town_docks(c)]
+        for way, _, c, town, dock in sorted(ways, key=lambda v: v[:2]):
             if way - nearest > brain.CASTAWAY_GP / brain.RATE:
                 return
             if dock is None:
-                self._castaway_stops[c.serial] = stops
                 if self._start_castaway_delivery(c, town, pos, hazards):
                     log(f"the voyage ends by way of {town}'s guard zone, {way - nearest:.0f} s round, for the castaway bound for it")
                     self._errand = c.serial
@@ -1388,7 +1406,52 @@ class OceanLoop(FishingLoop):
         return [(d, at) for d, at in self._sea()[1] if town and town in d["name"].lower()]
 
     def _town_s(self, ca, pos) -> float:
-        return min((self._sea()[0].sail_s(pos, at, self._tile_s) for _, at in self._town_docks(ca)), default=math.inf)
+        town = self.castaway_towns.get(ca.serial) or ca.town or ""
+        at = [xy for xy, _ in self._places.of(town)] or [xy for _, xy in self._town_docks(ca)]
+        return min((self._sea()[0].sail_s(pos, xy, self._tile_s) for xy in at), default=math.inf)
+
+    def _landings(self, ca, town, pos) -> list[tuple[int, int]]:
+        """The places for him not tried yet: where somebody of his town went home first, the nearest first."""
+        last, made = self._stop_made.get(ca.serial), self._castaway_stops.get(ca.serial, 0)
+        tried = self._stops_tried.setdefault(ca.serial, [])
+        if last is not None and made > last[1]:
+            del self._stop_made[ca.serial]
+            tried.append(last[0])
+            if last[0] is not None:
+                self._places.note(self.wall(), town, last[0], False)
+        sea = self._sea()[0]
+        return [xy for _, _, xy in sorted((not worked, sea.sail_s(pos, xy, self._tile_s), xy)
+                                          for xy, worked in self._places.of(town) if xy not in tried)]
+
+    def _castaway_stop(self, ca, town, pos, hazards):
+        """A place where his like have gone home; his town's dock only when none is known, or a guessed one was wrong."""
+        at = next((xy for xy in self._landings(ca, town, pos) if self._route_to(pos, xy, hazards)), None)
+        stop = (None, at) if at is not None else None
+        if stop is None and None not in self._stops_tried[ca.serial] and not any(worked for _, worked in self._places.of(town)):
+            stop = self._castaway_dock_stop(town, pos, hazards)
+            if stop is None:
+                return None
+        if stop is None:
+            self._castaway_off(ca, town)
+            return None
+        self._stop_made[ca.serial] = at, self._castaway_stops.get(ca.serial, 0)
+        return stop
+
+    def _note_landing(self, town: str, st, t: float) -> None:
+        """He has gone home here: the place to sail to lies a little past the line he was taken over."""
+        pos = self._me_and_boat(st)[1] if st else None
+        if pos is None:
+            return
+        at, was = pos, self._helm_pos
+        if was is not None and was != pos and ocean_cheb(was, pos) < 40:
+            n = ocean_cheb(was, pos)
+            dx, dy = wrap_dx(was[0], pos[0]) / n, (pos[1] - was[1]) / n
+            for i in range(1, LANDING_PAST + 1):
+                on = round(pos[0] + dx * i), round(pos[1] + dy * i)
+                if not self.om.is_sailable(*on):
+                    break
+                at = on
+        self._places.note(t, town, (int(at[0]), int(at[1])), True)
 
     def _start_castaway_delivery(self, ca, town, pos, hazards) -> bool:
         if not super()._start_castaway_delivery(ca, town, pos, hazards):

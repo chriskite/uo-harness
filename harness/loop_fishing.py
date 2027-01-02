@@ -2035,29 +2035,11 @@ class FishingLoop:
             self.skipped_castaways.add(ca.serial)
             log(f"skipping castaway 0x{ca.serial:08X} bound for lawless {town}")
             return False
-        stops = self._castaway_stops.get(ca.serial, 0)
-        if stops == 0:
-            pick = boat_dock.pick_town_dock(
-                town, pos, self.om, mem_con=self.mem.con if self.mem else None, exclude_lawless=True,
-                reachable=lambda ap_c: self._route_to(pos, ap_c, hazards),
-            )
-            if pick is None:
-                return False
-            town_dm, ap = pick
-            if (self.route_goal != ap or not self.route) and not self._route_to(pos, ap, hazards):
-                return False
-            where = town_dm["name"]
-        else:
-            town_dm, landings = None, fs.CASTAWAY_LANDINGS.get(town, ())
-            while stops <= len(landings) and not self._route_to(pos, landings[stops - 1], hazards):
-                stops += 1
-            self._castaway_stops[ca.serial] = stops
-            if stops > len(landings):
-                log(f"castaway 0x{ca.serial:08X} did not go home at {town}: delivery off")
-                self.skipped_castaways.add(ca.serial)
-                return False
-            ap = landings[stops - 1]
-            where = f"guard zone at {ap[0]},{ap[1]}"
+        stop = self._castaway_stop(ca, town, pos, hazards)
+        if stop is None:
+            return False
+        town_dm, ap = stop
+        where = town_dm["name"] if town_dm is not None else f"guard zone at {ap[0]},{ap[1]}"
         self._castaway_arrived = False
         self.castaway_escort_town = town
         self.castaway_dock = town_dm
@@ -2068,6 +2050,33 @@ class FishingLoop:
         self.phase = "castaway"
         log(f"escorting castaway 0x{ca.serial:08X} -> {town} ({where})")
         return True
+
+    def _castaway_stop(self, ca: fs.CastawayInfo, town: str, pos: tuple[int, int], hazards) -> tuple[dict | None, tuple[int, int]] | None:
+        """The stop to make for it next, routed to: (the Dockmaster when it is a dock, where to sail to)."""
+        stops = self._castaway_stops.get(ca.serial, 0)
+        if stops == 0:
+            return self._castaway_dock_stop(town, pos, hazards)
+        landings = fs.CASTAWAY_LANDINGS.get(town, ())
+        while stops <= len(landings) and not self._route_to(pos, landings[stops - 1], hazards):
+            stops += 1
+        self._castaway_stops[ca.serial] = stops
+        if stops > len(landings):
+            self._castaway_off(ca, town)
+            return None
+        return None, landings[stops - 1]
+
+    def _castaway_dock_stop(self, town: str, pos: tuple[int, int], hazards) -> tuple[dict, tuple[int, int]] | None:
+        pick = boat_dock.pick_town_dock(
+            town, pos, self.om, mem_con=self.mem.con if self.mem else None, exclude_lawless=True,
+            reachable=lambda ap_c: self._route_to(pos, ap_c, hazards),
+        )
+        if pick is None or ((self.route_goal != pick[1] or not self.route) and not self._route_to(pos, pick[1], hazards)):
+            return None
+        return pick
+
+    def _castaway_off(self, ca: fs.CastawayInfo, town: str) -> None:
+        log(f"castaway 0x{ca.serial:08X} did not go home at {town}: delivery off")
+        self.skipped_castaways.add(ca.serial)
 
     def _castaway_home(self, pos: tuple[int, int], own_ser: int | None) -> bool:
         """True when the castaway being delivered has gone home: 'arrived home!' was heard (the sink has counted it)

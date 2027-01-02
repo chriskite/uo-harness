@@ -796,7 +796,7 @@ CASTAWAY_TOWNS = (
 # Terran's and Anchor's Rest's lie 120-130 tiles from the dock. The zones are not in the client data. [INFERENCE] for the
 # towns marked so: the reachable water nearest to the town's bank or to a tile known to be guarded.
 CASTAWAY_LANDINGS: dict[str, tuple[tuple[int, int], ...]] = {
-    "Terran": ((660, 1426),),
+    "Terran": ((660, 1426), (659, 1549)),               # the second 14 tiles west of the dock (live 20270101 19:16:11)
     "Anchor's Rest": ((3790, 577),),
     "Shelter Island": ((1943, 2645),),
     "Prevalia": ((2020, 1636),),
@@ -805,6 +805,7 @@ CASTAWAY_LANDINGS: dict[str, tuple[tuple[int, int], ...]] = {
     "Andaria": ((2247, 773), (2213, 455)),              # [INFERENCE]
     "Cambria": ((1837, 3164), (1796, 2871)),            # [INFERENCE]
 }
+CASTAWAY_GUESSED = {"Horseshoe Bay", "Outpost", "Andaria", "Cambria"}       # nobody seen going home there yet (castaways.Places learns)
 
 
 def parse_castaway_town(text: str | None) -> str | None:

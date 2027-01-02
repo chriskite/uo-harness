@@ -20,6 +20,8 @@ from agent_link import WalkFailed  # noqa: E402
 import fishing_spot as fs  # noqa: E402
 import hull  # noqa: E402
 import loop_fishing as lf  # noqa: E402
+import castaways  # noqa: E402
+import memory  # noqa: E402
 import loop_ocean  # noqa: E402
 import ocean_nav  # noqa: E402
 import uomap  # noqa: E402
@@ -580,6 +582,21 @@ class AtSea(unittest.TestCase):
         self.assertEqual(run._aspects_left, set())
         self.assertEqual((go(16, taken=False), run._aspects_left), ([took], {"Harvest"}))     # and the next voyage isn't cut short for it
 
+    def test_a_ship_that_lies_on_what_the_map_has_as_land_has_room_to_leave(self):
+        """Live 2027-01-01 21:10:29: "boxed in" on two tiles of a shore the server let her over, she lay there for good."""
+        v, mine = Voyage(), copy.copy(OM)
+        r = v.sail(5)
+        mine._tiles = OM.tiles.copy()
+        pos, multi = (v.w.x, v.w.y), 0x0E
+        world = {"items": {"0x42FEE593": {"graphic": multi, "data_type": 2, "x": pos[0], "y": pos[1]}}, "boats": {}, "self": {}}
+        for dx, dy in ((-1, 1), (-1, 3)):
+            mine._tiles[pos[1] + dy, pos[0] + dx] = False
+        r._water = r.om = mine
+        with mock.patch.object(ocean_nav.OceanMap, "for_hull", lambda om, *a, **kw: om):
+            room = r._room(world, 1, 0x42FEE593, pos)
+        self.assertTrue(room.fits(0, 0, 4))
+        self.assertGreater(min(room.room(4, d) for d in range(8)), 0)
+
     def test_a_crash_leaves_no_ship_sailing_on(self):
         v, moving = Voyage(spots=()), []
         run = v.sail(60, until=lambda r: v.w.rel is not None)
@@ -884,14 +901,61 @@ class Choices(unittest.TestCase):
         r._last_st = {**r._last_st, "world": {**r._last_st["world"], "tracking": {}}}
         return fs.SpyglassParsed(1, True, 97, 194, rows)
 
-    def test_a_castaway_still_aboard_at_his_dock_is_taken_to_the_guard_zone(self):
-        """Live 2027-01-01 16:16, Anchor's Rest: the run crashed there."""
+    def bound(self, town, pos, serial=0x5AC5D):
+        """Where the runner takes a castaway aboard for `town` from `pos`: (the place, whether it is a dock), or None."""
         run = self.run_
-        ca = fs.CastawayInfo(serial=0x5AC5D, name="Nona", town="Anchor's Rest", x=3767, y=447, aboard=True)
-        run._castaway_stops[ca.serial] = 1                  # his dock is behind us
+        ca = fs.CastawayInfo(serial=serial, name="Nona", town=town, x=pos[0], y=pos[1], aboard=True)
         with mock.patch.object(run, "_route_to", return_value=True):
-            self.assertTrue(run._start_castaway_delivery(ca, "Anchor's Rest", (3767, 447), []))
-        self.assertEqual((run.castaway_dest, run.castaway_dock, run.phase), ((3790, 577), None, "castaway"))
+            if not run._start_castaway_delivery(ca, town, pos, []):
+                return None
+        self.assertEqual(run.phase, "castaway")
+        return run.castaway_dest, run.castaway_dock is not None
+
+    def test_a_castaway_goes_straight_to_where_others_went_home(self):
+        """User 2027-01-01: Anchor's Rest was tried at the north dock first every time, then sailed round to the south."""
+        self.assertEqual(self.bound("Anchor's Rest", (3900, 420)), ((3790, 577), False))
+        # of Terran's two the nearer
+        self.assertEqual(self.bound("Terran", (700, 1300)), ((660, 1426), False))
+        self.assertEqual(self.bound("Terran", (700, 1650)), ((659, 1549), False))
+
+    def test_a_guess_that_was_wrong_is_not_sailed_to_again(self):
+        run, pos = self.run_, (2000, 2700)
+        first, second = fs.CASTAWAY_LANDINGS["Cambria"]
+        self.assertEqual(self.bound("Cambria", pos), (second, False))
+        run._castaway_stops[0x5AC5D] = 1                    # he is still aboard after it
+        self.assertEqual(self.bound("Cambria", pos), (first, False))
+        self.assertEqual(self.bound("Cambria", pos, serial=0x5AC5E), (first, False))      # nor with the next one
+        run._castaway_stops[0x5AC5D] = 2
+        self.assertTrue(self.bound("Cambria", pos)[1])      # none left: his dock
+        run._castaway_stops[0x5AC5D] = 3
+        self.assertIsNone(self.bound("Cambria", pos))
+        self.assertIn(0x5AC5D, run.skipped_castaways)
+
+    def test_where_a_castaway_went_home_is_kept_for_the_next_voyage(self):
+        run, con = self.run_, memory.connect(":memory:")
+        x, y = OPEN
+        run.castaway_towns[0x5AC5D] = "Cambria"
+        run._boarded_castaways.add(0x5AC5D)
+        run._helm_pos = (x - 3, y)
+        with mock.patch.object(run, "_me_and_boat", return_value=(1, (x, y), 2, {})):
+            run.observe_events([{"ev": "speech_heard", "serial": "0x0005AC5D", "name": "Gordy", "text": "Thank the gods, I've arrived home!"}])
+        self.assertEqual(self.bound("Cambria", (x + 50, y), serial=0x5AC5E), ((x + 5, y), False))
+        run._places.store(con)
+        run._places.store(con)                              # (at every keeping of the voyage's log: once each)
+        later = castaways.Places(con).of("Cambria")
+        self.assertIn(((x + 5, y), True), later)
+        self.assertEqual(con.execute("SELECT COUNT(*) FROM castaway_landings").fetchone(), (1,))
+        self.assertEqual(castaways.Places().of("Southreach Inn"), [])
+
+    def test_one_that_works_mostly_is_kept(self):
+        p = castaways.Places()
+        at = fs.CASTAWAY_LANDINGS["Prevalia"][0]
+        p.note(1.0, "Prevalia", (at[0] + 4, at[1]), True)
+        p.note(2.0, "Prevalia", at, False)
+        self.assertEqual(p.of("Prevalia"), [(at, True)])
+        p.note(3.0, "Prevalia", at, False)
+        p.note(4.0, "Prevalia", at, False)
+        self.assertEqual(p.of("Prevalia"), [])
 
     def test_a_castaway_gone_home_is_not_delivered_again(self):
         """He stands on the deck a moment longer (live 2027-01-01 16:20:23)."""
