@@ -76,6 +76,11 @@ class Voyage:
         sp.x, sp.y = 1000, 3900
         return sp
 
+    def brings_up(self, kind):
+        """A monster from our net, with the line the game has for it."""
+        self.w._sys("Something emerges from the water!")
+        return self.w.add_mob(kind)
+
     def sail(self, seconds, until=None, **cfg):
         """The runner for `seconds`; returns it."""
         c = self.clock
@@ -185,7 +190,7 @@ class AtSea(unittest.TestCase):
 
         def until(r):
             if not died and r.fisher.throws >= 1 and not v.w.mobs:
-                v.w.add_mob("giant termite")
+                v.brings_up("giant termite")
             if not died and v.w.m["hull_lost"]:
                 died.append(v.clock.monotonic())
                 v.w.hurt_ship("hull", 150, "termite")
@@ -230,7 +235,7 @@ class AtSea(unittest.TestCase):
                 def until(r):
                     if not at and r.fisher.throws >= 2:
                         for k in kinds:
-                            m = v.w.add_mob(k)
+                            m = v.brings_up(k)
                             m.hits = 50_000                 # it outlasts the test
                         at.append((v.clock.monotonic(), v.w.m["throws"]))
                     return bool(at) and v.clock.monotonic() - at[0][0] > 15
@@ -246,7 +251,7 @@ class AtSea(unittest.TestCase):
 
         def until(r):
             if not at and r.fisher.throws >= 1:
-                v.w.add_mob("husk crab").hits = 50_000
+                v.brings_up("husk crab").hits = 50_000
                 at.append((v.clock.monotonic(), v.w.m["throws"]))
             return bool(at) and v.clock.monotonic() - at[0][0] > 20
         v.sail(200, until=until)
@@ -521,7 +526,7 @@ class AtSea(unittest.TestCase):
 
         def until(r):
             if not up and r.fisher.throws >= 2:
-                v.w.add_mob("husk crab").hits = 50_000
+                v.brings_up("husk crab").hits = 50_000
                 up.append(v.w.t)
             if len(up) == 1 and v.w.t - up[0] > 40:
                 up.append(len(said))
@@ -543,7 +548,7 @@ class AtSea(unittest.TestCase):
 
         def until(r):
             if not up and r.fisher.throws >= 2:
-                m = v.w.add_mob("husk crab")
+                m = v.brings_up("husk crab")
                 m.hits = 2_000
                 v.w.send(P.says(v.w.player.serial, "Logan Wolf", "(Harvest Aspect 2,500.0/2500 xp)"))
                 up.append(v.w.t)
@@ -704,25 +709,37 @@ class AtSea(unittest.TestCase):
                     r._stow_under_way()
                     self.assertEqual(len(calls), 1)
 
-    def test_what_stands_ashore_is_not_fought(self):
-        """User 2027-01-02: "the runner is fighting a mob on land which it should not do": a gargoyle on a beach at z -2."""
+    def test_only_what_our_net_brought_up_is_fought(self):
+        """User 2027-01-02: "if a mob didn't spawn from our fishing net we don't need to fight it". Each first seen: with the game's line
+        just before or after it, long after one, far off, and aboard."""
         v = Voyage()
         r = v.sail(0)
-        r._water.tiles[v.w.y + 6, v.w.x + 6] = False
         w = r.io.poll()[0]["world"]
         me, own = loop_ocean.combat._serial(w["self"]["serial"]), v.w.sc["ship"]["serial"]
-        sx, sy = w["self"]["x"], w["self"]["y"]
-        mob = {"graphic": 0x0004, "name": "a gargoyle", "notoriety": 3, "hits": 72, "hits_max": 100, "z": -2, "flags": 0}
-        try:
-            for dx, dy, aboard, fought in ((0, 0, False, False), (-4, 0, False, True), (0, 0, True, True)):
-                x, y = v.w.x + 6 + dx, v.w.y + 6 + dy
-                boats = {k: {**b, "passengers": [*(b.get("passengers") or ()), *(["0x00000999"] if aboard else [])]} for k, b in w["boats"].items()}
-                boats.setdefault(f"0x{own:08X}", {"passengers": ["0x00000999"] if aboard else []})
-                seen = {**w, "boats": boats, "mobiles": {"0x00000999": {**mob, "x": x, "y": y}}}
-                with self.subTest(at=(x - sx, y - sy), aboard=aboard):
-                    self.assertEqual(r._pick_fight_target(seen, me, own, 0.0, s_xy=(sx, sy)) is not None, fought)
-        finally:
-            r._water.tiles[v.w.y + 6, v.w.x + 6] = True
+        sx, sy, K = w["self"]["x"], w["self"]["y"], "0x00000999"
+        boat = next(iter(w["boats"].values()), {})
+        t = v.clock.monotonic()
+        for line, dx, aboard, fought in ((-0.4, 5, False, True), (0.3, 5, False, True), (-46.0, 8, False, False), (0.0, 18, False, False),
+                                         (None, 8, False, False), (None, 1, True, True)):
+            with self.subTest(line=line, dx=dx, aboard=aboard):
+                r._met, r._looked_t, r.target_spot = {}, t - 0.2, (sx, sy)
+                r._emerged.clear()
+                if line is not None:
+                    r._emerged.append(t + line)
+                mob = {"graphic": 47, "name": "a reaper", "notoriety": 3, "hits": 80, "hits_max": 100, "z": -5, "flags": 0, "x": sx + dx, "y": sy}
+                seen = {**w, "boats": {f"0x{own:08X}": {**boat, "passengers": [K] if aboard else []}}, "mobiles": {K: mob}}
+                r._pick_fight_target(seen, me, own, t)
+                near = {**seen, "mobiles": {K: {**mob, "x": sx + min(dx, 8)}}}
+                self.assertEqual(r._pick_fight_target(near, me, own, t + 60.0) is not None, fought)
+                r.phase = "fish"
+                r._pick_fight_target(near, me, own, t + 60.0, hurt=True)
+                self.assertEqual(r.target_spot is not None, fought)         # not fought, it is sailed away from
+
+    def test_the_game_says_when_a_net_brings_something_up(self):
+        v = Voyage(spots=[(0, 0)])
+        v.w.sc["spots"]["spawn_p"] = 1.0
+        r = v.sail(200, until=lambda r: r.phase == "fight")
+        self.assertEqual((r.phase, len(r._emerged) > 0), ("fight", True))
 
     def test_a_patrol_goes_where_a_route_leads(self):
         """Live 2027-01-02 00:18:38, off Anchor's Rest: all but the water behind the wall west of the bay was searched already."""

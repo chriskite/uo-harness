@@ -23,6 +23,7 @@ import random
 import re
 import sqlite3
 import sys
+from collections import deque
 from dataclasses import replace
 
 import numpy as np
@@ -80,6 +81,7 @@ TERMITE_S = 6.0                   # Hull lost this soon after a termite was abou
 PASS_COST_S = 1.5                 # a second in reach, in seconds of sailing
 REPOSE_MAX = 2                    # a spot is moved round this often for ships that come near, then left
 PATROL_DISTS = (90, 180, 280, 400)
+EMERGED_S, EMERGED_R = 1.5, 14     # a net's monsters are first seen within half a second of the game's line and 13 tiles (157 of 157)
 NO_LEG_S = 20.0                  # with no patrol leg to sail for this long the Seer is told
 PATROL_START_S = 15.0             # a leg costs this on top of its sailing: a turn, and the searches that see it
 ESCAPE_DISTS = (40, 56, 76, 110, 160)
@@ -212,6 +214,9 @@ class OceanLoop(FishingLoop):
         self._spot_goal: tuple[int, int] | None = None                  # where we lie to fish target_spot
         self._empty: tuple[tuple[int, int] | None, int] = (None, 0)     # (spot, times we lay there with nothing in reach)
         self._houses: dict[str, tuple[int, int, frozenset]] = {f"wall {i}": wall for i, wall in enumerate(SERVER_WALLS)}        # houses seen that stand in the water
+        self._emerged: deque[float] = deque(maxlen=8)        # when a throw last brought something up
+        self._met: dict[str, tuple[float, float, bool]] = {}    # mobile -> (the look before, the first look at it, near him then)
+        self._looked_t = -math.inf
         self._no_leg_t: float | None = None      # since when no patrol leg was to be had
         self._waters: Waters | None = None
         self._berths: list[tuple[dict, tuple[int, int]]] = []
@@ -287,6 +292,8 @@ class OceanLoop(FishingLoop):
                                 self._guarded_docks.add(did)
                             except boat_dock.DockError:
                                 pass
+            if "emerges from the water" in (e.get("text") or ""):
+                self._emerged.append(self.clock())
             if e.get("ev") == "speech_heard":
                 raw = (e.get("text") or "").strip()
                 low = raw.lower()
@@ -334,14 +341,32 @@ class OceanLoop(FishingLoop):
             self._keep_log(KEEP_LOG_WAIT_MS)
         return res
 
+    def _note_mobs(self, world: dict, now: float) -> None:
+        """Which monsters our own net brought up: new in view, near him, as the game says so."""
+        me = world.get("self") or {}
+        for k, m in (world.get("mobiles") or {}).items():
+            if k not in self._met and m.get("x") is not None and me.get("x") is not None:
+                self._met[k] = self._looked_t, now, ocean_cheb((me["x"], me["y"]), (m["x"], m["y"])) <= EMERGED_R
+        self._looked_t = now
+
+    def _ours(self, k: str) -> bool:
+        before, seen, near = self._met.get(k, (0.0, 0.0, False))
+        return near and any(before - EMERGED_S <= t <= seen + EMERGED_S for t in self._emerged)
+
     def _pick_fight_target(self, w, me, own_ser, now, **kw):
-        """Nothing that stands ashore: it can't be looted, and keeps the ship there (live 2027-01-02 01:09:35 and 01:18:20: a
-        gargoyle on a beach as low as our deck for five minutes, and a troll that healed as fast as he shot it)."""
-        water, aboard = self._water.tiles, ((w.get("boats") or {}).get(f"0x{own_ser or 0:08X}") or {}).get("passengers") or ()
+        """Only what our net brought up, and what has come aboard (user 2027-01-02: "if a mob didn't spawn from our fishing net we don't
+        need to fight it": a gargoyle on a beach, a troll and a reaper had held the ship for five, four and eight minutes)."""
+        self._note_mobs(w, now)
+        aboard = ((w.get("boats") or {}).get(f"0x{own_ser or 0:08X}") or {}).get("passengers") or ()
         mobs = w.get("mobiles") or {}
-        at_sea = {k: m for k, m in mobs.items() if k in aboard or m.get("x") is None or m.get("y") is None
-                  or not (0 <= m["y"] < water.shape[0] and 0 <= m["x"] < water.shape[1]) or water[m["y"], m["x"]]}
-        return super()._pick_fight_target(w if len(at_sea) == len(mobs) else {**w, "mobiles": at_sea}, me, own_ser, now, **kw)
+        ours = {k: m for k, m in mobs.items() if k in aboard or self._ours(k)}
+        found = super()._pick_fight_target({**w, "mobiles": ours}, me, own_ser, now, **kw)
+        if found is None and kw.get("hurt") and self.phase == "fish" and self.target_spot is not None:
+            other = fc.pick_sea_target(w, me, own_ship_serial=own_ser)
+            if other is not None:
+                log(f"{other[2]}, not from our net, hurts him: leaving Fishing Spot {self.target_spot[0]},{self.target_spot[1]}")
+                self._abandon_spot()
+        return found
 
     def _organize_loot(self, world: dict, me: int) -> int:
         """At a Fishing Spot the loot stays in the pack, for the Hold is filled on the way to the next one (user 2027-01-01: it took
