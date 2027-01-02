@@ -31,6 +31,8 @@ import uomap
 CELL = 4                          # tiles per nav cell (4x4 = 16 tiles)
 OCEAN_X_MAX = 4736                # 592 * 8 (east water edge ends at x=4733)
 OCEAN_Y_MAX = 4128                # 516 * 8 (covers Winter Harbor y=108 through Tidal Tomb y=3727+)
+NORTH_SEAM_Y = 30                 # a ship whose middle comes to this row is carried to y 6111, into a sea this map has not (four crossings,
+                                  # live 2027-01-02 02:12:33-02:13:58)
 WRAP_WEST_X = 32                  # verified live wrap landing x=31
 WRAP_EAST_X = 4700                # verified live wrap trigger x=4699
 WRAP_WIDTH = WRAP_EAST_X - WRAP_WEST_X   # 4668 tiles
@@ -38,7 +40,7 @@ WRAP_THRESHOLD = WRAP_WIDTH // 2         # 2334 tiles
 
 CLEARANCE_CAP = 63                # max stored clearance in cells (63 * 4 = 252 tiles)
 HULL_ROOM = 4                     # of a cell's 16 tiles (OceanMap.for_hull)
-CACHE_VERSION = 2                 # 2: adds the routing graph
+CACHE_VERSION = 3                 # 2: adds the routing graph
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -267,7 +269,7 @@ def build_clearance_grid(root: str | None = None, cache_path: str | None = DEFAU
 
 def water_tiles(m: uomap.UoMap) -> np.ndarray:
     """Facet 0's open water by tile, `[y, x]` over OCEAN_Y_MAX x OCEAN_X_MAX: wet land or wet statics at z -5 with
-    nothing solid at ship height."""
+    nothing solid at ship height, and south of the north seam."""
     td = m.tiledata
     wet_land = np.zeros(max(16384, td.land_count), dtype=np.bool_)
     for lid in range(td.land_count):
@@ -301,6 +303,7 @@ def water_tiles(m: uomap.UoMap) -> np.ndarray:
     if g_block:
         is_blk = np.isin(sg, g_block) & (sz >= -10) & (sz <= 20)
         water[sy[is_blk], sx[is_blk]] = False
+    water[:NORTH_SEAM_Y + 1] = False
     return water
 
 

@@ -386,6 +386,15 @@ class TestOceanNavRealMap(unittest.TestCase):
         cls.om = ocean_nav.OceanMap.load()
         cls.load_ms = (time.perf_counter() - t0) * 1000.0
 
+    def test_no_way_leads_over_the_north_seam(self):
+        """Live 2027-01-02 02:12:33: at y 30 the server carried the ship to y 6111, off the map, on the way to Outpost."""
+        self.assertFalse(self.om.tiles[:31].any())
+        self.assertTrue(self.om.tiles[40, 4176])
+        for start, goal in (((4193, 45), (3092, 573)), ((4208, 92), (3092, 573)), ((4121, 43), (4400, 60))):
+            path = self.om.route(start, goal, allow_wrap=True, min_clearance=2)
+            self.assertIsNotNone(path)
+            self.assertGreater(min(y for _, y in path), 36)
+
     def test_all_seeded_friendly_dockmasters_have_a_route_from_open_sea(self):
         dms = dockmasters.load_seed()
         self.assertGreaterEqual(len(dms), 29)

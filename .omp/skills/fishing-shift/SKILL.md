@@ -51,6 +51,11 @@ Map the user's shift instructions to `loop_ocean.py` flags (the full list: `pyth
 
 ## 3. Dispatch & supervision
 
+**Never leave the ship lying at sea without a runner.** (2027-01-02 02:13:32: stopped and sailed back by hand, she lay off
+Winter Harbor with nobody at the helm; an NPC ship was alongside within a minute, Logan dead and the ship sunk in two.)
+To swap in a fix, write, test and pull it while the old runner sails on, then `stop` and `run` in one command. When the
+runner can't go on, start it again the moment the ship is back in waters it knows, in the same command that sails her there.
+
 Spawn one `task` with `agent: "overseer"`, name `SeerLoganWolf`, passing Logan's current status, the exact `ctl run
 fishing` command, and the reporting contract:
 - **After each run** read the task's end (`ctl wait`): its `tail` holds the runner's last log line, `fishing
