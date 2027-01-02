@@ -15,7 +15,7 @@ NET_GP = 8_000.0
 DOUBLOON_GP = 0.91              # the lowest offer to buy them, user 2027-01-01
 CASTAWAY_GP = 20_000.0          # a delivered one's contract or upgrade, [INFERENCE]: the good ones sell for 5-40 times this
 CONTRACT_GP = 20_000.0          # a crew contract in Pending Salvage, [INFERENCE] (user 2027-01-01)
-UPGRADE_GP = 40_000.0           # a ship upgrade in Pending Salvage, [INFERENCE] (user 2027-01-01)
+UPGRADE_GP = 50_000.0           # a ship upgrade in Pending Salvage (user 2027-01-02; they are offered at 5,000 to 355,000, know 17546)
 SALVAGE_RATE = 10.0             # average Pending Salvage gold/s (~1.8 castaways an hour at 20k each)
 CRATE_GP = 250.0                # a Shipping Crate costs (docs/BOATING.md)
 TNG_STOP_S = 80.0               # Touch-and-Go at a guarded pier: lie to, crate, Dock Ship, 60 s cooldown, launch & startup
@@ -167,6 +167,7 @@ class BankPlan:
     crate_at: float             # Hold gold from which a Shipping Crate stop pays
     tng_at: float               # Hold + Pending Salvage gold from which a Touch-and-Go dock & relaunch pays
     salv_inc_at: float          # Pending Salvage gold from which upgrading a Crate stop to Touch-and-Go pays
+    salv_at: float              # Pending Salvage gold from which a Touch-and-Go pays whatever the Hold has in it
 
 
 def _stop_threshold(earn_gp_s: float, cost_gp: float, loss_per_s: float, left_s: float) -> float:
@@ -199,7 +200,8 @@ def plan_bank(
     salv_rate: float = SALVAGE_RATE,
 ) -> BankPlan:
     """Two-operator renewal-reward stopping rule over `crate` (Shipping Crate at nearest friendly dock: banks Hold, leaves
-    Pending Salvage at risk) and `tng` (Crate + Dock Ship + 60 s relaunch at nearest guarded dock: locks in both)."""
+    Pending Salvage at risk) and `tng` (Crate + Dock Ship + 60 s relaunch at nearest guarded dock: locks in both). A crate
+    saves no Pending Salvage, so that pays for a `tng` by itself too, with an empty Hold (live 2027-01-02 03:11:27)."""
     total_rate = rate + salv_rate
     c_crate = (CRATE_GP + total_rate * crate_detour_s) if crate_detour_s < math.inf else math.inf
     crate_fee = CRATE_GP if hold_val > 0 else 0.0
@@ -210,7 +212,10 @@ def plan_bank(
     tng_at = _stop_threshold(total_rate, c_tng, loss_per_s, left_s)
     salv_inc_at = _stop_threshold(salv_rate, dc, loss_per_s, left_s)
 
+    salv_at = _stop_threshold(salv_rate, c_tng, loss_per_s, left_s)
+
     want_crate = hold_val >= crate_at
-    want_tng = salv_val > 0 and (hold_val + salv_val) >= tng_at and (not want_crate or salv_val >= salv_inc_at)
+    want_tng = salv_val > 0 and (salv_val >= salv_at or (hold_val + salv_val) >= tng_at and (
+        not want_crate or salv_val >= salv_inc_at))
     action = "tng" if want_tng else ("crate" if want_crate else None)
-    return BankPlan(action=action, crate_at=crate_at, tng_at=tng_at, salv_inc_at=salv_inc_at)
+    return BankPlan(action=action, crate_at=crate_at, tng_at=tng_at, salv_inc_at=salv_inc_at, salv_at=salv_at)

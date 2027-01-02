@@ -120,6 +120,14 @@ class Banking(unittest.TestCase):
         pure = fb.plan_bank(0, 110_000, crate_detour_s=35.0, tng_detour_s=95.0, loss_per_s=fb.LOSS_SEEN_PER_S)
         self.assertEqual(pure.action, "tng")
 
+        # Salvage by itself, the Hold just emptied by a crate (live 2027-01-02 03:11:27, 45 minutes to go, a player ship 2 minutes
+        # before): one contract doesn't pay for the stop, two or an upgrade do; with no player ship about it takes more
+        for salvage, loss, action in ((fb.salvage_gp(1), fb.LOSS_SEEN_PER_S, None), (fb.salvage_gp(2), fb.LOSS_SEEN_PER_S, "tng"),
+                                      (fb.salvage_gp(0, 1), fb.LOSS_SEEN_PER_S, "tng"), (fb.salvage_gp(0, 1), fb.LOSS_PER_S, None),
+                                      (fb.salvage_gp(1, 1), fb.LOSS_PER_S, "tng")):
+            with self.subTest(salvage=salvage, loss=loss):
+                self.assertEqual(fb.plan_bank(0, salvage, 27.5, 87.5, loss, 2700.0, rate=48.3).action, action)
+
         # Right before the voyage ends at a dock anyway, finite-horizon cost suppresses a wasteful Touch-and-Go
         ending = fb.plan_bank(60_000, 60_000, crate_detour_s=40.0, tng_detour_s=100.0, loss_per_s=fb.LOSS_PER_S, left_s=180.0)
         self.assertIsNone(ending.action)

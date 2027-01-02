@@ -1216,6 +1216,7 @@ class OceanLoop(FishingLoop):
                 "at": round(plan.crate_at) if plan.crate_at < math.inf else None,
                 "tng_at": round(plan.tng_at) if plan.tng_at < math.inf else None,
                 "salv_inc_at": round(plan.salv_inc_at) if plan.salv_inc_at < math.inf else None,
+                "salv_at": round(plan.salv_at) if plan.salv_at < math.inf else None,
                 "mode": plan.action,
             }
         b = self._bank
@@ -1236,9 +1237,10 @@ class OceanLoop(FishingLoop):
         if can_tng and b.get("mode") == "tng":
             self._tng_planned = True
             tot_k = (b["aboard"] + b["salvage"]) / 1000
+            alone = b["salvage"] >= b["salv_at"]
             return (True, True,
-                    f"{b['salvage'] / 1000:.0f}k pending salvage, {tot_k:.0f}k at risk "
-                    f"(Touch-and-Go from {b['tng_at'] / 1000:.0f}k, dock {b['tng_dock_s']} s off)")
+                    f"{b['salvage'] / 1000:.0f}k pending salvage, {tot_k:.0f}k at risk (Touch-and-Go from "
+                    f"{b['salv_at' if alone else 'tng_at'] / 1000:.0f}k{' of it' if alone else ''}, dock {b['tng_dock_s']} s off)")
         self._tng_planned = False
         if b.get("at") is not None and b["aboard"] >= b["at"]:
             return True, False, f"{b['aboard'] / 1000:.0f}k gold's worth aboard (from {b['at'] / 1000:.0f}k a dock {b['dock_s']} s off pays)"
