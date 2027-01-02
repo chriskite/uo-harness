@@ -6,6 +6,7 @@ import math
 import os
 import sys
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -209,6 +210,15 @@ class PilotTest(unittest.TestCase):
                 moves = [c for c in boat.sent if c != "[Stop"]
                 self.assertEqual(moves[0], {(0, 1): "[Backward", (1, 1): "[BackwardRight", None: "[Backward"}[came])
                 self.assertTrue(act.arrived)
+
+    def test_in_a_flight_a_plan_is_given_up_only_for_one_that_is_much_better(self):
+        """Bow on for 20 s is the plan in hand: a way of 18.5 s is no reason to change it with a player ship after us."""
+        for fled, other_s, goes in ((False, 18.5, "[ForwardLeft"), (True, 18.5, "[Forward"), (True, 17.0, "[ForwardLeft")):
+            with self.subTest(fled=fled, other_s=other_s):
+                pilot, cost = Pilot(), {"[Forward": 20.0, "[ForwardLeft": other_s}
+                pilot.fled, pilot._plan = fled, ("[Forward", math.inf, "[Forward")
+                with mock.patch.object(pilot, "_weigh", lambda cmd, *a: (cost.get(cmd, 99.0), 1.6, cmd, [(0, 0), (0, -1)])):
+                    self.assertEqual(pilot._next((200, 200), 0, [(200, 80)], 2.0, None, (), False, 0.0), goes)
 
     def test_the_seam_of_the_map_is_no_move(self):
         pilot = Pilot()

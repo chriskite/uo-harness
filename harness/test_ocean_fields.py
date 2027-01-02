@@ -54,6 +54,17 @@ class Escapes(unittest.TestCase):
         self.assertEqual(w.flee((600, 600), [Chaser(640, 600, 6.5)], [], **kw).kind, "open")
         self.assertLess(w.open_water((600, 600), [Chaser(640, 600, 6.5)], tile_s=TILE_S).lasts_s, ENOUGH_S)
 
+    def test_with_a_slower_ship_alongside_it_is_still_open_water(self):
+        """Live 2027-01-01 21:14:25: a carrack at our side, and the ship set out for a dock 57 s off with her behind it."""
+        w, docks, kw = Waters(sea(w=700)), [({"name": "Quay"}, (1700, 600))], dict(tile_s=TILE_S)
+        for dx, dy in ((6, 1), (-6, 1), (0, 13)):
+            with self.subTest(at=(dx, dy)):
+                e = w.flee((1400, 600), [Chaser(1400 + dx, 600 + dy, 4.5)], docks, **kw)
+                self.assertEqual(e.kind, "open")
+                end = e.points[-1]
+                self.assertGreaterEqual(ocean_cheb(end, (1400 + dx, 600 + dy)), ocean_cheb(end, (1400, 600)))     # not past her
+        self.assertEqual(w.flee((1400, 600), [Chaser(1406, 601, 6.3)], docks, **kw).kind, "dock")      # no getting away from that one
+
     def test_the_dock_with_less_fire_on_the_way_beats_the_nearest(self):
         w = Waters(sea())
         near, far = {"name": "near"}, {"name": "far"}

@@ -99,6 +99,7 @@ LANDING_PAST = 5                        # tiles past the line he went home at, f
 # Water by the map that the server lets no ship over: (x, y, its tiles from there). Anchor's Rest: over the undersea passage between
 # the two buildings west of the bay (live 2027-01-01 21:23:44-21:24:32: each of 9 rows refused with the bow at 3720).
 SERVER_WALLS = ((3720, 597, frozenset((dx, dy) for dx in (-2, -1, 0) for dy in range(-13, 9))),)
+CLOSE_QUARTERS = 20.0                   # a player ship after us this near: ocean_pilot.INERTIA
 STUCK_S, STUCK_TILES = 6.0, 3         # under way for this long and no farther than this: she is stuck
 MAYDAY_EVERY_S = 15.0
 COMPASS = ("north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest")
@@ -211,6 +212,7 @@ class OceanLoop(FishingLoop):
         self._guards_at: tuple[int, int] | None = None  # where the town guards' protection began, while we are in it
         self._errand: int | None = None          # the castaway taken to his town's guard zone as the voyage's last thing
         self._errands_resumed = 0                # times a chase was over and he was still to be taken there
+        self._chaser_d = math.inf                # how near the nearest player ship after us is
         self._underway: tuple | None = None      # (where, since, till) she has been meant to sail and got nowhere
         self._mayday_t: float | None = None      # when the user was last called for a stuck ship with a player about
         self._attack_again_s = ATTACK_AGAIN_S[0]
@@ -558,6 +560,7 @@ class OceanLoop(FishingLoop):
         self._note_step(own_boat)
         chasers = self._chasers(world, pos, self._own_ser, now)
         fl = self._flight
+        self._chaser_d = min((ocean_cheb(pos, (c.x, c.y)) for c in chasers), default=math.inf)
         if chasers:
             self._hunted_t = now
         if self._wait is not None and self._wait_at_dock(pos, chasers, now):
@@ -1082,6 +1085,7 @@ class OceanLoop(FishingLoop):
         if self.phase == "to_spot" and self.route[-1] == self._spot_goal:
             final_arrival_r = SPOT_ARRIVAL_R if self._empty[0] != self.target_spot else 1.0
         self._note_underway(pos, now)
+        self.helm.fled = self._flight is not None and self._flight.kind == "open" and self._chaser_d <= CLOSE_QUARTERS
         act = self.helm.step(pos, int((boat or {}).get("facing") or 0), self.route[self.route_idx:],
                              arrival_r=final_arrival_r, final=last, room=self._hull_room,
                              foes=self.foes if self._lure is None or self._lure.stage == "round" else [],

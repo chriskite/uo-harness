@@ -34,6 +34,9 @@ HORIZON_S = 4.5
 ENDS_S = (2.6, 3.5)               # the second command may end here too: played only to the end, a turn sooner than that
                                   # would be worth waiting for
 SWITCH_S = 0.3                    # what another plan than the one in hand has to gain
+INERTIA = 0.1                     # and in a flight this share of what the plan in hand still takes, a minute of it at most (user
+                                  # 2027-01-01: "choice inertia, where another choice has to be some percentage better for us to
+                                  # switch to it"). Lost of 312 simulated fights at 0 / 5 / 10 / 20 / 50 %: 5, 6, 2, 26, 35
 SHUT_S = 4.0                      # a way that runs into something costs this
 STALL_S = 1.1                     # a command with no tile sailed this long after it was refused
 AWAY_S = 1.0
@@ -143,6 +146,7 @@ class Pilot:
         self.stall_count = 0
         self.boxed_t: float | None = None       # since when there has been no tile to move to
         self.look = Look()
+        self.fled = False                       # running from a player ship: a plan in hand is not given up for a trifle
         self._try: str | None = None            # a command under way that nothing we know of has room for
         self._tried: dict[tuple, float] = {}    # such a command the server refused here -> not again before. No word on the way once one opens
         self._came: int | None = None           # the world direction of the last tile sailed
@@ -343,8 +347,9 @@ class Pilot:
             c, hold, then, track = self._weigh(cmd, facing, ahead, near, free, foes)
             if plan is not None and cmd == plan[0]:
                 kept = self._weigh(cmd, facing, ahead, near, free, foes, (min(plan[1] - now, HOLDS_S[-1]),), plan[2])[:3]
-                if kept[0] - SWITCH_S < c:
-                    c, hold, then = kept[0] - SWITCH_S, kept[1], kept[2]
+                stay = max(SWITCH_S, INERTIA * min(kept[0], 60.0)) if self.fled else SWITCH_S
+                if kept[0] - stay < c:
+                    c, hold, then = kept[0] - stay, kept[1], kept[2]
             ways[cmd] = track
             if best is None or c < best[0]:
                 best = c, cmd, hold, then

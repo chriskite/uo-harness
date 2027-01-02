@@ -114,15 +114,15 @@ class Waters:
         dx = np.abs(self._x - x)
         return np.maximum(np.minimum(dx, np.abs(WRAP_WIDTH - dx)) if self.om.wraps else dx, np.abs(self._y - y))
 
-    def _theirs(self, start: int, chasers) -> np.ndarray:
-        """Seconds until the first of `chasers` has each node under her guns."""
+    def _theirs(self, start: int, chasers, reach: float = GUN_R) -> np.ndarray:
+        """Seconds until the first of `chasers` has each node within `reach`, under her guns."""
         out = np.full(len(self.g.adj), np.inf, dtype=np.float32)
         for c in chasers:
             way, n = self._off(c.x, c.y), self.node(c.x, c.y)
             # (a guess that lies on land, or on a lake, is somewhere near there on our water: as the crow flies, then)
             if n and self.g.comp[n] == self.g.comp[start]:
                 way = np.maximum(way, (self.blocks(n) - 1) * BLOCK_TILES)
-            out = np.minimum(out, np.maximum(0.0, way - GUN_R) / c.tps)
+            out = np.minimum(out, np.maximum(0.0, way - reach) / c.tps)
         self._last = start, out
         return out
 
@@ -200,8 +200,13 @@ class Waters:
         way, where the ship is docked and all is safe. However long that way is: asking for a hull good for the fire on it,
         and running for open water otherwise, lost half as many ships again (docs/FISHING_AI.md, Phase 4). `on`: the flight
         we are on."""
+        slower = all(c.tps * tile_s <= SLOWER for c in chasers)
         away = self.open_water(pos, chasers, tile_s=tile_s, avoid=avoid, on=on)
-        if away is not None and away.lasts_s >= ENOUGH_S and all(c.tps * tile_s <= SLOWER for c in chasers):
+        if slower and (away is None or away.lasts_s < ENOUGH_S) and any(ocean_cheb(pos, (c.x, c.y)) <= GUN_R + BLOCK_TILES for c in chasers):
+            # under the guns of a slower ship already there is no water we have to ourselves, but what is away from her: each
+            # second of it is a gain, where a dock is a minute under fire (live 2027-01-01 21:14:25; user: open water from slow ones)
+            away = self.open_water(pos, chasers, tile_s=tile_s, avoid=avoid, on=on, gun_r=0.0) or away
+        if away is not None and away.lasts_s >= ENOUGH_S and slower:
             return away
         return self.harbour(pos, chasers, docks, tile_s=tile_s, on=on) or away
 
@@ -247,13 +252,13 @@ class Waters:
         on = np.array(way[1:])
         return theirs[on] - np.maximum(off[on], BLOCK_TILES * (np.arange(1, len(way)) - 0.5)) * tile_s
 
-    def open_water(self, pos, chasers, *, tile_s: float, avoid=(), on: Escape | None = None) -> Escape | None:
+    def open_water(self, pos, chasers, *, tile_s: float, avoid=(), on: Escape | None = None, gun_r: float = GUN_R) -> Escape | None:
         """The way to where we stay ahead longest with the most of our own water beyond. `avoid`: (x, y, radius) of
         other ships to keep clear of at its end. None: nowhere we are first."""
         start = self.node(*pos)
         if start == 0:
             return None
-        theirs, off, block_s = self._theirs(start, chasers), self._off(*pos), BLOCK_TILES * tile_s
+        theirs, off, block_s = self._theirs(start, chasers, gun_r), self._off(*pos), BLOCK_TILES * tile_s
         reach = self.blocks(start, theirs=theirs, off=off, tile_s=tile_s, most=int(ENOUGH_S / block_s) + 1)
         got = np.flatnonzero(reach < FAR)
         if len(got) < 2:
