@@ -741,6 +741,14 @@ class AtSea(unittest.TestCase):
         r = v.sail(200, until=lambda r: r.phase == "fight")
         self.assertEqual((r.phase, len(r._emerged) > 0), ("fight", True))
 
+    def test_a_spot_on_the_way_brings_us_nearer(self):
+        """User 2027-01-02: "supposed to be taking a castaway to Terran but it's actually working its way away from Terran"."""
+        r = Voyage().sail(0)
+        pos, town = OPEN, (OPEN[0], OPEN[1] + 250)
+        for spot, on_the_way in (((0, 100), True), ((40, 60), True), ((0, -60), False), ((-60, 0), False), ((60, -10), False)):
+            with self.subTest(spot=spot):
+                self.assertEqual(r._detour_s(pos, (OPEN[0] + spot[0], OPEN[1] + spot[1]), town) < math.inf, on_the_way)
+
     def test_a_patrol_goes_where_a_route_leads(self):
         """Live 2027-01-02 00:18:38, off Anchor's Rest: all but the water behind the wall west of the bay was searched already."""
         v = Voyage(start=(3800 - OPEN[0], 582 - OPEN[1]))

@@ -82,6 +82,7 @@ PASS_COST_S = 1.5                 # a second in reach, in seconds of sailing
 REPOSE_MAX = 2                    # a spot is moved round this often for ships that come near, then left
 PATROL_DISTS = (90, 180, 280, 400)
 EMERGED_S, EMERGED_R = 1.5, 14     # a net's monsters are first seen within half a second of the game's line and 13 tiles (157 of 157)
+NEARER_S = 5.0                    # a spot on the way to a dock or a town leaves at least this much less of it
 NO_LEG_S = 20.0                  # with no patrol leg to sail for this long the Seer is told
 PATROL_START_S = 15.0             # a leg costs this on top of its sailing: a turn, and the searches that see it
 ESCAPE_DISTS = (40, 56, 76, 110, 160)
@@ -1431,12 +1432,14 @@ class OceanLoop(FishingLoop):
 
     def _detour_s(self, pos, spot, toward) -> float:
         """Seconds `spot` costs on the way from `pos` to `toward`, all by water: a spot over a headland is not on the way,
-        and where the way leads round one the spots along it are."""
+        and where the way leads round one the spots along it are. inf for one that brings us no nearer: each priced from where we
+        are, a row of short detours led away from the town for good (user 2027-01-02: with a castaway for Terran aboard, from 248
+        tiles off it to 780 in 35 minutes)."""
         waters, _ = self._sea()
-        straight = waters.sail_s(pos, toward, self._tile_s)
-        if straight == math.inf:
+        straight, left = waters.sail_s(pos, toward, self._tile_s), waters.sail_s(spot, toward, self._tile_s)
+        if straight == math.inf or left > straight - NEARER_S:
             return math.inf
-        return max(0.0, waters.sail_s(pos, spot, self._tile_s) + waters.sail_s(spot, toward, self._tile_s) - straight) + LIE_TO_S
+        return max(0.0, waters.sail_s(pos, spot, self._tile_s) + left - straight) + LIE_TO_S
 
     def _detour_pays(self, stop: brain.Stop, detour_s: float) -> bool:
         st, now = self._last_st, self.clock()
