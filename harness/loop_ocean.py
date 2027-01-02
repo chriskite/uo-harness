@@ -83,6 +83,9 @@ TERMITE_S = 6.0                   # Hull lost this soon after a termite was abou
 PASS_COST_S = 1.5                 # a second in reach, in seconds of sailing
 REPOSE_MAX = 2                    # a spot is moved round this often for ships that come near, then left
 PATROL_DISTS = (90, 180, 280, 400)
+BOSS_RE = re.compile(r"^\[(?:mini )?boss\]$", re.I)     # what the server says over one as it comes into view, with its name
+BOSS_R, BOSS_S = 60.0, 1200.0     # no spot this near where one was last seen, for this long: it comes after the ship, at 3-4 tiles a
+                                  # second (The Insatiable Maw, 2027-01-02 03:58:30-03:58:42)
 EMERGED_S, EMERGED_R = 1.5, 14     # a net's monsters are first seen within half a second of the game's line and 13 tiles (157 of 157)
 NEARER_S, NEARER_SHARE = 5.0, 0.5    # a spot on the way to a dock or a town leaves at least this much less of it, and as much of the
                                   # sailing to it as this is way made good
@@ -222,6 +225,8 @@ class OceanLoop(FishingLoop):
         self._spot_goal: tuple[int, int] | None = None                  # where we lie to fish target_spot
         self._empty: tuple[tuple[int, int] | None, int] = (None, 0)     # (spot, times we lay there with nothing in reach)
         self._houses: dict[str, tuple[int, int, frozenset]] = {f"wall {i}": wall for i, wall in enumerate(SERVER_WALLS)}        # houses seen that stand in the water
+        self._boss_ids: dict[str, str] = {}      # mobile -> its name, of the bosses that came into view
+        self._bosses: dict[str, tuple[int, int, float]] = {}        # a boss of the sea -> where and when it was last seen
         self._emerged: deque[float] = deque(maxlen=8)        # when a throw last brought something up
         self._met: dict[str, tuple[float, float, bool]] = {}    # mobile -> (the look before, the first look at it, near him then)
         self._looked_t = -math.inf
@@ -301,6 +306,8 @@ class OceanLoop(FishingLoop):
                                 self._guarded_docks.add(did)
                             except boat_dock.DockError:
                                 pass
+            if BOSS_RE.match(e.get("text") or "") and e.get("serial") is not None:
+                self._boss_ids[f"0x{combat._serial(e['serial']):08X}"] = e.get("name") or "a boss"
             if "emerges from the water" in (e.get("text") or ""):
                 self._emerged.append(self.clock())
             if e.get("ev") == "speech_heard":
@@ -503,6 +510,7 @@ class OceanLoop(FishingLoop):
                     hazards.append(Hazard(x, y, radius=RING_R + min(spread, 30.0) / 3, weight=REGION_W, hard=False,
                                           kind="npc_region"))
         hazards += [Hazard(f.x, f.y, radius=RING_R, weight=RING_W, hard=False, kind="npc_ship") for f in foes]
+        self._note_bosses(world, pos, now, foes, hazards)
         for x, y in self._players_on_water(world, own_ser):
             players.append((x, y))
             hazards.append(Hazard(x, y, radius=lf.PLAYER_SPOT_AVOID_R, weight=120.0, hard=False, kind="player_unknown"))
@@ -512,6 +520,39 @@ class OceanLoop(FishingLoop):
             hazards.append(Hazard(x, y, radius=lf.PLAYER_SPOT_AVOID_R, weight=140.0, hard=False, kind="player_recent"))
         gump = fs.find_spyglass_gump(world)
         return fs.parse_spyglass_gump(gump) if gump is not None else None, hazards, players
+
+    def _note_bosses(self, world: dict, pos, now: float, foes: list[Foe], hazards: list[Hazard]) -> None:
+        """A boss in view is kept clear of as a hostile ship is, and where it was, by the Spyglass or our own eyes, for a while after.
+        Live 2027-01-02 03:58:04 the runner sailed right over The Insatiable Maw (100,000 hits) and fished beside it till a quarter of
+        the Hull was gone."""
+        mobs, seen = world.get("mobiles") or {}, {}
+        for k, name in list(self._boss_ids.items()):
+            m = mobs.get(k) or {}
+            if m.get("hits") == 0:
+                del self._boss_ids[k]
+                self._bosses.pop(name, None)
+            elif m.get("x") is not None:
+                seen[name] = m["x"], m["y"], now
+                foes.append(Foe(m["x"], m["y"], name=name))
+        for tr in self.belief.tracks.values():
+            if tr.kind == "boss" and tr.name not in seen and tr.spread() <= BOSS_R / 2:
+                seen[tr.name] = *map(round, tr.mean()), now - (self.wall() - tr.t)
+        for name, (x, y, t) in seen.items():
+            if name not in self._bosses:
+                log(f"{name} at {x},{y}, {ocean_cheb(pos, (x, y))} tiles off: clear of it")
+                self._juncture("boss_seen", "info", f"{name} at {x},{y}", pos=[x, y], name=name)
+            self._bosses[name] = x, y, t
+        self._bosses = {name: b for name, b in self._bosses.items() if now - b[2] <= BOSS_S}
+        hazards += [Hazard(x, y, radius=BOSS_R, weight=RING_W, hard=False, kind="npc_region") for x, y, _ in self._bosses.values()]
+        if self.target_spot is not None and self._near_boss(self.target_spot):
+            log(f"leaving Fishing Spot {self.target_spot[0]},{self.target_spot[1]}: a boss is near it")
+            self._abandon_spot()
+
+    def _near_boss(self, xy) -> bool:
+        return any(ocean_dist(xy, (x, y)) <= BOSS_R for x, y, _ in self._bosses.values())
+
+    def _near_player_hazard(self, xy, hazards) -> bool:
+        return super()._near_player_hazard(xy, hazards) or self._near_boss(xy)
 
     def _open_under(self, multi: int, pos) -> None:
         """Where the ship lies is water, whatever the map says: on a tile it has as land no move would fit, and she would lie
@@ -1507,7 +1548,7 @@ class OceanLoop(FishingLoop):
                 tracks.remove(tr)               # two spots may be as far off as each other: a track for each
             if arrow is not None and abs(ocean_cheb(origin, arrow) - r.distance) <= 2 and ocean_dist(arrow, at) <= 2.0 * spread + 8.0:
                 at, spread, tracked, arrow = arrow, 0.0, arrow, None
-            if far_side(at[1]) or any(ocean_dist(at, p) <= 28.0 for p in recent_spots):
+            if far_side(at[1]) or self._near_boss(at) or any(ocean_dist(at, p) <= 28.0 for p in recent_spots):
                 continue
             if any(ocean_dist(at, (hz.x, hz.y)) < lf.PLAYER_SPOT_AVOID_R for hz in players) or \
                     any(ocean_dist(at, (hz.x, hz.y)) < WATCH_R for hz in watched):

@@ -749,6 +749,52 @@ class AtSea(unittest.TestCase):
             with self.subTest(spot=spot):
                 self.assertEqual(r._detour_s(pos, (OPEN[0] + spot[0], OPEN[1] + spot[1]), town) < math.inf, on_the_way)
 
+    def boss(self, v, dx, dy):
+        """The Insatiable Maw in the water (dx, dy) from our ship."""
+        m = v.w.add_mob("sea serpent")
+        m.x, m.y, m.hits = v.w.x + dx, v.w.y + dy, 100_000
+        v.w.send(P.mobile(m.serial, 0x2E6, m.x, m.y, -5, noto=6, flags=0), P.says(m.serial, "The Insatiable Maw", "[Mini Boss]"))
+        return m
+
+    def test_a_boss_is_kept_clear_of_and_the_spots_by_it(self):
+        """Live 2027-01-02 03:58:04: the runner sailed over The Insatiable Maw and fished 18 tiles from it."""
+        v, met, near = Voyage(spots=[(0, 0), (0, -50), (150, 0)]), [], []
+        v.w.sc["spots"]["spawn_p"] = 0.0
+
+        def until(r):
+            if not met and r.phase == "fish" and r.fisher.throws >= 1:
+                met.append((self.boss(v, 10, 10), v.clock.monotonic()))
+            if met and v.clock.monotonic() - met[0][1] > 12:
+                near.append(ocean_nav.ocean_cheb((v.w.x, v.w.y), (met[0][0].x, met[0][0].y)))
+            return bool(met) and r.stats.spots_fished >= 1 and v.clock.monotonic() - met[0][1] > 12
+        r = v.sail(300, until=until)
+        self.assertGreater(near[-1], 28)
+        self.assertGreater(r._char_xy(r.io.poll()[0], None)[0], OPEN[0] + 100)          # the far spot is fished, not the one 50 tiles off
+        x, y, seen = r._bosses["The Insatiable Maw"]
+        self.assertTrue(r._near_boss((x + 40, y)))
+        r._boss_ids.clear()
+        with mock.patch.object(r.belief, "tracks", {}):
+            r._note_bosses({"mobiles": {}}, (v.w.x, v.w.y), seen + loop_ocean.BOSS_S + 1, [], [])
+        self.assertFalse(r._near_boss((x + 40, y)))
+
+    def test_a_boss_on_the_spyglass_is_kept_clear_of_from_afar(self):
+        v = Voyage(spots=[(0, 0)])
+        r = v.sail(0)
+        pos, now, told, hazards = (v.w.x, v.w.y), v.clock.monotonic(), [], []
+        r._juncture = lambda kind, *a, **kw: told.append(kind)
+        r.belief._note_us(*map(float, pos), v.clock.time())
+        for i in range(4):
+            r.belief.scan([Sight("boss", "The Insatiable Maw", 120 - 10 * i, 0.0)], (pos[0] + 10.0 * i, float(pos[1])), v.clock.time(), full=False)
+            v.clock.sleep(6.0)
+        tr = next(t for t in r.belief.tracks.values() if t.kind == "boss")
+        with mock.patch.object(type(tr), "spread", lambda self: 5.0):
+            for _ in range(2):
+                r.target_spot = pos[0] + 110, pos[1] + 20
+                r._note_bosses({"mobiles": {}}, pos, now, [], hazards)
+        self.assertEqual((told, r.target_spot), (["boss_seen"], None))
+        self.assertTrue(hazards and r._near_player_hazard((pos[0] + 100, pos[1]), []))
+        self.assertFalse(r._near_player_hazard(pos, []))
+
     def test_a_patrol_goes_where_a_route_leads(self):
         """Live 2027-01-02 00:18:38, off Anchor's Rest: all but the water behind the wall west of the bay was searched already."""
         v = Voyage(start=(3800 - OPEN[0], 582 - OPEN[1]))
