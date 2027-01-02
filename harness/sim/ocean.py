@@ -225,6 +225,7 @@ class OceanWorld:
         self.turning = False
         self.g = {k: float(v) for k, v in sh["max"].items()}
         self.last_combat = -1e9
+        self.in_fray = False
         self.repair = None                  # (part, done at)
         self.repair_ready_t = 0.0
         self.fortune_until = self.fortune_ready = 0.0
@@ -556,13 +557,16 @@ class OceanWorld:
         self.send(boat_move(self.sc["ship"]["serial"], cs, d, self.facing, x, y, self._aboard()))
         self.after(cs * 0.01 + self.sc["ship"]["step_extra_s"], self._step, token)
 
+    def _enter_fray(self):
+        self.last_combat, self.in_fray = self.t, True
+
     def hurt_ship(self, part: str, n: float, by: str):
         if self.ashore is not None:
             return
         n = min(n, self.g[part])
         self.g[part] -= n
         self.m[f"{part}_lost"] += n
-        self.last_combat = self.t
+        self._enter_fray()
         if part == "hull":
             self.m["hull_lost_to"][by] = self.m["hull_lost_to"].get(by, 0) + round(n)
             self.m["min_hull"] = min(self.m["min_hull"], self.g["hull"] / self.sc["ship"]["max"]["hull"])
@@ -1031,7 +1035,7 @@ class OceanWorld:
 
     def hurt_mob(self, m: Mob, n: float):
         m.hits -= n
-        self.last_combat = self.t
+        self._enter_fray()
         if m.hits > 0:
             self.send(P.hits(m.serial, max(1, math.ceil(100 * m.hits / m.spec["hits"])), 100))
             return
@@ -1066,6 +1070,11 @@ class OceanWorld:
         pl, lo = self.player, self.sc["logan"]
         if pl.dead:
             return
+        if self.in_fray and self.ashore is None and self.t - self.last_combat >= self.sc["ship"]["fray_s"]:
+            self.in_fray = False
+            self._sys("We're clear of the fray!")
+            if fc.GUMP_SHIP_ABILITIES in self.hotbars:
+                self._bar_abilities()
         if self.t % lo["regen_s"] < 1.0 and pl.hits < pl.hits_max:
             self._heal(1)
         for m in list(self.mobs.values()):
@@ -1232,7 +1241,7 @@ class OceanWorld:
             if self.rng.random() < cfg["ball_hit_p"]:
                 part = self.rng.choice(("hull", "sails", "guns"))
                 loss[part] = loss.get(part, 0.0) + cfg["ball_damage"] * self.rng.uniform(0.5, 1.5)
-        self.last_combat = self.t
+        self._enter_fray()
         for part, n in loss.items():
             self.hurt_ship(part, n, "cannon")
 
@@ -1561,6 +1570,7 @@ class OceanWorld:
         sh, pl = self.sc["ship"], self.player
         self._halt()
         self.ashore, self.docked_t = k, self.t
+        self.in_fray = False
         self.m["castaways_home"] = self.m["castaways"]      # their contracts are out of the sea's reach
         self.repair, self.spying = None, False
         self.hotbars = set()

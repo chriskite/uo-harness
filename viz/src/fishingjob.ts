@@ -83,6 +83,27 @@ export function bankMeter(ai: FishingAi | undefined): Meter | null {
   };
 }
 
+/** Pending Salvage (crew contracts & ship upgrades), against the salvage needed for a guarded Touch-and-Go to pay. */
+export function salvageMeter(ai: FishingAi | undefined): Meter | null {
+  const b = ai?.bank;
+  if (!b?.salvage || b.salvage <= 0 || !b.tng_at) return null;
+  const aboard = b.aboard ?? 0;
+  const wantCrate = b.at != null && aboard >= b.at;
+  const need = Math.max(b.tng_at - aboard, wantCrate ? (b.salv_inc_at ?? 0) : 0);
+  const goal = Math.max(need, b.salvage);
+  const parts: string[] = [];
+  if (b.contracts) parts.push(`${b.contracts} contract${b.contracts === 1 ? "" : "s"}`);
+  if (b.upgrades) parts.push(`${b.upgrades} upgrade${b.upgrades === 1 ? "" : "s"}`);
+  const detail = parts.length > 0 ? ` (${parts.join(", ")})` : "";
+  const ready = b.mode === "tng" || need <= 0 || b.salvage >= need;
+  return {
+    label: "salvage",
+    text: need > 0 ? `${kGold(b.salvage)} / ${kGold(need)}` : `${kGold(b.salvage)} tng`,
+    title: `pending salvage${detail}, locked in only by Dock Ship; Touch-and-Go at guarded dock (${b.tng_dock_s ?? "?"} s away) pays at ${kGold(b.tng_at)} total`,
+    share: ready ? 1 : Math.min(1, b.salvage / goal),
+  };
+}
+
 /** The best Fishing Spots weighed, in gold a second with the way there, the one it goes to first marked. */
 export function spotMeters(ai: FishingAi | undefined): (Meter & { next: boolean })[] {
   const options = ai?.options ?? [];

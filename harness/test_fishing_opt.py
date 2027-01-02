@@ -153,8 +153,46 @@ class Store(unittest.TestCase):
     def test_an_empty_store_makes_a_plan_that_says_so(self):
         p = fo.plan(self.con, NOW, (4156, 1425))
         self.assertEqual((p["voyages"], p["best"], p["warnings"], p["skill"]), (0, [], [], None))
+        self.assertAlmostEqual(p["rate_gp_s"], round(fo.brain.RATE, 1))
         self.assertIn("0 voyages", fo.plan_text(p))
         self.assertEqual(fo.heat(self.con, NOW)["sectors"], [])
+
+    def test_live_rate_blends_completed_voyages_with_prior_and_stays_bounded(self):
+        import json
+        base = fo.live_rate(self.con, NOW)
+        self.assertAlmostEqual(base, fo.brain.RATE, places=3)
+
+        # Two brisk 1-hour voyages (28 nets, 50 kills each) pull r_earn up, but stay below RATE_BOUNDS[1]
+        for i in range(2):
+            t0 = NOW - (i + 1) * 7200
+            t1 = t0 + 3600
+            self.con.execute(
+                "INSERT INTO episodes(loop, t_start, t_end, data) VALUES('fishing', ?, ?, ?)",
+                (t0, t1, json.dumps({"duration_s": 3600.0, "spots": 35, "kills": 50, "serpents": 28, "special_nets": 28})),
+            )
+        fast = fo.live_rate(self.con, NOW)
+        self.assertGreater(fast, base + 4.0)
+        self.assertLessEqual(fast, fo.brain.RATE_BOUNDS[1])
+
+        # Pre-fix Hold-baseline spike (special_nets=40 with only 8 serpents) is capped at serpents
+        self.con.execute("DELETE FROM episodes")
+        self.con.execute(
+            "INSERT INTO episodes(loop, t_start, t_end, data) VALUES('fishing', ?, ?, ?)",
+            (NOW - 3600, NOW, json.dumps({"duration_s": 3600.0, "spots": 12, "kills": 14, "serpents": 8, "special_nets": 40})),
+        )
+        capped = fo.live_rate(self.con, NOW)
+        self.assertLess(capped, base)
+
+        # Market price updates for special fishing nets scale live_rate, and clamping respects RATE_BOUNDS
+        self.mem.price_record("special fishing net", 10_000, "discord")
+        self.assertGreater(fo.live_rate(self.con, NOW), capped)
+        for i in range(10):
+            t0 = NOW - (i + 2) * 4000
+            self.con.execute(
+                "INSERT INTO episodes(loop, t_start, t_end, data) VALUES('fishing', ?, ?, ?)",
+                (t0, t0 + 3600, json.dumps({"duration_s": 3600.0, "spots": 60, "kills": 90, "serpents": 60, "special_nets": 60})),
+            )
+        self.assertEqual(fo.live_rate(self.con, NOW), fo.brain.RATE_BOUNDS[1])
 
 
 @unittest.skipUnless(sea.OM is not None, "map0.uoo not installed")

@@ -28,7 +28,7 @@ import {
   type SpyglassHit,
   ghostHull,
 } from "./boating.ts";
-import { fishingPhase } from "./fishingjob.ts";
+import { bankMeter, fishingPhase, salvageMeter } from "./fishingjob.ts";
 import captured from "./fixtures/boating_gumps.json";
 import type { BeliefTrack, FisherState, Gump, Snapshot } from "./types.ts";
 
@@ -729,5 +729,30 @@ describe("ghostHull", () => {
     expect(ghostHull([100, 50, 2])).toEqual([94, 48, 106, 53]);
     expect(ghostHull([100, 50, 4])).toEqual([98, 44, 103, 56]);
     expect(ghostHull([100, 50, 6])).toEqual([95, 48, 107, 53]);
+  });
+});
+
+describe("salvageMeter", () => {
+  it(" stays hidden with no pending salvage and lights up when Touch-and-Go pays", () => {
+    expect(salvageMeter({ bank: { aboard: 40_000, salvage: 0, at: 116_000, tng_at: 190_000 } })).toBeNull();
+    const m1 = salvageMeter({
+      bank: { aboard: 90_000, salvage: 40_000, contracts: 2, at: 116_000, tng_at: 190_000, salv_inc_at: 55_000, tng_dock_s: 15, mode: null },
+    })!;
+    expect(m1.text).toBe("40k / 100k");
+    expect(m1.share).toBeCloseTo(0.4, 2);
+    expect(m1.title).toContain("2 contracts");
+
+    // Once Hold already clears the Crate bar, incremental salvage threshold governs upgrading to Touch-and-Go
+    const m2 = salvageMeter({
+      bank: { aboard: 170_000, salvage: 40_000, upgrades: 1, at: 116_000, tng_at: 190_000, salv_inc_at: 55_000, tng_dock_s: 15, mode: "crate" },
+    })!;
+    expect(m2.text).toBe("40k / 55k");
+    expect(m2.share).toBeLessThan(1);
+
+    const m3 = salvageMeter({
+      bank: { aboard: 140_000, salvage: 60_000, contracts: 1, upgrades: 1, at: 116_000, tng_at: 190_000, salv_inc_at: 55_000, tng_dock_s: 15, mode: "tng" },
+    })!;
+    expect(m3.share).toBe(1);
+    expect(bankMeter({ bank: { aboard: 140_000, at: 116_000, dock_s: 15 } })?.share).toBe(1);
   });
 });

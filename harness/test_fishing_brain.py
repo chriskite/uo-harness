@@ -97,6 +97,33 @@ class Banking(unittest.TestCase):
         self.assertEqual(fb.tour(s, [20.0], [[0]]), [0])
         self.assertEqual(fb.tour(s, [120.0], [[0]]), [])
 
+    def test_two_operator_banking_separates_crate_only_from_salvage_touch_and_go(self):
+        # Zero pending salvage never asks for a Touch-and-Go Dock Ship
+        p0 = fb.plan_bank(160_000, 0, crate_detour_s=40.0, tng_detour_s=100.0, loss_per_s=fb.LOSS_PER_S)
+        self.assertEqual(p0.action, "crate")
+
+        # Wary risk near a guarded dock: 1 contract (20k) is too small to pay the 60 s relaunch wait over a quick Crate,
+        # while 2 contracts + 1 upgrade (80k) upgrades the stop to Touch-and-Go
+        small = fb.plan_bank(75_000, 20_000, crate_detour_s=40.0, tng_detour_s=100.0, loss_per_s=fb.LOSS_SEEN_PER_S)
+        self.assertEqual(small.action, "crate")
+        big = fb.plan_bank(40_000, 80_000, crate_detour_s=40.0, tng_detour_s=100.0, loss_per_s=fb.LOSS_SEEN_PER_S)
+        self.assertEqual(big.action, "tng")
+
+        # Near an unguarded dock (40 s) but far from any guarded dock (350 s): 40k salvage takes the quick local Crate,
+        # while 100k salvage + 110k Hold pays the long guarded Touch-and-Go
+        far_small = fb.plan_bank(75_000, 40_000, crate_detour_s=40.0, tng_detour_s=350.0, loss_per_s=fb.LOSS_SEEN_PER_S)
+        self.assertEqual(far_small.action, "crate")
+        far_big = fb.plan_bank(110_000, 100_000, crate_detour_s=40.0, tng_detour_s=350.0, loss_per_s=fb.LOSS_SEEN_PER_S)
+        self.assertEqual(far_big.action, "tng")
+
+        # Pure salvage (Hold empty right after an opportunistic crate) triggers Touch-and-Go once salvage >= tng_at
+        pure = fb.plan_bank(0, 110_000, crate_detour_s=35.0, tng_detour_s=95.0, loss_per_s=fb.LOSS_SEEN_PER_S)
+        self.assertEqual(pure.action, "tng")
+
+        # Right before the voyage ends at a dock anyway, finite-horizon cost suppresses a wasteful Touch-and-Go
+        ending = fb.plan_bank(60_000, 60_000, crate_detour_s=40.0, tng_detour_s=100.0, loss_per_s=fb.LOSS_PER_S, left_s=180.0)
+        self.assertIsNone(ending.action)
+
 
 class Repairs(unittest.TestCase):
     EVEN = {"hull": 0.73, "sails": 0.66, "guns": 0.68}
@@ -123,6 +150,24 @@ class Repairs(unittest.TestCase):
         self.assertAlmostEqual(fb.fall_rate(0.0, 0.0), fb.FALL0)
         self.assertGreater(fb.fall_rate(60.0, 30.0), 1.5)
         self.assertLess(fb.fall_rate(0.0, 30.0), 0.2)
+
+    def test_pursuit_repairs_start_on_first_salvo_and_post_chase_clears_boarding_floor(self):
+        # First salvo (-11% Sails): default 0.7 threshold waits, active pursuit (0.35) starts the 11 s cast at once
+        gauges = {"hull": 92.0, "sails": 89.0, "guns": 94.0}
+        self.assertIsNone(fb.repair_first(gauges, self.EVEN, 70.0))
+        self.assertEqual(fb.repair_first(gauges, self.EVEN, 70.0, min_share=fb.HUNTED_REPAIR_SHARE), "sails")
+        # Full gauges while evading out of gun range never burn a repair kit (`0.7 * 11 >= 0.35 * 22` without the <97% guard)
+        full = {"hull": 100.0, "sails": 100.0, "guns": 100.0}
+        self.assertIsNone(fb.repair_first(full, {"hull": fb.FALL0, "sails": fb.FALL0, "guns": fb.FALL0}, 70.0,
+                                          min_share=fb.HUNTED_REPAIR_SHARE, under_fire=True))
+        self.assertIsNone(fb.repair_first({"hull": 95.0, "sails": 98.0, "guns": 99.0}, self.EVEN, 70.0,
+                                          min_share=fb.REPAIR_SHARE, under_fire=False))
+
+        # Post-carrack state (Hull 57%, Sails 72%, Guns 30%): Guns (< 45%) outrank routine Hull (< 85%)
+        self.assertEqual(fb.boarding_repair({"hull": 57.0, "sails": 72.0, "guns": 30.0}), "guns")
+        self.assertEqual(fb.boarding_repair({"hull": 57.0, "sails": 38.0, "guns": 30.0}), "sails")
+        self.assertIsNone(fb.boarding_repair({"hull": 44.0, "sails": 38.0, "guns": 30.0}))
+        self.assertIsNone(fb.boarding_repair({"hull": 57.0, "sails": 72.0, "guns": 52.0}))
 
 
 if __name__ == "__main__":
