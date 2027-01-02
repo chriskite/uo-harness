@@ -1,13 +1,19 @@
-"""Ocean navigability grid, East-West wrap A* router, ship avoidance & patrol (docs/FISHING_LOOP.md §6).
+"""Ocean navigability grid, A* router on the torus the sea is, ship avoidance & patrol (docs/FISHING_LOOP.md §6).
 
 Built on Outlands' read-only `map0.uoo` + tiledata (`harness/uomap.py`). Samples the entire
-playable ocean (x in [0, 4736), y in [0, 4128)) at 4x4-tile resolution, accounts for both
+ocean (x in [0, 4736), y in [0, 6144)) at 4x4-tile resolution, accounts for both
 ocean land tiles (WET, z=-5) and bay/pier water statics (WET, z=-5) minus blocking statics
 (piers, rocks, pilings), and caches the uint8 Chebyshev shore-clearance grid in `logs/` so
 subsequent loads take ~15 ms.
 
 East-West ocean wrap: verified live in session 20261230_181501 (4699 -> 31 at y=325,
-width ~4668 tiles). Shortest deltas, A* heuristics, and seam edges all wrap transparently.
+width ~4668 tiles). North-South: a ship at y 30 bound north is next at y 6111, one at y 6112 bound
+south at y 31 (six crossings, live 20270101_182223; docs/NOTES.md "The seam"), 6081 tiles round.
+Shortest deltas, A* heuristics, and seam edges all wrap transparently.
+
+Our side and the far side: every dock, every guard zone and all we fish lie north of SOUTH_Y. The
+open water from there to the seam (`far_side`) is only passed through: a route takes it when that is
+cheaper by more than FAR_COST and SEAM_COST, an escape when it gains.
 
 Routing is two-level. A graph of 16-tile blocks (one node per connected piece of water in a
 block, built and cached with the grid) carries a cost-to-goal field (numpy, a few ms, kept per
@@ -30,17 +36,19 @@ import uomap
 
 CELL = 4                          # tiles per nav cell (4x4 = 16 tiles)
 OCEAN_X_MAX = 4736                # 592 * 8 (east water edge ends at x=4733)
-OCEAN_Y_MAX = 4128                # 516 * 8 (covers Winter Harbor y=108 through Tidal Tomb y=3727+)
-NORTH_SEAM_Y = 30                 # a ship whose middle comes to this row is carried to y 6111, into a sea this map has not (four crossings,
-                                  # live 2027-01-02 02:12:33-02:13:58)
+OCEAN_Y_MAX = 6144                # 768 * 8, the whole facet: south of y 4128 all of it is open water, every row
+SOUTH_Y = 4128                    # the far side begins here (our side: Winter Harbor y=108 through Tidal Tomb y=3727+)
 WRAP_WEST_X = 32                  # verified live wrap landing x=31
 WRAP_EAST_X = 4700                # verified live wrap trigger x=4699
 WRAP_WIDTH = WRAP_EAST_X - WRAP_WEST_X   # 4668 tiles
 WRAP_THRESHOLD = WRAP_WIDTH // 2         # 2334 tiles
+WRAP_NORTH_Y = 32                 # the same north and south: y 31 and 6112 are one place, and so are 30 and 6111
+WRAP_SOUTH_Y = 6113
+WRAP_HEIGHT = WRAP_SOUTH_Y - WRAP_NORTH_Y   # 6081 tiles
 
 CLEARANCE_CAP = 63                # max stored clearance in cells (63 * 4 = 252 tiles)
 HULL_ROOM = 4                     # of a cell's 16 tiles (OceanMap.for_hull)
-CACHE_VERSION = 3                 # 2: adds the routing graph
+CACHE_VERSION = 4                 # 2: adds the routing graph; 4: the far side and the seam to it
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -57,6 +65,11 @@ _SQRT2 = math.sqrt(2.0)
 RELAX_CELLS = 5                   # within this many cells of a route's start/goal, clearance 1 is free
 SHORE_COST = 0.65                 # extra step cost per cell of clearance missing below `prefer_clearance`
 NARROW_COST = 6.0                 # extra step cost of a cell tighter than `min_clearance` away from both ends
+FAR_COST = 0.1                    # extra step cost on the far side: no dock to run to, and the Spyglass has not seen it before
+SEAM_COST = 8.0                   # extra cost of crossing to or from it, 5.5 s of sailing: what was in view is gone and no search
+                                  # has shown what lies there (one every 6 s), and the Hold has to be opened again
+SEAM_MARGIN = 3                   # the rows this near the seam on either side cost like a shore's: a ship sent along it strays over
+                                  # it and back (the helm keeps within some tiles of its route), so a route keeps off it or crosses
 H_WEIGHT = 1.2                    # weighted A*: real-map routes cost a median 1.4% over optimal (p90 6%)
 ROUTE_MAX_EXPANSIONS = 40_000     # twice the costliest real-map search (cross-ocean under heavy hazards);
                                   # a search that fails anyway spends it in ~130 ms (~280 ms with four hazards)
@@ -71,6 +84,8 @@ _EVADE_KEEP_FRAC = 0.75           # an escape may close to this fraction of each
 _EVADE_FLOOD_CELLS = 1200         # bound on the last-resort escape flood (~3 ms)
 _EVADE_TRIES = 6                  # escape candidates routed before giving up
 _EVADE_ROUTE_EXPANSIONS = 4_000   # an escape route is short: ten times what one needs, ~15 ms if it fails
+_EVADE_FAR_TILES = 20.0           # an escape that ends on the far side has to gain this much more
+_HOME_IN = 40                     # a ship on the far side is sent this far over the border to ours
 
 
 @dataclass(frozen=True)
@@ -95,20 +110,50 @@ def wrap_dx(x0: float, x1: float, allow_wrap: bool = True) -> float:
     return dx
 
 
+def wrap_dy(y0: float, y1: float, allow_wrap: bool = True) -> float:
+    """Shortest signed Y delta from y0 to y1, accounting for the North-South ocean wrap."""
+    dy = y1 - y0
+    if allow_wrap:
+        if dy > WRAP_HEIGHT / 2:
+            dy -= WRAP_HEIGHT
+        elif dy < -WRAP_HEIGHT / 2:
+            dy += WRAP_HEIGHT
+    return dy
+
+
+def ocean_offset(a: tuple[float, float], b: tuple[float, float], allow_wrap: bool = True) -> tuple[float, float]:
+    """(dx, dy) from `a` to `b`, each the short way round the ocean."""
+    return wrap_dx(a[0], b[0], allow_wrap), wrap_dy(a[1], b[1], allow_wrap)
+
+
+def wrap_x(x):
+    """`x` (a number or an array) on the side of the seam the server keeps it: 30 to 4699."""
+    return x + WRAP_WIDTH * ((x < WRAP_WEST_X - 2) * 1 - (x >= WRAP_EAST_X))
+
+
+def wrap_y(y):
+    """`y` on the side of the seam the server keeps it: 30 to 6112."""
+    return y + WRAP_HEIGHT * ((y < WRAP_NORTH_Y - 2) * 1 - (y >= WRAP_SOUTH_Y))
+
+
+def far_side(y: float) -> bool:
+    """South of everything we sail for (SOUTH_Y): water to pass through, not to fish."""
+    return y >= SOUTH_Y
+
+
 def ocean_dist(a: tuple[float, float], b: tuple[float, float], allow_wrap: bool = True) -> float:
     """Shortest Euclidean tile distance between two ocean points."""
-    return math.hypot(wrap_dx(a[0], b[0], allow_wrap), b[1] - a[1])
+    return math.hypot(wrap_dx(a[0], b[0], allow_wrap), wrap_dy(a[1], b[1], allow_wrap))
 
 
 def ocean_cheb(a: tuple[float, float], b: tuple[float, float], allow_wrap: bool = True) -> float:
     """The larger of the two axes' distances between two ocean points, as the server measures ranges."""
-    return max(abs(wrap_dx(a[0], b[0], allow_wrap)), abs(b[1] - a[1]))
+    return max(abs(wrap_dx(a[0], b[0], allow_wrap)), abs(wrap_dy(a[1], b[1], allow_wrap)))
 
 
 def ocean_dir(a: tuple[float, float], b: tuple[float, float], allow_wrap: bool = True) -> int:
     """Shortest 8-way compass direction (0=N..7=NW) from `a` to `b`."""
-    dx = wrap_dx(a[0], b[0], allow_wrap)
-    dy = b[1] - a[1]
+    dx, dy = ocean_offset(a, b, allow_wrap)
     if dx == 0 and dy == 0:
         return 0
     deg = (math.degrees(math.atan2(dy, dx)) + 90.0) % 360.0
@@ -120,7 +165,7 @@ def _chebyshev_clearance(sailable: np.ndarray, cap: int = CLEARANCE_CAP) -> np.n
     Two-pass O(H*W) DP over the boolean grid (top-left -> bottom-right, then reverse)."""
     h, w = sailable.shape
     dist = np.where(sailable, cap, 0).astype(np.uint8)
-    # Border rows are treated as boundaries (top/bottom edges of ocean)
+    # Border rows are treated as boundaries (on the real map they lie past the north-south seam)
     dist[0, :] = np.minimum(dist[0, :], 1)
     dist[-1, :] = np.minimum(dist[-1, :], 1)
     # Forward pass
@@ -176,7 +221,9 @@ class _Graph:
     FIELDS = ("node_of", "adj", "diag", "best", "cx", "cy", "comp")
 
 
-def _build_graph(clearance: np.ndarray, wrap_west_cx: int, wrap_east_cx: int, wrap: bool = True) -> _Graph:
+def _build_graph(clearance: np.ndarray, wrap_west_cx: int, wrap_east_cx: int, wrap: bool = True,
+                 seam_rows: tuple[int, int] | None = None) -> _Graph:
+    """`seam_rows`: the nav rows of the North-South seam, on a map that has one."""
     f = COARSE
     h, w = clearance.shape
     bh, bw = -(-h // f), -(-w // f)
@@ -186,6 +233,9 @@ def _build_graph(clearance: np.ndarray, wrap_west_cx: int, wrap_east_cx: int, wr
         # Past the seam columns a ship is carried to the far side: water no route can use
         depth[:, :wrap_west_cx] = 0
         depth[:, wrap_east_cx + 1:] = 0
+    north, south = seam_rows if wrap and seam_rows else (-1, bh * f)
+    depth[:max(north, 0)] = 0
+    depth[south + 1:] = 0
     water = depth > 0
 
     # Pieces of water inside each block: every cell takes the smallest in-block cell index it
@@ -222,7 +272,7 @@ def _build_graph(clearance: np.ndarray, wrap_west_cx: int, wrap_east_cx: int, wr
     best = np.zeros(n, dtype=np.uint8)
     np.maximum.at(best, inv + 1, depth[wy, wx])
 
-    # Joined nodes: the same steps the fine search takes, East-West seam included
+    # Joined nodes: the same steps the fine search takes, those over the seams included
     a = node_of[wy, wx].astype(np.int64)
     pairs, diagonal = [], []
     for dx, dy in DIR_DELTAS:
@@ -232,6 +282,10 @@ def _build_graph(clearance: np.ndarray, wrap_west_cx: int, wrap_east_cx: int, wr
             nx = np.where(wx >= wrap_east_cx, wrap_west_cx, nx)
         elif wrap and dx < 0:
             nx = np.where(wx <= wrap_west_cx, wrap_east_cx, nx)
+        if dy > 0:
+            ny = np.where(wy >= south, north, ny)
+        elif dy < 0:
+            ny = np.where(wy <= north, south, ny)
         ok = np.flatnonzero((ny >= 0) & (ny < water.shape[0]) & (nx >= 0) & (nx < water.shape[1]))
         b = node_of[ny[ok], nx[ok]].astype(np.int64)
         cross = (b != 0) & (b != a[ok])
@@ -269,7 +323,8 @@ def build_clearance_grid(root: str | None = None, cache_path: str | None = DEFAU
 
 def water_tiles(m: uomap.UoMap) -> np.ndarray:
     """Facet 0's open water by tile, `[y, x]` over OCEAN_Y_MAX x OCEAN_X_MAX: wet land or wet statics at z -5 with
-    nothing solid at ship height, and south of the north seam."""
+    nothing solid at ship height. The rows past the north-south seam, which no ship's middle comes to, show what lies
+    across it: a hull at the seam reaches over them."""
     td = m.tiledata
     wet_land = np.zeros(max(16384, td.land_count), dtype=np.bool_)
     for lid in range(td.land_count):
@@ -303,7 +358,8 @@ def water_tiles(m: uomap.UoMap) -> np.ndarray:
     if g_block:
         is_blk = np.isin(sg, g_block) & (sz >= -10) & (sz <= 20)
         water[sy[is_blk], sx[is_blk]] = False
-    water[:NORTH_SEAM_Y + 1] = False
+    water[:WRAP_NORTH_Y - 2] = water[WRAP_HEIGHT:WRAP_HEIGHT + WRAP_NORTH_Y - 2]
+    water[WRAP_SOUTH_Y:] = water[WRAP_NORTH_Y:OCEAN_Y_MAX - WRAP_HEIGHT]
     return water
 
 
@@ -330,7 +386,8 @@ def _load_grids(root: str | None, cache_path: str | None) -> tuple[np.ndarray, _
         cell_w = OCEAN_X_MAX // CELL
         sailable = water.reshape(cell_h, CELL, cell_w, CELL).all(axis=(1, 3))
         clearance = _chebyshev_clearance(sailable)
-        graph = _build_graph(clearance, WRAP_WEST_X // CELL, WRAP_EAST_X // CELL)
+        graph = _build_graph(clearance, WRAP_WEST_X // CELL, WRAP_EAST_X // CELL,
+                             seam_rows=(WRAP_NORTH_Y // CELL, WRAP_SOUTH_Y // CELL))
     finally:
         m.close()
 
@@ -392,9 +449,16 @@ class OceanMap:
         self.wrap_west_cx = max(0, min(self.w - 1, wrap_west_x // cell))
         self.wrap_east_cx = max(0, min(self.w - 1, wrap_east_x // cell))
         self.wrap_width_cells = max(1, self.wrap_east_cx - self.wrap_west_cx)
+        # a grid that reaches over the North-South seam has one; the smaller ones of tests end north and south
+        self.wraps_ns = self.h * cell > WRAP_SOUTH_Y
+        self.north_cy, self.south_cy = (WRAP_NORTH_Y // cell, WRAP_SOUTH_Y // cell) if self.wraps_ns else (0, self.h - 1)
+        self.wrap_height_cells = self.south_cy - self.north_cy
+        self.far_cy = SOUTH_Y // cell if self.wraps_ns else self.h
         # Routing graph by allow_wrap; built on first use when not given (only tests ask for
         # the one without the seam)
         self._graphs: dict[bool, _Graph] = {} if graph is None else {True: graph}
+        self._edges: dict[bool, np.ndarray] = {}        # `_edge_cost` by allow_wrap
+        self._rows: dict[float, tuple[list[float], np.ndarray]] = {}    # `_row_costs` by far_cost
         self._fields: dict[tuple, tuple[np.ndarray, float, np.ndarray]] = {}   # goal -> (cost-to-goal, settled-up-to, node cost)
         self._dead: dict[tuple, None] = {}       # searches known to fail (see `route`)
         self._escape: tuple | None = None        # last `evasion_route` question and its answer
@@ -438,10 +502,13 @@ class OceanMap:
                 here[:, :x0] = here[:, x1:] = False
             room |= here[:self.h * c, :self.w * c].reshape(self.h, c, self.w, c).sum(axis=(1, 3)) >= HULL_ROOM
         clearance = np.where(room, self.clearance, 0).astype(np.uint8)
-        graph = _build_graph(clearance, self.wrap_west_cx, self.wrap_east_cx)
+        graph = _build_graph(clearance, self.wrap_west_cx, self.wrap_east_cx, seam_rows=self._seam_rows())
         if path is not None:
             _write_npz(path, clearance=clearance, sig=sig, **{name: getattr(graph, name) for name in _Graph.FIELDS})
         return self._with(clearance, graph)
+
+    def _seam_rows(self) -> tuple[int, int] | None:
+        return (self.north_cy, self.south_cy) if self.wraps_ns else None
 
     def _with(self, clearance: np.ndarray, graph: _Graph) -> "OceanMap":
         """Another clearance grid over the same tiles."""
@@ -467,7 +534,15 @@ class OceanMap:
             wrap_east_x = (cl.shape[1] - 1) * cell
         return cls(cl, cell=cell, wrap_west_x=wrap_west_x, wrap_east_x=wrap_east_x)
 
+    def place(self, x, y):
+        """(x, y), numbers or arrays, as the server has it: a point past a seam lies on the other side."""
+        return wrap_x(x) if self.wraps else x, wrap_y(y) if self.wraps_ns else y
+
     def to_cell(self, x: float, y: float) -> tuple[int, int]:
+        cx, cy = int(x) // self.cell, int(y) // self.cell
+        if 0 <= cx < self.w and 0 <= cy < self.h:
+            return cx, cy
+        x, y = self.place(x, y)
         cx = max(0, min(self.w - 1, int(x) // self.cell))
         cy = max(0, min(self.h - 1, int(y) // self.cell))
         return cx, cy
@@ -498,7 +573,7 @@ class OceanMap:
         for req in (min_clearance, 1) if min_clearance > 1 else (1,):
             best = None
             best_score = None
-            y0, y1 = max(0, tcy - r_cells), min(self.h - 1, tcy + r_cells)
+            y0, y1 = max(self.north_cy, tcy - r_cells), min(self.south_cy, tcy + r_cells)
             x0, x1 = max(0, tcx - r_cells), min(self.w - 1, tcx + r_cells)
             for cy in range(y0, y1 + 1):
                 row = self.clearance[cy]
@@ -540,7 +615,7 @@ class OceanMap:
         for req in (min_clearance, 1) if min_clearance > 1 else (1,):
             best = None
             best_score = None
-            y0, y1 = max(0, tcy - r_cells), min(self.h - 1, tcy + r_cells)
+            y0, y1 = max(self.north_cy, tcy - r_cells), min(self.south_cy, tcy + r_cells)
             x0, x1 = max(0, tcx - r_cells), min(self.w - 1, tcx + r_cells)
             for cy in range(y0, y1 + 1):
                 row = self.clearance[cy]
@@ -575,13 +650,15 @@ class OceanMap:
 
     def _snap_cells(self, start, goal, min_clearance: int, allow_wrap: bool = True) -> tuple[int, int, int, int] | None:
         """Start and goal nav cells, moved onto the nearest water when standing on a pier/edge
-        and, with the seam open, into the columns between its two edges (a ship just carried
+        and, with the seams open, into the cells between their edges (a ship just carried
         across lands a tile outside them; nothing sails to a point beyond them)."""
         sx, sy = self.to_cell(start[0], start[1])
         gx, gy = self.to_cell(goal[0], goal[1])
         if allow_wrap:
             sx = max(self.wrap_west_cx, min(self.wrap_east_cx, sx))
             gx = max(self.wrap_west_cx, min(self.wrap_east_cx, gx))
+            sy = max(self.north_cy, min(self.south_cy, sy))
+            gy = max(self.north_cy, min(self.south_cy, gy))
         if self.clearance[sy, sx] == 0:
             ap = self.approach_point(start, min_clearance=1, max_radius=16)
             if ap is None:
@@ -598,8 +675,33 @@ class OceanMap:
         graph = self._graphs.get(allow_wrap)
         if graph is None:
             graph = self._graphs[allow_wrap] = _build_graph(
-                self.clearance, self.wrap_west_cx, self.wrap_east_cx, allow_wrap)
+                self.clearance, self.wrap_west_cx, self.wrap_east_cx, allow_wrap, self._seam_rows())
         return graph
+
+    def _edge_cost(self, allow_wrap: bool) -> np.ndarray:
+        """(n, K) float32 beside `_Graph.adj`: a diagonal step's extra way, and SEAM_COST over the North-South seam."""
+        cost = self._edges.get(allow_wrap)
+        if cost is None:
+            graph = self._graph(allow_wrap)
+            cost = np.where(graph.diag, np.float32(COARSE * (_SQRT2 - 1.0)), np.float32(0.0))
+            if self.wraps_ns and allow_wrap:
+                over = np.abs(graph.cy[graph.adj] - graph.cy[:, None]) > self.h / 2
+                cost[over & (graph.adj != 0)] += np.float32(SEAM_COST)
+            self._edges[allow_wrap] = cost
+        return cost
+
+    def _row_costs(self, far_cost: float) -> tuple[list[float], np.ndarray]:
+        """What a step into each nav row costs for lying on the far side or by the seam, and the same for each row of
+        blocks, by its cheapest."""
+        costs = self._rows.get(far_cost)
+        if costs is None:
+            rows = np.arange(self.h)
+            by_seam = np.maximum(SEAM_MARGIN - np.minimum(np.abs(rows - self.north_cy), np.abs(rows - self.south_cy)), 0)
+            cost = (SHORE_COST * by_seam * self.wraps_ns + far_cost * (rows >= self.far_cy)).tolist()
+            blocks = [min(cost[max(y, self.north_cy):min(y + COARSE, self.south_cy + 1)], default=0.0)
+                      for y in range(0, self.h, COARSE)]
+            costs = self._rows[far_cost] = cost, np.array(blocks, dtype=np.float32)
+        return costs
 
     def reachable(self, start: tuple[float, float], goal: tuple[float, float]) -> bool:
         """True when water connects `start` to `goal`, i.e. `route` finds a path unless hard
@@ -611,27 +713,53 @@ class OceanMap:
         graph = self._graph()
         return bool(graph.comp[graph.node_of[sy, sx]] == graph.comp[graph.node_of[gy, gx]])
 
+    def _circles(self, hazards, allow_wrap: bool = True) -> list[tuple]:
+        """(cx, cy, radius, radius squared, weight, hard) of each hazard in cells; one that reaches over a seam is there
+        on the other side too, so that whoever measures from a cell to it has nothing to wrap."""
+        cell, out = self.cell, []
+        for hz in hazards:
+            cx, cy, r = hz.x / cell, hz.y / cell, hz.radius / cell
+            xs, ys = [cx], [cy]
+            if allow_wrap:
+                if cx - r <= self.wrap_west_cx:
+                    xs.append(cx + self.wrap_width_cells)
+                if cx + r >= self.wrap_east_cx:
+                    xs.append(cx - self.wrap_width_cells)
+                if self.wraps_ns:
+                    if cy - r <= self.north_cy:
+                        ys.append(cy + WRAP_HEIGHT / cell)
+                    if cy + r >= self.south_cy:
+                        ys.append(cy - WRAP_HEIGHT / cell)
+            out += [(x, y, r, r * r, hz.weight, hz.hard) for x in xs for y in ys]
+        return out
+
+    def _over_edge(self, cx: int, cy: int, dx: int, dy: int, allow_wrap: bool) -> tuple[int, int] | None:
+        """The cell one step from a cell at the edge of the sea: across the seam, or None where the map ends."""
+        nx, ny = cx + dx, cy + dy
+        if allow_wrap:
+            if cx >= self.wrap_east_cx and dx > 0:
+                nx = self.wrap_west_cx
+            elif cx <= self.wrap_west_cx and dx < 0:
+                nx = self.wrap_east_cx
+            if self.wraps_ns:
+                if cy >= self.south_cy and dy > 0:
+                    ny = self.north_cy
+                elif cy <= self.north_cy and dy < 0:
+                    ny = self.south_cy
+        return (nx, ny) if 0 <= nx < self.w and 0 <= ny < self.h else None
+
     def _hard_cover(self, hazards, start: tuple[int, int] | None, allow_wrap: bool = True):
         """`covered(nx, ny)`: the nav cell lies inside a hard hazard, by the rule the route search
         applies (cell index against the hazard circle; the two cells round the `start` cell are
         exempt, so a ship lying against a hull can still leave; no `start`, no exemption)."""
-        cell = self.cell
-        circles = [(hz.x / cell, hz.y / cell, (hz.radius / cell) ** 2) for hz in hazards if hz.hard]
-        wrap_w = self.wrap_width_cells
-        half_w = wrap_w // 2
+        circles = [(cx, cy, r2) for cx, cy, _, r2, _, _ in self._circles([hz for hz in hazards if hz.hard], allow_wrap)]
         sx, sy = start if start is not None else (-9, -9)
 
         def covered(nx: int, ny: int) -> bool:
             if max(abs(nx - sx), abs(ny - sy)) <= 2:
                 return False
             for hcx, hcy, hr2 in circles:
-                hdx = hcx - nx
-                if allow_wrap:
-                    if hdx > half_w:
-                        hdx -= wrap_w
-                    elif hdx < -half_w:
-                        hdx += wrap_w
-                hdy = hcy - ny
+                hdx, hdy = hcx - nx, hcy - ny
                 if hdx * hdx + hdy * hdy <= hr2:
                     return True
             return False
@@ -639,22 +767,14 @@ class OceanMap:
         return covered
 
     def _water_steps(self, ck: int, allow_wrap: bool) -> list[int]:
-        """Keys of the water cells one step from cell `ck`, East-West seam included."""
+        """Keys of the water cells one step from cell `ck`, those over the seams included."""
         w = self.w
         cy, cx = divmod(ck, w)
         out = []
         for dx, dy in DIR_DELTAS:
-            ny = cy + dy
-            if ny < 0 or ny >= self.h:
-                continue
-            nx = cx + dx
-            if allow_wrap:
-                if cx >= self.wrap_east_cx and dx > 0:
-                    nx = self.wrap_west_cx
-                elif cx <= self.wrap_west_cx and dx < 0:
-                    nx = self.wrap_east_cx
-            if 0 <= nx < w and self._depth[ny * w + nx]:
-                out.append(ny * w + nx)
+            at = self._over_edge(cx, cy, dx, dy, allow_wrap)
+            if at is not None and self._depth[at[1] * w + at[0]]:
+                out.append(at[1] * w + at[0])
         return out
 
     def _free_rim(self, goal_k: int, covered, allow_wrap: bool) -> set[int]:
@@ -701,7 +821,7 @@ class OceanMap:
         return True
 
     def _goal_field(self, graph: _Graph, start_n: int, goal_n: int, gx: int, gy: int, min_clearance: int,
-                    prefer_clearance: int, allow_wrap: bool, soft: list[tuple], soft_sig: tuple,
+                    prefer_clearance: int, allow_wrap: bool, far_cost: float, soft: list[tuple], soft_sig: tuple,
                     ) -> tuple[np.ndarray, np.ndarray]:
         """Cost-to-goal per routing-graph node: the A* heuristic, whole and cut down to a
         corridor around the cheapest block path from the start (inf elsewhere).
@@ -713,15 +833,17 @@ class OceanMap:
         hazard picture so replans and retries reuse it."""
         f = COARSE
         adj = graph.adj
-        key = (gx, gy, max(1, min_clearance), prefer_clearance, allow_wrap, soft_sig)
+        edge = self._edge_cost(allow_wrap)
+        key = (gx, gy, max(1, min_clearance), prefer_clearance, allow_wrap, far_cost, soft_sig)
         hit = self._fields.get(key)
         if hit is not None and float(hit[0][start_n]) + _FIELD_MARGIN <= hit[1]:
             dist, _, cost_in = hit
         else:
             step = 1.0 + SHORE_COST * np.maximum(prefer_clearance - graph.best.astype(np.float32), 0.0)
+            step += self._row_costs(far_cost)[1][graph.cy.astype(np.int32) // f]
             wrap_w = self.wrap_width_cells
             if min_clearance > 1:
-                # Tight blocks cost extra, except the ones holding the goal's free zone
+                # Tight blocks cost extra, except the ones holding the goal's free zone (no narrows at the north-south seam)
                 gdx = np.abs(graph.cx - gx)
                 if allow_wrap:
                     gdx = np.where(gdx > wrap_w // 2, np.abs(gdx - wrap_w), gdx)
@@ -731,14 +853,10 @@ class OceanMap:
                 # A hazard zone costs a block what it costs at the block's centre: the zones
                 # weigh 45-140 a cell, so a strict lower bound (the block's cheapest cell) would
                 # be hundreds short across a zone.
-                hdx = np.abs(graph.cx - hcx)
-                if allow_wrap:
-                    hdx = np.where(hdx > wrap_w // 2, np.abs(hdx - wrap_w), hdx)
-                d = np.hypot(hdx, graph.cy - hcy)
+                d = np.hypot(graph.cx - hcx, graph.cy - hcy)
                 step += hweight * np.where(d <= hr, 0.25 + 0.75 * (1.0 - d / max(hr, 1e-6)), 0.0)
             cost_in = (f * step).astype(np.float32)
             cost_in[0] = np.inf
-            slant = np.where(graph.diag, np.float32(f * (_SQRT2 - 1.0)), np.float32(0.0))
             dist = np.full(len(cost_in), np.inf, dtype=np.float32)
             dist[0] = -np.inf           # the padding node is never "improved" while relaxing
             dist[goal_n] = 0.0
@@ -763,7 +881,7 @@ class OceanMap:
                 near = dp < lo + float(cost_in[pending].min())
                 front = pending[near]
                 nb = adj[front]
-                cand = (dp[near] + cost_in[front])[:, None] + slant[front]
+                cand = (dp[near] + cost_in[front])[:, None] + edge[front]
                 better = cand < dist[nb]
                 nb = nb[better]
                 np.minimum.at(dist, nb, cand[better])
@@ -785,7 +903,7 @@ class OceanMap:
         b = start_n
         while b != goal_n:
             nb = adj[b]
-            b = int(nb[np.argmin(dist[nb] + cost_in[nb] + np.where(graph.diag[b], f * (_SQRT2 - 1.0), 0.0))])
+            b = int(nb[np.argmin(dist[nb] + cost_in[nb] + edge[b])])
             path.append(b)
         lane = np.array(path, dtype=np.int64)
         for _ in range(CORRIDOR_BLOCKS):
@@ -803,6 +921,7 @@ class OceanMap:
         min_clearance: int = 2,
         prefer_clearance: int = 4,
         allow_wrap: bool = True,
+        far_cost: float = FAR_COST,
         max_expansions: int = ROUTE_MAX_EXPANSIONS,
         simplify: bool = True,
     ) -> list[tuple[int, int]] | None:
@@ -813,7 +932,9 @@ class OceanMap:
           spots connect), which buys a long way round in wider water but still takes a one-cell
           channel when that is the only way or the detour is far worse. A goal that only narrow
           water reaches is therefore routed in this one call, at any `min_clearance`.
-        - Handles East-West ocean wrap seamlessly when `allow_wrap=True`.
+        - Crosses the seams where that is the cheaper way when `allow_wrap=True`, the North-South one
+          at SEAM_COST (and SEAM_MARGIN's) and with `far_cost` a cell beyond it, so that a near tie stays
+          on our side.
         - Penalizes or blocks cells inside `hazards` (NPC ships, player ships, blocked tiles).
         - A goal inside a hard hazard (another hull moored over a dock's approach) is not given
           up: the route ends on the nearest free water bordering that hazard instead. The caller
@@ -834,29 +955,19 @@ class OceanMap:
         if graph.comp[start_n] != graph.comp[goal_n]:
             return None
 
-        w, h = self.w, self.h
-        cell = self.cell
+        w = self.w
         start_k = sy * w + sx
         goal_k = gy * w + gx
-
-        # Precompute hazard cell specs for fast inner-loop lookup
-        hz_specs = []
-        for hz in hazards:
-            hcx = hz.x / cell
-            hcy = hz.y / cell
-            hr = hz.radius / cell
-            hz_specs.append((hcx, hcy, hr, hr * hr, hz.weight, hz.hard))
+        hz_specs = self._circles(hazards, allow_wrap)
 
         # Only hard hazards can make a goal unreachable; soft ones only spend the budget
         hard_sig = tuple(sorted((hz.x, hz.y, hz.radius) for hz in hazards if hz.hard))
         soft_sig = tuple(sorted((hz.x, hz.y, hz.radius, hz.weight) for hz in hazards if not hz.hard))
         sealed_key = (start_k, goal_k, allow_wrap, hard_sig)
-        spent_key = sealed_key + (soft_sig, min_clearance, prefer_clearance, max_expansions)
+        spent_key = sealed_key + (soft_sig, min_clearance, prefer_clearance, far_cost, max_expansions)
         if sealed_key in self._dead or spent_key in self._dead:
             return None
 
-        wrap_w = self.wrap_width_cells
-        half_w = wrap_w // 2
         ends = {goal_k}
         if hard_sig:
             covered = self._hard_cover(hazards, (sx, sy), allow_wrap)
@@ -866,13 +977,8 @@ class OceanMap:
                     return [self.to_world(sx, sy)]
 
             def hard_near(cx: int, cy: int) -> bool:
-                for hcx, hcy, hr, _, _, hhard in hz_specs:
-                    hdx = abs(hcx - cx)
-                    if allow_wrap and hdx > half_w:
-                        hdx = abs(hdx - wrap_w)
-                    if hhard and math.hypot(hdx, hcy - cy) - hr <= _POCKET_REACH:
-                        return True
-                return False
+                return any(hhard and math.hypot(hcx - cx, hcy - cy) - hr <= _POCKET_REACH
+                           for hcx, hcy, hr, _, _, hhard in hz_specs)
 
             if not ends or (
                 hard_near(gx, gy) and self._walled_in(ends, {start_k}, covered, allow_wrap)
@@ -886,12 +992,18 @@ class OceanMap:
 
         soft = [(hcx, hcy, hr, hweight) for hcx, hcy, hr, _, hweight, hhard in hz_specs if not hhard]
         field, corridor = self._goal_field(
-            graph, start_n, goal_n, gx, gy, min_clearance, prefer_clearance, allow_wrap, soft, soft_sig)
+            graph, start_n, goal_n, gx, gy, min_clearance, prefer_clearance, allow_wrap, far_cost, soft, soft_sig)
         node_at = memoryview(graph.node_of.ravel())
 
-        w_west, w_east = self.wrap_west_cx, self.wrap_east_cx
+        w_west, w_east, n_edge, s_edge = self.wrap_west_cx, self.wrap_east_cx, self.north_cy, self.south_cy
+        if not allow_wrap:
+            w_west, w_east = 0, w - 1
+        row_cost, over_edge = self._row_costs(far_cost)[0], self._over_edge
         relax_r = RELAX_CELLS
         inf = math.inf
+        wrap_w, wrap_h = self.wrap_width_cells, self.wrap_height_cells
+        half_w = wrap_w // 2 if allow_wrap else inf
+        half_h = wrap_h // 2 if allow_wrap and self.wraps_ns else inf
         cl_flat = self._depth
 
         def search(guide: np.ndarray, budget: int) -> tuple[list[tuple[int, int]] | None, int, bool]:
@@ -906,16 +1018,11 @@ class OceanMap:
                 c = guide_at[node_at[ck]]
                 if c == inf:
                     return inf
-                dx = gx - cx
-                if allow_wrap:
-                    if dx > half_w:
-                        dx -= wrap_w
-                    elif dx < -half_w:
-                        dx += wrap_w
-                adx = -dx if dx < 0 else dx
-                ady = gy - cy
-                if ady < 0:
-                    ady = -ady
+                adx, ady = abs(gx - cx), abs(gy - cy)
+                if adx > half_w:
+                    adx = abs(wrap_w - adx)
+                if ady > half_h:
+                    ady = abs(wrap_h - ady)
                 octile = (ady + 0.41421356 * adx) if adx < ady else (adx + 0.41421356 * ady)
                 return (c if c > octile else octile) * H_WEIGHT
 
@@ -945,23 +1052,20 @@ class OceanMap:
 
                 cy, cx = divmod(ck, w)
                 expansions += 1
+                edge = cx <= w_west or cx >= w_east or cy <= n_edge or cy >= s_edge
                 for dx, dy in DIR_DELTAS:
-                    ny = cy + dy
-                    if ny < 0 or ny >= h:
-                        continue
-                    nx = cx + dx
-                    if allow_wrap:
-                        if cx >= w_east and dx > 0:
-                            nx = w_west
-                        elif cx <= w_west and dx < 0:
-                            nx = w_east
-                    if nx < 0 or nx >= w:
-                        continue
+                    if edge:
+                        at = over_edge(cx, cy, dx, dy, allow_wrap)
+                        if at is None:
+                            continue
+                        nx, ny = at
+                    else:
+                        nx, ny = cx + dx, cy + dy
                     nk = ny * w + nx
                     cl = cl_flat[nk]
                     if cl == 0 or nk in done:
                         continue
-                    step_cost = _SQRT2 if (dx != 0 and dy != 0) else 1.0
+                    step_cost = (_SQRT2 if (dx != 0 and dy != 0) else 1.0) + row_cost[ny]
                     if cl < prefer_clearance:
                         step_cost += (prefer_clearance - cl) * SHORE_COST
                     if cl < min_clearance and not (
@@ -969,16 +1073,13 @@ class OceanMap:
                         or max(abs(nx - gx), abs(ny - gy)) <= relax_r
                     ):
                         step_cost += NARROW_COST
+                    if edge and abs(ny - cy) > 1:
+                        step_cost += SEAM_COST
 
                     if hz_specs:
                         blocked = False
                         for hcx, hcy, hr, hr2, hweight, hhard in hz_specs:
                             hdx = hcx - nx
-                            if allow_wrap:
-                                if hdx > half_w:
-                                    hdx -= wrap_w
-                                elif hdx < -half_w:
-                                    hdx += wrap_w
                             if abs(hdx) > hr:
                                 continue
                             hdy = hcy - ny
@@ -1019,11 +1120,11 @@ class OceanMap:
                 del self._dead[next(iter(self._dead))]
             return None
         world_pts = [self.to_world(px, py) for px, py in path_cells]
-        return self._simplify_path(world_pts, allow_wrap=allow_wrap) if simplify else world_pts
+        return self._simplify_path(world_pts) if simplify else world_pts
 
-    def _simplify_path(self, pts: list[tuple[int, int]], *, allow_wrap: bool = True, max_leg: int = 32) -> list[tuple[int, int]]:
+    def _simplify_path(self, pts: list[tuple[int, int]], *, max_leg: int = 32) -> list[tuple[int, int]]:
         """Compress collinear cell runs into steering waypoints spaced <= max_leg tiles apart,
-        always keeping direction bends and East-West wrap seam transitions."""
+        always keeping direction bends and the two ends of a step over a seam."""
         if len(pts) <= 2:
             return pts
         out = [pts[0]]
@@ -1034,7 +1135,7 @@ class OceanMap:
             cur = pts[i]
             nxt = pts[i + 1]
             # Always keep wrap seam points explicitly so helm steers cleanly across the edge
-            if abs(cur[0] - prev[0]) > WRAP_THRESHOLD or abs(nxt[0] - cur[0]) > WRAP_THRESHOLD:
+            if any(abs(b[0] - a[0]) > WRAP_THRESHOLD or abs(b[1] - a[1]) > WRAP_THRESHOLD for a, b in ((prev, cur), (cur, nxt))):
                 if out[-1] != cur:
                     out.append(cur)
                 last_kept = cur
@@ -1139,7 +1240,7 @@ class OceanMap:
         never comes nearer a threat than that threat's `keep`."""
         track = [pos] + (legs[1:] if len(legs) > 1 else legs)
         for a, b in zip(track, track[1:]):
-            dx, dy = wrap_dx(a[0], b[0]), b[1] - a[1]
+            dx, dy = ocean_offset(a, b)
             n = max(1, int(math.hypot(dx, dy) // 2))
             for i in range(n + 1):
                 p = (a[0] + dx * i / n, a[1] + dy * i / n)
@@ -1170,8 +1271,8 @@ class OceanMap:
     @staticmethod
     def _evasion_score(cand, nearest_threat: float, start_nearest: float, room_tiles: float, hazards) -> float:
         """Distance from the nearest threat + gained separation + open-water room, less a penalty
-        for ending near NPC ship hazards."""
-        hz_pen = 0.0
+        for ending near NPC ship hazards or on the far side."""
+        hz_pen = _EVADE_FAR_TILES * far_side(cand[1])
         for hz in hazards:
             hd = ocean_dist(cand, (hz.x, hz.y))
             if hd < hz.radius * 1.5:
@@ -1200,7 +1301,9 @@ class OceanMap:
                 elif px < self.wrap_west_cx * self.cell:
                     px += self.wrap_width_cells * self.cell
                 py = pos[1] + uy * run
-                if py < 64 or py >= (self.h - 4) * self.cell:
+                if self.wraps_ns:
+                    py = wrap_y(py)
+                elif py < 64 or py >= (self.h - 4) * self.cell:
                     blocked_early = True
                     break
                 cx, cy = self.to_cell(px, py)
@@ -1264,6 +1367,17 @@ class OceanMap:
         }
         return sorted(leaders, key=leaders.get, reverse=True)
 
+    def ways_home(self, pos: tuple[float, float]) -> list[tuple[int, int]]:
+        """From the far side: places on ours just over each of its two borders that water leads to, the nearest first."""
+        out = []
+        for y in (SOUTH_Y - _HOME_IN, WRAP_NORTH_Y + _HOME_IN):
+            for off in range(0, 513, 64):
+                for x in {pos[0] - off, pos[0] + off}:
+                    at = self.to_world(*self.to_cell(*self.place(x, y)))
+                    if self.is_sailable(*at, 3) and self.reachable(pos, at):
+                        out.append(at)
+        return sorted(out, key=lambda at: ocean_dist(pos, at))
+
     def patrol_waypoint(
         self,
         pos: tuple[float, float],
@@ -1275,7 +1389,9 @@ class OceanMap:
         max_dist: int = 420,
     ) -> tuple[int, int] | None:
         """Choose an open-ocean patrol waypoint away from recently visited cells so Spyglass
-        sweeps fresh water for Fishing Spots."""
+        sweeps fresh water for Fishing Spots; from the far side, which is not fished, the way back to ours."""
+        if far_side(pos[1]):
+            return next(iter(self.ways_home(pos)), None)
         best = None
         best_score = -math.inf
         y_lo, y_hi = 140, min(3920, (self.h - 10) * self.cell)

@@ -40,6 +40,17 @@ class Hull(unittest.TestCase):
         self.assertEqual(room.room(0, 4), hull.ROOM_MAX)
         self.assertFalse(room.can_turn(0, 2))       # broadside on, the hull would lie over both
 
+    def test_the_room_goes_on_over_the_north_seam(self):
+        om = OceanMap.from_sailable(np.ones((1536, 1184), dtype=np.bool_), wrap_west_x=32, wrap_east_x=4700)
+        om.clearance = np.minimum(om.clearance, 2)          # (so that the hull's own tiles are looked at)
+        free = hull.HullRoom(om, PROM_NIGHT, (500, 33), [])
+        self.assertEqual(free.room(0, 0), hull.ROOM_MAX)
+        self.assertEqual(free.thread(0, (520, 6108))[-1], (518, 6106, 0))
+        # bow at y 28; her stern at 6102, which is 21 as seen from here, or a shore at 6104, which is 23
+        self.assertEqual(hull.HullRoom(om, PROM_NIGHT, (500, 33), [(500, 6097, hull.hull_tiles(0))]).room(0, 0), 6)
+        om.tiles[6104, 500] = False
+        self.assertEqual(hull.HullRoom(om, PROM_NIGHT, (500, 33), []).room(0, 0), 4)
+
     def test_a_thread_goes_through_a_gap_only_the_turned_hull_fits(self):
         """A wall with a gap 7 wide: a hull lying east-west (13 long) has to come round to pass."""
         wall = [(x, 90) for x in range(60, 141) if not 97 <= x <= 103]

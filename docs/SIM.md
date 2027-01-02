@@ -8872,11 +8872,16 @@ dock, or the runner gives up. For the new runner docking puts him ashore beside 
 60 s: damaged as she was, the Hold empty. At the guild house he is indoors and has to eject first, and a launched ship waits for his
 `[Embark`. A walk on land is a jump that takes its time; recalling and home are not simulated, and nobody attacks him ashore.
 
-**What it has:** the map's water by tile with the east-west seam; our ship's steps, turns, collisions, gauges, hotbars, repair
+**What it has:** the map's water by tile with its two seams (nothing is seen over either, by the Spyglass neither); our ship's steps, turns, collisions, gauges, hotbars, repair
 kits and crew repairs; the Spyglass (reach by material, 8 rows, wear, tracking arrow); Fishing Spots and castaways; catches by
 spot skill; monsters in the water and aboard, with loot; Logan's hits, potions, bandages and deck walking; NPC ships that wake
 near us, chase and fire; passing player ships; Dockmasters. Every number is in `harness/data/sim/ocean.json` with its source,
 guesses marked [INFERENCE].
+
+**The far side,** the water south of y 4128, has 108 Fishing Spots and 199 NPC ships besides the 233 and 534 of our side: 1.1 and 2.7
+a search against 1.9 and 5.8, by the one trip of five minutes there is. They are placed by chances of their own, so a seed's own side is
+what it was without them. Player ships pass and hunt there as often as anywhere [INFERENCE]. `over_the_north_seam` in a batch's sums
+counts the voyages that crossed, the crossings and the minutes over there.
 
 **What it lacks:** world saves, captchas, lag, guards, other fishers taking spots, bosses, shore monsters, ramming (never seen).
 NPC ships may overlap each other.

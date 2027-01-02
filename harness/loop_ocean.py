@@ -3,6 +3,8 @@
 What it works with is the legacy runner's (loop_fishing.FishingLoop: gate, captcha, staff, sustain, repairs, fights,
 loot, Castaways, docks). Its own here:
 
+- the sea wraps north and south too: a way or an escape may lead over the north seam, and no spot, patrol leg or stop is
+  picked south of `ocean_nav.SOUTH_Y`; a ship that finds herself there sails back first (`ocean_nav.OceanMap.ways_home`);
 - who is where comes from `ocean_belief.OceanBelief`, pinned by search after search, not from one row's compass word;
 - only a player ship the belief calls dangerous is fled from, and no fisherman ship is kept clear of;
 - a Fishing Spot beside a hostile ship is fished from its far side, out of that ship's reach, or left alone;
@@ -49,7 +51,7 @@ from loop_fishing import FishingLoop, log
 from ocean_belief import SPEED_TPS, OceanBelief, Threat, hull_class
 from ocean_fields import GUN_R, SLOWER, Chaser, Escape, Waters, chase_tps
 from ocean_lure import Lure
-from ocean_nav import Hazard, ocean_cheb, ocean_dist, wrap_dx
+from ocean_nav import Hazard, far_side, ocean_cheb, ocean_dist, ocean_offset
 from ocean_pilot import HAND_MIN_S, OPEN_TILES, Foe, Pilot, time_to
 
 ENGAGE_R = 24                     # an NPC ship goes for us from here on, and lets go beyond LEASH_R (docs/NOTES.md)
@@ -89,6 +91,10 @@ PATROL_START_S = 15.0             # a leg costs this on top of its sailing: a tu
 ESCAPE_DISTS = (40, 56, 76, 110, 160)
 ESCAPE_TRIES = 6
 DODGE_KEEP_S, DODGE_SAME_R = 5.0, 40.0    # another way out has to be this much quicker than one to about where we are bound
+DODGE_FAR_S = 5.5                 # and one over the north seam this much quicker than one on our side (ocean_nav.SEAM_COST)
+UNFISHED_COST = 1.0               # a cell of the far side costs a route twice one of ours while there is still fishing to do: on our
+                                  # side the way to a town or a dock is fished as it goes (simulated voyage 3017: 6 spots in 520 s on
+                                  # the way to Cambria, as many as ever), there it is not. In haste ocean_nav.FAR_COST
 BERTH_R, BERTH_W = 20.0, 30.0     # an escape gives each hostile hull this wide a berth where there is room
 ESCAPE_PLAN_S = 3.0
 ESCAPE_RETRY_S = 1.0              # with no way out found it is looked for again this soon: a plan takes up to 0.4 s
@@ -229,6 +235,7 @@ class OceanLoop(FishingLoop):
         self._wait: tuple[dict, float] | None = None    # (the dock we lie at till a slow ship is gone, since when)
         self._guards_at: tuple[int, int] | None = None  # where the town guards' protection began, while we are in it
         self._errand: int | None = None          # the castaway taken to his town's guard zone as the voyage's last thing
+        self._docking_for_good = False           # by the last look at it: no more fishing on the way
         self._errands_resumed = 0                # times a chase was over and he was still to be taken there
         self._chaser_d = math.inf                # how near the nearest player ship after us is
         self._stowing = False                   # the Hold is being filled under way: no stop for it, and no walk
@@ -511,7 +518,7 @@ class OceanLoop(FishingLoop):
         there for good (live 2027-01-01 21:10:29, two tiles of the shore at 486,1203)."""
         water = self._water.tiles
         for dx, dy in hull.hull_tiles(multi):
-            x, y = pos[0] + dx, pos[1] + dy
+            x, y = self._water.place(pos[0] + dx, pos[1] + dy)
             if 0 <= y < water.shape[0] and 0 <= x < water.shape[1] and not water[y, x]:
                 log(f"the map has land at {x},{y}, and we lie on it: water")
                 water[y, x] = True
@@ -634,7 +641,8 @@ class OceanLoop(FishingLoop):
             d = ocean_cheb(pos, at)
             if tr.serial is None and d > 0:
                 on = min(1.0, (1 - tr.still_share()) * tps * min(max(0.0, self.wall() - tr.t), SEARCH_S) / d)
-                at = at[0] + on * wrap_dx(at[0], pos[0]), at[1] + on * (pos[1] - at[1])
+                dx, dy = ocean_offset(at, pos)
+                at = self.om.place(at[0] + on * dx, at[1] + on * dy)
             out.append(Chaser(at[0], at[1], tps))
         # (one of her crew says no more than her ship does)
         ships = [a.track.mean() for a in self.threats if a.track.group == "player"]
@@ -1182,11 +1190,18 @@ class OceanLoop(FishingLoop):
         hunted = now - max(self._hunters.values(), default=-math.inf) < brain.WARY_S
         return brain.LOSS_SEEN_PER_S if hunted else brain.LOSS_PER_S
 
+    def _far_cost(self) -> float:
+        """In haste the far side costs little more than its length; with fishing still to do on the way, what isn't done there."""
+        haste = self._flight is not None or self._dodging or self._docking_for_good or self.want_dock_after_crate \
+            or self._errand is not None
+        return ocean_nav.FAR_COST if haste else UNFISHED_COST
+
     def _needs_bank(self, world, me, now):
         if self._errand is not None and self.phase == "castaway" and self._ending(world, me, now):
             self._tng_planned = False
             return False, False, ""
         need = super()._needs_bank(world, me, now)
+        self._docking_for_good = need[0] and need[1]
         if need[0] and need[1]:
             self._tng_planned = False
             return need
@@ -1320,7 +1335,7 @@ class OceanLoop(FishingLoop):
             return 0.0
         a, n_in = (float(pos[0]), float(pos[1])), 0
         for b in legs:
-            dx, dy = wrap_dx(a[0], b[0]), b[1] - a[1]
+            dx, dy = ocean_offset(a, b)
             n = max(1, int(max(abs(dx), abs(dy)) // 2))
             for i in range(1, n + 1):
                 p = a[0] + dx * i / n, a[1] + dy * i / n
@@ -1421,17 +1436,17 @@ class OceanLoop(FishingLoop):
         a, b = self.route[i], self.route[i + 1]
         if ocean_dist(pos, a) <= lf.WAYPOINT_ARRIVAL_R:
             return True
-        lx, ly = wrap_dx(a[0], b[0]), b[1] - a[1]
-        px, py = wrap_dx(a[0], pos[0]), pos[1] - a[1]
+        lx, ly = ocean_offset(a, b)
+        px, py = ocean_offset(a, pos)
         n2 = lx * lx + ly * ly
         along = (px * lx + py * ly) / n2 if n2 else 0.0
         return along > 0 and math.hypot(px - along * lx, py - along * ly) <= lf.WAYPOINT_ARRIVAL_R
 
     # ------------------------------------------------------------ Fishing Spots
     def _arrow(self) -> tuple[int, int] | None:
-        """The Fishing Spot the last click on Track has the arrow point at: its exact place."""
+        """The Fishing Spot the last click on Track has the arrow point at: its exact place. None for one on the far side."""
         a = (self._last_st["world"].get("tracking") or {}).get("arrow")
-        return (int(a["x"]), int(a["y"])) if a and "fishing spot" in (a.get("text") or "").lower() else None
+        return (int(a["x"]), int(a["y"])) if a and "fishing spot" in (a.get("text") or "").lower() and not far_side(a["y"]) else None
 
     def _detour_s(self, pos, spot, toward) -> float:
         """Seconds `spot` costs on the way from `pos` to `toward`, all by water: a spot over a headland is not on the way,
@@ -1439,7 +1454,7 @@ class OceanLoop(FishingLoop):
         are, a row of short detours led away from the town for good (user 2027-01-02: with a castaway for Terran aboard, from 248
         tiles off it to 780 in 35 minutes)."""
         waters, _ = self._sea()
-        straight, left, there = (waters.sail_s(a, b, self._tile_s) for a, b in ((pos, toward), (spot, toward), (pos, spot)))
+        straight, left, there = (waters.sail_s(a, b, self._tile_s, dear=True) for a, b in ((pos, toward), (spot, toward), (pos, spot)))
         if straight == math.inf or straight - left < max(NEARER_S, NEARER_SHARE * there):
             return math.inf
         return max(0.0, there + left - straight) + LIE_TO_S
@@ -1492,14 +1507,14 @@ class OceanLoop(FishingLoop):
                 tracks.remove(tr)               # two spots may be as far off as each other: a track for each
             if arrow is not None and abs(ocean_cheb(origin, arrow) - r.distance) <= 2 and ocean_dist(arrow, at) <= 2.0 * spread + 8.0:
                 at, spread, tracked, arrow = arrow, 0.0, arrow, None
-            if any(ocean_dist(at, p) <= 28.0 for p in recent_spots):
+            if far_side(at[1]) or any(ocean_dist(at, p) <= 28.0 for p in recent_spots):
                 continue
             if any(ocean_dist(at, (hz.x, hz.y)) < lf.PLAYER_SPOT_AVOID_R for hz in players) or \
                     any(ocean_dist(at, (hz.x, hz.y)) < WATCH_R for hz in watched):
                 continue
             if spread <= PINNED_TILES and self._lie_at(origin, at, ()) is None:
                 continue
-            s = time_to(wrap_dx(origin[0], at[0]), at[1] - origin[1], self._helm_facing & 6, self.helm.slow)
+            s = time_to(*ocean_offset(origin, at), self._helm_facing & 6, self.helm.slow)
             s += 4.0 * sum(ocean_dist(at, (hz.x, hz.y)) < hz.radius for hz in ship_hazards if hz.kind in ("npc_ship", "npc_region"))
             place = int(at[0]), int(at[1])
             stop = brain.spot_stop(place, brain.SPOT_THROWS, brain.THROW_S)
@@ -1548,9 +1563,11 @@ class OceanLoop(FishingLoop):
         water = self.om.clearance[cy, cx] >= 2
         if self.om.wraps:                       # on the spot's own side of the seam: nothing is seen across it
             water &= (x < ocean_nav.WRAP_EAST_X) & (x >= ocean_nav.WRAP_WEST_X)
+        if self.om.wraps_ns:
+            water &= (y < ocean_nav.WRAP_SOUTH_Y) & (y >= ocean_nav.WRAP_NORTH_Y)
         for hz in hazards:
             if hz.hard and hz.kind != "fishing_spot":
-                hx, hy = wrap_dx(sx, hz.x), hz.y - sy
+                hx, hy = ocean_offset((sx, sy), (hz.x, hz.y))
                 if max(abs(hx), abs(hy)) <= hz.radius + far + 2:
                     water &= np.hypot(dx - hx, dy - hy) > hz.radius + 2
 
@@ -1558,14 +1575,14 @@ class OceanLoop(FishingLoop):
         # where the ship comes to lie
         ok, short = water, np.zeros(len(dx))
         for f in self.foes:
-            fx, fy = wrap_dx(sx, f.x), f.y - sy
+            fx, fy = ocean_offset((sx, sy), (f.x, f.y))
             d_foe = np.maximum(np.abs(dx - fx), np.abs(dy - fy))
             if f.spread <= SURE_TILES:
                 ok = ok & (d_foe >= self._keep(f))
             short = np.maximum(short, KEEP_R + SPOT_ARRIVAL_R + f.spread - d_foe)
         if not ok.any():
             return None
-        px, py = wrap_dx(sx, pos[0]), pos[1] - sy
+        px, py = ocean_offset((sx, sy), pos)
         way = np.maximum(np.abs(dx - px), np.abs(dy - py)) * self._tile_s
         score = np.where(ok, way + 0.35 * (d - near) + SHORT_COST_S * short - 0.3 * np.minimum(self.om.clearance[cy, cx], 4), np.inf)
         i = int(np.argmin(score))
@@ -1592,17 +1609,18 @@ class OceanLoop(FishingLoop):
     def _patrol_to(self, pos, hazards) -> tuple[int, int] | None:
         """The leg that shows the most water not searched lately for its time, clear of the ships where it can be, of those a
         route leads to: `reachable` knows nothing of the walls and houses (live 2027-01-02 00:18:38: off Anchor's Rest the two
-        best lay behind SERVER_WALLS, were picked in turn, and she lay there for four and a half minutes)."""
+        best lay behind SERVER_WALLS, were picked in turn, and she lay there for four and a half minutes). None ends on the far
+        side; a ship that lies there goes back to ours, the nearest way."""
         t, radius = self.wall(), self.belief.other_radius or 160
-        legs = []
+        far = far_side(pos[1])
+        legs = [(-ocean_cheb(pos, at), at) for at in self.om.ways_home(pos)] if far else []
         x_max, y_max = self.om.w * self.om.cell, self.om.h * self.om.cell
-        for dist in PATROL_DISTS:
+        for dist in () if far else PATROL_DISTS:
             for k in range(16):
                 dx, dy = dist * math.cos(k * math.pi / 8), dist * math.sin(k * math.pi / 8)
-                x, y = pos[0] + dx, pos[1] + dy
-                if self.om.wraps:
-                    x = (x - ocean_nav.WRAP_WEST_X) % ocean_nav.WRAP_WIDTH + ocean_nav.WRAP_WEST_X
-                if not (0 <= x < x_max and 0 <= y < y_max) or not self.om.is_sailable(x, y, 3) or not self.om.reachable(pos, (x, y)):
+                x, y = self.om.place(pos[0] + dx, pos[1] + dy)
+                if far_side(y) or not (0 <= x < x_max and 0 <= y < y_max) or not self.om.is_sailable(x, y, 3) \
+                        or not self.om.reachable(pos, (x, y)):
                     continue
                 if any(ocean_dist((x, y), v) < 20 for v in self.visited_patrol[-3:]):
                     continue                # one we were at
@@ -1616,6 +1634,8 @@ class OceanLoop(FishingLoop):
         for _, xy in legs:
             if self._plan_route(pos, xy, hazards):
                 self._no_leg_t = None
+                if far:
+                    log(f"at {pos[0]},{pos[1]}, south of all we fish: back to our side by {xy[0]},{xy[1]}")
                 return xy
         if self._no_leg_t is None:
             self._no_leg_t = now
@@ -1646,7 +1666,7 @@ class OceanLoop(FishingLoop):
         if not captcha_up:
             self._end_at_castaways_town(st["world"], me, pos, own_ser, hazards, now)
         st_work = ({**st, "world": {**st["world"], "tracking": None}}
-                   if recovering and self.phase == "sail" else st)
+                   if recovering and self.phase == "sail" or self._arrow() is None else st)
         res = super()._work(st_work, me, pos, s_xy, own_ser, own_boat, spy, hazards, captcha_up, captcha_stop, now)
         if self._recovering and self.phase == "sail" and len(self._gauges) == 3:
             g = self._gauges
@@ -1679,6 +1699,7 @@ class OceanLoop(FishingLoop):
         riders = [c for c in self._castaways(w, pos, own_ser) if c.serial not in self.skipped_castaways]
         if not any(c.aboard for c in riders) or not self._ending(w, me, now):
             return
+        self._docking_for_good = True
         if self.phase == "fish" and self._spawned_spot_xy == self.target_spot and not all(c.aboard for c in riders):
             return                              # another one to take aboard here first
         waters, docks = self._sea()
@@ -1792,9 +1813,9 @@ class OceanLoop(FishingLoop):
         at, was = pos, self._helm_pos
         if was is not None and was != pos and ocean_cheb(was, pos) < 40:
             n = ocean_cheb(was, pos)
-            dx, dy = wrap_dx(was[0], pos[0]) / n, (pos[1] - was[1]) / n
+            dx, dy = (d / n for d in ocean_offset(was, pos))
             for i in range(1, LANDING_PAST + 1):
-                on = round(pos[0] + dx * i), round(pos[1] + dy * i)
+                on = self.om.place(round(pos[0] + dx * i), round(pos[1] + dy * i))
                 if not self.om.is_sailable(*on):
                     break
                 at = on
@@ -1952,7 +1973,7 @@ class OceanLoop(FishingLoop):
         crowd = sum(ocean_cheb(pos, (f.x, f.y)) <= CROWD_R for f in self.foes) >= 2
         a, left = (float(pos[0]), float(pos[1])), SQUEEZE_AHEAD
         for b in self.route[self.route_idx:]:
-            dx, dy = wrap_dx(a[0], b[0]), b[1] - a[1]
+            dx, dy = ocean_offset(a, b)
             n = max(1, int(max(abs(dx), abs(dy)) // 4))
             for i in range(1, n + 1):
                 p = a[0] + dx * i / n, a[1] + dy * i / n
@@ -2005,15 +2026,14 @@ class OceanLoop(FishingLoop):
         def kept(goal) -> float:
             # (the ends move on with the ship: one near the last is the same way out. Going about in a pocket, now for this
             # end, now for that, is how a ship is shut in there)
-            return DODGE_KEEP_S if was is not None and ocean_cheb(goal, was) <= DODGE_SAME_R else 0.0
+            return (DODGE_KEEP_S if was is not None and ocean_cheb(goal, was) <= DODGE_SAME_R else 0.0) \
+                - DODGE_FAR_S * (far_side(goal[1]) and not far_side(pos[1]))
         hard = [hz for hz in hazards if hz.hard] + [
             Hazard(f.x, f.y, radius=BERTH_R, weight=BERTH_W, hard=False, kind="npc_ship") for f in self.foes]
         ends = []
         for dist in ESCAPE_DISTS:
             for k in range(16):
-                gx, gy = pos[0] + dist * math.cos(k * math.pi / 8), pos[1] + dist * math.sin(k * math.pi / 8)
-                if self.om.wraps:
-                    gx = (gx - ocean_nav.WRAP_WEST_X) % ocean_nav.WRAP_WIDTH + ocean_nav.WRAP_WEST_X
+                gx, gy = self.om.place(pos[0] + dist * math.cos(k * math.pi / 8), pos[1] + dist * math.sin(k * math.pi / 8))
                 if not self.om.is_sailable(gx, gy, 3):
                     continue
                 room = min(ocean_cheb((gx, gy), (f.x, f.y)) for f in self.foes)
@@ -2044,7 +2064,7 @@ class OceanLoop(FishingLoop):
 
     def _reach_s(self, a, b) -> float:
         """Seconds a straight leg spends within ENGAGE_R of a hostile ship, more the nearer it passes."""
-        dx, dy = wrap_dx(a[0], b[0]), b[1] - a[1]
+        dx, dy = ocean_offset(a, b)
         n = max(1, int(max(abs(dx), abs(dy)) // 3))
         total = 0.0
         for i in range(1, n + 1):

@@ -14,7 +14,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from ocean_nav import ocean_cheb, wrap_dx
+from ocean_nav import ocean_cheb, ocean_offset
 
 SIGHT_R, LEASH_R, GUN_R = 24, 28, 21
 ROUND_R = 28.0                    # where it goes in from, out of sight
@@ -41,7 +41,7 @@ class Lure:
     def __init__(self, spot: tuple[float, float], foe: tuple[float, float], now: float):
         self.spot, self.stage, self.why, self.t0, self.stage_t = spot, "round", "", now, now
         self.foe0 = self.foe = (float(foe[0]), float(foe[1]))
-        dx, dy = wrap_dx(spot[0], foe[0]), foe[1] - spot[1]
+        dx, dy = ocean_offset(spot, foe)
         n = math.hypot(dx, dy)
         # away from the spot, through the ship; one that lies on its very middle is drawn east
         self.away = (dx / n, dy / n) if n >= 1.0 else (1.0, 0.0)
@@ -118,5 +118,5 @@ class Lure:
 
     def _beyond(self, pos, foe) -> bool:
         """We lie on the side of it that is away from the spot."""
-        dx, dy = wrap_dx(foe[0], pos[0]), pos[1] - foe[1]
+        dx, dy = ocean_offset(foe, pos)
         return dx * self.away[0] + dy * self.away[1] > 0.5 * math.hypot(dx, dy)

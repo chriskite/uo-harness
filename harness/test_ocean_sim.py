@@ -24,7 +24,7 @@ def sea(start=(4300, 1400), quiet=True, **fisher):
     """A world and its client link; `quiet`: one other ship, no players."""
     sc = copy.deepcopy(ocean.load())
     if quiet:
-        sc["npc_ships"]["count"] = 1
+        sc["npc_ships"].update(count=1, count_far=0)
         sc["player_ships"]["per_hour"] = 0
     sc["fisher"].update(fisher)
     w = ocean.OceanWorld(sc, seed=3, start=start)
@@ -47,11 +47,42 @@ class OceanSim(unittest.TestCase):
             t0 = t0 or (w.t if w.m["tiles"] else None)
             self.assertLess(w.t, 30)
         self.assertEqual(w.x, 31)                              # 4699 -> 31, 30 -> 4698 (live 20261230_181501)
-        self.assertEqual(ocean.sail_x(30, -1), 4698)
+        self.assertEqual(ocean.sail(30, 1400, -1, 1), (4698, 1401))
         per_tile = (w.t - t0) / (w.m["tiles"] - 1)
         self.assertTrue(0.165 < per_tile < 0.18, per_tile)     # speed byte 15: 0.172 s a tile
         me = link.state()["world"]["self"]
         self.assertEqual((me["x"], me["y"]), (w.player.x, w.player.y))   # the client's model came over with the ship
+
+    def test_the_north_seam_carries_the_ship_over_and_back_and_hides_what_lies_there(self):
+        """y 30 -> 6111 and 6112 -> 31, x kept (live 2027-01-02 02:48:40, 02:53:56)."""
+        w, link = sea(start=(4176, 60))
+        w.ships[0].x, w.ships[0].y = 4200, 70
+        w._xy[0] = 4200, 70
+        glass = next(s for s, it in w.items.items() if it["g"] == 0x14F5)
+        for facing, y in ((0, 6111), (4, 31)):
+            w.facing, was = facing, w.y
+            link.send(actions.say_ascii("[Forward"))
+            while abs(w.y - was) < 1000:
+                link.clock.advance(0.02)
+                self.assertLess(w.t, 60)
+            link.send(actions.say_ascii("[Stop"))
+            self.assertEqual((w.x, w.y), (4176, y))
+            me = link.state()["world"]["self"]
+            self.assertEqual((me["x"], me["y"]), (w.player.x, w.player.y))
+            w._scan(glass)
+            self.assertEqual(w.ships[0] in [row[4] for row in w.spy_rows], y == 31)
+        self.assertEqual(w.m["seam_crossings"], 2)
+
+    def test_the_far_side_leaves_our_own_as_it_was(self):
+        at = {}
+        for far in (0, 50):
+            sc = copy.deepcopy(ocean.load())
+            sc["npc_ships"]["count_far"] = sc["spots"]["count_far"] = far
+            w = ocean.OceanWorld(sc, seed=3, start=(4300, 1400))
+            near = [(o.x, o.y) for o in (*w.spots, *w.ships) if o.y < 4128]
+            at[far] = near, w.rng.random(), len(w.spots) + len(w.ships) - len(near)
+        self.assertEqual(at[0][:2], at[50][:2])
+        self.assertEqual((at[0][2], at[50][2]), (0, 100))
 
     def test_the_spyglass_reaches_as_far_as_its_metal_and_the_ship_carry_it(self):
         """The four radii the captures showed."""

@@ -12,7 +12,7 @@ import math
 import numpy as np
 
 import uomap
-from ocean_nav import DIR_DELTAS, WRAP_EAST_X, WRAP_WEST_X, WRAP_WIDTH, OceanMap, wrap_dx
+from ocean_nav import DIR_DELTAS, OceanMap, ocean_offset
 
 SHIP_MULTI_MAX = 0x60             # ship multis lie below this graphic (stilt houses and the rest above)
 NEAR_TILES = 48                   # hulls and props farther from our ship than this are left out
@@ -80,13 +80,13 @@ class HullRoom:
         for x, y, tiles in hulls:
             self.block(x, y, tiles)
         for x, y in props:
-            ox, oy = int(wrap_dx(pos[0], x)), int(y - pos[1])
+            ox, oy = map(int, ocean_offset(pos, (x, y)))
             if max(abs(ox), abs(oy)) <= NEAR_TILES:
                 self.solid.add((ox, oy))
 
     def block(self, x: int, y: int, tiles) -> None:
         """`tiles` round (x, y) are solid too (before the first `fits`)."""
-        ox, oy = int(wrap_dx(self.pos[0], x)), int(y - self.pos[1])
+        ox, oy = map(int, ocean_offset(self.pos, (x, y)))
         if max(abs(ox), abs(oy)) <= NEAR_TILES:
             self.solid.update((ox + dx, oy + dy) for dx, dy in tiles)
 
@@ -101,11 +101,7 @@ class HullRoom:
         water = self.om.tiles
         h, w = water.shape
         for a, b in tiles:
-            tx, ty = x + a, y + b
-            if tx >= WRAP_EAST_X:
-                tx -= WRAP_WIDTH
-            elif tx < WRAP_WEST_X - 2 and self.om.wraps:
-                tx += WRAP_WIDTH
+            tx, ty = self.om.place(x + a, y + b)
             if not (0 <= tx < w and 0 <= ty < h and water[ty, tx]):
                 return False
         return True
@@ -131,8 +127,7 @@ class HullRoom:
         water = self.om.tiles
         h, w = water.shape
         ys, xs = np.arange(self.pos[1] - r, self.pos[1] + r + 1), np.arange(self.pos[0] - r, self.pos[0] + r + 1)
-        if self.om.wraps:
-            xs = np.where(xs >= WRAP_EAST_X, xs - WRAP_WIDTH, np.where(xs < WRAP_WEST_X - 2, xs + WRAP_WIDTH, xs))
+        xs, ys = self.om.place(xs, ys)
         inside = ((ys >= 0) & (ys < h))[:, None] & ((xs >= 0) & (xs < w))[None, :]
         bad = ~(water[np.ix_(np.clip(ys, 0, h - 1), np.clip(xs, 0, w - 1))] & inside)
         for dx, dy in self.solid:
@@ -151,7 +146,7 @@ class HullRoom:
         """The quickest way for the hull to within `reach` tiles of `goal`, a tile or a quarter turn a step: the
         (x, y, facing) after each, or None. For water too tight for the 4-tile route alone: between pilings, past a
         ship in a cove's mouth. `slow`: how many times as long as AHEAD_S and ASTERN_S a tile takes."""
-        gx, gy = wrap_dx(self.pos[0], goal[0]), goal[1] - self.pos[1]
+        gx, gy = ocean_offset(self.pos, goal)
         if max(abs(gx), abs(gy)) > NEAR_TILES - 2:
             return None
         free = self.free()
@@ -187,13 +182,7 @@ class HullRoom:
             path.append(end)
             end = came[end]
         path.reverse()
-        out = []
-        for dx, dy, f in path:
-            x = self.pos[0] + dx
-            if self.om.wraps:
-                x = x - WRAP_WIDTH if x >= WRAP_EAST_X else x + WRAP_WIDTH if x < WRAP_WEST_X - 2 else x
-            out.append((x, self.pos[1] + dy, 2 * f))
-        return out
+        return [(*self.om.place(self.pos[0] + dx, self.pos[1] + dy), 2 * f) for dx, dy, f in path]
 
     def can_turn(self, facing: int, to: int, drift: int | None = None) -> bool:
         """Whether the hull can come round to facing `to`. `drift`: the world direction it is under way in; a turn

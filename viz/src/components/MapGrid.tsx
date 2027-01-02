@@ -13,8 +13,8 @@ import {
   DOCKMASTER_COLORS,
   FISHING_CAST_RANGE,
   HOSTILE_RING_TILES,
+  OCEAN_WRAP_HEIGHT,
   OCEAN_WRAP_JUMP,
-  OCEAN_WRAP_THRESHOLD,
   PASSIVE_RING_TILES,
   SPYGLASS_COLORS,
   classifyMultis,
@@ -23,9 +23,10 @@ import {
   isBoatLandNpc,
   matchTracks,
   oceanDistance,
+  overSeam,
   parseShipHud,
   radarHitMatchesExact,
-  seamX,
+  seamTile,
   infamyText,
   shortenSpyglassName,
   spotShownExactly,
@@ -736,16 +737,16 @@ export function MapGrid({
     // rim where a player ship came for us.
     if (s.sectors) {
       const n = s.sectors.size;
-      const refX = s.truth ? s.truth[0] : v.camX;
+      const [refX, refY]: Tile = s.truth ?? [v.camX, v.camY];
       for (const [sx, sy, worth, , , hunted] of s.sectors.sectors) {
-        const y = sy * n;
-        for (const [a, b] of sectorSpans(n, sx, refX)) {
-          if (b < x0 || a > x1 || y + n < y0 || y > y1) continue;
+        const rows = sectorSpans(n, sy, refY, OCEAN_WRAP_HEIGHT);
+        for (const [a, b, top, bottom] of sectorSpans(n, sx, refX).flatMap(([l, r]) => rows.map(([t, u]) => [l, r, t, u] as const))) {
+          if (b < x0 || a > x1 || bottom < y0 || top > y1) continue;
           ctx.beginPath();
-          ctx.moveTo(...P(a, y));
-          ctx.lineTo(...P(b, y));
-          ctx.lineTo(...P(b, y + n));
-          ctx.lineTo(...P(a, y + n));
+          ctx.moveTo(...P(a, top));
+          ctx.lineTo(...P(b, top));
+          ctx.lineTo(...P(b, bottom));
+          ctx.lineTo(...P(a, bottom));
           ctx.closePath();
           const col = sectorColor(worth);
           if (col) {
@@ -1152,7 +1153,7 @@ export function MapGrid({
       // reach. A ship in view is drawn from its multi, so it gets its ring only.
       if (s.tracks.length > 0) {
         ctx.save();
-        const refX = s.truth ? s.truth[0] : v.camX;
+        const ref: Tile = s.truth ?? [v.camX, v.camY];
         const exactSpots = s.tracking && /fishing spot/i.test(s.tracking.text) ? [...s.fishing.spots, s.tracking] : s.fishing.spots;
         const shown = s.tracks
           .filter((t) => t.spread <= BELIEF_LOST_TILES && !spotShownExactly(t, exactSpots))
@@ -1162,8 +1163,7 @@ export function MapGrid({
           const isDanger = t.kind === "player_unknown" || t.kind === "player_infamous" || t.kind === "boss";
           // unseen for some searches: remembered, and dimmer
           const alpha = t.age_s <= 15 ? 1 : 0.55;
-          const px = seamX(t.pos[0], refX);
-          const py = t.pos[1];
+          const [px, py] = seamTile(t.pos, ref);
           ctx.globalAlpha = alpha;
           const reach = t.tier === "hostile_npc" ? HOSTILE_RING_TILES : t.tier === "passive_npc" ? PASSIVE_RING_TILES : 0;
           // a ring round a ship whose place is less certain than the ring is wide would mislead
@@ -1188,7 +1188,7 @@ export function MapGrid({
           ctx.globalAlpha = alpha * 0.45;
           const dr = Math.max(1.75, Math.min(3, z * 0.5));
           for (const [x, y] of t.cloud) {
-            const [sx, sy] = C(seamX(x, refX), y);
+            const [sx, sy] = C(...seamTile([x, y], ref));
             ctx.beginPath();
             ctx.arc(sx, sy, dr, 0, Math.PI * 2);
             ctx.fill();
@@ -1206,7 +1206,7 @@ export function MapGrid({
           const [mx, my] = C(px, py);
           const heading = trackHeading(t);
           if (heading) {
-            const [hx, hy] = C(px + heading[0] - t.pos[0], heading[1]);
+            const [hx, hy] = C(px + heading[0] - t.pos[0], py + heading[1] - t.pos[1]);
             const a = Math.atan2(hy - my, hx - mx);
             ctx.strokeStyle = col.stroke;
             ctx.lineWidth = 1.75;
@@ -1326,7 +1326,7 @@ export function MapGrid({
         const col = DOCKMASTER_COLORS[dm.kind];
         const [tx, ty] = C(dm.x, dm.y);
         const distInfo = s.truth ? oceanDistance(s.truth, [dm.x, dm.y]) : null;
-        const wrapped = Boolean(s.truth && Math.abs(dm.x - s.truth[0]) > OCEAN_WRAP_THRESHOLD);
+        const wrapped = distInfo?.wrapped ?? false;
         const caption = `${dm.name}${distInfo ? ` ${distInfo.tiles}t` : ""}${wrapped ? " (wrap)" : ""}`;
         if (s.truth && !wrapped) {
           ctx.setLineDash([7, 4]);
@@ -1364,7 +1364,7 @@ export function MapGrid({
       const tr = s.tracking;
       const [tx, ty] = C(tr.x, tr.y);
       const distInfo = s.truth ? oceanDistance(s.truth, [tr.x, tr.y]) : null;
-      const wrapped = Boolean(s.truth && Math.abs(tr.x - s.truth[0]) > OCEAN_WRAP_THRESHOLD);
+      const wrapped = distInfo?.wrapped ?? false;
       const caption = `${tr.text.replace(/^\[Spyglass\]\s*/i, "")}${distInfo ? ` ${distInfo.tiles}t` : ""}${wrapped ? " (wrap)" : ""}`;
       if (s.truth && !wrapped) {
         ctx.setLineDash([7, 4]);
@@ -1584,7 +1584,7 @@ export function MapGrid({
       if (s.selfHp !== null) healthbar(ctx, px, py, r, s.selfHp);
     }
 
-    // Planned multi-waypoint route from runner intent (e.g. fishing ocean A* path; breaks across East-West wrap).
+    // Planned multi-waypoint route from runner intent (e.g. fishing ocean A* path; breaks across the ocean's seams).
     if (s.intentRoute.length > 0) {
       const col = GOAL_COLORS[s.goalKind ?? ""] ?? DEFAULT_GOAL_COLOR;
       const pts: Tile[] = s.truth ? [s.truth, ...s.intentRoute] : s.intentRoute;
@@ -1597,9 +1597,7 @@ export function MapGrid({
       for (let i = 0; i < pts.length; i++) {
         const pt = pts[i]!;
         const prev = i > 0 ? pts[i - 1]! : null;
-        if (prev && (Math.abs(pt[0] - prev[0]) > OCEAN_WRAP_THRESHOLD || Math.abs(pt[1] - prev[1]) > OCEAN_WRAP_THRESHOLD)) {
-          startedSeg = false;
-        }
+        if (prev && overSeam(prev, pt)) startedSeg = false;
         const [rx, ry] = C(pt[0], pt[1]);
         if (!startedSeg) {
           ctx.moveTo(rx, ry);
@@ -1623,11 +1621,11 @@ export function MapGrid({
 
     // The ocean runner's helm: the courses it weighed (faint), the one it took, and the ship as it will lie.
     if (s.helm && s.truth) {
-      const refX = s.truth[0];
+      const ref = s.truth;
       const trace = (way: Tile[]) => {
         ctx.beginPath();
         way.forEach((p, i) => {
-          const [wx, wy] = C(seamX(p[0], refX), p[1]);
+          const [wx, wy] = C(...seamTile(p, ref));
           if (i === 0) ctx.moveTo(wx, wy);
           else ctx.lineTo(wx, wy);
         });
@@ -1644,12 +1642,12 @@ export function MapGrid({
       }
       if (s.helm.pose) {
         const [x0, y0, x1, y1] = ghostHull(s.helm.pose);
-        const gx = seamX(x0, refX);
+        const [gx, gy] = seamTile([x0, y0], ref);
         const corners: Tile[] = [
-          [gx, y0],
-          [gx + x1 - x0, y0],
-          [gx + x1 - x0, y1],
-          [gx, y1],
+          [gx, gy],
+          [gx + x1 - x0, gy],
+          [gx + x1 - x0, gy + y1 - y0],
+          [gx, gy + y1 - y0],
         ];
         ctx.beginPath();
         corners.forEach(([x, y], i) => {
@@ -1671,7 +1669,7 @@ export function MapGrid({
 
     // The spots it means to fish next, numbered, a thin line from one to the next.
     if (s.tour.length > 0 && s.truth) {
-      const refX = s.truth[0];
+      const ref = s.truth;
       ctx.save();
       ctx.strokeStyle = "rgba(34, 211, 238, 0.45)";
       ctx.fillStyle = "#22d3ee";
@@ -1679,11 +1677,11 @@ export function MapGrid({
       ctx.setLineDash([2, 5]);
       ctx.beginPath();
       ctx.moveTo(...C(s.truth[0], s.truth[1]));
-      for (const p of s.tour) ctx.lineTo(...C(seamX(p[0], refX), p[1]));
+      for (const p of s.tour) ctx.lineTo(...C(...seamTile(p, ref)));
       ctx.stroke();
       ctx.font = "bold 13px system-ui, sans-serif";
       s.tour.forEach((p, i) => {
-        const [x, y] = C(seamX(p[0], refX), p[1]);
+        const [x, y] = C(...seamTile(p, ref));
         ctx.fillText(String(i + 1), x + 7, y - 7);
       });
       ctx.restore();
@@ -1691,11 +1689,11 @@ export function MapGrid({
 
     // Its way out from a player ship, labelled with what it gains, and an NPC ship being drawn off a spot.
     if ((s.escape || s.lure) && s.truth) {
-      const refX = s.truth[0];
+      const ref = s.truth;
       const line = (way: Tile[]) => {
         ctx.beginPath();
         way.forEach((p, i) => {
-          const [wx, wy] = C(seamX(p[0], refX), p[1]);
+          const [wx, wy] = C(...seamTile(p, ref));
           if (i === 0) ctx.moveTo(wx, wy);
           else ctx.lineTo(wx, wy);
         });
@@ -1707,7 +1705,7 @@ export function MapGrid({
         const col = escapeColor(s.escape);
         ctx.strokeStyle = col;
         line([[s.truth[0], s.truth[1]], ...s.escape.way]);
-        const [ex, ey] = C(seamX(s.escape.to[0], refX), s.escape.to[1]);
+        const [ex, ey] = C(...seamTile(s.escape.to, ref));
         ctx.fillStyle = col;
         ctx.beginPath();
         ctx.arc(ex, ey, 5, 0, 2 * Math.PI);
@@ -1777,7 +1775,7 @@ export function MapGrid({
       if (s.ore) extra.push(...oreText(s.ore, Math.floor(hx), Math.floor(hy), Date.now() / 1000));
       const r = s.reapers ? cellText(s.reapers.map, Math.floor(hx), Math.floor(hy)) : null;
       if (r) extra.push(r);
-      const sea = s.sectors ? sectorText(s.sectors, hx, hy, s.truth ? s.truth[0] : v.camX) : null;
+      const sea = s.sectors ? sectorText(s.sectors, hx, hy, s.truth ?? [v.camX, v.camY]) : null;
       if (sea) extra.push(sea);
     }
     if (hoveredDock) {

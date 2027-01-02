@@ -25,7 +25,7 @@ from dataclasses import dataclass
 
 import actions
 from hull import HullRoom
-from ocean_nav import DIR_DELTAS, Hazard, ocean_dir, ocean_dist, wrap_dx
+from ocean_nav import DIR_DELTAS, Hazard, ocean_cheb, ocean_dir, ocean_dist, ocean_offset
 
 TURN_LEG_TILES = 18.0             # prefer turning bow toward waypoint on legs at least this long
 TURN_CLEARANCE_TILES = 12         # minimum shore clearance (tiles) before rotating a 5x12 hull
@@ -196,7 +196,7 @@ class BoatHelm:
         for ahead in THREAD_AHEAD:
             a, left, goal = (float(pos[0]), float(pos[1])), ahead, None
             for b in legs:
-                dx, dy = wrap_dx(a[0], b[0]), b[1] - a[1]
+                dx, dy = ocean_offset(a, b)
                 n = math.hypot(dx, dy)
                 if n >= left:
                     goal = (a[0] + dx * left / n, a[1] + dy * left / n)
@@ -221,20 +221,19 @@ class BoatHelm:
         here = None
         for i in range(len(self._thread) - 1, -1, -1):
             x, y, pf = self._thread[i]
-            if pf == f and x == pos[0] and y == pos[1]:
+            if pf == f and ocean_offset(pos, (x, y)) == (0, 0):      # (x 31 and 4699 are one place, and so are y 31 and 6112)
                 here = i
                 break
         if here is not None:
             self._thread = self._thread[here + 1:]
         elif self._thread:
             x, y, _ = self._thread[0]
-            if max(abs(wrap_dx(pos[0], x)), abs(y - pos[1])) > THREAD_OFF and not self._plan_thread(pos, facing, legs, now):
+            if ocean_cheb(pos, (x, y)) > THREAD_OFF and not self._plan_thread(pos, facing, legs, now):
                 return None
         if not self._thread:
             return None
         x, y, pf = self._thread[0]
-        dx, dy = int(wrap_dx(pos[0], x)), y - pos[1]
-        if (dx, dy) != (0, 0):
+        if ocean_offset(pos, (x, y)) != (0, 0):
             d = ocean_dir(pos, (x, y))
             if self._refused.get(d, now) > now or self._hull.room(f, d, 1) == 0:
                 # a ship has come into the way, or the water is not what we took it for

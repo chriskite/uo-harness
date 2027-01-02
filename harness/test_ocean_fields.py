@@ -104,6 +104,16 @@ class Escapes(unittest.TestCase):
         e = Waters(om).open_water((4660, 600), [Chaser(4620, 600, 6.0)], tile_s=TILE_S)
         self.assertLess(e.points[-1][0], 1000)
 
+    def test_over_the_north_seam_it_goes_where_that_gains_more(self):
+        w = Waters(ocean_nav.OceanMap.from_sailable(np.ones((1536, 1184), dtype=np.bool_), wrap_west_x=32, wrap_east_x=4700))
+        for pos, her, far in (((2000, 60), (2000, 130), True), ((2000, 6000), (2000, 5930), False), ((2000, 60), (2070, 60), False)):
+            e = w.open_water(pos, [Chaser(*her, 6.0)], tile_s=TILE_S)
+            self.assertEqual(ocean_nav.far_side(e.points[-1][1]), far, (pos, her))
+            self.assertEqual(e.lasts_s, ENOUGH_S)
+        # and the way to a dock from there is the short one
+        self.assertAlmostEqual(w.sail_s((2000, 6000), (2000, 200), TILE_S), 281 * TILE_S, delta=3)
+        self.assertEqual(w.harbour((2000, 6000), [Chaser(2000, 5930, 6.5)], [({"name": "Quay"}, (2000, 200))], tile_s=TILE_S).fire_s, 0)
+
     def test_a_hull_says_how_fast_it_may_come(self):
         self.assertEqual(chase_tps("a small dragon ship"), TOP_TPS)
         self.assertLess(chase_tps("a galleon"), 5.0)

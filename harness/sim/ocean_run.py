@@ -202,6 +202,8 @@ def aggregate(results: list[dict]) -> dict:
     return {"runs": len(results), "hours": round(hours, 1), "outcomes": dict(collections.Counter(r["outcome"] for r in results)),
             "per_hour": {k: round(sum(r[k] for r in ok) / hours, 2) for k in RATES},
             "nets_dropped_se": round(sd / n ** 0.5, 2), "home_gp_per_hour": round(home / hours),
+            "over_the_north_seam": {"voyages": sum(r["seam_crossings"] > 0 for r in ok), "crossings": sum(r["seam_crossings"] for r in ok),
+                                    "minutes_on_the_far_side": round(sum(r["far_s"] for r in ok) / 60, 1)},
             "relaunches": sum(r["relaunches"] for r in ok), "sunk": sum(bool(r["sunk"]) for r in ok), "deaths": sum(r["deaths"] for r in ok),
             "min_hull": min((r["min_hull"] for r in ok), default=None), "min_hits": min((r["min_hits"] for r in ok), default=None),
             "skill": round(sum(r["skill"] for r in ok) / n, 1),

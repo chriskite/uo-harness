@@ -222,8 +222,12 @@ class PilotTest(unittest.TestCase):
 
     def test_the_seam_of_the_map_is_no_move(self):
         pilot = Pilot()
-        for x in (ocean_nav.WRAP_WEST_X, ocean_nav.WRAP_EAST_X):
-            pilot._note((x, 500), 0, 1.0)
+        for at in ((ocean_nav.WRAP_WEST_X, 500), (ocean_nav.WRAP_EAST_X, 500)):
+            pilot._note(at, 0, 1.0)
+        self.assertIsNone(pilot._came)
+        pilot = Pilot()
+        for at in ((500, 30), (500, 6111)):
+            pilot._note(at, 0, 1.0)
         self.assertIsNone(pilot._came)
 
     def test_boxed_in_for_real_every_way_is_tried_and_none_is_a_stall(self):

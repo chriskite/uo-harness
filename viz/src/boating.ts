@@ -61,11 +61,11 @@ const FISH_LOOT_GRAPHICS = new Set<number>([
   0xb881, 0xb884, 0xb885, 0xb89f, 0xacc3, 0xace4,
 ]);
 
-/** The ocean wraps East-West between x 4699 and x 31 (20261230_181501): 4668 tiles round, as
- *  harness/ocean_nav.py WRAP_WIDTH / WRAP_THRESHOLD have it. */
+/** The ocean wraps East-West between x 4699 and x 31 (20261230_181501), 4668 tiles round, and North-South between y 30 and
+ *  y 6111 (20270101_182223), 6081 tiles round, as harness/ocean_nav.py WRAP_WIDTH / WRAP_HEIGHT have it. */
 export const OCEAN_WRAP_JUMP = 32;
 export const OCEAN_WRAP_WIDTH = 4668;
-export const OCEAN_WRAP_THRESHOLD = OCEAN_WRAP_WIDTH / 2;
+export const OCEAN_WRAP_HEIGHT = 6081;
 export const FISHING_CAST_RANGE = 12;
 
 export type SpyglassKind =
@@ -602,7 +602,10 @@ export function trackHeading(t: BeliefTrack): Tile | null {
 /** A fishing spot track the map already shows exactly: a spot in view, or the tracked arrow, on its place. */
 export function spotShownExactly(t: BeliefTrack, exact: ReadonlyArray<{ x: number; y: number }>): boolean {
   if (t.kind !== "fishing_spot") return false;
-  return exact.some((e) => Math.max(Math.abs(seamX(t.pos[0], e.x) - e.x), Math.abs(t.pos[1] - e.y)) <= BELIEF_PINNED_TILES);
+  return exact.some((e) => {
+    const [x, y] = seamTile(t.pos, [e.x, e.y]);
+    return Math.max(Math.abs(x - e.x), Math.abs(y - e.y)) <= BELIEF_PINNED_TILES;
+  });
 }
 
 /** A spot skill part's name, tint and where the game shows it. */
@@ -901,28 +904,29 @@ export function detectFishingOverlay(world: Snapshot | undefined, ownShip: ShipM
   return { spots, netTiles, netCenter, absorbedSerials };
 }
 
-/** Distance from `from` to `to`, flagging East-West ocean wrap when |dx| > OCEAN_WRAP_THRESHOLD
- *  (harness/ocean_nav.py ocean_dist). */
+/** Whether the shorter way from `a` to `b` leads over a seam of the ocean. */
+export function overSeam(a: Tile, b: Tile): boolean {
+  return Math.abs(b[0] - a[0]) > OCEAN_WRAP_WIDTH / 2 || Math.abs(b[1] - a[1]) > OCEAN_WRAP_HEIGHT / 2;
+}
+
+/** Distance from `from` to `to`, and whether it is over a seam (harness/ocean_nav.py ocean_dist). */
 export function oceanDistance(from: Tile, to: Tile): { tiles: number; wrapped: boolean } {
-  const dx = Math.abs(to[0] - from[0]);
-  const dy = Math.abs(to[1] - from[1]);
-  if (dx > OCEAN_WRAP_THRESHOLD) {
-    return { tiles: Math.round(Math.hypot(OCEAN_WRAP_WIDTH - dx, dy)), wrapped: true };
-  }
-  return { tiles: Math.round(Math.hypot(dx, dy)), wrapped: false };
+  const [x, y] = seamTile(to, from);
+  return { tiles: Math.round(Math.hypot(x - from[0], y - from[1])), wrapped: overSeam(from, to) };
 }
 
-/** `x` as seen from `refX`, the short way round the ocean: past the seam it runs on beyond the map's edge. */
-export function seamX(x: number, refX: number): number {
-  const dx = x - refX;
-  if (Math.abs(dx) <= OCEAN_WRAP_THRESHOLD) return x;
-  return dx > 0 ? x - OCEAN_WRAP_WIDTH : x + OCEAN_WRAP_WIDTH;
+/** `p` as seen from `ref`, the short way round the ocean: past a seam it runs on beyond the map's edge. */
+export function seamTile(p: Tile, ref: Tile): Tile {
+  const near = (v: number, from: number, size: number) =>
+    Math.abs(v - from) <= size / 2 ? v : v > from ? v - size : v + size;
+  return [near(p[0], ref[0], OCEAN_WRAP_WIDTH), near(p[1], ref[1], OCEAN_WRAP_HEIGHT)];
 }
 
-/** Shortest 8-way compass direction from `from` to `to`, accounting for East-West ocean wrap. */
+/** Shortest 8-way compass direction from `from` to `to`, accounting for the ocean's wrap. */
 export function compassBearing(from: Tile, to: Tile): string {
-  const dx = seamX(to[0], from[0]) - from[0];
-  const dy = to[1] - from[1];
+  const [x, y] = seamTile(to, from);
+  const dx = x - from[0];
+  const dy = y - from[1];
   const deg = ((Math.atan2(dy, dx) * 180) / Math.PI + 90 + 360) % 360;
   const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
   return dirs[Math.round(deg / 45) % 8] ?? "N";

@@ -83,6 +83,17 @@ class TestOceanNavSynthetic(unittest.TestCase):
         self.assertEqual(ocean_nav.ocean_dir((4690, 325), (40, 325)), 2)   # East
         self.assertEqual(ocean_nav.ocean_dir((40, 325), (4690, 325)), 6)   # West
 
+    def test_wrap_math_north_and_south(self):
+        """The exact tiles of the crossings in 20270101_182223: 30 -> 6111 bound north, 6112 -> 31 bound south, no tile gained."""
+        for a, b in ((30, 6111), (31, 6112)):
+            self.assertEqual((ocean_nav.wrap_dy(a, b), ocean_nav.wrap_dy(b, a)), (0, 0))
+        self.assertEqual((ocean_nav.wrap_y(29), ocean_nav.wrap_y(30), ocean_nav.wrap_y(6112), ocean_nav.wrap_y(6113)), (6110, 30, 6112, 32))
+        self.assertEqual(ocean_nav.ocean_offset((4176, 45), (4180, 6100)), (4, -26))
+        self.assertEqual(ocean_nav.ocean_cheb((4690, 45), (40, 6100)), 26)
+        self.assertEqual(ocean_nav.ocean_dir((4176, 45), (4176, 6100)), 0)   # North
+        self.assertEqual(ocean_nav.ocean_dir((4176, 6100), (4176, 45)), 4)   # South
+        self.assertEqual(ocean_nav.wrap_dy(108, 3100), 2992)                 # the long way on our side is the shorter here
+
     def test_route_detours_around_island_and_npc_hazard(self):
         # 60x40 cell synthetic ocean (240x160 tiles) with an island in the middle
         sailable = np.ones((40, 60), dtype=np.bool_)
@@ -386,14 +397,57 @@ class TestOceanNavRealMap(unittest.TestCase):
         cls.om = ocean_nav.OceanMap.load()
         cls.load_ms = (time.perf_counter() - t0) * 1000.0
 
-    def test_no_way_leads_over_the_north_seam(self):
-        """Live 2027-01-02 02:12:33: at y 30 the server carried the ship to y 6111, off the map, on the way to Outpost."""
-        self.assertFalse(self.om.tiles[:31].any())
-        self.assertTrue(self.om.tiles[40, 4176])
-        for start, goal in (((4193, 45), (3092, 573)), ((4208, 92), (3092, 573)), ((4121, 43), (4400, 60))):
-            path = self.om.route(start, goal, allow_wrap=True, min_clearance=2)
-            self.assertIsNotNone(path)
-            self.assertGreater(min(y for _, y in path), 36)
+    def _way(self, start, goal, **kw):
+        """(tiles of the route by the larger axis, whether it crosses the north seam)."""
+        path = self.om.route(start, goal, **kw)
+        self.assertIsNotNone(path)
+        legs = list(zip(path, path[1:]))
+        return sum(ocean_nav.ocean_cheb(a, b) for a, b in legs), any(abs(b[1] - a[1]) > 3000 for a, b in legs)
+
+    def test_the_far_side_is_open_water_to_the_seam_and_the_rows_past_it_show_the_other_side(self):
+        tiles = self.om.tiles
+        self.assertTrue(tiles[ocean_nav.SOUTH_Y:ocean_nav.WRAP_SOUTH_Y, :4734].all())
+        for y, over in ((29, 6110), (0, 6081), (6113, 32), (6143, 62)):
+            self.assertTrue((tiles[y] == tiles[over]).all(), y)
+        self.assertFalse(tiles[6120, 3750])                     # the shore at 3750,39, which a hull at y 6112 would reach
+
+    def test_a_route_crosses_the_north_seam_where_that_is_shorter_and_not_where_it_is_not(self):
+        for start, goal, tiles, over in (
+                ((4193, 45), (4193, 6000), 140, True), ((4193, 6000), (4193, 45), 140, True),
+                # bound for Outpost off Winter Harbor (live 2027-01-02 02:12:33): 2,840 tiles round the land
+                ((4193, 45), (3092, 573), 1600, True),
+                ((200, 500), (200, 4040), 2600, True),
+                ((4121, 43), (4400, 60), 300, False),
+                # 3,141 tiles on our side, 2,940 over the seam: a near tie stays
+                ((200, 900), (200, 4040), 3200, False)):
+            with self.subTest(start=start, goal=goal):
+                n, crossed = self._way(start, goal)
+                self.assertEqual(crossed, over)
+                self.assertLess(n, tiles)
+
+    def test_a_ship_in_the_way_along_the_north_edge_is_passed_over_the_seam(self):
+        ship = [ocean_nav.Hazard(3300, 58, radius=37.0, weight=10.0)]
+        self.assertFalse(self._way((3160, 60), (3420, 40))[1])
+        n, crossed = self._way((3160, 60), (3420, 40), hazards=ship)
+        self.assertTrue(crossed)
+        self.assertLess(n, 300)
+
+    def test_a_hard_hazard_reaches_over_the_north_seam(self):
+        wall = [ocean_nav.Hazard(x, 6100, radius=40.0, hard=True) for x in range(2000, 2300, 40)]
+        path = self.om.route((2150, 120), (2150, 5950), hazards=wall)
+        self.assertTrue(all(ocean_nav.ocean_dist(p, (hz.x, hz.y)) > 36 for p in path for hz in wall))
+
+    def test_an_escape_goes_over_the_north_seam_where_it_gains(self):
+        end = self.om.evasion_waypoint((3000, 60), [(3000, 110)])
+        self.assertTrue(ocean_nav.far_side(end[1]), end)
+        self.assertGreater(ocean_nav.ocean_dist(end, (3000, 110)), 150)
+        # from a ship beside us west along our side is as good as north over the seam: it stays
+        self.assertFalse(ocean_nav.far_side(self.om.evasion_waypoint((2000, 60), [(2070, 60)])[1]))
+
+    def test_the_way_back_from_the_far_side_is_over_the_nearer_border(self):
+        for pos, y in (((4292, 5963), 74), ((2000, 5200), 74), ((4292, 4300), 4090)):
+            self.assertEqual(self.om.ways_home(pos)[0][1], y)
+            self.assertEqual(self.om.patrol_waypoint(pos)[1], y)
 
     def test_all_seeded_friendly_dockmasters_have_a_route_from_open_sea(self):
         dms = dockmasters.load_seed()
