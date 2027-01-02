@@ -1,11 +1,11 @@
 // What past fishing voyages found in each 256-tile sector of the ocean (GET /api/fishing/plan, harness/fishing_opt.py heat).
 
-import { OCEAN_WRAP_WIDTH } from "./boating.ts";
+import { OCEAN_WRAP_HEIGHT, OCEAN_WRAP_WIDTH } from "./boating.ts";
+import type { Tile } from "./types.ts";
 
-/** The ocean runs from x = WEST to EAST (harness/ocean_nav.py); sailing past either end leads on at the other. */
-const WEST = 32;
-const EAST = WEST + OCEAN_WRAP_WIDTH;
-/** This near our ship, water across the seam is shown beyond the map's edge too, as the ships there are (seamX). */
+/** The ocean runs from EDGE to EDGE + its size each way (harness/ocean_nav.py); sailing past either end leads on at the other. */
+const EDGE = 32;
+/** This near our ship, water across a seam is shown beyond the map's edge too, as the ships there are (seamTile). */
 const SEAM_NEAR = 400;
 
 export interface SectorMap {
@@ -23,20 +23,23 @@ export function sectorColor(worth: number): string | null {
   return worth > 1 ? `rgba(250, 204, 21, ${(0.5 * off).toFixed(3)})` : `rgba(59, 130, 246, ${(0.5 * off).toFixed(3)})`;
 }
 
-/** From where to where in x a column of sectors is drawn: its place, and the one beyond the seam from a ship at `refX`. */
-export function sectorSpans(size: number, sx: number, refX: number): [number, number][] {
-  const a = Math.max(WEST, sx * size);
-  const b = Math.min(EAST, (sx + 1) * size);
+/** From where to where a column of sectors is drawn (a row of them with OCEAN_WRAP_HEIGHT for `round`): its place, and the
+ * one beyond the seam from a ship at `ref`. */
+export function sectorSpans(size: number, i: number, ref: number, round = OCEAN_WRAP_WIDTH): [number, number][] {
+  const a = Math.max(EDGE, i * size);
+  const b = Math.min(EDGE + round, (i + 1) * size);
   if (a >= b) return [];
-  return [0, OCEAN_WRAP_WIDTH, -OCEAN_WRAP_WIDTH]
-    .filter((d) => d === 0 || (a + d < refX + SEAM_NEAR && b + d > refX - SEAM_NEAR))
+  return [0, round, -round]
+    .filter((d) => d === 0 || (a + d < ref + SEAM_NEAR && b + d > ref - SEAM_NEAR))
     .map((d) => [a + d, b + d]);
 }
 
 /** What is known of the sector a tile lies in, for the hover line; null when it was never searched. */
-export function sectorText(m: SectorMap, x: number, y: number, refX: number): string | null {
+export function sectorText(m: SectorMap, x: number, y: number, ref: Tile): string | null {
   const s = m.sectors.find(
-    ([sx, sy]) => sy === Math.floor(y / m.size) && sectorSpans(m.size, sx, refX).some(([a, b]) => x >= a && x < b),
+    ([sx, sy]) =>
+      sectorSpans(m.size, sy, ref[1], OCEAN_WRAP_HEIGHT).some(([a, b]) => y >= a && y < b) &&
+      sectorSpans(m.size, sx, ref[0]).some(([a, b]) => x >= a && x < b),
   );
   if (!s) return null;
   const [, , worth, swept, npc, hunted] = s;

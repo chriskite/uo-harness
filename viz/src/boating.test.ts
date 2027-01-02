@@ -14,11 +14,12 @@ import {
   isShipMulti,
   matchTracks,
   oceanDistance,
+  overSeam,
   parseShipHud,
   parseShipRepairStatus,
   parseSpyglassGump,
   radarHitMatchesExact,
-  seamX,
+  seamTile,
   skillBar,
   spotShownExactly,
   stepPlayerShipAlarm,
@@ -406,6 +407,18 @@ describe("boating helpers", () => {
     expect(compassBearing([100, 500], [2435, 500])).toBe("W");
   });
 
+  it("measures across the North-South seam with the 6081-tile wrap of harness/ocean_nav.py", () => {
+    // y 30 steps to y 6111 (live 2027-01-02 02:12:33): 50 -> 30 is 20 tiles, the seam, 6111 -> 6091 is 20 more
+    expect(oceanDistance([4176, 50], [4176, 6091])).toEqual({ tiles: 40, wrapped: true });
+    expect(oceanDistance([4690, 50], [40, 6091])).toEqual({ tiles: 44, wrapped: true });
+    expect(oceanDistance([4176, 100], [4176, 3100])).toEqual({ tiles: 3000, wrapped: false });
+    expect(compassBearing([4176, 50], [4176, 6091])).toBe("N");
+    expect(compassBearing([4176, 6091], [4176, 50])).toBe("S");
+    // the course line breaks there and nowhere else
+    expect(overSeam([4176, 34], [4174, 6110])).toBe(true);
+    expect(overSeam([4176, 34], [4176, 3000])).toBe(false);
+  });
+
   it("gives every intent kind of the fishing runner its own phase", () => {
     const phase = (kind: string) => fishingPhase({ text: "", kind, loop: "fishing", since: 0 });
     expect(["travel", "launch", "sail", "to_spot", "fish", "fight", "loot_corpse", "evade", "castaway", "to_dock", "dock"].map(phase)).toEqual([
@@ -658,15 +671,18 @@ describe("ocean belief", () => {
   });
 
   it("carries places across the ocean seam to our side", () => {
-    expect(seamX(40, 4690)).toBe(4708);
-    expect(seamX(4690, 40)).toBe(22);
-    expect(seamX(1200, 1000)).toBe(1200);
+    expect(seamTile([40, 500], [4690, 500])).toEqual([4708, 500]);
+    expect(seamTile([4690, 500], [40, 500])).toEqual([22, 500]);
+    expect(seamTile([1200, 900], [1000, 500])).toEqual([1200, 900]);
+    expect(seamTile([4176, 6100], [4176, 40])).toEqual([4176, 19]);
+    expect(seamTile([4176, 40], [4176, 6100])).toEqual([4176, 6121]);
   });
 
   it("leaves a fishing spot to its exact marker, across the seam too", () => {
     const spot = mkTrack({ kind: "fishing_spot", pos: [33, 500] });
     expect(spotShownExactly(spot, [{ x: 4699, y: 503 }])).toBe(true);
     expect(spotShownExactly(spot, [{ x: 60, y: 500 }])).toBe(false);
+    expect(spotShownExactly(mkTrack({ kind: "fishing_spot", pos: [4176, 33] }), [{ x: 4176, y: 6111 }])).toBe(true);
     expect(spotShownExactly(mkTrack({ pos: [33, 500] }), [{ x: 33, y: 500 }])).toBe(false);
   });
 });

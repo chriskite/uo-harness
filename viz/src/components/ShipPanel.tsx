@@ -1,7 +1,6 @@
 import { DIR_NAMES } from "../format.ts";
 import {
   DOCKMASTER_COLORS,
-  OCEAN_WRAP_THRESHOLD,
   SKILL_PARTS,
   SPYGLASS_COLORS,
   compassBearing,
@@ -225,7 +224,7 @@ export function ShipPanel({
             <span className="mono dim">
               {hud.tracking.x},{hud.tracking.y}
               {trackDist
-                ? ` · ${trackDist.tiles}t${trackDist.wrapped || (truth && Math.abs(hud.tracking.x - truth[0]) > OCEAN_WRAP_THRESHOLD) ? " (wrap)" : ""}`
+                ? ` · ${trackDist.tiles}t${trackDist.wrapped ? " (wrap)" : ""}`
                 : ""}
             </span>
           </div>
